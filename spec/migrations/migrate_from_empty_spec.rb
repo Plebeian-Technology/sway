@@ -5,23 +5,23 @@ require "tmpdir"
 
 # @lat: [[migrate-from-empty-spec-design#The failure pattern]]
 RSpec.describe "Building the database from nothing" do
-  def legislator_votes_shape(connection)
+  def table_shape(connection, table)
     {
-      columns: connection.columns("legislator_votes").map { |c| [c.name, c.type, c.null] }.sort,
-      indexes: connection.indexes("legislator_votes").map { |i| [i.name, i.columns, i.unique, i.where] }.sort,
-      foreign_keys: connection.foreign_keys("legislator_votes").map { |fk| [fk.column, fk.to_table] }.sort
+      columns: connection.columns(table).map { |c| [c.name, c.type, c.null] }.sort,
+      indexes: connection.indexes(table).map { |i| [i.name, i.columns, i.unique, i.where] }.sort,
+      foreign_keys: connection.foreign_keys(table).map { |fk| [fk.column, fk.to_table] }.sort
     }
   end
 
-  # Returns nil when the migrations never created legislator_votes.
-  def built_legislator_votes_shape(database)
+  # Returns the shape of every table the migrations created, keyed by table name.
+  def built_table_shapes(database)
     connection = ActiveRecord::ConnectionAdapters::SQLite3Adapter.new(adapter: "sqlite3", database: database)
-    legislator_votes_shape(connection) if connection.table_exists?("legislator_votes")
+    connection.tables.index_with { |table| table_shape(connection, table) }
   ensure
     connection&.disconnect!
   end
 
-  it "applies every migration in order, applies all of them, and builds legislator_votes as db/schema.rb declares it" do
+  it "applies every migration in order, applies all of them, and builds the tables db/schema.rb declares" do
     schema_path = Rails.root.join("db", "schema.rb")
     data_schema_path = Rails.root.join("db", "data_schema.rb")
     schema_before = File.read(schema_path)
@@ -36,7 +36,7 @@ RSpec.describe "Building the database from nothing" do
     expect(expected_versions).not_to be_empty,
       "found no migration files at all — this spec is checking nothing"
 
-    stdout, stderr, status, built_legislator_votes = Dir.mktmpdir("sway-migrate-from-empty") do |dir|
+    stdout, stderr, status, built_shapes = Dir.mktmpdir("sway-migrate-from-empty") do |dir|
       database = File.join(dir, "from_empty.sqlite3")
       # @lat: [[migrate-from-empty-spec-design#Why the migration runs through Sway::Subprocess.capture3, not Open3]]
       output = Sway::Subprocess.capture3(
@@ -51,7 +51,7 @@ RSpec.describe "Building the database from nothing" do
         # be reported as one.
         timeout_seconds: 600
       )
-      [*output, built_legislator_votes_shape(database)]
+      [*output, built_table_shapes(database)]
     end
 
     # A migration prints its number when it starts and again when it finishes, so
@@ -93,14 +93,25 @@ RSpec.describe "Building the database from nothing" do
       "dump_schema_after_migration off."
 
     # @lat: [[migrate-from-empty-spec-design#Comparing a migrated table with db/schema.rb]]
-    declared = legislator_votes_shape(ActiveRecord::Base.connection)
-    built = built_legislator_votes || {}
-    expect(built).to eq(declared), <<~MESSAGE
-      The migrations build a legislator_votes table that differs from the one db/schema.rb
-      declares. Specs load db/schema.rb, so they run against a table a migrated database does not have.
+    connection = ActiveRecord::Base.connection
+    aggregate_failures do
+      %w[legislator_votes bills].each do |table|
+        declared = table_shape(connection, table)
+        built = built_shapes.fetch(table, {})
+        expect(built).to eq(declared), <<~MESSAGE
+          The migrations build a #{table} table that differs from the one db/schema.rb
+          declares. Specs load db/schema.rb, so they run against a table a migrated database does not have.
 
-      Only in db/schema.rb: #{declared.to_h { |key, rows| [key, rows - built.fetch(key, [])] }.inspect}
-      Only from the migrations: #{built.to_h { |key, rows| [key, rows - declared.fetch(key, [])] }.inspect}
-    MESSAGE
+          Only in db/schema.rb: #{declared.to_h { |key, rows| [key, rows - built.fetch(key, [])] }.inspect}
+          Only from the migrations: #{built.to_h { |key, rows| [key, rows - declared.fetch(key, [])] }.inspect}
+        MESSAGE
+      end
+
+      %w[legislator_update_outcomes legislative_vote_coverages].each do |table|
+        expect(built_shapes).not_to have_key(table), "the migrations create #{table}"
+        expect(connection.table_exists?(table)).to be(false),
+          "db/schema.rb declares #{table}, which no migration creates"
+      end
+    end
   end
 end
