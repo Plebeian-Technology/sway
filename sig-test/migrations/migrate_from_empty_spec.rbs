@@ -1,5 +1,5 @@
 # @lat: [[rbs-signatures#Why a spec's helpers are invisible to Steep]]
 class Object
-  def legislator_votes_shape: (ActiveRecord::ConnectionAdapters::AbstractAdapter connection) -> Hash[Symbol, Array[Array[untyped]]]
-  def built_legislator_votes_shape: (String database) -> Hash[Symbol, Array[Array[untyped]]]?
+  def table_shape: (ActiveRecord::ConnectionAdapters::AbstractAdapter connection, String table) -> Hash[Symbol, Array[Array[untyped]]]
+  def built_table_shapes: (String database) -> Hash[String, Hash[Symbol, Array[Array[untyped]]]]
 end
