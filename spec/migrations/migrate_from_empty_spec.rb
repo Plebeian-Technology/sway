@@ -13,7 +13,6 @@ RSpec.describe "Building the database from nothing" do
     }
   end
 
-  # Returns the shape of every table the migrations created, keyed by table name.
   def built_table_shapes(database)
     connection = ActiveRecord::ConnectionAdapters::SQLite3Adapter.new(adapter: "sqlite3", database: database)
     connection.tables.index_with { |table| table_shape(connection, table) }
