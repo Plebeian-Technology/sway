@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_15_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_15_200000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -373,7 +373,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_180000) do
     t.integer "sway_locale_id", null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
-    t.string "vote_import_state", default: "unimported", null: false
     t.integer "legislative_session_id"
     t.datetime "archived_at"
     t.index ["amendment_source"], name: "idx_bills_on_amendment_source"
@@ -385,7 +384,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_180000) do
     t.index ["sway_locale_id", "archived_at"], name: "index_bills_on_sway_locale_id_and_archived_at"
     t.index ["sway_locale_id", "scheduled_release_date_utc"], name: "index_bills_on_locale_and_release_date"
     t.index ["sway_locale_id"], name: "index_bills_on_sway_locale_id"
-    t.index ["vote_import_state"], name: "index_bills_on_vote_import_state"
     t.check_constraint "status IS NOT NULL AND length(trim(status, ' ' || char(9) || char(10) || char(13) || char(160) || char(8203) || char(12288))) > 0", name: "bills_status_not_blank"
   end
 
@@ -649,20 +647,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_180000) do
     t.index ["sway_locale_id", "name"], name: "index_legislative_sessions_on_sway_locale_id_and_name", unique: true
   end
 
-  create_table "legislative_vote_coverages", force: :cascade do |t|
-    t.integer "bill_id", null: false
-    t.string "chamber", null: false
-    t.string "roll_call_number", null: false
-    t.integer "eligible_count", default: 0, null: false
-    t.integer "matched_count", default: 0, null: false
-    t.json "unresolved_tokens", default: [], null: false
-    t.string "status", default: "unresolved", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["bill_id", "chamber", "roll_call_number"], name: "index_vote_coverages_on_bill_chamber_and_roll", unique: true
-    t.index ["bill_id"], name: "index_legislative_vote_coverages_on_bill_id"
-  end
-
   create_table "legislator_district_scores", force: :cascade do |t|
     t.integer "count_agreed", default: 0, null: false
     t.integer "count_disagreed", default: 0, null: false
@@ -712,32 +696,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_180000) do
     t.index ["district_id"], name: "index_legislator_terms_on_district_id"
     t.index ["legislator_id", "term_start_year"], name: "index_legislator_terms_on_legislator_id_and_term_start_year", unique: true
     t.index ["seat_id"], name: "index_legislator_terms_on_seat_id"
-  end
-
-  create_table "legislator_update_outcomes", force: :cascade do |t|
-    t.string "run_identifier", null: false
-    t.integer "sway_locale_id", null: false
-    t.string "person_identity", null: false
-    t.integer "legislator_id"
-    t.integer "seat_id"
-    t.string "seat_identifier"
-    t.integer "official_evidence_id"
-    t.string "operation_key", null: false
-    t.string "outcome", null: false
-    t.text "reason"
-    t.json "previous_values", default: {}, null: false
-    t.json "proposed_values", default: {}, null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["legislator_id"], name: "index_legislator_update_outcomes_on_legislator_id"
-    t.index ["official_evidence_id"], name: "index_legislator_update_outcomes_on_official_evidence_id"
-    t.index ["outcome"], name: "index_legislator_update_outcomes_on_outcome"
-    t.index ["run_identifier", "operation_key"], name: "index_legislator_update_outcomes_on_run_and_operation", unique: true
-    t.index ["seat_id", "outcome"], name: "index_legislator_update_outcomes_on_seat_and_outcome"
-    t.index ["seat_id"], name: "index_legislator_update_outcomes_on_seat_id"
-    t.index ["sway_locale_id", "created_at"], name: "index_legislator_update_outcomes_on_locale_and_created_at"
-    t.index ["sway_locale_id", "outcome"], name: "index_legislator_update_outcomes_on_locale_and_outcome"
-    t.index ["sway_locale_id"], name: "index_legislator_update_outcomes_on_sway_locale_id"
   end
 
   create_table "legislator_votes", force: :cascade do |t|
@@ -1469,16 +1427,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_180000) do
   add_foreign_key "legislation_pipeline_runs", "bills"
   add_foreign_key "legislation_pipeline_runs", "sway_locales"
   add_foreign_key "legislative_sessions", "sway_locales"
-  add_foreign_key "legislative_vote_coverages", "bills"
   add_foreign_key "legislator_identifiers", "legislators"
   add_foreign_key "legislator_identifiers", "sway_locales"
   add_foreign_key "legislator_terms", "districts"
   add_foreign_key "legislator_terms", "legislators"
   add_foreign_key "legislator_terms", "seats"
-  add_foreign_key "legislator_update_outcomes", "legislators"
-  add_foreign_key "legislator_update_outcomes", "official_evidence"
-  add_foreign_key "legislator_update_outcomes", "seats"
-  add_foreign_key "legislator_update_outcomes", "sway_locales"
   add_foreign_key "legislator_votes", "bills"
   add_foreign_key "legislator_votes", "legislators"
   add_foreign_key "legislators", "sway_locales"

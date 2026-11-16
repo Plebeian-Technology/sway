@@ -28,7 +28,7 @@ On a run that finishes, `matched_count` is the covered count, so the status agre
 
 On `fetch_failed`, `GenericLegislatorVoteUpdateService` still reports the covered count. `CongressLegislatorVoteUpdateService` reports its written count, which is assigned only after the loop, so a Congress run that raises part-way reports 0.
 
-`LegislativeVoteCoverage` has a table and a signature but no model class, so `record_vote_coverage` returns early and no coverage row is stored outside specs that stub the constant. The status is computed and then discarded until a model exists.
+`LegislativeVoteCoverage` has a signature but no model class and no table, so `record_vote_coverage` returns early and no coverage row is stored outside specs that stub the constant. The status is computed and then discarded until a model exists.
 
 ## Why a guessed vote can never overwrite a real recorded one
 

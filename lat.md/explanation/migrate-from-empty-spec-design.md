@@ -55,8 +55,12 @@ It's `Sway::Subprocess` rather than `Open3`, which the neighboring replay spec (
 
 ## Comparing a migrated table with db/schema.rb
 
-The same spec compares the `legislator_votes` table its throwaway run built with the one the test database loaded from `db/schema.rb`: columns, indexes and foreign keys.
+The same spec compares the `legislator_votes` and `bills` tables its throwaway run built with the ones the test database loaded from `db/schema.rb`: columns, indexes and foreign keys.
 
-`db/schema.rb` is dumped from a development database, and a development database can carry columns from another branch's migrations that no migration on this branch creates. The test database loads `db/schema.rb`, so specs then run against a table production does not have, and code that reads the extra column passes its specs and fails in production. `legislator_votes.legislator_term_id` arrived this way.
+It also asserts that `legislator_update_outcomes` and `legislative_vote_coverages` exist in neither database.
 
-The comparison reads the throwaway database before its folder is removed, so the migration chain still runs once. It covers `legislator_votes` only: `db/schema.rb` still declares other tables and columns that no migration creates, and those are outside this check.
+`db/schema.rb` is dumped from a development database, and a development database can carry tables and columns from another branch's migrations that no migration on this branch creates. The test database loads `db/schema.rb`, so specs then run against a table production does not have, and code that reads the extra column passes its specs and fails in production. `legislator_votes.legislator_term_id`, `bills.vote_import_state` and those two tables arrived this way.
+
+The migrations that remove such leftovers act only where the object exists, because production never had it. `remove_column` on SQLite ignores `if_exists` and rebuilds the table, so a column removal is guarded by `column_exists?` instead.
+
+The comparison reads the throwaway database before its folder is removed, so the migration chain still runs once. Its assertions are aggregated, so one failing run names every difference. It covers only the tables named above: `db/schema.rb` still declares other tables that no migration creates, and those are outside this check.
