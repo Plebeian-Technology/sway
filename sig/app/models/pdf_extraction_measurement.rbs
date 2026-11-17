@@ -1,0 +1,75 @@
+class PdfExtractionMeasurement < ApplicationRecord
+  extend ::ActiveRecord::Base::ClassMethods[::PdfExtractionMeasurement, ::PdfExtractionMeasurement::ActiveRecord_Relation, ::Integer]
+
+  EXTRACTORS: Array[String]
+  OUTCOMES: Array[String]
+  MODES: Array[String]
+  MAX_ERROR_CHARS: Integer
+  SERVICE_STATS_COLUMN_MAP: Hash[String, Symbol]
+
+  def id: () -> Integer
+  def id=: (Integer) -> Integer
+  def extractor: () -> String
+  def extractor=: (String) -> String
+  def pdf_path: () -> String
+  def pdf_path=: (String) -> String
+  def outcome: () -> String
+  def outcome=: (String) -> String
+  def mode: () -> String?
+  def mode=: (String?) -> String?
+  def wall_ms: () -> Integer
+  def wall_ms=: (Integer) -> Integer
+  def service_wait_ms: () -> Integer?
+  def service_wait_ms=: (Integer?) -> Integer?
+  def service_duration_ms: () -> Integer?
+  def service_duration_ms=: (Integer?) -> Integer?
+  def native_ms: () -> Integer?
+  def native_ms=: (Integer?) -> Integer?
+  def render_ms: () -> Integer?
+  def render_ms=: (Integer?) -> Integer?
+  def ocr_ms: () -> Integer?
+  def ocr_ms=: (Integer?) -> Integer?
+  def page_count: () -> Integer?
+  def page_count=: (Integer?) -> Integer?
+  def ocr_page_count: () -> Integer?
+  def ocr_page_count=: (Integer?) -> Integer?
+  def cpu_ms: () -> Integer?
+  def cpu_ms=: (Integer?) -> Integer?
+  def peak_rss_kb: () -> Integer?
+  def peak_rss_kb=: (Integer?) -> Integer?
+  def text_chars: () -> Integer?
+  def text_chars=: (Integer?) -> Integer?
+  def truncated: () -> bool
+  def truncated=: (bool) -> bool
+  def truncated?: () -> bool
+  def error: () -> String?
+  def error=: (String?) -> String?
+  def created_at: () -> ActiveSupport::TimeWithZone
+
+  def self.relative_pdf_path: ((String | Pathname | nil) path) -> String
+  def self.record: (**untyped attributes) -> PdfExtractionMeasurement?
+  def self.attributes_from_service_stats: (Object? stats) -> Hash[Symbol, untyped]
+  def self.outcome_for: (error: Exception?, ?stats: Object?) -> String
+
+  private
+
+  def self.stats_timed_out?: (Object? stats) -> bool
+  def self.timeout_error?: (Object? error) -> bool
+
+  public
+
+  module GeneratedRelationMethods
+  end
+
+  class ActiveRecord_Relation < ::ActiveRecord::Relation
+    include ::Enumerable[::PdfExtractionMeasurement]
+    include ::PdfExtractionMeasurement::GeneratedRelationMethods
+    include ::ActiveRecord::Relation::Methods[::PdfExtractionMeasurement, ::Integer]
+  end
+
+  class ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
+    include ::Enumerable[::PdfExtractionMeasurement]
+    include ::PdfExtractionMeasurement::GeneratedRelationMethods
+    include ::ActiveRecord::Relation::Methods[::PdfExtractionMeasurement, ::Integer]
+  end
+end

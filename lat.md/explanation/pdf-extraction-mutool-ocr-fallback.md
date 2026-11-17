@@ -88,3 +88,11 @@ Because the Rails container mounts storage at `/rails/storage` while the host se
 The browser system spec in [[spec/system/admin/creator/pdf_extractor_microservice_spec.rb]] compiles and supervises the real Go binary on an ephemeral loopback port to exercise the Admin Bill Creator pipeline UI end-to-end.
 
 Because the Docker test container mounts `/tmp` as a `noexec` `tmpfs` and defines `PORT=3000` in its environment, the spec compiles the binary into `Rails.root.join("tmp")` and overrides both `PORT` and `PDF_EXTRACTOR_PORT` when spawning the child process. Health checks poll `Process.waitpid2` alongside `/up` so an early process exit fails immediately rather than waiting out the deadline, and teardown sends `SIGTERM` with a bounded wait before escalating to `SIGKILL`. The Go module targets `go 1.22` in [[ops/pdf-extractor/go.mod]] so the standard `golang-go` package in the development image and RSpec CI workflow builds it without an external toolchain download.
+
+## Where extraction measurements are stored
+
+Each extraction call appends one row to `pdf_extraction_measurements` through [[app/models/pdf_extraction_measurement.rb#PdfExtractionMeasurement]], recording duration and resource usage without ever blocking extraction.
+
+One row corresponds to a single extractor invocation rather than a logical bill or attachment, so an extraction attempt that fails and is retried writes two rows. Extracted text is never stored in the table because testimony PDFs contain constituent names and street addresses; paths are normalized through `relative_pdf_path` to sit relative to [[legislation-path-root-resolution#Where the root comes from|Legislation::Paths.root]] or fall back to the file's basename outside it, and error messages are truncated to `MAX_ERROR_CHARS` (300 characters).
+
+[[app/models/pdf_extraction_measurement.rb#PdfExtractionMeasurement]] rescues `StandardError` inside `record`, logs `pdf_extraction_measurement.record_failed` with `error_class` via [[lib/sway_logging.rb#SwayLogging]], and returns `nil` so a database or validation failure during telemetry capture never causes PDF extraction itself to fail. Table growth stays bounded at one row per extraction call — a few hundred rows per pipeline run at most, against roughly 961 testimony attachments across all history in development — so no retention job is needed now.
