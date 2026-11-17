@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -49,21 +50,58 @@ type Config struct {
 	MaxOCRPages    int
 }
 
+// CommandUsage records child process CPU time and peak resident memory.
+type CommandUsage struct {
+	CPUTime   time.Duration
+	PeakRSSKB int
+}
+
 // CommandRunner abstracts subprocess execution for testing.
 type CommandRunner interface {
-	Run(ctx context.Context, name string, args ...string) (stdout []byte, stderr []byte, err error)
+	Run(ctx context.Context, name string, args ...string) (stdout []byte, stderr []byte, usage CommandUsage, err error)
 }
 
 // OSCommandRunner executes commands via os/exec.
 type OSCommandRunner struct{}
 
-func (r *OSCommandRunner) Run(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+func (r *OSCommandRunner) Run(ctx context.Context, name string, args ...string) ([]byte, []byte, CommandUsage, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	err := cmd.Run()
-	return stdout.Bytes(), stderr.Bytes(), err
+	return stdout.Bytes(), stderr.Bytes(), usageFromProcessState(cmd.ProcessState), err
+}
+
+func usageFromProcessState(ps *os.ProcessState) CommandUsage {
+	if ps == nil {
+		return CommandUsage{}
+	}
+	var cpuTime time.Duration
+	if u := ps.UserTime(); u > 0 {
+		cpuTime += u
+	}
+	if s := ps.SystemTime(); s > 0 {
+		cpuTime += s
+	}
+	var peakRSSKB int
+	if ru, ok := ps.SysUsage().(*syscall.Rusage); ok && ru != nil {
+		peakRSSKB = int(maxrssKiB(int64(ru.Maxrss), runtime.GOOS))
+	}
+	return CommandUsage{
+		CPUTime:   cpuTime,
+		PeakRSSKB: peakRSSKB,
+	}
+}
+
+func maxrssKiB(raw int64, goos string) int64 {
+	if raw <= 0 {
+		return 0
+	}
+	if goos == "darwin" {
+		return raw / 1024
+	}
+	return raw
 }
 
 // ExtractRequest defines the expected JSON payload for POST /extract.
@@ -75,16 +113,33 @@ type ExtractRequest struct {
 	DisableOCR     bool   `json:"disable_ocr,omitempty"`
 }
 
+// @lat: [[pdf-extraction-mutool-ocr-fallback#Optional remote extraction service#What the service reports about each extraction]]
+type Stats struct {
+	Mode         string `json:"mode"`
+	WaitMs       int    `json:"wait_ms"`
+	DurationMs   int    `json:"duration_ms"`
+	NativeMs     int    `json:"native_ms"`
+	RenderMs     int    `json:"render_ms"`
+	OCRMs        int    `json:"ocr_ms"`
+	PageCount    int    `json:"page_count"`
+	OCRPageCount int    `json:"ocr_page_count"`
+	CPUMs        int    `json:"cpu_ms"`
+	PeakRSSKB    int    `json:"peak_rss_kb"`
+	TimedOut     bool   `json:"timed_out"`
+}
+
 // ExtractResponse represents the successful extraction JSON response.
 type ExtractResponse struct {
 	Text      string `json:"text"`
 	OCRUsed   bool   `json:"ocr_used"`
 	Truncated bool   `json:"truncated"`
+	Stats     *Stats `json:"stats,omitempty"`
 }
 
 // ErrorResponse represents an error JSON response.
 type ErrorResponse struct {
 	Error string `json:"error"`
+	Stats *Stats `json:"stats,omitempty"`
 }
 
 // Server provides the HTTP handlers and concurrency control.
@@ -174,6 +229,7 @@ func (s *Server) handleExtract(w http.ResponseWriter, r *http.Request) {
 		maxOCRPages = *req.MaxOCRPages
 	}
 
+	waitStart := time.Now()
 	// Acquire concurrency semaphore
 	select {
 	case s.sem <- struct{}{}:
@@ -182,87 +238,161 @@ func (s *Server) handleExtract(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusGatewayTimeout, ErrorResponse{Error: "client cancelled while waiting for extraction slot"})
 		return
 	}
+	waitDur := time.Since(waitStart)
+	extractStart := time.Now()
 
 	ctx, cancel := context.WithTimeout(r.Context(), s.cfg.Timeout)
 	defer cancel()
 
-	resp, status, err := s.extract(ctx, resolvedPath, minNativeChars, ocrDPI, maxOCRPages, req.DisableOCR)
+	resp, stats, status, err := s.extract(ctx, resolvedPath, minNativeChars, ocrDPI, maxOCRPages, req.DisableOCR)
+	stats.WaitMs = int(waitDur.Milliseconds())
+	stats.DurationMs = int(time.Since(extractStart).Milliseconds())
+	stats.TimedOut = errors.Is(ctx.Err(), context.DeadlineExceeded)
+	cancelled := errors.Is(ctx.Err(), context.Canceled)
+
 	if err != nil {
-		writeJSON(w, status, ErrorResponse{Error: err.Error()})
-		return
+		writeJSON(w, status, ErrorResponse{Error: err.Error(), Stats: stats})
+	} else {
+		resp.Stats = stats
+		writeJSON(w, status, resp)
 	}
 
-	writeJSON(w, http.StatusOK, resp)
+	logExtractionStats(resolvedPath, status, stats, cancelled)
+}
+
+func logExtractionStats(pdfPath string, status int, stats *Stats, cancelled bool) {
+	log.Printf(
+		"extract pdf=%s status=%d mode=%s wait_ms=%d duration_ms=%d native_ms=%d render_ms=%d ocr_ms=%d page_count=%d ocr_page_count=%d cpu_ms=%d peak_rss_kb=%d timed_out=%t cancelled=%t",
+		filepath.Base(pdfPath),
+		status,
+		stats.Mode,
+		stats.WaitMs,
+		stats.DurationMs,
+		stats.NativeMs,
+		stats.RenderMs,
+		stats.OCRMs,
+		stats.PageCount,
+		stats.OCRPageCount,
+		stats.CPUMs,
+		stats.PeakRSSKB,
+		stats.TimedOut,
+		cancelled,
+	)
+}
+
+type extractionTracker struct {
+	stats    Stats
+	ocrTime  time.Duration
+	totalCPU time.Duration
+}
+
+func (t *extractionTracker) recordUsage(u CommandUsage) {
+	t.totalCPU += u.CPUTime
+	if u.PeakRSSKB > t.stats.PeakRSSKB {
+		t.stats.PeakRSSKB = u.PeakRSSKB
+	}
+}
+
+func (t *extractionTracker) finalize() *Stats {
+	t.stats.OCRMs = int(t.ocrTime.Milliseconds())
+	t.stats.CPUMs = int(t.totalCPU.Milliseconds())
+	s := t.stats
+	return &s
 }
 
 // @lat: [[pdf-extraction-mutool-ocr-fallback#The extraction rules]]
-func (s *Server) extract(ctx context.Context, pdfPath string, minNativeChars, ocrDPI, maxOCRPages int, disableOCR bool) (*ExtractResponse, int, error) {
+func (s *Server) extract(ctx context.Context, pdfPath string, minNativeChars, ocrDPI, maxOCRPages int, disableOCR bool) (*ExtractResponse, *Stats, int, error) {
+	var tracker extractionTracker
+	tracker.stats.Mode = "native"
+
 	// Step 1: mutool draw -F txt <pdfPath>
-	stdout, stderr, err := s.runner.Run(ctx, "mutool", "draw", "-F", "txt", pdfPath)
+	nativeStart := time.Now()
+	stdout, stderr, usage, err := s.runner.Run(ctx, "mutool", "draw", "-F", "txt", pdfPath)
+	tracker.stats.NativeMs = int(time.Since(nativeStart).Milliseconds())
+	tracker.recordUsage(usage)
+	if err == nil {
+		tracker.stats.PageCount = bytes.Count(stdout, []byte{'\f'})
+	}
+
+	if err != nil && (disableOCR || ctx.Err() != nil) {
+		return nil, tracker.finalize(), http.StatusInternalServerError, fmt.Errorf("mutool failed: %s (err: %w)", strings.TrimSpace(string(stderr)), err)
+	}
 	if disableOCR {
-		if err != nil {
-			return nil, http.StatusInternalServerError, fmt.Errorf("mutool failed: %s (err: %w)", strings.TrimSpace(string(stderr)), err)
-		}
 		return &ExtractResponse{
 			Text:      string(stdout),
 			OCRUsed:   false,
 			Truncated: false,
-		}, http.StatusOK, nil
+		}, tracker.finalize(), http.StatusOK, nil
 	}
 	if err == nil && len(strings.TrimSpace(string(stdout))) >= minNativeChars {
 		return &ExtractResponse{
 			Text:      string(stdout),
 			OCRUsed:   false,
 			Truncated: false,
-		}, http.StatusOK, nil
+		}, tracker.finalize(), http.StatusOK, nil
 	}
 
 	// Step 2: Fall back to OCR.
 	if s.mutoolOCRUnavailable.Load() {
-		return s.extractViaTesseractFallback(ctx, pdfPath, ocrDPI, maxOCRPages)
+		return s.extractViaTesseractFallback(ctx, pdfPath, ocrDPI, maxOCRPages, &tracker)
 	}
 
-	ocrStdout, ocrStderr, ocrErr := s.runner.Run(ctx, "mutool", "draw", "-F", "ocr.txt", "-r", strconv.Itoa(ocrDPI), pdfPath)
+	tracker.stats.Mode = "mutool_ocr"
+	ocrStart := time.Now()
+	ocrStdout, ocrStderr, ocrUsage, ocrErr := s.runner.Run(ctx, "mutool", "draw", "-F", "ocr.txt", "-r", strconv.Itoa(ocrDPI), pdfPath)
+	tracker.ocrTime += time.Since(ocrStart)
+	tracker.recordUsage(ocrUsage)
 
 	if strings.Contains(string(ocrStderr), ocrDisabledSignature) || strings.Contains(string(ocrStdout), ocrDisabledSignature) {
 		s.mutoolOCRUnavailable.Store(true)
-		return s.extractViaTesseractFallback(ctx, pdfPath, ocrDPI, maxOCRPages)
+		return s.extractViaTesseractFallback(ctx, pdfPath, ocrDPI, maxOCRPages, &tracker)
 	}
 
 	if ocrErr != nil {
-		return nil, http.StatusInternalServerError, fmt.Errorf("mutool ocr failed: %s (err: %w)", strings.TrimSpace(string(ocrStderr)), ocrErr)
+		return nil, tracker.finalize(), http.StatusInternalServerError, fmt.Errorf("mutool ocr failed: %s (err: %w)", strings.TrimSpace(string(ocrStderr)), ocrErr)
 	}
+
+	if ocrPages := bytes.Count(ocrStdout, []byte{'\f'}); ocrPages > 0 || tracker.stats.PageCount == 0 {
+		tracker.stats.PageCount = ocrPages
+	}
+	tracker.stats.OCRPageCount = tracker.stats.PageCount
 
 	ocrText := string(ocrStdout)
 	if strings.TrimSpace(ocrText) == "" {
-		return nil, http.StatusUnprocessableEntity, errors.New("ocr produced no text")
+		return nil, tracker.finalize(), http.StatusUnprocessableEntity, errors.New("ocr produced no text")
 	}
 
 	return &ExtractResponse{
 		Text:      ocrText,
 		OCRUsed:   true,
 		Truncated: false,
-	}, http.StatusOK, nil
+	}, tracker.finalize(), http.StatusOK, nil
 }
 
 var pageNumberRegex = regexp.MustCompile(`^page(\d+)\.png$`)
 
-func (s *Server) extractViaTesseractFallback(ctx context.Context, pdfPath string, ocrDPI, maxOCRPages int) (*ExtractResponse, int, error) {
+func (s *Server) extractViaTesseractFallback(ctx context.Context, pdfPath string, ocrDPI, maxOCRPages int, tracker *extractionTracker) (*ExtractResponse, *Stats, int, error) {
+	tracker.stats.Mode = "tesseract"
+	tracker.ocrTime = 0
+
 	tmpDir, err := os.MkdirTemp("", "pdf-extractor-ocr-*")
 	if err != nil {
-		return nil, http.StatusInternalServerError, fmt.Errorf("failed to create temporary directory: %w", err)
+		return nil, tracker.finalize(), http.StatusInternalServerError, fmt.Errorf("failed to create temporary directory: %w", err)
 	}
 	defer os.RemoveAll(tmpDir)
 
 	outPattern := filepath.Join(tmpDir, "page%d.png")
-	_, pngStderr, pngErr := s.runner.Run(ctx, "mutool", "draw", "-F", "png", "-r", strconv.Itoa(ocrDPI), "-o", outPattern, pdfPath)
+	renderStart := time.Now()
+	_, pngStderr, pngUsage, pngErr := s.runner.Run(ctx, "mutool", "draw", "-F", "png", "-r", strconv.Itoa(ocrDPI), "-o", outPattern, pdfPath)
+	tracker.stats.RenderMs = int(time.Since(renderStart).Milliseconds())
+	tracker.recordUsage(pngUsage)
 	if pngErr != nil {
-		return nil, http.StatusInternalServerError, fmt.Errorf("mutool png render failed: %s (err: %w)", strings.TrimSpace(string(pngStderr)), pngErr)
+		return nil, tracker.finalize(), http.StatusInternalServerError, fmt.Errorf("mutool png render failed: %s (err: %w)", strings.TrimSpace(string(pngStderr)), pngErr)
 	}
 
 	entries, err := os.ReadDir(tmpDir)
 	if err != nil {
-		return nil, http.StatusInternalServerError, fmt.Errorf("failed to read temporary directory: %w", err)
+		return nil, tracker.finalize(), http.StatusInternalServerError, fmt.Errorf("failed to read temporary directory: %w", err)
 	}
 
 	type pageInfo struct {
@@ -289,8 +419,9 @@ func (s *Server) extractViaTesseractFallback(ctx context.Context, pdfPath string
 		}
 	}
 
+	tracker.stats.PageCount = len(pages)
 	if len(pages) == 0 {
-		return nil, http.StatusUnprocessableEntity, errors.New("mutool png render produced no pages")
+		return nil, tracker.finalize(), http.StatusUnprocessableEntity, errors.New("mutool png render produced no pages")
 	}
 
 	sort.Slice(pages, func(i, j int) bool {
@@ -306,23 +437,27 @@ func (s *Server) extractViaTesseractFallback(ctx context.Context, pdfPath string
 
 	pageTexts := make([]string, 0, len(pagesToProcess))
 	for _, page := range pagesToProcess {
-		tessStdout, tessStderr, tessErr := s.runner.Run(ctx, "tesseract", page.path, "stdout", "-l", "eng")
+		tessStart := time.Now()
+		tessStdout, tessStderr, tessUsage, tessErr := s.runner.Run(ctx, "tesseract", page.path, "stdout", "-l", "eng")
+		tracker.ocrTime += time.Since(tessStart)
+		tracker.recordUsage(tessUsage)
 		if tessErr != nil {
-			return nil, http.StatusInternalServerError, fmt.Errorf("tesseract failed on page %d: %s (err: %w)", page.num, strings.TrimSpace(string(tessStderr)), tessErr)
+			return nil, tracker.finalize(), http.StatusInternalServerError, fmt.Errorf("tesseract failed on page %d: %s (err: %w)", page.num, strings.TrimSpace(string(tessStderr)), tessErr)
 		}
+		tracker.stats.OCRPageCount++
 		pageTexts = append(pageTexts, string(tessStdout))
 	}
 
 	joined := strings.Join(pageTexts, "\n\n")
 	if strings.TrimSpace(joined) == "" {
-		return nil, http.StatusUnprocessableEntity, errors.New("ocr produced no text (empty output)")
+		return nil, tracker.finalize(), http.StatusUnprocessableEntity, errors.New("ocr produced no text (empty output)")
 	}
 
 	return &ExtractResponse{
 		Text:      joined,
 		OCRUsed:   true,
 		Truncated: truncated,
-	}, http.StatusOK, nil
+	}, tracker.finalize(), http.StatusOK, nil
 }
 
 // @lat: [[pdf-extraction-mutool-ocr-fallback#Optional remote extraction service#Path validation and concurrency budgeting in the Go service]]

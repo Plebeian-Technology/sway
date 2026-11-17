@@ -89,6 +89,30 @@ The browser system spec in [[spec/system/admin/creator/pdf_extractor_microservic
 
 Because the Docker test container mounts `/tmp` as a `noexec` `tmpfs` and defines `PORT=3000` in its environment, the spec compiles the binary into `Rails.root.join("tmp")` and overrides both `PORT` and `PDF_EXTRACTOR_PORT` when spawning the child process. Health checks poll `Process.waitpid2` alongside `/up` so an early process exit fails immediately rather than waiting out the deadline, and teardown sends `SIGTERM` with a bounded wait before escalating to `SIGKILL`. The Go module targets `go 1.22` in [[ops/pdf-extractor/go.mod]] so the standard `golang-go` package in the development image and RSpec CI workflow builds it without an external toolchain download.
 
+### What the service reports about each extraction
+
+Every `/extract` request that acquires a concurrency slot attaches a [[ops/pdf-extractor/main.go#Stats|stats]] object to both [[ops/pdf-extractor/main.go#ExtractResponse]] and [[ops/pdf-extractor/main.go#ErrorResponse]] JSON bodies and writes one summary line to the service log.
+
+Requests rejected before extraction begins — malformed JSON, path validation errors, out-of-range options, or caller cancellation while waiting in the semaphore queue — omit `stats` and emit no extraction log line. Each extraction that reaches execution populates these fields:
+
+- `mode`: last extraction step attempted (`"native"`, `"mutool_ocr"`, or `"tesseract"`).
+- `wait_ms`: milliseconds spent waiting for the concurrency semaphore slot.
+- `duration_ms`: milliseconds from acquiring the slot until `extract` finishes.
+- `native_ms`: milliseconds spent in `mutool draw -F txt`.
+- `render_ms`: milliseconds spent in `mutool draw -F png` (`tesseract` fallback only, otherwise `0`).
+- `ocr_ms`: milliseconds spent in `mutool draw -F ocr.txt`, or summed across `tesseract` page runs.
+- `page_count`: pages in the PDF when known (form feeds in `mutool` output, or rendered PNG count before the cap in `tesseract` fallback), otherwise `0`.
+- `ocr_page_count`: pages processed by OCR (`0` for `native`, `page_count` for `mutool_ocr`, or pages completed by `tesseract` in fallback).
+- `cpu_ms`: user plus system CPU milliseconds summed across every child process run for the request.
+- `peak_rss_kb`: largest peak resident set size in KiB across any child process run for the request, scaled from bytes on macOS by [[ops/pdf-extractor/main.go#maxrssKiB]].
+- `timed_out`: whether the extraction context reached `context.DeadlineExceeded`.
+
+CPU and memory figures come from child process `ProcessState` and `Rusage.Maxrss` rather than the Go server's own process metrics because the Go daemon is a thin HTTP coordinator; the actual PDF parsing, image rendering, and OCR run inside short-lived `mutool` and `tesseract` subprocesses. Children killed when a deadline expires still populate `ProcessState`, whereas a command that never started because the context was already done has a nil `ProcessState` and contributes zero usage.
+
+Rails applies its own 300-second read timeout from the moment it sends `/extract`, while the Go service starts its extraction timeout only after acquiring the concurrency slot and enforces `Timeout + 10s` on the HTTP server's read and write deadlines. When queue wait plus execution exceeds Rails' read timeout, Rails disconnects and never receives the JSON response, leaving the per-request log line (carrying only the PDF basename, never extracted text, plus every `stats` field and `cancelled`) as the only record in journald. The `cancelled` flag (`context.Canceled`) distinguishes a caller disconnect or server read-deadline cutoff from an extraction deadline expiration (`timed_out`).
+
+The `truncated` response boolean is meaningful only in `tesseract` fallback mode, where `max_ocr_pages` caps per-page OCR; `native` and `mutool_ocr` impose no page cap and always return `truncated: false`.
+
 ## Where extraction measurements are stored
 
 Each extraction call appends one row to `pdf_extraction_measurements` through [[app/models/pdf_extraction_measurement.rb#PdfExtractionMeasurement]], recording duration and resource usage without ever blocking extraction.
@@ -96,3 +120,9 @@ Each extraction call appends one row to `pdf_extraction_measurements` through [[
 One row corresponds to a single extractor invocation rather than a logical bill or attachment, so an extraction attempt that fails and is retried writes two rows. Extracted text is never stored in the table because testimony PDFs contain constituent names and street addresses; paths are normalized through `relative_pdf_path` to sit relative to [[legislation-path-root-resolution#Where the root comes from|Legislation::Paths.root]] or fall back to the file's basename outside it, and error messages are truncated to `MAX_ERROR_CHARS` (300 characters).
 
 [[app/models/pdf_extraction_measurement.rb#PdfExtractionMeasurement]] rescues `StandardError` inside `record`, logs `pdf_extraction_measurement.record_failed` with `error_class` via [[lib/sway_logging.rb#SwayLogging]], and returns `nil` so a database or validation failure during telemetry capture never causes PDF extraction itself to fail. Table growth stays bounded at one row per extraction call — a few hundred rows per pipeline run at most, against roughly 961 testimony attachments across all history in development — so no retention job is needed now.
+
+## Summarising extraction measurements
+
+[[app/services/pdf_extraction_metrics_service.rb#PdfExtractionMetricsService]] aggregates `pdf_extraction_measurements` by extractor and mode for admin visibility into Raspberry Pi OCR costs.
+
+Rows within the requested window (`24h`, `7d`, `30d`, or `all`, defaulting to `30d` on unknown values) and optional valid extractor filter are summarised in two constant-cost queries—one for grouped aggregates and one for the twenty slowest `wall_ms` calls. `over_cap_count` counts pages above [[app/services/mupdf_extractor.rb#MupdfExtractor]] `MAX_OCR_PAGES` separately from `truncated_count` because `mutool_ocr` mode carries no cap and never marks rows truncated. Both `wall_ms` and per-page rate percentiles use nearest-rank indexing (`sorted[(n * p).ceil - 1]`) rather than midpoint averaging, while per-page OCR and render rates include only `succeeded` rows with positive numerators and denominators so partial `timed_out` timings cannot skew them.

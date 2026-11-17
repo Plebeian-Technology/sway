@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,10 +20,11 @@ import (
 type mockRunner struct {
 	mu       sync.Mutex
 	handlers []func(ctx context.Context, name string, args ...string) ([]byte, []byte, error)
+	usages   []CommandUsage
 	calls    [][]string
 }
 
-func (m *mockRunner) Run(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+func (m *mockRunner) Run(ctx context.Context, name string, args ...string) ([]byte, []byte, CommandUsage, error) {
 	m.mu.Lock()
 	call := append([]string{name}, args...)
 	m.calls = append(m.calls, call)
@@ -32,18 +34,31 @@ func (m *mockRunner) Run(ctx context.Context, name string, args ...string) ([]by
 		handler = m.handlers[0]
 		m.handlers = m.handlers[1:]
 	}
+
+	var usage CommandUsage
+	if len(m.usages) > 0 {
+		usage = m.usages[0]
+		m.usages = m.usages[1:]
+	}
 	m.mu.Unlock()
 
 	if handler != nil {
-		return handler(ctx, name, args...)
+		stdout, stderr, err := handler(ctx, name, args...)
+		return stdout, stderr, usage, err
 	}
-	return nil, nil, errors.New("unexpected command execution")
+	return nil, nil, usage, errors.New("unexpected command execution")
 }
 
 func (m *mockRunner) addHandler(h func(ctx context.Context, name string, args ...string) ([]byte, []byte, error)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.handlers = append(m.handlers, h)
+}
+
+func (m *mockRunner) addUsage(u CommandUsage) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.usages = append(m.usages, u)
 }
 
 func setupTestServer(t *testing.T, runner CommandRunner, allowedRoot string, concurrency int) *Server {
@@ -530,6 +545,13 @@ func TestExtract_Concurrency(t *testing.T) {
 	if !strings.Contains(errResp.Error, "client cancelled while waiting for extraction slot") {
 		t.Fatalf("expected error containing 'client cancelled while waiting for extraction slot', got %q", errResp.Error)
 	}
+	var rawErr map[string]any
+	if err := json.Unmarshal(rec2.Body.Bytes(), &rawErr); err != nil {
+		t.Fatalf("failed to decode raw error response: %v", err)
+	}
+	if _, hasStats := rawErr["stats"]; hasStats {
+		t.Fatalf("expected stats to be omitted when cancelled before slot acquired, got %s", rec2.Body.String())
+	}
 
 	// Unblock req1
 	close(blockReq1)
@@ -993,4 +1015,738 @@ func TestExtract_DisableOCR(t *testing.T) {
 			t.Fatalf("expected only 1 command invocation (mutool draw -F txt), got %d", callCount)
 		}
 	})
+}
+
+func writeTestPDF(t *testing.T, dir, name string) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte("%PDF-1.4 test"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func postExtractRaw(t *testing.T, server *Server, body []byte) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/extract", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	server.Routes().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestExtract_Stats_Native(t *testing.T) {
+	allowedDir := t.TempDir()
+	pdfFile := writeTestPDF(t, allowedDir, "native.pdf")
+
+	runner := &mockRunner{}
+	nativeText := "Page one native text.\fPage two native text with enough characters to pass native threshold.\fPage three.\f"
+	runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+		time.Sleep(15 * time.Millisecond)
+		return []byte(nativeText), nil, nil
+	})
+	runner.addUsage(CommandUsage{CPUTime: 42 * time.Millisecond, PeakRSSKB: 8192})
+
+	server := setupTestServer(t, runner, allowedDir, 1)
+	reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile})
+	rec := postExtractRaw(t, server, reqBody)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d (body: %s)", rec.Code, rec.Body.String())
+	}
+
+	var resp ExtractResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+	if resp.Stats == nil {
+		t.Fatal("expected stats in response, got nil")
+	}
+	if resp.Stats.Mode != "native" {
+		t.Fatalf("expected mode 'native', got %q", resp.Stats.Mode)
+	}
+	if resp.Stats.PageCount != 3 {
+		t.Fatalf("expected page_count 3, got %d", resp.Stats.PageCount)
+	}
+	if resp.Stats.OCRPageCount != 0 {
+		t.Fatalf("expected ocr_page_count 0, got %d", resp.Stats.OCRPageCount)
+	}
+	if resp.Stats.NativeMs < 10 {
+		t.Fatalf("expected native_ms >= 10, got %d", resp.Stats.NativeMs)
+	}
+	if resp.Stats.DurationMs < resp.Stats.NativeMs {
+		t.Fatalf("expected duration_ms (%d) >= native_ms (%d)", resp.Stats.DurationMs, resp.Stats.NativeMs)
+	}
+	if resp.Stats.RenderMs != 0 || resp.Stats.OCRMs != 0 {
+		t.Fatalf("expected render_ms=0 and ocr_ms=0, got render_ms=%d ocr_ms=%d", resp.Stats.RenderMs, resp.Stats.OCRMs)
+	}
+	if resp.Stats.CPUMs != 42 {
+		t.Fatalf("expected cpu_ms 42, got %d", resp.Stats.CPUMs)
+	}
+	if resp.Stats.PeakRSSKB != 8192 {
+		t.Fatalf("expected peak_rss_kb 8192, got %d", resp.Stats.PeakRSSKB)
+	}
+	if resp.Stats.TimedOut {
+		t.Fatal("expected timed_out false")
+	}
+
+	var rawBody map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &rawBody); err != nil {
+		t.Fatalf("failed to decode raw response: %v", err)
+	}
+	rawStats, ok := rawBody["stats"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected stats JSON object, got %T", rawBody["stats"])
+	}
+	expectedKeys := []string{
+		"mode", "wait_ms", "duration_ms", "native_ms", "render_ms",
+		"ocr_ms", "page_count", "ocr_page_count", "cpu_ms", "peak_rss_kb", "timed_out",
+	}
+	if len(rawStats) != len(expectedKeys) {
+		t.Fatalf("expected %d stats keys, got %d (%v)", len(expectedKeys), len(rawStats), rawStats)
+	}
+	for _, k := range expectedKeys {
+		if _, exists := rawStats[k]; !exists {
+			t.Fatalf("missing stats key %q in JSON payload %v", k, rawStats)
+		}
+	}
+}
+
+func TestExtract_Stats_DisableOCR(t *testing.T) {
+	allowedDir := t.TempDir()
+	pdfFile := writeTestPDF(t, allowedDir, "testimony.pdf")
+
+	t.Run("success reports mode native", func(t *testing.T) {
+		runner := &mockRunner{}
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return []byte("\f\f"), nil, nil
+		})
+		runner.addUsage(CommandUsage{CPUTime: 7 * time.Millisecond, PeakRSSKB: 3000})
+
+		server := setupTestServer(t, runner, allowedDir, 1)
+		reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile, DisableOCR: true})
+		rec := postExtractRaw(t, server, reqBody)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", rec.Code)
+		}
+		var resp ExtractResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if resp.Stats == nil || resp.Stats.Mode != "native" {
+			t.Fatalf("expected stats mode 'native', got %+v", resp.Stats)
+		}
+		if resp.Stats.PageCount != 2 || resp.Stats.OCRPageCount != 0 {
+			t.Fatalf("expected page_count=2 ocr_page_count=0, got %+v", resp.Stats)
+		}
+	})
+
+	t.Run("failure reports mode native on error response", func(t *testing.T) {
+		runner := &mockRunner{}
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return nil, []byte("broken pdf"), errors.New("exit status 1")
+		})
+
+		server := setupTestServer(t, runner, allowedDir, 1)
+		reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile, DisableOCR: true})
+		rec := postExtractRaw(t, server, reqBody)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("expected 500, got %d", rec.Code)
+		}
+		var errResp ErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
+			t.Fatal(err)
+		}
+		if errResp.Stats == nil || errResp.Stats.Mode != "native" {
+			t.Fatalf("expected stats mode 'native', got %+v", errResp.Stats)
+		}
+	})
+}
+
+func TestExtract_Stats_MutoolOCR(t *testing.T) {
+	allowedDir := t.TempDir()
+	pdfFile := writeTestPDF(t, allowedDir, "scanned_mutool.pdf")
+
+	runner := &mockRunner{}
+	runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+		return []byte("short"), nil, nil
+	})
+	runner.addUsage(CommandUsage{CPUTime: 5 * time.Millisecond, PeakRSSKB: 2000})
+
+	runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+		time.Sleep(15 * time.Millisecond)
+		return []byte("Page 1 OCR\fPage 2 OCR\fPage 3 OCR\fPage 4 OCR\f"), nil, nil
+	})
+	runner.addUsage(CommandUsage{CPUTime: 120 * time.Millisecond, PeakRSSKB: 9500})
+
+	server := setupTestServer(t, runner, allowedDir, 1)
+	reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile})
+	rec := postExtractRaw(t, server, reqBody)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d (body: %s)", rec.Code, rec.Body.String())
+	}
+
+	var resp ExtractResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Stats == nil {
+		t.Fatal("expected stats, got nil")
+	}
+	if resp.Stats.Mode != "mutool_ocr" {
+		t.Fatalf("expected mode 'mutool_ocr', got %q", resp.Stats.Mode)
+	}
+	if resp.Stats.PageCount != 4 {
+		t.Fatalf("expected page_count 4, got %d", resp.Stats.PageCount)
+	}
+	if resp.Stats.OCRPageCount != resp.Stats.PageCount {
+		t.Fatalf("expected ocr_page_count == page_count (%d), got %d", resp.Stats.PageCount, resp.Stats.OCRPageCount)
+	}
+	if resp.Stats.OCRMs < 10 {
+		t.Fatalf("expected ocr_ms >= 10, got %d", resp.Stats.OCRMs)
+	}
+	if resp.Stats.RenderMs != 0 {
+		t.Fatalf("expected render_ms 0, got %d", resp.Stats.RenderMs)
+	}
+	if resp.Stats.CPUMs != 125 {
+		t.Fatalf("expected cpu_ms 125, got %d", resp.Stats.CPUMs)
+	}
+	if resp.Stats.PeakRSSKB != 9500 {
+		t.Fatalf("expected peak_rss_kb 9500, got %d", resp.Stats.PeakRSSKB)
+	}
+}
+
+func TestExtract_Stats_TesseractFallback(t *testing.T) {
+	allowedDir := t.TempDir()
+	pdfFile := writeTestPDF(t, allowedDir, "scanned_tesseract.pdf")
+
+	runner := &mockRunner{}
+	runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+		return []byte(""), nil, nil
+	})
+	runner.addUsage(CommandUsage{CPUTime: 5 * time.Millisecond, PeakRSSKB: 2000})
+
+	runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+		return nil, []byte("mutool: OCR Disabled in this build\n"), errors.New("exit status 1")
+	})
+	runner.addUsage(CommandUsage{CPUTime: 2 * time.Millisecond, PeakRSSKB: 1500})
+
+	runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+		time.Sleep(15 * time.Millisecond)
+		var outPattern string
+		for i, arg := range args {
+			if arg == "-o" && i+1 < len(args) {
+				outPattern = args[i+1]
+				break
+			}
+		}
+		dir := filepath.Dir(outPattern)
+		for p := 1; p <= 4; p++ {
+			if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("page%d.png", p)), []byte("png"), 0644); err != nil {
+				return nil, nil, err
+			}
+		}
+		return nil, nil, nil
+	})
+	runner.addUsage(CommandUsage{CPUTime: 30 * time.Millisecond, PeakRSSKB: 15000})
+
+	for p := 1; p <= 2; p++ {
+		pageNum := p
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			time.Sleep(10 * time.Millisecond)
+			return []byte(fmt.Sprintf("Page %d text", pageNum)), nil, nil
+		})
+	}
+	runner.addUsage(CommandUsage{CPUTime: 40 * time.Millisecond, PeakRSSKB: 11000})
+	runner.addUsage(CommandUsage{CPUTime: 50 * time.Millisecond, PeakRSSKB: 12000})
+
+	server := setupTestServer(t, runner, allowedDir, 1)
+	maxPages := 2
+	reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile, MaxOCRPages: &maxPages})
+	rec := postExtractRaw(t, server, reqBody)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d (body: %s)", rec.Code, rec.Body.String())
+	}
+
+	var resp ExtractResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if !resp.Truncated {
+		t.Fatal("expected truncated true")
+	}
+	if resp.Stats == nil {
+		t.Fatal("expected stats, got nil")
+	}
+	if resp.Stats.Mode != "tesseract" {
+		t.Fatalf("expected mode 'tesseract', got %q", resp.Stats.Mode)
+	}
+	if resp.Stats.PageCount != 4 {
+		t.Fatalf("expected page_count 4, got %d", resp.Stats.PageCount)
+	}
+	if resp.Stats.OCRPageCount != 2 {
+		t.Fatalf("expected ocr_page_count 2, got %d", resp.Stats.OCRPageCount)
+	}
+	if resp.Stats.RenderMs < 10 {
+		t.Fatalf("expected render_ms >= 10, got %d", resp.Stats.RenderMs)
+	}
+	if resp.Stats.OCRMs < 15 {
+		t.Fatalf("expected ocr_ms >= 15, got %d", resp.Stats.OCRMs)
+	}
+	if resp.Stats.CPUMs != 127 {
+		t.Fatalf("expected cpu_ms 127, got %d", resp.Stats.CPUMs)
+	}
+	if resp.Stats.PeakRSSKB != 15000 {
+		t.Fatalf("expected peak_rss_kb 15000, got %d", resp.Stats.PeakRSSKB)
+	}
+}
+
+func TestExtract_Stats_Failures(t *testing.T) {
+	allowedDir := t.TempDir()
+	pdfFile := writeTestPDF(t, allowedDir, "failing.pdf")
+
+	t.Run("failure during tesseract returns 500 with stats and mode tesseract", func(t *testing.T) {
+		runner := &mockRunner{}
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return []byte(""), nil, nil
+		})
+		runner.addUsage(CommandUsage{CPUTime: 2 * time.Millisecond, PeakRSSKB: 1000})
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return nil, []byte("OCR Disabled in this build\n"), errors.New("exit status 1")
+		})
+		runner.addUsage(CommandUsage{CPUTime: 1 * time.Millisecond, PeakRSSKB: 900})
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			var outPattern string
+			for i, arg := range args {
+				if arg == "-o" && i+1 < len(args) {
+					outPattern = args[i+1]
+					break
+				}
+			}
+			dir := filepath.Dir(outPattern)
+			for p := 1; p <= 2; p++ {
+				if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("page%d.png", p)), []byte("png"), 0644); err != nil {
+					return nil, nil, err
+				}
+			}
+			return nil, nil, nil
+		})
+		runner.addUsage(CommandUsage{CPUTime: 5 * time.Millisecond, PeakRSSKB: 4000})
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return []byte("page 1"), nil, nil
+		})
+		runner.addUsage(CommandUsage{CPUTime: 10 * time.Millisecond, PeakRSSKB: 3500})
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return nil, []byte("tesseract crashed"), errors.New("exit status 1")
+		})
+		runner.addUsage(CommandUsage{CPUTime: 8 * time.Millisecond, PeakRSSKB: 7000})
+
+		server := setupTestServer(t, runner, allowedDir, 1)
+		reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile})
+		rec := postExtractRaw(t, server, reqBody)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("expected 500, got %d (body: %s)", rec.Code, rec.Body.String())
+		}
+		var errResp ErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
+			t.Fatal(err)
+		}
+		if errResp.Error == "" || errResp.Stats == nil {
+			t.Fatalf("expected error and stats in response, got %+v", errResp)
+		}
+		if errResp.Stats.Mode != "tesseract" {
+			t.Fatalf("expected mode 'tesseract', got %q", errResp.Stats.Mode)
+		}
+		if errResp.Stats.PageCount != 2 {
+			t.Fatalf("expected page_count 2, got %d", errResp.Stats.PageCount)
+		}
+		if errResp.Stats.CPUMs != 26 || errResp.Stats.PeakRSSKB != 7000 {
+			t.Fatalf("unexpected resource stats: %+v", errResp.Stats)
+		}
+	})
+
+	t.Run("empty OCR in tesseract fallback returns 422 with stats and mode tesseract", func(t *testing.T) {
+		runner := &mockRunner{}
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return []byte(""), nil, nil
+		})
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return nil, []byte("OCR Disabled in this build\n"), errors.New("exit status 1")
+		})
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			var outPattern string
+			for i, arg := range args {
+				if arg == "-o" && i+1 < len(args) {
+					outPattern = args[i+1]
+					break
+				}
+			}
+			dir := filepath.Dir(outPattern)
+			for p := 1; p <= 2; p++ {
+				if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("page%d.png", p)), []byte("png"), 0644); err != nil {
+					return nil, nil, err
+				}
+			}
+			return nil, nil, nil
+		})
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return []byte("   "), nil, nil
+		})
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return []byte("\n\t"), nil, nil
+		})
+
+		server := setupTestServer(t, runner, allowedDir, 1)
+		reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile})
+		rec := postExtractRaw(t, server, reqBody)
+
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("expected 422, got %d (body: %s)", rec.Code, rec.Body.String())
+		}
+		var errResp ErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
+			t.Fatal(err)
+		}
+		if errResp.Error == "" || errResp.Stats == nil {
+			t.Fatalf("expected error and stats in response, got %+v", errResp)
+		}
+		if errResp.Stats.Mode != "tesseract" {
+			t.Fatalf("expected mode 'tesseract', got %q", errResp.Stats.Mode)
+		}
+		if errResp.Stats.PageCount != 2 || errResp.Stats.OCRPageCount != 2 {
+			t.Fatalf("expected page_count=2 ocr_page_count=2, got %+v", errResp.Stats)
+		}
+	})
+
+	t.Run("empty OCR in mutool_ocr returns 422 with stats and mode mutool_ocr", func(t *testing.T) {
+		runner := &mockRunner{}
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return []byte(""), nil, nil
+		})
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			return []byte(" \f \f "), nil, nil
+		})
+
+		server := setupTestServer(t, runner, allowedDir, 1)
+		reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile})
+		rec := postExtractRaw(t, server, reqBody)
+
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("expected 422, got %d (body: %s)", rec.Code, rec.Body.String())
+		}
+		var errResp ErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
+			t.Fatal(err)
+		}
+		if errResp.Stats == nil || errResp.Stats.Mode != "mutool_ocr" {
+			t.Fatalf("expected mode 'mutool_ocr', got %+v", errResp.Stats)
+		}
+		if errResp.Stats.PageCount != 2 || errResp.Stats.OCRPageCount != 2 {
+			t.Fatalf("expected page_count=2 ocr_page_count=2, got %+v", errResp.Stats)
+		}
+	})
+}
+
+func TestExtract_Stats_OmittedOnPreExtractionRejection(t *testing.T) {
+	allowedDir := t.TempDir()
+	pdfFile := writeTestPDF(t, allowedDir, "valid.pdf")
+
+	cases := []struct {
+		name string
+		body []byte
+	}{
+		{name: "bad JSON", body: []byte("{not-json")},
+		{name: "invalid path", body: []byte(`{"pdf_path":"/etc/passwd.pdf"}`)},
+		{name: "bad option", body: []byte(fmt.Sprintf(`{"pdf_path":%q,"ocr_dpi":10}`, pdfFile))},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			runner := &mockRunner{}
+			server := setupTestServer(t, runner, allowedDir, 1)
+
+			var logBuf bytes.Buffer
+			origOut := log.Writer()
+			log.SetOutput(&logBuf)
+			defer log.SetOutput(origOut)
+
+			rec := postExtractRaw(t, server, tc.body)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("expected 400, got %d (body: %s)", rec.Code, rec.Body.String())
+			}
+
+			var raw map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+				t.Fatal(err)
+			}
+			if _, hasStats := raw["stats"]; hasStats {
+				t.Fatalf("expected stats key to be omitted on pre-extraction rejection, got body %s", rec.Body.String())
+			}
+			if logBuf.Len() != 0 {
+				t.Fatalf("expected no extraction log line on pre-extraction rejection, got %q", logBuf.String())
+			}
+		})
+	}
+}
+
+func TestExtract_Stats_TimeoutAndCancel(t *testing.T) {
+	allowedDir := t.TempDir()
+	pdfFile := writeTestPDF(t, allowedDir, "slow.pdf")
+
+	t.Run("context deadline expiration sets timed_out true", func(t *testing.T) {
+		runner := &mockRunner{}
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			<-ctx.Done()
+			return nil, []byte("signal: killed"), ctx.Err()
+		})
+		runner.addUsage(CommandUsage{CPUTime: 25 * time.Millisecond, PeakRSSKB: 6000})
+
+		cfg := Config{
+			Port:           "8085",
+			AllowedRoot:    allowedDir,
+			Concurrency:    1,
+			Timeout:        30 * time.Millisecond,
+			MinNativeChars: 50,
+			OCRDPI:         300,
+			MaxOCRPages:    50,
+		}
+		server, err := NewServer(cfg, runner)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var logBuf bytes.Buffer
+		origOut := log.Writer()
+		log.SetOutput(&logBuf)
+		defer log.SetOutput(origOut)
+
+		reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile})
+		rec := postExtractRaw(t, server, reqBody)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("expected 500, got %d (body: %s)", rec.Code, rec.Body.String())
+		}
+		var errResp ErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
+			t.Fatal(err)
+		}
+		if errResp.Stats == nil {
+			t.Fatal("expected stats on timed-out extraction")
+		}
+		if !errResp.Stats.TimedOut {
+			t.Fatal("expected timed_out true")
+		}
+		if errResp.Stats.Mode != "native" {
+			t.Fatalf("expected mode 'native', got %q", errResp.Stats.Mode)
+		}
+		if errResp.Stats.DurationMs < 20 {
+			t.Fatalf("expected duration_ms >= 20, got %d", errResp.Stats.DurationMs)
+		}
+		if errResp.Stats.CPUMs != 25 || errResp.Stats.PeakRSSKB != 6000 {
+			t.Fatalf("expected cpu_ms=25 peak_rss_kb=6000, got %+v", errResp.Stats)
+		}
+		logLine := logBuf.String()
+		if !strings.Contains(logLine, "timed_out=true") || !strings.Contains(logLine, "cancelled=false") {
+			t.Fatalf("expected timed_out=true cancelled=false in log, got %q", logLine)
+		}
+	})
+
+	t.Run("client cancellation does not set timed_out", func(t *testing.T) {
+		started := make(chan struct{})
+		runner := &mockRunner{}
+		runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+			close(started)
+			<-ctx.Done()
+			return nil, nil, ctx.Err()
+		})
+
+		server := setupTestServer(t, runner, allowedDir, 1)
+
+		var logBuf bytes.Buffer
+		origOut := log.Writer()
+		log.SetOutput(&logBuf)
+		defer log.SetOutput(origOut)
+
+		ctx, cancel := context.WithCancel(context.Background())
+		reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile})
+		req := httptest.NewRequest(http.MethodPost, "/extract", bytes.NewReader(reqBody)).WithContext(ctx)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			server.Routes().ServeHTTP(rec, req)
+		}()
+
+		select {
+		case <-started:
+		case <-time.After(1 * time.Second):
+			t.Fatal("handler did not start in time")
+		}
+		cancel()
+		<-done
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("expected 500, got %d (body: %s)", rec.Code, rec.Body.String())
+		}
+		var errResp ErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
+			t.Fatal(err)
+		}
+		if errResp.Stats == nil {
+			t.Fatal("expected stats on cancelled extraction")
+		}
+		if errResp.Stats.TimedOut {
+			t.Fatal("expected timed_out false on client cancellation")
+		}
+		logLine := logBuf.String()
+		if !strings.Contains(logLine, "timed_out=false") || !strings.Contains(logLine, "cancelled=true") {
+			t.Fatalf("expected timed_out=false cancelled=true in log, got %q", logLine)
+		}
+	})
+}
+
+func TestExtract_Stats_WaitMs(t *testing.T) {
+	allowedDir := t.TempDir()
+	pdfFile := writeTestPDF(t, allowedDir, "queued.pdf")
+
+	blockReq1 := make(chan struct{})
+	req1Started := make(chan struct{})
+
+	runner := &mockRunner{}
+	runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+		close(req1Started)
+		<-blockReq1
+		return []byte("First request native text well over fifty characters long for test."), nil, nil
+	})
+	runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+		return []byte("Second request native text well over fifty characters long for test."), nil, nil
+	})
+
+	server := setupTestServer(t, runner, allowedDir, 1)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	var rec1, rec2 *httptest.ResponseRecorder
+	go func() {
+		defer wg.Done()
+		reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile})
+		rec1 = postExtractRaw(t, server, reqBody)
+	}()
+
+	select {
+	case <-req1Started:
+	case <-time.After(1 * time.Second):
+		t.Fatal("req1 did not start in time")
+	}
+
+	go func() {
+		defer wg.Done()
+		reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile})
+		rec2 = postExtractRaw(t, server, reqBody)
+	}()
+
+	time.Sleep(60 * time.Millisecond)
+	close(blockReq1)
+	wg.Wait()
+
+	if rec1.Code != http.StatusOK || rec2.Code != http.StatusOK {
+		t.Fatalf("expected 200 for both requests, got %d and %d", rec1.Code, rec2.Code)
+	}
+
+	var resp1, resp2 ExtractResponse
+	if err := json.Unmarshal(rec1.Body.Bytes(), &resp1); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(rec2.Body.Bytes(), &resp2); err != nil {
+		t.Fatal(err)
+	}
+	if resp1.Stats == nil || resp2.Stats == nil {
+		t.Fatal("expected stats on both responses")
+	}
+	if resp2.Stats.WaitMs < 30 {
+		t.Fatalf("expected second request wait_ms >= 30, got %d", resp2.Stats.WaitMs)
+	}
+	if resp2.Stats.DurationMs >= resp2.Stats.WaitMs {
+		t.Fatalf("expected second request duration_ms (%d) to exclude wait_ms (%d)", resp2.Stats.DurationMs, resp2.Stats.WaitMs)
+	}
+}
+
+func TestMaxrssKiB(t *testing.T) {
+	if got := maxrssKiB(1024*512, "darwin"); got != 512 {
+		t.Fatalf("expected darwin maxrssKiB to divide by 1024 -> 512, got %d", got)
+	}
+	if got := maxrssKiB(1024*512, "linux"); got != 1024*512 {
+		t.Fatalf("expected linux maxrssKiB to return raw -> %d, got %d", 1024*512, got)
+	}
+	if got := maxrssKiB(0, "darwin"); got != 0 {
+		t.Fatalf("expected 0 for darwin zero raw, got %d", got)
+	}
+	if got := maxrssKiB(0, "linux"); got != 0 {
+		t.Fatalf("expected 0 for linux zero raw, got %d", got)
+	}
+	if u := usageFromProcessState(nil); u.CPUTime != 0 || u.PeakRSSKB != 0 {
+		t.Fatalf("expected zero usage for nil ProcessState, got %+v", u)
+	}
+}
+
+func TestExtract_Stats_LogLine(t *testing.T) {
+	allowedDir := t.TempDir()
+	pdfFile := writeTestPDF(t, allowedDir, "secret_testimony_bill.pdf")
+
+	secretText := "CONFIDENTIAL CONSTITUENT ADDRESS 123 MAIN ST — enough native characters to pass threshold.\fPage two.\f"
+	runner := &mockRunner{}
+	runner.addHandler(func(ctx context.Context, name string, args ...string) ([]byte, []byte, error) {
+		return []byte(secretText), nil, nil
+	})
+	runner.addUsage(CommandUsage{CPUTime: 33 * time.Millisecond, PeakRSSKB: 4096})
+
+	server := setupTestServer(t, runner, allowedDir, 1)
+
+	var logBuf bytes.Buffer
+	origOut := log.Writer()
+	log.SetOutput(&logBuf)
+	defer log.SetOutput(origOut)
+
+	reqBody, _ := json.Marshal(ExtractRequest{PDFPath: pdfFile})
+	rec := postExtractRaw(t, server, reqBody)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d (body: %s)", rec.Code, rec.Body.String())
+	}
+
+	logged := logBuf.String()
+	if strings.Contains(logged, "CONFIDENTIAL CONSTITUENT ADDRESS") {
+		t.Fatalf("log line must never contain extracted text, got %q", logged)
+	}
+	if strings.Contains(logged, allowedDir) {
+		t.Fatalf("log line should log basename rather than full directory path, got %q", logged)
+	}
+	expectedFragments := []string{
+		"secret_testimony_bill.pdf",
+		"mode=native",
+		"wait_ms=",
+		"duration_ms=",
+		"native_ms=",
+		"render_ms=0",
+		"ocr_ms=0",
+		"page_count=2",
+		"ocr_page_count=0",
+		"cpu_ms=33",
+		"peak_rss_kb=4096",
+		"timed_out=false",
+		"cancelled=false",
+	}
+	for _, frag := range expectedFragments {
+		if !strings.Contains(logged, frag) {
+			t.Fatalf("expected log line to contain %q, got %q", frag, logged)
+		}
+	}
 }
