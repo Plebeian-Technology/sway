@@ -26,14 +26,15 @@ RSpec.describe "Admin::Index", type: :request do
         tools = inertia.props[:tools]
         expect(tools).to be_an(Array)
         expect(tools.pluck(:id)).to include(
-          "bill_creator", "llm_settings", "pipeline_runs", "system_prompts", "user_address_changes"
+          "bill_creator", "llm_settings", "pipeline_runs", "system_prompts", "user_address_changes", "pdf_extraction"
         )
         expect(tools.pluck(:path)).to include(
           admin_llm_settings_path,
           new_bill_creator_path,
           pipeline_runs_path,
           admin_system_prompts_path,
-          admin_user_address_changes_path
+          admin_user_address_changes_path,
+          admin_pdf_extraction_path
         )
 
         tools.each do |tool|

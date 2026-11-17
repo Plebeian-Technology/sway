@@ -1,0 +1,3 @@
+class Object
+  def admin_pdf_extraction_path: (*untyped) -> ::String
+end

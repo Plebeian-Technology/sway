@@ -219,6 +219,7 @@ Admin-only routes use a single convention: `before_action :verify_is_sway_admin`
 - `app/controllers/admin/partner_reports_controller.rb`
 - `app/controllers/admin/bill_news_articles_controller.rb`
 - `app/controllers/admin/user_address_changes_controller.rb`
+- `app/controllers/admin/pdf_extraction_controller.rb`
 
 **Enforcement:**
 

@@ -75,6 +75,7 @@ const PLACEHOLDER_ENTRIES: IRegistryEntry[] = [
     { test: exact("/admin/categories"), shape: "settings", pageName: "Categories" },
     { test: exact("/admin/bill_summary_reports"), shape: "list", pageName: "Bill summary reports" },
     { test: exact("/admin/partner_reports"), shape: "dashboard", pageName: "Partner reports" },
+    { test: exact("/admin/pdf_extraction"), shape: "dashboard", pageName: "PDF extraction" },
     { test: exact("/admin/registration_funnel"), shape: "dashboard", pageName: "Registration funnel" },
     { test: exact("/admin/system_prompts"), shape: "document", pageName: "System prompts" },
     { test: exact("/admin/bill_creator/new"), shape: "creator", pageName: "Bill Creator" },

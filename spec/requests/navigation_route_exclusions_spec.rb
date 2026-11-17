@@ -100,6 +100,7 @@ RSpec.describe NavigationRouteExclusions, type: :request do
           "/admin/categories",
           "/admin/llm_settings",
           "/admin/bill_summary_reports",
+          "/admin/pdf_extraction",
           "/admin/registration_funnel",
           "/settings",
           "/users/preferences",
