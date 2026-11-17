@@ -362,6 +362,68 @@ RSpec.describe "config/deploy.yml" do
       expect(cmd).to include("|| true); fi")
       expect(cmd).not_to match(/\)\s*&\s*fi\b/)
     end
+
+    it "covers every production database in config/database.yml with an auditd never rule" do
+      database_env = {
+        "SWAY_DATABASE_NAME" => nil,
+        "SWAY_QUEUE_DATABASE_NAME" => nil,
+        "SWAY_CABLE_DATABASE_NAME" => nil,
+        "SWAY_CACHE_DATABASE_NAME" => nil,
+        "SWAY_RAILS_PULSE_DATABASE_NAME" => nil
+      } #: Hash[String, String?]
+      ENV.each_key do |key|
+        database_env[key] = nil if key.start_with?("SWAY_") && key.end_with?("_DATABASE_NAME")
+      end
+
+      database_config = with_env(database_env) do
+        YAML.safe_load(
+          ERB.new(Rails.root.join("config", "database.yml").read).result,
+          aliases: true
+        )
+      end
+
+      cmd = deploy_config.dig("accessories", "auditd", "cmd").to_s
+      storage_watch = '-w "$SWAY_AUDIT_STORAGE_DIR"'
+      expect(cmd).to include(storage_watch)
+      rules_before_watch = cmd.split(storage_watch, 2).first.to_s
+
+      exempt_files = rules_before_watch
+        .scan(/for db in ([^;]+); do for suffix in "" -wal -shm -journal; do auditctl -a never,exit -F path="\$SWAY_AUDIT_STORAGE_DIR\/\$db\.sqlite3\$suffix" -F uid=100 -k sway_storage_routine\b/)
+        .flatten
+        .filter_map { |list| list.split if list.is_a?(String) }
+        .flatten
+        .map { |db| "#{db}.sqlite3" }
+      exempt_files.concat(
+        rules_before_watch
+          .scan(/auditctl -a never,exit -F path="\$SWAY_AUDIT_STORAGE_DIR\/([^"$]+)" -F uid=100 -k sway_storage_routine\b/)
+          .flatten
+          .grep(String)
+      )
+      exempt_dirs = rules_before_watch
+        .scan(/auditctl -a never,exit -F dir="\$SWAY_AUDIT_STORAGE_DIR\/([^"$]+)" -F uid=100 -k sway_storage_routine\b/)
+        .flatten
+        .grep(String)
+
+      production_databases = database_config.fetch("production").filter_map do |name, entry|
+        next unless entry.is_a?(Hash)
+        db = entry["database"]
+        next unless db.is_a?(String)
+        [name.to_s, db]
+      end
+      expect(production_databases).not_to be_empty
+
+      uncovered = production_databases.reject do |_name, path|
+        relative_path = path.delete_prefix("storage/")
+        path.start_with?("storage/") && (
+          exempt_files.include?(relative_path) ||
+          exempt_dirs.any? { |dir| relative_path.start_with?("#{dir}/") }
+        )
+      end
+
+      expect(uncovered).to eq([]),
+        "production databases in config/database.yml without an auditd never rule before the storage watch: " \
+        "#{uncovered.map { |name, path| "#{name} (#{path})" }.join(", ")}"
+    end
   end
 
   # @lat: [[deploy-configuration#What the deploy file decides#Why Docker logging uses the local driver with rotation caps]]

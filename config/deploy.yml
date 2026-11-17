@@ -369,6 +369,7 @@ accessories:
             for key in sway_storage_routine sway_storage_access sway_keyfile_access sway_docker_sock_access sway_secrets_access; do auditctl -D -k "$key" >/dev/null 2>&1 || true; done &&
             for db in production production_queue production_cable production_cache; do for suffix in "" -wal -shm -journal; do auditctl -a never,exit -F path="$SWAY_AUDIT_STORAGE_DIR/$db.sqlite3$suffix" -F uid=100 -k sway_storage_routine || true; done; done &&
             (auditctl -a never,exit -F dir="$SWAY_AUDIT_STORAGE_DIR/legislation" -F uid=100 -k sway_storage_routine || true) &&
+            (auditctl -a never,exit -F dir="$SWAY_AUDIT_STORAGE_DIR/rails_pulse" -F uid=100 -k sway_storage_routine || true) &&
             (auditctl -w "$SWAY_AUDIT_STORAGE_DIR" -p rwa -k sway_storage_access || true) &&
             (auditctl -w "$SWAY_AUDIT_KEYFILE_PATH" -p rwa -k sway_keyfile_access || true) &&
             (auditctl -w /var/run/docker.sock -p rwa -k sway_docker_sock_access || true) &&
