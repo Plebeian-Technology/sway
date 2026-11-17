@@ -1,0 +1,64 @@
+module Sway
+  class TestimonyOcrProbe
+    EXTRACTOR: String
+    EXTRACTION_STATUS_FAILED: String
+    NO_TEXT_LAYER_ERROR: String
+    COMPLETED_OUTCOMES: Array[String]
+    OPEN_TIMEOUT_SECONDS: Integer
+    READ_TIMEOUT_SECONDS: Integer
+    TRANSPORT_ERRORS: Array[singleton(Exception)]
+
+    class ConfigurationError < StandardError
+    end
+
+    class RemoteError < StandardError
+    end
+
+    @base_url: String
+    @limit: Integer?
+    @output: IO | StringIO
+    @seen_paths: Set[String]
+    @counts: Hash[Symbol, Integer]
+    @stop_reason: String?
+
+    def self.parse_limit: (String? raw_limit) -> Integer?
+
+    def initialize: (?base_url: String?, ?limit: Integer?, ?output: IO | StringIO) -> void
+
+    def call: () -> Hash[Symbol, Integer | String]
+
+    private
+
+    def stop_now?: () -> bool
+
+    def probe_eligible_scans: () -> void
+
+    def no_text_layer_entry?: (untyped entry) -> bool
+
+    def process_entry: (untyped entry, String locale_name) -> void
+
+    def already_probed?: (String pdf_path) -> bool
+
+    def probe_pdf: (String pdf_path) -> void
+
+    def handle_response: (String pdf_path, Net::HTTPResponse res, Integer wall_ms) -> void
+
+    def parse_json_hash: (String body) -> Hash[String, untyped]?
+
+    def record_measurement: (
+      pdf_path: String,
+      wall_ms: Integer,
+      ?stats: untyped,
+      ?error: Exception?,
+      ?error_message: String?,
+      ?truncated: bool,
+      ?text_chars: Integer?
+    ) -> void
+
+    def elapsed_seconds: (Float started_at) -> Float
+
+    def seconds_to_ms: (Float seconds) -> Integer
+
+    def print_summary: () -> void
+  end
+end
