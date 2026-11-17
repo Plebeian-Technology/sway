@@ -279,7 +279,7 @@ module SettingsSpecHelpers
 
   # @lat: [[steep-typed-spec-helpers#let and def inside a describe block]]
   def self.deploy_clear_env
-    @deploy_clear_env ||= YAML.load_file(Rails.root.join("config", "deploy.yml")).fetch("env").fetch("clear")
+    @deploy_clear_env ||= YAML.load_file(Rails.root.join("config", "deploy.yml"), aliases: true).fetch("env").fetch("clear")
   end
 end
 

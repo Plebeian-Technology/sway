@@ -2,6 +2,7 @@ module RailsPulse
   class Configuration
     attr_accessor enabled: bool
     attr_accessor mount_dashboard: bool
+    attr_accessor api_token: String?
     attr_accessor connects_to: Hash[Symbol, Hash[Symbol, Symbol]]?
     attr_accessor track_jobs: bool
     attr_accessor track_exceptions: bool

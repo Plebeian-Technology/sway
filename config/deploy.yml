@@ -8,6 +8,7 @@
 # <% require sway_root.join("lib", "sway_deploy_config.rb").to_s %>
 # <% sway_host = SwayDeployConfig.fetch("SWAY_HOST") %>
 # <% sway_tailscale_ip = SwayDeployConfig["SWAY_TAILSCALE_IP"].to_s.strip; sway_tailscale_ip = nil if sway_tailscale_ip.empty? %>
+# <% sway_rails_pulse_enabled = SwayDeployConfig["RAILS_PULSE_ENABLED"].to_s.strip; sway_rails_pulse_enabled = "false" if sway_rails_pulse_enabled.empty? %>
 # <% sway_android_cert_sha256_fingerprints = SwayDeployConfig["SWAY_ANDROID_CERT_SHA256_FINGERPRINTS"].to_s.strip %>
 # <% sway_apple_app_store_id = SwayDeployConfig["SWAY_APPLE_APP_STORE_ID"].to_s.strip %>
 # <% sway_storage_dir = SwayDeployConfig.fetch("SWAY_STORAGE_DIR") %>
@@ -120,29 +121,35 @@ builder:
         # @lat: [[deploy-configuration#What the deploy file decides#Why the same values are read twice]]
         SWAY_LITESTREAM_PATH: "<%= sway_litestream_path %>"
 
+x-rails-pulse-shared-env: &rails_pulse_shared_env
+    # Rails rejects any request whose Host header isn't on this list,
+    # before app code runs. Only the public names — not your own network
+    # address for reaching this machine.
+    RAILS_ALLOWED_HOSTS: "<%= rails_allowed_hosts %>"
+    # config/initializers/deploy_values.rb requires all five at boot.
+    # Not secrets — a bucket name appears in every asset URL the browser
+    # fetches; what protects a bucket is write access, not name secrecy.
+    # Living here (not baked into the image) makes changing one a
+    # redeploy, not a rebuild.
+    SWAY_GCP_PROJECT_ID: "<%= sway_gcp_project_id %>"
+    SWAY_GCS_BUCKET_ASSETS: "<%= sway_gcs_bucket_assets %>"
+    SWAY_GCS_BUCKET_DB: "<%= sway_gcs_bucket_db %>"
+    SWAY_GCS_BUCKET_LEGISLATION: "<%= sway_gcs_bucket_legislation %>"
+    # Read again by Litestream::ReplicaPosition on every scheduled check
+    # (config/recurring.yml, replication_lag_check). Not a secret — see the
+    # comment on builder.args above.
+    SWAY_LITESTREAM_PATH: "<%= sway_litestream_path %>"
+    # @lat: [[webauthn-settings-consolidation#Why production names its origins and domain in the deploy file]]
+    WEBAUTHN_ALLOWED_ORIGINS: "<%= sway_public_origins %>"
+    WEBAUTHN_RP_ID: "app.sway.vote"
+
 # Secrets come from .kamal/secrets-common.
 env:
     clear:
+        <<: *rails_pulse_shared_env
         # @lat: [[deploy-configuration#What the deploy file decides#Why exactly one host runs jobs]]
         RAILS_ENV: "production"
         RAILS_LOG_LEVEL: "info"
-        # Rails rejects any request whose Host header isn't on this list,
-        # before app code runs. Only the public names — not your own network
-        # address for reaching this machine.
-        RAILS_ALLOWED_HOSTS: "<%= rails_allowed_hosts %>"
-        # config/initializers/deploy_values.rb requires all three at boot.
-        # Not secrets — a bucket name appears in every asset URL the browser
-        # fetches; what protects a bucket is write access, not name secrecy.
-        # Living here (not baked into the image) makes changing one a
-        # redeploy, not a rebuild.
-        SWAY_GCP_PROJECT_ID: "<%= sway_gcp_project_id %>"
-        SWAY_GCS_BUCKET_ASSETS: "<%= sway_gcs_bucket_assets %>"
-        SWAY_GCS_BUCKET_DB: "<%= sway_gcs_bucket_db %>"
-        SWAY_GCS_BUCKET_LEGISLATION: "<%= sway_gcs_bucket_legislation %>"
-        # Read again by Litestream::ReplicaPosition on every scheduled check
-        # (config/recurring.yml, replication_lag_check). Not a secret — see the
-        # comment on builder.args above.
-        SWAY_LITESTREAM_PATH: "<%= sway_litestream_path %>"
         BUNDLE_WITHOUT: "development:test"
         # @lat: [[deploy-configuration#What the deploy file decides#Why the CPU ceilings stayed where they were]]
         WEB_CONCURRENCY: 2
@@ -169,6 +176,8 @@ env:
         BESZEL_ADMIN_EMAIL_DOMAINS: "sway.vote"
         # @lat: [[deploy-configuration#What the deploy file decides#Why PDF_EXTRACTOR_URL points at the host extractor port]]
         PDF_EXTRACTOR_URL: "http://<%= sway_host %>:8085"
+        # @lat: [[rails-pulse-spike#Off by default]]
+        RAILS_PULSE_ENABLED: "<%= sway_rails_pulse_enabled %>"
         # LEGISLATION_SERVICE_BASE_URL is NOT injected: the Python sidecar is
         # evicted from production. PipelinePreviewService computes the preview
         # in-process; no production path depends on that service.
@@ -179,9 +188,6 @@ env:
         # @lat: [[well-known-controller-notes#Why the served hosts are configuration]]
         APP_ASSOCIATION_HOSTS: "<%= sway_public_hostnames %>"
         WEBAUTHN_RELATED_HOSTS: "<%= sway_public_hostnames %>"
-        # @lat: [[webauthn-settings-consolidation#Why production names its origins and domain in the deploy file]]
-        WEBAUTHN_ALLOWED_ORIGINS: "<%= sway_public_origins %>"
-        WEBAUTHN_RP_ID: "app.sway.vote"
         APNS_ENV: "production"
         FCM_PROJECT_ID: "<%= sway_gcp_project_id %>"
     secret:
@@ -306,6 +312,36 @@ accessories:
                 # standard credential chain, which looks at this variable.
                 GOOGLE_APPLICATION_CREDENTIALS: /etc/litestream/gcs-key.json
         options:
+            cap-drop: ["ALL"]
+            security-opt: ["no-new-privileges:true"]
+
+    # @lat: [[deploy-configuration#Why the Rails Pulse dashboard runs as an accessory]]
+    rails_pulse:
+        service: rails-pulse
+        image: <%= sway_registry %>/sway:latest
+        host: <%= sway_host %>
+        cmd: bundle exec rails_pulse_server
+        volumes:
+            - <%= sway_storage_dir %>/rails_pulse:/rails/storage/rails_pulse
+        env:
+            clear:
+                <<: *rails_pulse_shared_env
+                RAILS_PULSE_ENABLED: "false"
+                NEW_RELIC_AGENT_ENABLED: "false"
+                RAILS_PULSE_INSECURE_SESSION: "1"
+            secret:
+                - RAILS_MASTER_KEY
+                - SECRET_KEY_BASE
+                - RAILS_PULSE_PASSWORD
+                - RAILS_PULSE_API_TOKEN
+        options:
+            publish:
+                - "<%= sway_host %>:3001:3001"
+                # <% if sway_tailscale_ip && sway_tailscale_ip != sway_host %>
+                - "<%= sway_tailscale_ip %>:3001:3001"
+            # <% end %>
+            cpus: "0.25"
+            memory: "512m"
             cap-drop: ["ALL"]
             security-opt: ["no-new-privileges:true"]
 

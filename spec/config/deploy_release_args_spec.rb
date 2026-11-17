@@ -75,6 +75,9 @@ RSpec.describe "config/deploy.yml release build args" do
         "expected redeploy branch in scripts/deploy.sh to reboot accessory #{name}"
     end
 
+    expect(initial_branch).to match(/kamal accessory boot rails_pulse --verbose/)
+    expect(redeploy_branch).to match(/kamal accessory reboot litestream --verbose\s+kamal accessory reboot rails_pulse --verbose/)
+
     expect(deploy_script).to match(/(?:timeout 2|ConnectTimeout=2|alarm 2)/),
       "expected deploy.sh to include a short 2-second timeout probe for Tailscale"
     expect(deploy_script).to include("tailscale status --peers=false")

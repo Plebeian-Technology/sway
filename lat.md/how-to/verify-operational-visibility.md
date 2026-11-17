@@ -170,6 +170,15 @@ Follow these steps to verify operational health signals, inspect live telemetry 
 6. Configure alerting notification channels to dispatch email or webhook notifications when consecutive edge probes fail.
 7. Verify that an alert is delivered when probes fail, confirming that uptime monitoring operates independently of host fate-sharing.
 
+## Reading the Rails Pulse dashboard
+
+Operators and agents inspect collected Rails Pulse telemetry through the isolated dashboard accessory over Tailscale or the host's private address rather than the public site.
+
+1. Open port `3001` over Tailscale or the host's private address (`http://<tailscale-ip>:3001`); the accessory never publishes through the Cloudflare tunnel.
+2. Sign in with HTTP Basic authentication using `RAILS_PULSE_USERNAME` (default `admin`) and `RAILS_PULSE_PASSWORD` from the secret store.
+3. Let an agent query the read-only JSON API with `bundle exec rails-pulse` from this repository's bundle by setting `RAILS_PULSE_URL`, `RAILS_PULSE_TOKEN` (matching `RAILS_PULSE_API_TOKEN`), and `RAILS_PULSE_MOUNT_PATH=/`—the CLI defaults to a `/rails_pulse` prefix, whereas the standalone server serves at `/`, so omitting `RAILS_PULSE_MOUNT_PATH=/` returns 404.
+4. Expect the dashboard's coverage page to report requests as untracked on this accessory process because `RAILS_PULSE_ENABLED` is `"false"` there so dashboard browsing does not record telemetry itself.
+
 ## Outcome
 
 Multi-layered operational visibility guarantees rapid fault detection across edge routing, container health, database replication, and worker queues.

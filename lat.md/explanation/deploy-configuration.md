@@ -197,6 +197,16 @@ Docker logging in `config/deploy.yml` uses the local file logging driver capped 
 
 The default Docker `json-file` logging driver retains container stdout and stderr in JSON without rotation unless explicitly bounded, risking storage exhaustion on the host's root filesystem or NVMe/microSD storage. The `local` driver stores rotated logs in an internal binary format with automatic compression, reducing disk write amplification and I/O latency while keeping recent container history accessible through standard `docker logs` and Kamal commands.
 
+## Why the Rails Pulse dashboard runs as an accessory
+
+The standalone Rails Pulse dashboard runs as its own Kamal accessory rather than a server role so it can bind a fixed private port, isolate its storage mount, and withhold application secrets from dashboard traffic.
+
+Kamal starts a role's replacement container before stopping the old one, so publishing fixed port 3001 from a role would fail every deploy after the first with an address-in-use error; a role would also receive the full `env.secret` list and the entire `storage/` mount. An accessory stops before restarting and receives only its declared volumes and environment. Mounting only `storage/rails_pulse/` at `/rails/storage/rails_pulse` keeps the dashboard isolated from the primary SQLite database, while `0.25` CPU and `512m` memory caps and private/Tailscale-only port publishing keep it off the public tunnel and bounded on the Raspberry Pi.
+
+Because `rails_pulse_server` loads `config/environment.rb` in production mode, the accessory still requires `RAILS_MASTER_KEY` ([[config/environments/production.rb]]), which decrypts `config/credentials.yml.enc` and writes the Google Cloud storage keyfile to `/rails/keys` during boot ([[config/initializers/active_storage_credentials.rb]], [[lib/sway_google_cloud_storage.rb]]). As a deliberate limit, the accessory therefore holds the credentials file's secrets even though it receives none of the primary database or unrelated `env.secret` credentials; the eight boot-required `env.clear` values (`RAILS_ALLOWED_HOSTS`, the five `deploy_values` keys, `WEBAUTHN_ALLOWED_ORIGINS`, and `WEBAUTHN_RP_ID`) are shared with the app via a top-level `x-` YAML anchor, alongside `RAILS_PULSE_ENABLED="false"`, `NEW_RELIC_AGENT_ENABLED="false"`, and `RAILS_PULSE_INSECURE_SESSION="1"` (for plain HTTP over Tailscale).
+
+[[scripts/deploy.sh]] reboots `rails_pulse` right after `litestream` on each redeploy so the accessory picks up the newly built `latest` image, and boots it in the initial-deploy branch. After a `--no-build` deploy, the `latest` tag may not match the running app container. Never boot `rails_pulse` before the first deploy that prepares the Rails Pulse database: the web container's `db:prepare` creates `storage/rails_pulse/` owned by UID 100 (`rails`), whereas booting the accessory beforehand makes Docker create that host directory as `root` and blocks the app from creating its SQLite file.
+
 ## Why PDF_EXTRACTOR_URL points at the host extractor port
 
 The deploy configuration sets `PDF_EXTRACTOR_URL` in `env.clear` to the Raspberry Pi host address on port 8085 so web and job containers route PDF text extraction and OCR to the host `sway-pdf-extractor` service.

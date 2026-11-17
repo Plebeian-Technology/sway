@@ -99,7 +99,8 @@ class EnvCredentialScanner
     "GOOGLE_CLOUD_PROJECT" => "not a credential — a project id",
     "NEW_RELIC_ACCOUNT_ID" => "not a credential — an account id",
     "ADMIN_PHONES" => "a phone list, whitespace-immune via String#normalize_phone -- verified, " \
-      "not merely asserted, by spec/models/user_spec.rb on Ruby 4.0.9 (68-03)"
+      "not merely asserted, by spec/models/user_spec.rb on Ruby 4.0.9 (68-03)",
+    "RAILS_PULSE_PASSWORD" => "consumed by the rails_pulse gem's HTTP Basic fallback on the dashboard accessory, never by Sway"
   }.freeze
 
   # @lat: [[env-credential-scanner-design#Why an undelivered credential is a claim rather than a silencer]]
@@ -108,7 +109,8 @@ class EnvCredentialScanner
     "APNS_SANDBOX_AUTH_KEY_P8" => "production runs APNS_ENV=production and reads only the production pair; " \
       "the sandbox key belongs in a local .env for development builds",
     "APNS_SANDBOX_KEY_ID" => "production runs APNS_ENV=production and reads only the production pair; " \
-      "the sandbox key belongs in a local .env for development builds"
+      "the sandbox key belongs in a local .env for development builds",
+    "RAILS_PULSE_API_TOKEN" => "delivered only to the rails_pulse dashboard accessory, never to the web or job containers"
   }.freeze
 
   # Anything starting with VITE_ is compiled into the browser bundle by

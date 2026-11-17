@@ -113,6 +113,21 @@ RSpec.describe "deploy values reaching the build and the container" do
     MESSAGE
   end
 
+  it "gives the rails_pulse accessory its own copy of every boot value through env.clear" do
+    clear = deploy_config.dig("accessories", "rails_pulse", "env", "clear") || {}
+
+    missing = required_at_boot.reject { |name| clear[name].to_s.strip.present? }
+
+    expect(missing).to eq([]), <<~MESSAGE
+      config/deploy.yml `accessories.rails_pulse.env.clear` does not carry a usable value for:
+
+      #{missing.join("\n")}
+
+      The standalone dashboard loads config/environment.rb in production mode, so
+      it needs the same boot values as the main application containers.
+    MESSAGE
+  end
+
   # A value carried as a build setting must not be a credential: build settings
   # are readable by anyone who can read the image, and they show up in
   # `docker history`.

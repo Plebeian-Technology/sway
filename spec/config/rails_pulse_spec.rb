@@ -69,6 +69,20 @@ RSpec.describe "Rails Pulse configuration" do
       reloaded = reload_rails_pulse_initializer
       expect(reloaded.connects_to).to eq(database: {writing: :rails_pulse, reading: :rails_pulse})
     end
+
+    it "reads api_token through EnvSecret so whitespace is stripped and blank reads as nil" do
+      with_env("RAILS_PULSE_API_TOKEN" => "tok_secret_123\n") do
+        expect(reload_rails_pulse_initializer.api_token).to eq("tok_secret_123")
+      end
+
+      with_env("RAILS_PULSE_API_TOKEN" => "  \n") do
+        expect(reload_rails_pulse_initializer.api_token).to be_nil
+      end
+
+      with_env("RAILS_PULSE_API_TOKEN" => nil) do
+        expect(reload_rails_pulse_initializer.api_token).to be_nil
+      end
+    end
   end
 
   describe "exception_message_filter" do

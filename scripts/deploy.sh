@@ -659,6 +659,7 @@ fi
 if [[ "$INITIAL_DEPLOY" == 1 ]]; then
     kamal accessory boot cloudflare_tunnel --verbose
     kamal accessory boot litestream --verbose
+    kamal accessory boot rails_pulse --verbose
     kamal accessory boot beszel --verbose
     kamal accessory boot beszel_agent --verbose
     kamal accessory boot auditd --verbose
@@ -671,6 +672,7 @@ else # re-deploy
 
     # @lat: [[litestream-credential#Why the accessory is restarted after each deploy]]
     kamal accessory reboot litestream --verbose
+    kamal accessory reboot rails_pulse --verbose
 
     kamal accessory reboot beszel --verbose
     kamal accessory reboot beszel_agent --verbose

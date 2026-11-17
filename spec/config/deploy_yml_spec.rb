@@ -61,6 +61,21 @@ RSpec.describe "config/deploy.yml" do
       expect(deploy_config.dig("env", "clear", "PDF_EXTRACTOR_URL"))
         .to eq("http://#{SwayDeployConfig.fetch("SWAY_HOST")}:8085")
     end
+
+    it "sets RAILS_PULSE_ENABLED from SwayDeployConfig and defaults to 'false' when blank" do
+      expect(deploy_config.dig("env", "clear", "RAILS_PULSE_ENABLED")).to eq("false")
+
+      allow(SwayDeployConfig).to receive(:[]).and_call_original
+      [nil, "", "   "].each do |blank_value|
+        allow(SwayDeployConfig).to receive(:[]).with("RAILS_PULSE_ENABLED").and_return(blank_value)
+        rendered = YAML.load(ERB.new(deploy_path.read).result, aliases: true)
+        expect(rendered.dig("env", "clear", "RAILS_PULSE_ENABLED")).to eq("false")
+      end
+
+      allow(SwayDeployConfig).to receive(:[]).with("RAILS_PULSE_ENABLED").and_return(" true ")
+      rendered = YAML.load(ERB.new(deploy_path.read).result, aliases: true)
+      expect(rendered.dig("env", "clear", "RAILS_PULSE_ENABLED")).to eq("true")
+    end
   end
 
   # @lat: [[well-known-controller-notes#Why the served hosts are configuration]]
@@ -270,6 +285,92 @@ RSpec.describe "config/deploy.yml" do
         expect(options["cap-drop"]).to eq(["ALL"])
         expect(options["security-opt"]).to eq(["no-new-privileges:true"])
       end
+    end
+  end
+
+  # @lat: [[deploy-configuration#Why the Rails Pulse dashboard runs as an accessory]]
+  describe "accessories.rails_pulse" do
+    it "runs the app image with rails_pulse_server, mounting only storage/rails_pulse" do
+      rails_pulse = deploy_config.dig("accessories", "rails_pulse")
+
+      expect(rails_pulse).to be_a(Hash)
+      expect(rails_pulse["image"]).to eq("#{SwayDeployConfig.fetch("SWAY_REGISTRY")}/sway:latest")
+      expect(rails_pulse["host"]).to eq(SwayDeployConfig.fetch("SWAY_HOST"))
+      expect(rails_pulse["cmd"]).to eq("bundle exec rails_pulse_server")
+      expect(rails_pulse["volumes"]).to eq([
+        "#{SwayDeployConfig.fetch("SWAY_STORAGE_DIR")}/rails_pulse:/rails/storage/rails_pulse"
+      ])
+      expect(rails_pulse).not_to have_key("port")
+      expect(rails_pulse).not_to have_key("proxy")
+    end
+
+    it "publishes port 3001 only on SWAY_HOST and optionally SWAY_TAILSCALE_IP with resource and capability caps" do
+      rails_pulse = deploy_config.dig("accessories", "rails_pulse")
+      options = rails_pulse.fetch("options")
+
+      expected_publish = [
+        "#{SwayDeployConfig.fetch("SWAY_HOST")}:3001:3001",
+        "#{SwayDeployConfig["SWAY_TAILSCALE_IP"]}:3001:3001"
+      ]
+      expect(options["publish"]).to eq(expected_publish)
+      expect(options["cpus"]).to eq("0.25")
+      expect(options["memory"]).to eq("512m")
+      expect(options["cap-drop"]).to eq(["ALL"])
+      expect(options["security-opt"]).to eq(["no-new-privileges:true"])
+
+      allow(SwayDeployConfig).to receive(:[]).and_call_original
+      [nil, "", "   ", SwayDeployConfig.fetch("SWAY_HOST")].each do |value|
+        allow(SwayDeployConfig).to receive(:[]).with("SWAY_TAILSCALE_IP").and_return(value)
+
+        rendered = YAML.load(ERB.new(deploy_path.read).result, aliases: true)
+        expect(rendered.dig("accessories", "rails_pulse", "options", "publish"))
+          .to eq(["#{SwayDeployConfig.fetch("SWAY_HOST")}:3001:3001"])
+      end
+    end
+
+    it "shares the app boot keys through a top-level x- anchor and pins the exact env key set" do
+      shared_clear_keys = %w[
+        SWAY_GCP_PROJECT_ID
+        SWAY_GCS_BUCKET_DB
+        SWAY_GCS_BUCKET_ASSETS
+        SWAY_GCS_BUCKET_LEGISLATION
+        SWAY_LITESTREAM_PATH
+        RAILS_ALLOWED_HOSTS
+        WEBAUTHN_ALLOWED_ORIGINS
+        WEBAUTHN_RP_ID
+      ]
+      raw_yaml = ERB.new(deploy_path.read).result
+      extension_keys = deploy_config.keys.select { |key| key.to_s.start_with?("x-") }
+      expect(extension_keys).not_to be_empty
+      expect(raw_yaml).to match(/^\s*<<:\s*\*/)
+
+      rails_pulse_env = deploy_config.dig("accessories", "rails_pulse", "env")
+      expect(rails_pulse_env.keys).to contain_exactly("clear", "secret")
+
+      clear = rails_pulse_env.fetch("clear")
+      expected_clear_keys = shared_clear_keys + %w[
+        RAILS_PULSE_ENABLED
+        NEW_RELIC_AGENT_ENABLED
+        RAILS_PULSE_INSECURE_SESSION
+      ]
+      expect(clear.keys).to contain_exactly(*expected_clear_keys)
+
+      shared_clear_keys.each do |key|
+        expect(clear[key]).to eq(deploy_config.dig("env", "clear", key))
+      end
+
+      expect(clear["RAILS_PULSE_ENABLED"]).to eq("false")
+      expect(clear["NEW_RELIC_AGENT_ENABLED"]).to eq("false")
+      expect(clear["RAILS_PULSE_INSECURE_SESSION"]).to eq("1")
+
+      secrets = rails_pulse_env.fetch("secret")
+      expect(secrets).to contain_exactly(
+        "RAILS_MASTER_KEY",
+        "SECRET_KEY_BASE",
+        "RAILS_PULSE_PASSWORD",
+        "RAILS_PULSE_API_TOKEN"
+      )
+      expect(deploy_config.dig("env", "secret")).not_to include("RAILS_PULSE_PASSWORD", "RAILS_PULSE_API_TOKEN")
     end
   end
 

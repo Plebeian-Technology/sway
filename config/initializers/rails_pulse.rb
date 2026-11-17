@@ -7,6 +7,7 @@ RailsPulse.configure do |config|
 
   # @lat: [[rails-pulse-spike#No dashboard served from the app]]
   config.mount_dashboard = false
+  config.api_token = EnvSecret.read("RAILS_PULSE_API_TOKEN")
 
   # @lat: [[rails-pulse-spike#Separate SQLite database]]
   if Rails.application.config.database_configuration.dig(Rails.env, "rails_pulse").present?
