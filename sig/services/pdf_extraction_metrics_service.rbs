@@ -1,0 +1,39 @@
+class PdfExtractionMetricsService
+  TIME_RANGES: Array[Hash[Symbol, String]]
+  SLOWEST_LIMIT: Integer
+
+  class Result < Struct[untyped]
+    attr_accessor time_range: String
+    attr_accessor time_ranges: Array[Hash[Symbol, String]]
+    attr_accessor extractor: String?
+    attr_accessor groups: Array[Hash[Symbol, untyped]]
+    attr_accessor slowest: Array[Hash[Symbol, untyped]]
+
+    def self.new: (
+      time_range: String,
+      time_ranges: Array[Hash[Symbol, String]],
+      extractor: String?,
+      groups: Array[Hash[Symbol, untyped]],
+      slowest: Array[Hash[Symbol, untyped]]
+    ) -> Result
+  end
+
+  @time_range: String
+  @extractor: String?
+
+  def initialize: (?time_range: String?, ?extractor: String?) -> void
+  def call: () -> Result
+
+  private
+
+  def base_scope: () -> PdfExtractionMeasurement::ActiveRecord_Relation
+  def apply_time_filter: (PdfExtractionMeasurement::ActiveRecord_Relation scope) -> PdfExtractionMeasurement::ActiveRecord_Relation
+  def build_groups: (PdfExtractionMeasurement::ActiveRecord_Relation scope) -> Array[Hash[Symbol, untyped]]
+  def summarize_group: (String extractor, String mode, Array[PdfExtractionMeasurement] rows) -> Hash[Symbol, untyped]
+  def ocr_seconds_per_page: (Array[PdfExtractionMeasurement] rows) -> Array[Float]
+  def render_seconds_per_page: (Array[PdfExtractionMeasurement] rows) -> Array[Float]
+  def per_page_rates: (Array[PdfExtractionMeasurement] rows) { (PdfExtractionMeasurement row) -> [Integer?, Integer?] } -> Array[Float]
+  def rounded_percentile: (Array[Float] sorted_values, Float quantile) -> Float?
+  def nearest_rank: [T] (Array[T] sorted_values, Float quantile) -> T?
+  def fetch_slowest: (PdfExtractionMeasurement::ActiveRecord_Relation scope) -> Array[Hash[Symbol, untyped]]
+end

@@ -1,0 +1,4 @@
+module PdfExtractionMetricsServiceSpecHelpers
+  def self.create_measurement: (**untyped overrides) -> PdfExtractionMeasurement
+  def self.count_sql_queries: () { () -> untyped } -> Integer
+end
