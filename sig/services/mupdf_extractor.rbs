@@ -45,24 +45,39 @@ class MupdfExtractor
 
   private
 
-  def extract_remote: (String base_url) -> String
+  def extract_local: (Hash[Symbol, untyped] measurement) -> String
+
+  def extract_remote: (String base_url, Hash[Symbol, untyped] measurement) -> String
+
+  def extract_remote_error_detail: (String raw_body, Hash[Symbol, untyped] measurement) -> String
+
+  def parse_json_hash: (String body) -> Hash[String, untyped]?
 
   # A2-WR-03: raises ExtractionFailed rather than returning "" when the OCR
   # pass succeeds with no text. mutool's OCR mode exits 0 with empty stdout
   # whenever its language data is unusable, which .preflight! cannot see —
   # and the caller persisted that "" to bill.extracted_text and to the .md
   # while recording the stage green.
-  def ocr_extract: () -> String
+  def ocr_extract: (Hash[Symbol, untyped] measurement) -> String
 
   # A2-WR-03: returns the OCR text AND whether MAX_OCR_PAGES truncated it, so
   # #ocr_extract owns the single decision about what an empty result means and
   # appends OCR_PAGE_TRUNCATION_NOTICE only after that decision.
-  def run_ocr: () -> [String, bool]
+  def run_ocr: (Hash[Symbol, untyped] measurement) -> [String, bool]
 
   # A2-CR-03: raises ExtractionFailed for Dir.mktmpdir's own SystemCallError
   # (a full or read-only /tmp), so an unwritable workspace stays a per-bill
   # failure instead of a run-killing StageError.
-  def ocr_via_tesseract: () -> [String, bool]
+  def ocr_via_tesseract: (Hash[Symbol, untyped] measurement) -> [String, bool]
+
+  def count_form_feeds: (String text) -> Integer?
+
+  def record_measurement: (
+    Float started_at,
+    Hash[Symbol, untyped] measurement,
+    ?text: String?,
+    ?error: Exception?
+  ) -> PdfExtractionMeasurement?
 
   # A2-CR-03: split out of #ocr_via_tesseract so this subprocess owns its own
   # translation ladder (non-zero exit, TimedOut, OutputTooLarge,
