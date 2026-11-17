@@ -37,3 +37,9 @@ The initializer disables `track_exceptions` (Sentry already reports errors, and 
 `full_retention_period` is capped at `7.days` so telemetry storage stays bounded on the Pi's disk during the trial.
 
 Leaving `async = true` keeps writes off the request thread on a bounded background queue.
+
+## Maintenance jobs
+
+`RailsPulse::SummaryJob` aggregates telemetry hourly for the dashboard, and `RailsPulse::CleanupJob` enforces the `7.days` retention window daily through [[config/recurring.yml]].
+
+The standalone dashboard accessory serves views without running Active Job workers, so the app schedules both jobs on the `background` queue in `development` and `production`. When `rails_pulse_enabled` is `false`, both jobs run against an empty Rails Pulse database without side effects, avoiding environment guards in [[config/recurring.yml]].

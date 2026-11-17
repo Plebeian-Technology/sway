@@ -279,4 +279,42 @@ RSpec.describe "config/recurring.yml" do
       end
     end
   end
+
+  # @lat: [[rails-pulse-spike#Maintenance jobs]]
+  describe "rails_pulse_summary" do
+    %w[development production].each do |env|
+      it "is registered under #{env}: hourly on the background queue" do
+        require "fugit"
+        entry = config[env]["rails_pulse_summary"]
+        expect(entry).to be_present
+        expect(entry["class"]).to eq("RailsPulse::SummaryJob")
+        expect(entry["queue"]).to eq("background")
+        cron = Fugit.parse(entry["schedule"])
+        expect(cron).to be_a(Fugit::Cron)
+        expect(cron.minutes&.size).to eq(1)
+        expect(cron.hours).to be_nil
+        expect(cron.monthdays).to be_nil
+        expect(cron.weekdays).to be_nil
+      end
+    end
+  end
+
+  # @lat: [[rails-pulse-spike#Maintenance jobs]]
+  describe "rails_pulse_cleanup" do
+    %w[development production].each do |env|
+      it "is registered under #{env}: daily on the background queue" do
+        require "fugit"
+        entry = config[env]["rails_pulse_cleanup"]
+        expect(entry).to be_present
+        expect(entry["class"]).to eq("RailsPulse::CleanupJob")
+        expect(entry["queue"]).to eq("background")
+        cron = Fugit.parse(entry["schedule"])
+        expect(cron).to be_a(Fugit::Cron)
+        expect(cron.minutes&.size).to eq(1)
+        expect(cron.hours&.size).to eq(1)
+        expect(cron.monthdays).to be_nil
+        expect(cron.weekdays).to be_nil
+      end
+    end
+  end
 end
