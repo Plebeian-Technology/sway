@@ -55,6 +55,15 @@ development:
             mmap_size: 0
         database: <%= ENV["SWAY_CACHE_DATABASE_NAME"] || "storage/development_cache.sqlite3" %>
         migrations_paths: db/cache_migrate
+    # @lat: [[rails-pulse-spike#Separate SQLite database]]
+    rails_pulse:
+        <<: *default
+        pragmas:
+            <<: *default_pragmas
+            mmap_size: 0
+        database: <%= ENV["SWAY_RAILS_PULSE_DATABASE_NAME"] || "storage/rails_pulse/development.sqlite3" %>
+        migrations_paths: db/rails_pulse_migrate
+        schema_dump: false
 
 # Warning: The database defined as "test" will be erased and
 # re-generated from your development database when you run "rake".
@@ -92,3 +101,12 @@ production:
             mmap_size: 0
         database: <%= ENV["SWAY_CACHE_DATABASE_NAME"] || "storage/production_cache.sqlite3" %>
         migrations_paths: db/cache_migrate
+    # @lat: [[rails-pulse-spike#Separate SQLite database]]
+    rails_pulse:
+        <<: *default
+        pragmas:
+            <<: *default_pragmas
+            mmap_size: 0
+        database: <%= ENV["SWAY_RAILS_PULSE_DATABASE_NAME"] || "storage/rails_pulse/production.sqlite3" %>
+        migrations_paths: db/rails_pulse_migrate
+        schema_dump: false

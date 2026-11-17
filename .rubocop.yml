@@ -112,4 +112,5 @@ AllCops:
         - "vite/**/*"
         # Generated, and a migration is a record of what already ran.
         - "db/schema.rb"
+        - "db/rails_pulse_schema.rb"
         - "db/migrate/*.rb"

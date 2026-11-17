@@ -186,6 +186,8 @@ gem "octokit", "~> 10.0"
 # because the running application reads settings in every environment.
 gem "anyway_config", "~> 2.8"
 
+gem "rails_pulse", "0.5.0"
+
 group :production do
   # https://github.com/modosc/cloudflare-rails
   # To determine ip addresses in order to rate limit correctly

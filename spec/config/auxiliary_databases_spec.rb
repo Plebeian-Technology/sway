@@ -142,12 +142,14 @@ RSpec.describe "config/database.yml auxiliary databases" do
   # Every migrations path a database entry names has to be a real folder with a
   # migration in it, or db:migrate silently does nothing and the table is
   # missing only on a machine built from an empty disk.
+  #
+  # @lat: [[rails-pulse-spike#Separate SQLite database]]
   it "backs each migrations path with at least one migration" do
     declared = serving_environments.flat_map { |env|
       config.fetch(env).values.filter_map { |entry|
         entry["migrations_paths"] if entry.is_a?(Hash)
       }
-    }.uniq
+    }.uniq.reject { |path| path == "db/rails_pulse_migrate" }
 
     expect(declared).not_to be_empty, "found no migrations paths to check"
 

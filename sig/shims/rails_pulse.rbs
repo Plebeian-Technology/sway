@@ -1,0 +1,26 @@
+module RailsPulse
+  class Configuration
+    attr_accessor enabled: bool
+    attr_accessor mount_dashboard: bool
+    attr_accessor connects_to: Hash[Symbol, Hash[Symbol, Symbol]]?
+    attr_accessor track_jobs: bool
+    attr_accessor track_exceptions: bool
+    attr_accessor capture_actual_sql: bool
+    attr_accessor capture_job_arguments: bool
+    attr_accessor capture_exception_params: bool
+    attr_accessor exception_message_filter: ^(String, Exception?) -> String
+    attr_accessor full_retention_period: ActiveSupport::Duration
+    attr_accessor async: bool
+  end
+
+  class Engine < Rails::Engine
+  end
+
+  module ExceptionMessageSanitizer
+    def self.call: (String message, ?Exception? exception) -> String
+  end
+
+  def self.configuration: () -> Configuration
+  def self.configuration=: (Configuration) -> Configuration
+  def self.configure: () { (Configuration) -> void } -> void
+end

@@ -4,7 +4,9 @@ lat:
 ---
 # The four SQLite databases
 
-SQLite allows one writer at a time, so anything that writes on a schedule of its own is moved off the primary file rather than allowed to contend with a vote. There are four database files, and only the first holds anything a person would miss.
+SQLite allows one writer at a time, so anything that writes on a schedule of its own is moved off the primary file rather than allowed to contend with a vote. The app keeps four database files, and only the first holds anything a person would miss.
+
+During the [[rails-pulse-spike|Rails Pulse spike]], Rails Pulse keeps its own expendable, unreplicated database in a separate directory.
 
 ## What each database holds
 
