@@ -40,7 +40,7 @@ RSpec.describe "PipelineRunsIndex", type: :request do
       # symbol keys into strings, so convert them before comparing.
       row = runs.first
       expect(row.keys.map(&:to_s)).to match_array(
-        %w[id status kind bill_id bill_external_id remote_run_id started_at completed_at current_stage bills_total bills_succeeded bills_failed failing_stage]
+        %w[id status kind bill_id bill_external_id remote_run_id started_at completed_at current_stage bills_total bills_succeeded bills_failed failing_stage stage_durations]
       )
       expect(row[:id] || row["id"]).to eq(run.id)
     end
@@ -51,6 +51,99 @@ RSpec.describe "PipelineRunsIndex", type: :request do
       row = inertia.props[:runs].first
       raw_keys = row.keys.map(&:to_s)
       expect(raw_keys).not_to include("error_message", "parent_run_id", "cached_full_breakdown")
+    end
+
+    it "returns stage_durations ordered by DAG stage order for finished stages" do
+      run.pipeline_run_stages.create!(
+        stage_name: "extract_text",
+        status: "failed",
+        started_at: Time.utc(2026, 5, 13, 10, 1, 0),
+        finished_at: Time.utc(2026, 5, 13, 10, 4, 4)
+      )
+      run.pipeline_run_stages.create!(
+        stage_name: "fetch_bills",
+        status: "succeeded",
+        started_at: Time.utc(2026, 5, 13, 10, 0, 0),
+        finished_at: Time.utc(2026, 5, 13, 10, 0, 12)
+      )
+
+      get "/pipeline_runs"
+      row = inertia.props[:runs].first.transform_keys(&:to_s)
+      durations = row.fetch("stage_durations").map { |entry| entry.transform_keys(&:to_s) }
+
+      expect(durations).to eq([
+        {"stage_name" => "fetch_bills", "status" => "succeeded", "duration_seconds" => 12},
+        {"stage_name" => "extract_text", "status" => "failed", "duration_seconds" => 184}
+      ])
+    end
+
+    it "returns duration_seconds nil for a running stage" do
+      run.pipeline_run_stages.create!(
+        stage_name: "extract_text",
+        status: "running",
+        started_at: Time.utc(2026, 5, 13, 10, 1, 0),
+        finished_at: nil
+      )
+
+      get "/pipeline_runs"
+      row = inertia.props[:runs].first.transform_keys(&:to_s)
+      durations = row.fetch("stage_durations").map { |entry| entry.transform_keys(&:to_s) }
+
+      expect(durations).to eq([
+        {"stage_name" => "extract_text", "status" => "running", "duration_seconds" => nil}
+      ])
+    end
+
+    def measure_pipeline_runs_index_queries
+      queries = [] #: Array[String]
+      sub = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+        sql = payload[:sql].to_s
+        next if payload[:name] == "SCHEMA" || payload[:cached] || sql.match?(/\A\s*(BEGIN|COMMIT|ROLLBACK|PRAGMA|SAVEPOINT|RELEASE)\b/i)
+
+        queries << sql
+      end
+      begin
+        ActiveRecord::Base.uncached { get "/pipeline_runs" }
+      ensure
+        ActiveSupport::Notifications.unsubscribe(sub)
+      end
+      queries.size
+    end
+
+    it "issues a constant number of queries for 1 and for 5 runs" do
+      shared_legislator = create(:legislator)
+      seed_run_details = ->(target_run) do
+        target_run.update!(bill: create(:bill, sway_locale: shared_legislator.sway_locale, legislator: shared_legislator))
+        create(:pipeline_run_bill, legislation_pipeline_run: target_run)
+        target_run.pipeline_run_stages.create!(
+          stage_name: "fetch_bills",
+          status: "succeeded",
+          started_at: Time.utc(2026, 5, 13, 10, 0, 0),
+          finished_at: Time.utc(2026, 5, 13, 10, 0, 12)
+        )
+        target_run.pipeline_run_stages.create!(
+          stage_name: "extract_text",
+          status: "succeeded",
+          started_at: Time.utc(2026, 5, 13, 10, 0, 12),
+          finished_at: Time.utc(2026, 5, 13, 10, 3, 16)
+        )
+      end
+
+      seed_run_details.call(run)
+
+      get "/pipeline_runs"
+      one_run_queries = measure_pipeline_runs_index_queries
+
+      4.times do
+        extra_run = create(:legislation_pipeline_run, :completed)
+        seed_run_details.call(extra_run)
+      end
+
+      five_run_queries = measure_pipeline_runs_index_queries
+
+      expect(inertia.props[:runs].length).to eq(5)
+      expect(one_run_queries).to be_positive
+      expect(five_run_queries).to eq(one_run_queries)
     end
   end
 end

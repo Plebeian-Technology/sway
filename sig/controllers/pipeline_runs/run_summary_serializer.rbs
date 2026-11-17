@@ -1,5 +1,11 @@
 module PipelineRuns
   class RunSummarySerializer
+    type stage_duration = {
+      stage_name: String,
+      status: String,
+      duration_seconds: Integer?,
+    }
+
     type row = {
       id: Integer,
       status: String,
@@ -14,9 +20,13 @@ module PipelineRuns
       bills_succeeded: Integer,
       bills_failed: Integer,
       failing_stage: String?,
+      stage_durations: Array[stage_duration],
     }
+
+    STAGE_ORDER: Hash[String, Integer]
 
     def self.call: (untyped scope) -> Array[row]
     def self.serialize: (LegislationPipelineRun run) -> row
+    def self.serialize_stage_durations: (Array[PipelineRunStage] stages) -> Array[stage_duration]
   end
 end
