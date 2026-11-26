@@ -1,0 +1,66 @@
+module SwayApiClient
+  VERSION: String
+
+  class Error < StandardError
+    attr_reader status: Integer?
+    attr_reader code: String?
+
+    def initialize: (String message, ?status: Integer?, ?code: String?) -> void
+  end
+
+  class ConfigurationError < Error
+  end
+
+  class UnauthorizedError < Error
+  end
+
+  class ForbiddenError < Error
+  end
+
+  class NotFoundError < Error
+  end
+
+  class ServerError < Error
+  end
+
+  class NetworkError < Error
+  end
+
+  class RateLimitedError < Error
+    attr_reader retry_after: Integer?
+
+    def initialize: (String message, ?status: Integer?, ?code: String?, ?retry_after: Integer?) -> void
+  end
+
+  class Client
+    DEFAULT_BASE_URL: String
+    PLAIN_HTTP_HOSTS: Array[String]
+    OPEN_TIMEOUT: Integer
+    READ_TIMEOUT: Integer
+    BODY_PREVIEW_LENGTH: Integer
+    ERRORS_BY_STATUS: Hash[Integer, singleton(Error)]
+    NETWORK_ERRORS: Array[singleton(Exception)]
+
+    def self.from_env: () -> Client
+
+    def initialize: (base_url: String, api_key: String) -> void
+
+    def inspect: () -> String
+
+    def get: (String path, ?Hash[Symbol | String, untyped] params) -> untyped
+
+    private
+
+    def allowed_base_uri?: (URI::Generic uri) -> bool
+
+    def send_request: (URI::Generic uri) -> Net::HTTPResponse
+
+    def parse_json: (Net::HTTPResponse response) -> untyped
+
+    def error_for: (Net::HTTPResponse response) -> Error
+
+    def envelope_fields: (String body) -> [String?, String?]
+
+    def redact: (String text) -> String
+  end
+end
