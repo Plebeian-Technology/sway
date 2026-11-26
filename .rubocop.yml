@@ -54,8 +54,9 @@ AllCops:
     NewCops: enable
     SuggestExtensions: false
     TargetRubyVersion: 4.0
-    # Only app, config, db, lib and spec hold Ruby we lint. Everything below is
-    # a directory that does not, listed so rubocop never looks inside it.
+    # Only app, config, db, lib, spec and sway-api-client hold Ruby we lint.
+    # Everything below is a directory that does not, listed so rubocop never
+    # looks inside it.
     #
     # WRITE EVERY DIRECTORY AS `name/**/*`. That exact ending is the only form
     # rubocop prunes on; any other shape is a filter applied AFTER the whole
@@ -113,3 +114,7 @@ AllCops:
         # Generated, and a migration is a record of what already ran.
         - "db/schema.rb"
         - "db/migrate/*.rb"
+
+Rails:
+    Exclude:
+        - "sway-api-client/**/*"
