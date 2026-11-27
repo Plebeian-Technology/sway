@@ -300,42 +300,17 @@ sway_preflight() {
     echo "#############################################################################"
     echo ""
 
-    if [[ -z "$TARGET" && "$INITIAL_DEPLOY" != 1 ]]; then
-        local -a ssh_opts=(-o BatchMode=yes -o ConnectTimeout=5)
-        [[ -n "${SWAY_SSH_KEY:-}" ]] && ssh_opts+=(-i "${SWAY_SSH_KEY/#\~/$HOME}" -o IdentitiesOnly=yes)
-        (
-            if {
-                cat <<'PRELUDE'
-if [ ! -d "$SWAY_PI_STORAGE_DIR" ]; then
-    echo "  FAIL  $SWAY_PI_STORAGE_DIR does not exist"
-    exit 1
-fi
-SWAY_PI_MOUNT="$(findmnt -n -o TARGET --target "$SWAY_PI_STORAGE_DIR" 2>/dev/null)"
-if [ -z "$SWAY_PI_MOUNT" ] || [ "$SWAY_PI_MOUNT" = / ]; then
-    echo "  FAIL  $SWAY_PI_STORAGE_DIR is not on a mounted disk, so the database would be written to the SD card"
-    exit 1
-fi
-export SWAY_PI_MOUNT
-probe="$(timeout 15 docker pull --quiet "$SWAY_PI_REGISTRY/sway:preflight-probe-absent" 2>&1)"
-case "$probe" in
-    *"not found"*|*"manifest unknown"*|*unauthorized*|*"no basic auth"*)
-        echo "  ok    docker here reaches $SWAY_PI_REGISTRY" ;;
-    *)
-        echo "  FAIL  docker here cannot reach $SWAY_PI_REGISTRY, so the deploy could not pull: $(printf '%s' "$probe" | tail -n 1 | cut -c1-160)" ;;
-esac
-PRELUDE
-                cat scripts/verify-pi.sh
-            } | sway_with_timeout 30 ssh "${ssh_opts[@]}" "${SWAY_DEPLOY_USER}@${SWAY_HOST}" \
-                "SWAY_PI_STORAGE_DIR=${(q)SWAY_STORAGE_DIR} SWAY_PI_REGISTRY=${(q)SWAY_REGISTRY} SWAY_PI_DEPLOY_USER=${(q)SWAY_DEPLOY_USER} bash -s" \
-                > "$work/pi" 2>&1
-            then
-                echo 0 > "$work/pi.rc"
-            else
-                echo $? > "$work/pi.rc"
-            fi
-        ) &
-        pi_pid=$!
-    fi
+    local -a readiness_args=()
+    [[ -n "$TARGET" ]] && readiness_args+=(--target "$TARGET")
+    [[ "$INITIAL_DEPLOY" == 1 ]] && readiness_args+=(--initial-deploy)
+    (
+        if ruby "$(dirname "$0")/deploy/serving_machine_readiness.rb" "${readiness_args[@]}" > "$work/pi" 2>&1; then
+            echo 0 > "$work/pi.rc"
+        else
+            echo $? > "$work/pi.rc"
+        fi
+    ) &
+    pi_pid=$!
 
     ruby "$(dirname "$0")/deploy/name_lookup_note.rb"
 
@@ -343,28 +318,10 @@ PRELUDE
         failed=1
     fi
 
-    if [[ -n "$pi_pid" ]]; then
-        wait "$pi_pid"
-        local pi_rc
-        pi_rc="$(cat "$work/pi.rc" 2>/dev/null || echo 1)"
-        if [[ "$pi_rc" == 0 ]] && ! grep -q '^  FAIL  ' "$work/pi"; then
-            echo "  ok    ${SWAY_HOST} passed scripts/verify-pi.sh and reaches the image store"
-            grep -E '^  note  ' "$work/pi" | sed 's/^/  /'
-        elif [[ "$pi_rc" == 255 ]]; then
-            echo "  FAIL  could not SSH to ${SWAY_DEPLOY_USER}@${SWAY_HOST}:"
-            tail -n 2 "$work/pi" | sed 's/^/          /'
-            echo "          check SWAY_SSH_KEY, and accept the host key on a first connection: ssh ${SWAY_DEPLOY_USER}@${SWAY_HOST} true"
-            failed=1
-        elif [[ "$pi_rc" == 124 || "$pi_rc" == 142 ]]; then
-            echo "  FAIL  ${SWAY_HOST} did not finish scripts/verify-pi.sh within 30s"
-            failed=1
-        else
-            echo "  FAIL  ${SWAY_HOST} is not ready (scripts/verify-pi.sh):"
-            grep -E '^  (FAIL|note)  ' "$work/pi" | sed 's/^/  /'
-            failed=1
-        fi
-    else
-        echo "  skip  scripts/verify-pi.sh: it runs only for a production redeploy"
+    wait "$pi_pid"
+    cat "$work/pi"
+    if [[ "$(cat "$work/pi.rc" 2>/dev/null || echo 1)" != 0 ]]; then
+        failed=1
     fi
 
     if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then

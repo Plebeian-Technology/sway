@@ -1,0 +1,54 @@
+module Sway
+  module Deploy
+    class ServingMachineReadiness
+      DEFAULT_TIMEOUT: Integer
+      DEFAULT_VERIFY_PI_PATH: String
+      FAIL_LINE: Regexp
+      NOTE_LINE: Regexp
+      FAIL_OR_NOTE_LINE: Regexp
+      PRELUDE: String
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        ?target: String?,
+        ?initial_deploy: bool,
+        ?timeout: Numeric,
+        ?out: _OutputTarget,
+        ?verify_pi_path: String
+      ) -> Integer
+
+      @target: String?
+      @initial_deploy: bool
+      @timeout: Numeric
+      @out: _OutputTarget
+      @verify_pi_path: String
+
+      def initialize: (
+        ?target: String?,
+        ?initial_deploy: bool,
+        ?timeout: Numeric,
+        ?out: _OutputTarget,
+        ?verify_pi_path: String
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def skip?: () -> bool
+      def build_ssh_argv: (
+        deploy_user: String,
+        storage_dir: String,
+        registry: String,
+        host: String,
+        ssh_key: String?
+      ) -> Array[String]
+      def report: (Command::Result result, deploy_user: String, host: String) -> Integer
+      def utf8_lines: (String output) -> Array[String]
+      def timeout_label: () -> String
+    end
+  end
+end

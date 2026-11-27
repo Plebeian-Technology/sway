@@ -31,8 +31,8 @@ Each check is bounded by a timeout, and the slow ones run at the same time, so t
 - **Name lookup time.** [[lib/sway/deploy/name_lookup_note.rb#NameLookupNote|Sway::Deploy::NameLookupNote]] looks up the image store's name with a four-second
   limit. A slow answer is reported as a note, because Docker gives up on a slow
   lookup and then blames the connection — [[troubleshoot-deploys#Registry login times out]].
-- **Serving machine readiness.** [[scripts/verify-pi.sh]] is streamed over one
-  SSH connection and run as the deploy account. The disk to check is the mount
+- **Serving machine readiness.** [[lib/sway/deploy/serving_machine_readiness.rb#ServingMachineReadiness|Sway::Deploy::ServingMachineReadiness]] streams [[scripts/verify-pi.sh]] over one
+  SSH connection and runs it as the deploy account. The disk to check is the mount
   holding `SWAY_STORAGE_DIR`, found on the machine itself; a storage folder on
   the root file system fails, because that is the SD card. A failed SSH
   connection is reported apart from a machine that is not ready.
@@ -42,7 +42,7 @@ Each check is bounded by a timeout, and the slow ones run at the same time, so t
 
 ## Why some checks are skipped
 
-A practice run and a first deploy skip the readiness check, because the check describes a production machine that has already been set up.
+[[lib/sway/deploy/serving_machine_readiness.rb#ServingMachineReadiness#run|Sway::Deploy::ServingMachineReadiness#run]] skips the readiness check for a practice run and a first deploy, because the check describes a production machine that has already been set up.
 
 A practice machine's values are not in `deploy/config/sway.env`, and a first
 deploy installs the PDF extractor that the check expects to find, so it would
