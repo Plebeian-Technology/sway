@@ -130,57 +130,12 @@ _file_upload_args=()
 [[ "$SKIP_FILE_UPLOADS" == 1 ]] && _file_upload_args+=(--skip-file-upload)
 ruby "$(dirname "$0")/deploy/file_upload.rb" "${_file_upload_args[@]}" 
 
-echo ""
-echo "#############################################################################"
-echo "deploy.sh -> Compute release metadata (SWAY release tracking)"
-echo "#############################################################################"
-echo ""
-
-# These four values are exported so config/deploy.yml's `builder.args` ERB can
-# thread them into the Docker build, where the Dockerfile bakes them into the
-# image as ENV. Sway::Release reads them at runtime. The integer is the next
-# `release-N` tag number; the tag itself is created + pushed only AFTER a
-# successful deploy (below), so a failed deploy leaves the number unconsumed
-# and the next attempt reuses it.
-#
-# Skipped entirely with --no-build. Nothing reads these except the build, so
-# working them out would only print numbers that have no bearing on the image
-# being started — and the most misleading thing a deploy can do is announce a
-# release number that is not the one the app will report.
-if [[ "$NO_BUILD" == 0 ]]; then
-    git fetch --tags --quiet || true
-
-    PREV_TAG="$(git tag --list 'release-*' --sort=-v:refname | head -n 1)"
-    if [[ -n "$PREV_TAG" ]]; then
-        PREV_VERSION="${PREV_TAG#release-}"
-        PREV_SHA="$(git rev-list -n 1 "$PREV_TAG")"
-    else
-        PREV_VERSION=0
-        PREV_SHA=""
-    fi
-
-    export SWAY_RELEASE_VERSION=$((PREV_VERSION + 1))
-    export SWAY_RELEASE_SHA="$(git rev-parse HEAD)"
-    export SWAY_PREVIOUS_SHA="$PREV_SHA"
-    export SWAY_DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-
-    # @lat: [[system-shape#Deployment#The release fingerprint never runs a diff converter]]
-    SWAY_UNCOMMITTED_DIGEST="$("$(dirname "$0")/uncommitted_digest.sh")"
-    export SWAY_UNCOMMITTED_DIGEST
-
-    echo "  release version : $SWAY_RELEASE_VERSION (previous tag: ${PREV_TAG:-<none>})"
-    echo "  current sha     : $SWAY_RELEASE_SHA"
-    echo "  previous sha    : ${SWAY_PREVIOUS_SHA:-<none>}"
-    echo "  deployed at     : $SWAY_DEPLOYED_AT"
-    if [[ -n "$SWAY_UNCOMMITTED_DIGEST" ]]; then
-        echo "  working tree    : DIRTY (uncommitted digest $SWAY_UNCOMMITTED_DIGEST)"
-        echo "                    this image cannot be rebuilt from the commit above"
-    else
-        echo "  working tree    : clean"
-    fi
-else
-    echo "  skipped: --no-build starts an image that already exists, and its"
-    echo "           release numbers were decided when it was built."
+_release_meta_args=()
+[[ "$NO_BUILD" == 1 ]] && _release_meta_args+=(--no-build)
+_release_meta_out="$(ruby "$(dirname "$0")/deploy/release_metadata.rb" "${_release_meta_args[@]}")"
+if [[ -n "$_release_meta_out" ]]; then
+    eval "$_release_meta_out"
+    export SWAY_RELEASE_VERSION SWAY_RELEASE_SHA SWAY_PREVIOUS_SHA SWAY_DEPLOYED_AT SWAY_UNCOMMITTED_DIGEST
 fi
 
 echo ""

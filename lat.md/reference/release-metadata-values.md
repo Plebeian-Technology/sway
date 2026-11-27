@@ -16,7 +16,7 @@ lat:
 
 ## Where the values come from
 
-`scripts/deploy.sh` computes all four values *before* the image is built, threads them through `config/deploy.yml` `builder.args` into the `Dockerfile` as `ENV`, and they are baked into the production image.
+[[lib/sway/deploy/release_metadata.rb#ReleaseMetadata|Sway::Deploy::ReleaseMetadata]] computes all four values and `SWAY_UNCOMMITTED_DIGEST` before the image is built, threading them through `config/deploy.yml` `builder.args` into the Dockerfile as `ENV`.
 
 - The running app reads them from `ENV` — it never needs `.git`, which is absent from the final image. After a successful `kamal redeploy`, `deploy.sh` creates and pushes the `release-<version>` git tag, so `version` is authoritative and monotonic across deploys.
 

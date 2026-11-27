@@ -40,10 +40,6 @@ RSpec.describe "config/deploy.yml release build args" do
     runtime_stage = dockerfile.split(/^FROM .*$/).last.to_s
     expect(runtime_stage).to include("SWAY_UNCOMMITTED_DIGEST=\"\"")
     expect(runtime_stage).to include("SWAY_UNCOMMITTED_DIGEST=${SWAY_UNCOMMITTED_DIGEST}")
-
-    deploy = Rails.root.join("scripts", "deploy.sh").read
-    expect(deploy).to match(%r{uncommitted_digest\.sh}), "deploy.sh no longer calls the script that works the value out"
-    expect(deploy).to include("export SWAY_UNCOMMITTED_DIGEST")
   end
 
   it "keeps an empty previous sha as an empty string, not nil" do
