@@ -405,83 +405,9 @@ else
     echo "  skipped: practice run does not run Litestream."
 fi
 
-echo ""
-echo "#############################################################################"
-echo "deploy.sh -> Provision and deploy host sway-pdf-extractor"
-echo "#############################################################################"
-echo ""
-
-# @lat: [[deploy-configuration#What the deploy file decides#Why PDF_EXTRACTOR_URL points at the host extractor port]]
-if [[ -z "$TARGET" ]]; then
-    sway_require SWAY_HOST SWAY_STORAGE_DIR
-    PDF_EXTRACTOR_SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10)
-    if [[ -n "${SWAY_SSH_KEY:-}" ]]; then
-        PDF_EXTRACTOR_SSH_OPTS+=(-i "${SWAY_SSH_KEY/#\~/$HOME}" -o IdentitiesOnly=yes)
-    fi
-
-    provision_host_pdf_extractor() {
-        local admin_ssh_key admin_ssh_opts admin_host
-        admin_ssh_key="${SWAY_ADMIN_SSH_KEY:-$HOME/.ssh/sway_deploy}"
-        admin_ssh_key="${admin_ssh_key/#\~/$HOME}"
-        admin_ssh_opts=(-o ConnectTimeout=10)
-        if [[ -f "$admin_ssh_key" ]]; then
-            admin_ssh_opts+=(-i "$admin_ssh_key" -o IdentitiesOnly=yes)
-        fi
-        admin_host="${SWAY_ADMIN_USER:+$SWAY_ADMIN_USER@}$SWAY_HOST"
-        ssh "${admin_ssh_opts[@]}" "$admin_host" 'cat > /tmp/sway-provision-pi.sh && chmod 0700 /tmp/sway-provision-pi.sh' < ./scripts/provision-pi.sh \
-            && ssh -t "${admin_ssh_opts[@]}" "$admin_host" "sudo SWAY_PI_DEPLOY_USER='${SWAY_DEPLOY_USER:-kamal}' SWAY_PI_STORAGE_DIR='$SWAY_STORAGE_DIR' bash /tmp/sway-provision-pi.sh pdf-extractor; rc=\$?; rm -f /tmp/sway-provision-pi.sh; exit \$rc"
-    }
-
-    check_host_pdf_extractor_prereqs() {
-        ssh "${PDF_EXTRACTOR_SSH_OPTS[@]}" "${SWAY_DEPLOY_USER:-kamal}@$SWAY_HOST" 'command -v tesseract >/dev/null 2>&1 && command -v mutool >/dev/null 2>&1 && test -f /usr/share/tesseract-ocr/5/tessdata/eng.traineddata && test -f /etc/systemd/system/sway-pdf-extractor.service && test -f /etc/systemd/system/sway-pdf-extractor.path && test -f /etc/systemd/system/sway-pdf-extractor-restart.service && grep -F -q "PathChanged=$HOME/bin/sway-pdf-extractor" /etc/systemd/system/sway-pdf-extractor.path && grep -F -q "ExecStart=$HOME/bin/sway-pdf-extractor" /etc/systemd/system/sway-pdf-extractor.service && grep -q "^User=100$" /etc/systemd/system/sway-pdf-extractor.service && grep -q "^Group=101$" /etc/systemd/system/sway-pdf-extractor.service && grep -q "^StartLimitIntervalSec=0$" /etc/systemd/system/sway-pdf-extractor.service && grep -q "^StartLimitIntervalSec=0$" /etc/systemd/system/sway-pdf-extractor.path && grep -q "^StartLimitIntervalSec=0$" /etc/systemd/system/sway-pdf-extractor-restart.service && grep -F -q '\''Environment="PDF_EXTRACTOR_ALLOWED_ROOT='"$SWAY_STORAGE_DIR"'"'\'' /etc/systemd/system/sway-pdf-extractor.service && systemctl is-active --quiet sway-pdf-extractor.path && test -d "$HOME/bin"'
-    }
-
-    TMP_PDF_EXTRACTOR="$(mktemp "${TMPDIR:-/tmp}/sway-pdf-extractor.XXXXXX")"
-    (cd ops/pdf-extractor && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o "$TMP_PDF_EXTRACTOR" .) || { rm -f "$TMP_PDF_EXTRACTOR"; exit 1; }
-
-    if ! check_host_pdf_extractor_prereqs; then
-        echo "  host prerequisites missing on $SWAY_HOST; provisioning pdf-extractor via sudoers SSH key..."
-        provision_host_pdf_extractor || { rm -f "$TMP_PDF_EXTRACTOR"; exit 1; }
-        if ! check_host_pdf_extractor_prereqs; then
-            rm -f "$TMP_PDF_EXTRACTOR"
-            echo "deploy.sh: sway-pdf-extractor host prerequisites still missing on $SWAY_HOST after provisioning" >&2
-            exit 1
-        fi
-    fi
-
-    if ! ssh "${PDF_EXTRACTOR_SSH_OPTS[@]}" "${SWAY_DEPLOY_USER:-kamal}@$SWAY_HOST" 'cat > "$HOME/bin/sway-pdf-extractor.tmp" && chmod 0755 "$HOME/bin/sway-pdf-extractor.tmp" && mv -f "$HOME/bin/sway-pdf-extractor.tmp" "$HOME/bin/sway-pdf-extractor"' < "$TMP_PDF_EXTRACTOR"; then
-        rm -f "$TMP_PDF_EXTRACTOR"
-        exit 1
-    fi
-    rm -f "$TMP_PDF_EXTRACTOR"
-
-    wait_for_host_pdf_extractor() {
-        for _ in {1..10}; do
-            if ssh "${PDF_EXTRACTOR_SSH_OPTS[@]}" "${SWAY_DEPLOY_USER:-kamal}@$SWAY_HOST" 'curl -fsS --max-time 2 http://127.0.0.1:8085/up >/dev/null 2>&1'; then
-                return 0
-            fi
-            sleep 1
-        done
-        return 1
-    }
-
-    PDF_EXTRACTOR_HEALTHY=0
-    if wait_for_host_pdf_extractor; then
-        PDF_EXTRACTOR_HEALTHY=1
-    else
-        echo "  sway-pdf-extractor did not respond on 127.0.0.1:8085; re-provisioning and restarting via sudoers SSH key..."
-        if provision_host_pdf_extractor && wait_for_host_pdf_extractor; then
-            PDF_EXTRACTOR_HEALTHY=1
-        fi
-    fi
-    if [[ "$PDF_EXTRACTOR_HEALTHY" != 1 ]]; then
-        ssh "${PDF_EXTRACTOR_SSH_OPTS[@]}" "${SWAY_DEPLOY_USER:-kamal}@$SWAY_HOST" 'systemctl status sway-pdf-extractor.path sway-pdf-extractor-restart.service sway-pdf-extractor.service --no-pager -l 2>&1 || true' >&2
-        echo "deploy.sh: sway-pdf-extractor failed health check at http://127.0.0.1:8085/up on $SWAY_HOST" >&2
-        exit 1
-    fi
-else
-    echo "  skipped: practice run does not deploy host sway-pdf-extractor."
-fi
+_pdf_extractor_args=()
+[[ -n "$TARGET" ]] && _pdf_extractor_args+=(--target "$TARGET")
+ruby "$(dirname "$0")/deploy/pdf_extractor.rb" "${_pdf_extractor_args[@]}"
 
 echo ""
 echo "#############################################################################"

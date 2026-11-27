@@ -147,33 +147,4 @@ RSpec.describe "config/deploy.yml release build args" do
 
     expect(puma_config).to match(/before_fork do\s+.*ActiveRecord::Base\.connection_pool\.disconnect!.*\s+Process\.warmup if Process\.respond_to\?\(:warmup\)/m)
   end
-
-  # @lat: [[deploy-configuration#What the deploy file decides#Why PDF_EXTRACTOR_URL points at the host extractor port]]
-  it "provisions, cross-compiles, atomically uploads, and health-checks sway-pdf-extractor in scripts/deploy.sh before Kamal deploy" do
-    deploy_script = Rails.root.join("scripts", "deploy.sh").read
-
-    expect(deploy_script).to include("command -v tesseract >/dev/null 2>&1")
-    expect(deploy_script).to include("command -v mutool >/dev/null 2>&1")
-    expect(deploy_script).to include("test -f /usr/share/tesseract-ocr/5/tessdata/eng.traineddata")
-    expect(deploy_script).to include("test -f /etc/systemd/system/sway-pdf-extractor.service")
-    expect(deploy_script).to include("test -f /etc/systemd/system/sway-pdf-extractor.path")
-    expect(deploy_script).to include("test -f /etc/systemd/system/sway-pdf-extractor-restart.service")
-    expect(deploy_script).to include("grep -q \"^StartLimitIntervalSec=0$\" /etc/systemd/system/sway-pdf-extractor.service")
-    expect(deploy_script).to include("systemctl is-active --quiet sway-pdf-extractor.path")
-    expect(deploy_script).to include("test -d \"$HOME/bin\"")
-
-    expect(deploy_script).to include("${SWAY_ADMIN_SSH_KEY:-$HOME/.ssh/sway_deploy}")
-    expect(deploy_script).to include("< ./scripts/provision-pi.sh")
-    expect(deploy_script).to match(%r{< \./scripts/provision-pi\.sh \\\s+&& ssh -t .*sudo .*bash /tmp/sway-provision-pi\.sh pdf-extractor})
-
-    expect(deploy_script).to include("CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build")
-    expect(deploy_script).to match(%r{'[^']*\$HOME/bin/sway-pdf-extractor\.tmp[^']*mv -f "\$HOME/bin/sway-pdf-extractor\.tmp" "\$HOME/bin/sway-pdf-extractor"[^']*'})
-    expect(deploy_script).to include("if provision_host_pdf_extractor && wait_for_host_pdf_extractor; then")
-
-    health_check_index = deploy_script.index("http://127.0.0.1:8085/up")
-    kamal_deploy_index = deploy_script.index("if ! kamal deploy")
-    expect(health_check_index).not_to be_nil
-    expect(kamal_deploy_index).not_to be_nil
-    expect(health_check_index).to be < kamal_deploy_index
-  end
 end
