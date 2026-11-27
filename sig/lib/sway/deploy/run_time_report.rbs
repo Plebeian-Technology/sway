@@ -1,0 +1,35 @@
+module Sway
+  module Deploy
+    class RunTimeReport
+      BORDER: String
+
+      interface _Output
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        started_at: String,
+        started_epoch: Integer | String,
+        exit_code: Integer | String,
+        ?out: _Output,
+        ?now: Time
+      ) -> Integer
+
+      @started_at: String
+      @started_epoch: Integer
+      @exit_code: Integer
+      @out: _Output
+      @now: Time
+
+      def initialize: (
+        started_at: String,
+        started_epoch: Integer | String,
+        exit_code: Integer | String,
+        ?out: _Output,
+        ?now: Time
+      ) -> void
+
+      def run: () -> Integer
+    end
+  end
+end

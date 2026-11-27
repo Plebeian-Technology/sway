@@ -44,19 +44,7 @@ SWAY_DEPLOY_STARTED_EPOCH="$(date +%s)"
 # local of that name would shadow a special parameter.
 sway_report_run_time() {
     local exit_code=$?
-    local ended_at ended_epoch elapsed
-
-    ended_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    ended_epoch="$(date +%s)"
-    elapsed=$((ended_epoch - SWAY_DEPLOY_STARTED_EPOCH))
-
-    echo ""
-    echo "#############################################################################"
-    echo "deploy.sh -> started $SWAY_DEPLOY_STARTED_AT"
-    echo "deploy.sh -> ended   $ended_at"
-    echo "deploy.sh -> took    $((elapsed / 60))m $((elapsed % 60))s (exit $exit_code)"
-    echo "#############################################################################"
-    echo ""
+    ruby "$(dirname "$0")/deploy/run_time_report.rb" "$SWAY_DEPLOY_STARTED_AT" "$SWAY_DEPLOY_STARTED_EPOCH" "$exit_code"
 }
 trap sway_report_run_time EXIT
 
