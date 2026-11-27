@@ -15,7 +15,7 @@ RSpec.describe Sway::Deploy::LitestreamKey do
 
   describe "scripts/deploy/litestream_key.rb" do
     it "runs the provisioning script once in production, preserves its output, and exits 0" do
-      Dir.mktmpdir("sway-litestream-key-ok") do |dir|
+      Dir.mktmpdir("sway-litestream-key-ok", deploy_tmp_dir) do |dir|
         runs_log = File.join(dir, "runs.log")
         fixture_script = File.join(dir, "provision-litestream-key.sh")
         File.write(fixture_script, <<~SH)
@@ -48,7 +48,7 @@ RSpec.describe Sway::Deploy::LitestreamKey do
     end
 
     it "treats an empty --target as production and runs the provisioning script" do
-      Dir.mktmpdir("sway-litestream-key-empty-target") do |dir|
+      Dir.mktmpdir("sway-litestream-key-empty-target", deploy_tmp_dir) do |dir|
         runs_log = File.join(dir, "runs.log")
         fixture_script = File.join(dir, "provision-litestream-key.sh")
         File.write(fixture_script, <<~SH)
@@ -74,7 +74,7 @@ RSpec.describe Sway::Deploy::LitestreamKey do
     end
 
     it "prints the skip line, does not run the script, and exits 0 when --target spare is passed" do
-      Dir.mktmpdir("sway-litestream-key-skip") do |dir|
+      Dir.mktmpdir("sway-litestream-key-skip", deploy_tmp_dir) do |dir|
         marker_file = File.join(dir, "ran")
         fixture_script = File.join(dir, "provision-litestream-key.sh")
         File.write(fixture_script, <<~SH)
@@ -106,7 +106,7 @@ RSpec.describe Sway::Deploy::LitestreamKey do
     end
 
     it "exits with the failing script's non-zero status and preserves its output" do
-      Dir.mktmpdir("sway-litestream-key-fail") do |dir|
+      Dir.mktmpdir("sway-litestream-key-fail", deploy_tmp_dir) do |dir|
         fixture_script = File.join(dir, "provision-litestream-key.sh")
         File.write(fixture_script, <<~SH)
           #!/usr/bin/env bash

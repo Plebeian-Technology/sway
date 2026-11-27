@@ -199,7 +199,7 @@ RSpec.describe "scripts/deploy/tailscale_mesh_ip.rb" do
   it "falls back to --macos-app-path when tailscale is not on PATH" do
     write_fake("ssh", "printf '100.64.9.9\\n'")
 
-    Dir.mktmpdir("sway-macos-tailscale") do |dir|
+    Dir.mktmpdir("sway-macos-tailscale", deploy_tmp_dir) do |dir|
       app_cli = File.join(dir, "Tailscale")
       File.write(app_cli, <<~SH)
         #!/usr/bin/env bash
@@ -493,7 +493,13 @@ RSpec.describe Sway::Deploy::TailscaleMeshIp do
       abort "unexpected stderr: \#{err.string.inspect}" unless err.string.include?("skipped: practice run does not probe Tailscale.")
     RUBY
 
-    _stdout, stderr, status = Open3.capture3(RbConfig.ruby, "-e", bare_script)
+    env = {
+      "RAILS_ENV" => nil,
+      "RACK_ENV" => nil,
+      "SWAY_TAILSCALE_IP" => nil,
+      SwayDeployConfig::FILE_VARIABLE => "/nonexistent/sway.env"
+    }
+    _stdout, stderr, status = Bundler.with_unbundled_env { Open3.capture3(env, RbConfig.ruby, "-e", bare_script) }
     expect(status.exitstatus).to eq(0), "bare ruby failed: #{stderr}"
   end
 end

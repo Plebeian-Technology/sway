@@ -175,7 +175,7 @@ RSpec.describe Sway::Deploy::Accessories do
 
     it "loads and runs under bare ruby without Rails" do
       accessories_rb = File.expand_path("../../../../lib/sway/deploy/accessories.rb", __dir__.to_s)
-      Dir.mktmpdir("sway-accessories-bare") do |dir|
+      Dir.mktmpdir("sway-accessories-bare", deploy_tmp_dir) do |dir|
         bin_dir = File.join(dir, "bin")
         FileUtils.mkdir_p(bin_dir)
         fake_kamal = File.join(bin_dir, "kamal")
@@ -201,7 +201,7 @@ RSpec.describe Sway::Deploy::Accessories do
         RUBY
 
         env = {"PATH" => "#{bin_dir}:#{ENV.fetch("PATH", "")}"}
-        _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-e", bare_script)
+        _stdout, stderr, status = Bundler.with_unbundled_env { Open3.capture3(env, RbConfig.ruby, "-e", bare_script) }
         expect(status.exitstatus).to eq(0), "bare ruby failed: #{stderr}"
       end
     end

@@ -21,6 +21,7 @@ module DeployEntryPointHelper : ::Object
   @_deploy_entry_point_root: String?
   @_deploy_settings_seq: Integer?
 
+  def deploy_tmp_dir: () -> String
   def deploy_fake_bin_dir: () -> String
   def write_fake: (String name, ?String body) -> String
   def calls_to: (String name) -> Array[FakeCall]
@@ -39,6 +40,7 @@ module DeployEntryPointHelper : ::Object
 
   def deploy_repo_root: () -> Pathname
   def deploy_entry_point_root: () -> String
+  def without_deploy_bundler_env: [T] () { () -> T } -> T
   def deploy_entry_point_logs_dir: () -> String
   def fake_wrapper_script: (String log_dir, String body) -> String
   def build_deploy_child_env: (env: Hash[String, String?], config_file: String, path: String?) -> Hash[String, String?]

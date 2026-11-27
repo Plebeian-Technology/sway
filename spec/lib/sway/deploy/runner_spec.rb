@@ -234,7 +234,7 @@ RSpec.describe "Sway::Deploy::Runner" do
   end
 
   it "runs a production redeploy in exact order, propagates env exports, and prints run-time report with exit 0" do
-    Dir.mktmpdir("sway-runner-prod") do |dir|
+    Dir.mktmpdir("sway-runner-prod", deploy_tmp_dir) do |dir|
       event_log = prepare_workspace.call(dir)
       install_default_fakes.call(self)
       write_fake("git", <<~SH)
@@ -342,7 +342,7 @@ RSpec.describe "Sway::Deploy::Runner" do
   end
 
   it "runs kamal deploy, boots accessories, and runs web-container seeding when --initial-deploy is passed" do
-    Dir.mktmpdir("sway-runner-initial") do |dir|
+    Dir.mktmpdir("sway-runner-initial", deploy_tmp_dir) do |dir|
       event_log = prepare_workspace.call(dir)
       install_default_fakes.call(self)
 
@@ -380,7 +380,7 @@ RSpec.describe "Sway::Deploy::Runner" do
   end
 
   it "stops after preflight with exit 0 and prints run-time report when --preflight-only is passed" do
-    Dir.mktmpdir("sway-runner-preflight-only") do |dir|
+    Dir.mktmpdir("sway-runner-preflight-only", deploy_tmp_dir) do |dir|
       event_log = prepare_workspace.call(dir)
       install_default_fakes.call(self)
 
@@ -406,7 +406,7 @@ RSpec.describe "Sway::Deploy::Runner" do
   end
 
   it "prints the skip line and skips preflight checks when --skip-preflight is passed" do
-    Dir.mktmpdir("sway-runner-skip-preflight") do |dir|
+    Dir.mktmpdir("sway-runner-skip-preflight", deploy_tmp_dir) do |dir|
       event_log = prepare_workspace.call(dir)
       install_default_fakes.call(self)
 
@@ -429,7 +429,7 @@ RSpec.describe "Sway::Deploy::Runner" do
   end
 
   it "stops after kamal deploy -d spare on a practice run without tag, litestream, pdf extractor, or accessories" do
-    Dir.mktmpdir("sway-runner-practice") do |dir|
+    Dir.mktmpdir("sway-runner-practice", deploy_tmp_dir) do |dir|
       event_log = prepare_workspace.call(dir, spare_target: true)
       install_default_fakes.call(self)
 
@@ -472,7 +472,7 @@ RSpec.describe "Sway::Deploy::Runner" do
   end
 
   it "stops later steps, exits non-zero, and prints run-time report when bundle install fails" do
-    Dir.mktmpdir("sway-runner-bundle-fail") do |dir|
+    Dir.mktmpdir("sway-runner-bundle-fail", deploy_tmp_dir) do |dir|
       event_log = prepare_workspace.call(dir)
       install_default_fakes.call(self, bundle_exit: 7)
 
@@ -495,7 +495,7 @@ RSpec.describe "Sway::Deploy::Runner" do
   end
 
   it "stops later steps, exits 1, and prints run-time report when kamal redeploy fails" do
-    Dir.mktmpdir("sway-runner-kamal-fail") do |dir|
+    Dir.mktmpdir("sway-runner-kamal-fail", deploy_tmp_dir) do |dir|
       event_log = prepare_workspace.call(dir)
       install_default_fakes.call(self, kamal_redeploy_exit: 2)
 
@@ -539,7 +539,7 @@ RSpec.describe "Sway::Deploy::Runner" do
   end
 
   it "exits non-zero with no run-time report when pre-report checks (required values, target check, practice guard) fail" do
-    Dir.mktmpdir("sway-runner-pre-report-fail") do |dir|
+    Dir.mktmpdir("sway-runner-pre-report-fail", deploy_tmp_dir) do |dir|
       prepare_workspace.call(dir)
       install_default_fakes.call(self)
 
@@ -571,7 +571,7 @@ RSpec.describe "Sway::Deploy::Runner" do
   end
 
   it "warns and continues when Tailscale is inactive on a Tailscale-configured host" do
-    Dir.mktmpdir("sway-runner-tailscale-warn") do |dir|
+    Dir.mktmpdir("sway-runner-tailscale-warn", deploy_tmp_dir) do |dir|
       event_log = prepare_workspace.call(dir)
       install_default_fakes.call(self, tailscale_status_exit: 1)
 

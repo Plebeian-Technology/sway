@@ -83,7 +83,7 @@ RSpec.describe Sway::Deploy::BundleInstall do
       RUBY
 
       env = {"PATH" => "#{deploy_fake_bin_dir}:#{ENV.fetch("PATH", "")}", "RAILS_ENV" => nil}
-      _stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-e", bare_script)
+      _stdout, stderr, status = Bundler.with_unbundled_env { Open3.capture3(env, RbConfig.ruby, "-e", bare_script) }
       expect(status.exitstatus).to eq(0), "bare ruby failed: #{stderr}"
     end
   end

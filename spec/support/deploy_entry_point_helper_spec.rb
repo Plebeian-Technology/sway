@@ -175,4 +175,15 @@ RSpec.describe "DeployEntryPointHelper auto-inclusion", type: :deploy_entry_poin
 
     expect(result.stdout).to eq("ok\n")
   end
+
+  it "runs child entry points without Bundler so fake bundle stays ahead on PATH" do
+    fixture = "spec/fixtures/deploy_entry_point/sample_entry_point.rb"
+    write_fake("bundle", "printf 'fake-bundle-won\\n'")
+
+    result = run_deploy_entry_point(fixture, "invoke-extra", "bundle")
+
+    expect(result.exit_status).to eq(0)
+    expect(result.stdout).to eq("fake-bundle-won\n")
+    expect(calls_to("bundle").length).to eq(1)
+  end
 end

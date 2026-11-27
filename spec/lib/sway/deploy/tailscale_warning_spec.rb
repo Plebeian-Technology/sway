@@ -124,7 +124,7 @@ RSpec.describe "scripts/deploy/tailscale_warning.rb" do
   end
 
   it "falls back to --macos-app-path when tailscale is not on PATH" do
-    Dir.mktmpdir("sway-macos-tailscale") do |dir|
+    Dir.mktmpdir("sway-macos-tailscale", deploy_tmp_dir) do |dir|
       app_cli = File.join(dir, "Tailscale")
       File.write(app_cli, "#!/usr/bin/env bash\nexit 0\n")
       File.chmod(0o755, app_cli)

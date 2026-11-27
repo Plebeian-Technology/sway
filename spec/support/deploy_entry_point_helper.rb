@@ -44,6 +44,11 @@ module DeployEntryPointHelper
     end
   end
 
+  def deploy_tmp_dir
+    # @lat: [[verification-gates#Known traps]]
+    deploy_repo_root.join("tmp").tap(&:mkpath).to_s
+  end
+
   def deploy_fake_bin_dir
     dir = File.join(deploy_entry_point_root, "bin")
     FileUtils.mkdir_p(dir)
@@ -92,14 +97,16 @@ module DeployEntryPointHelper
     config_file = write_deploy_settings_file(settings)
     child_env = build_deploy_child_env(env: env, config_file: config_file, path: path)
 
-    stdout, stderr, status = Open3.capture3(
-      child_env,
-      RbConfig.ruby,
-      script_path,
-      *args,
-      chdir: chdir,
-      stdin_data: stdin || ""
-    )
+    stdout, stderr, status = without_deploy_bundler_env do
+      Open3.capture3(
+        child_env,
+        RbConfig.ruby,
+        script_path,
+        *args,
+        chdir: chdir,
+        stdin_data: stdin || ""
+      )
+    end
 
     RunResult.new(stdout: stdout, stderr: stderr, status: status)
   end
@@ -120,11 +127,15 @@ module DeployEntryPointHelper
   end
 
   def deploy_entry_point_root
-    # @lat: [[verification-gates#Known traps]]
-    @_deploy_entry_point_root ||= Dir.mktmpdir(
-      "sway-deploy-entry-point",
-      deploy_repo_root.join("tmp").tap(&:mkpath).to_s
-    )
+    @_deploy_entry_point_root ||= Dir.mktmpdir("sway-deploy-entry-point", deploy_tmp_dir)
+  end
+
+  def without_deploy_bundler_env(&block)
+    if defined?(Bundler)
+      Bundler.with_unbundled_env(&block)
+    else
+      yield
+    end
   end
 
   def deploy_entry_point_logs_dir

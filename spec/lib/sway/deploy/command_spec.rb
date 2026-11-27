@@ -133,7 +133,14 @@ RSpec.describe Sway::Deploy::Command do
         expect(child_pid).to be > 0
         expect(grandchild_pid).to be > 0
         expect { Process.kill(0, child_pid) }.to raise_error(Errno::ESRCH)
-        expect { Process.kill(0, grandchild_pid) }.to raise_error(Errno::ESRCH)
+        grandchild_dead = begin
+          Process.kill(0, grandchild_pid)
+          stat_path = "/proc/#{grandchild_pid}/stat"
+          File.readable?(stat_path) && File.read(stat_path).match?(/\)\s+Z\b/)
+        rescue Errno::ESRCH
+          true
+        end
+        expect(grandchild_dead).to be(true)
       end
     end
 
