@@ -274,28 +274,8 @@ sway_with_timeout() {
     fi
 }
 
-# @lat: [[troubleshoot-deploys#Tailscale is not active]]
 TAILSCALE_CLI="$(sway_tailscale_cli)"
-TAILSCALE_PROBLEM=""
-SWAY_USES_TAILSCALE=0
-if [[ -n "${SWAY_TAILSCALE_IP:-}" || "${SWAY_HOST:-}" =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\. ]]; then
-    SWAY_USES_TAILSCALE=1
-fi
-if [[ "$SWAY_USES_TAILSCALE" == 1 && -z "$TAILSCALE_CLI" ]]; then
-    TAILSCALE_PROBLEM="Tailscale is not installed on this machine."
-elif [[ "$SWAY_USES_TAILSCALE" == 1 ]] && ! sway_with_timeout 3 "$TAILSCALE_CLI" status --peers=false >/dev/null 2>&1; then
-    TAILSCALE_PROBLEM="Tailscale is not active on this machine."
-fi
-if [[ -n "$TAILSCALE_PROBLEM" ]]; then
-    echo "" >&2
-    echo "==============================================================================" >&2
-    echo "WARNING: $TAILSCALE_PROBLEM" >&2
-    echo "deploy/config/sway.env reaches ${SWAY_HOST:-the serving machine} over Tailscale," >&2
-    echo "so SSH, and an image store reached the same way, will fail." >&2
-    echo "Start Tailscale (open the app, or run 'tailscale up') and run this again." >&2
-    echo "==============================================================================" >&2
-    echo "" >&2
-fi
+ruby "$(dirname "$0")/deploy/tailscale_warning.rb" || true
 
 # export $(cat .env.kamal | xargs)
 # set -a
