@@ -36,8 +36,8 @@ Each check is bounded by a timeout, and the slow ones run at the same time, so t
   holding `SWAY_STORAGE_DIR`, found on the machine itself; a storage folder on
   the root file system fails, because that is the SD card. A failed SSH
   connection is reported apart from a machine that is not ready.
-- **Release state.** Uncommitted changes and a commit missing from its upstream
-  branch are notes, not failures, because the release is named after the
+- **Release state.** [[lib/sway/deploy/release_state_notes.rb#ReleaseStateNotes|Sway::Deploy::ReleaseStateNotes]] reports uncommitted changes and a commit missing from its upstream
+  branch as notes, not failures, because the release is named after the
   commit and a deploy of either ships something that name does not describe.
 
 ## Why some checks are skipped

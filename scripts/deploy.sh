@@ -324,12 +324,7 @@ sway_preflight() {
         failed=1
     fi
 
-    if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
-        echo "  note  uncommitted changes will ship under release $(git rev-parse --short HEAD), which does not contain them"
-    fi
-    if ! git merge-base --is-ancestor HEAD '@{upstream}' 2>/dev/null; then
-        echo "  note  $(git rev-parse --short HEAD) is not on its upstream branch yet"
-    fi
+    ruby "$(dirname "$0")/deploy/release_state_notes.rb"
 
     rm -rf "$work"
     echo ""
