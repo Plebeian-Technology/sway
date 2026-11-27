@@ -39,7 +39,7 @@ Follow these steps in order to provision a key for an admin operator, store it o
    set -a; . ~/.config/sway/credentials; set +a
    ```
 
-   Once loaded, the `sway-api` command reads the same two variables and can replace `curl` below (see [[lat.md/how-to/use-the-sway-api-cli]]).
+   Once loaded, the `sway-api` command reads the same two variables and can replace `curl` below (see [[lat.md/how-to/use-the-sway-api-cli]]). In development, also run `export SSL_CERT_FILE="$(mkcert -CAROOT)/rootCA.pem"` (step 5 says why) before step 4.
 
 4. Call each JSON endpoint with `curl -H "Authorization: Bearer $SWAY_API_KEY"` and the query parameters it accepts:
    - `GET /admin/pdf_extraction.json` accepts `time_range` (`24h`, `7d`, `30d`, or `all`; defaults to `30d`) and `extractor` (`MupdfExtractor`, `TestimonyTextExtractor`, or `TestimonyOcrProbe`), returning `time_range`, `time_ranges`, `extractor`, `groups`, and `slowest`:
