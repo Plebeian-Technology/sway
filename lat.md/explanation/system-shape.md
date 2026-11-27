@@ -311,6 +311,35 @@ kept as a Python sidecar, and the reason the LLM provider is pluggable rather
 than assumed. [[legislation-pipeline#Why it runs inside Rails]] and
 [[llm-summaries#Two adapters, one client]] cover both.
 
+### Deploy step order
+
+[[lib/sway/deploy/runner.rb#Runner|Sway::Deploy::Runner]], invoked by [[scripts/deploy/deploy.rb]] and wrapped by [[scripts/deploy.sh]], runs every deploy step in one process so argument guards, timed reports, and environment exports share one control flow.
+
+The first four checks execute before the run-time report opens so help output, bad flags, missing settings, absent target files, and conflicting practice targets return immediately without printing elapsed duration:
+
+1. [[lib/sway/deploy/arguments.rb#Arguments|Sway::Deploy::Arguments]] parses flags (`--help` prints usage and exits 0; a `ParseError` exits 1).
+2. [[lib/sway/deploy/required_values.rb#RequiredValues|Sway::Deploy::RequiredValues]] verifies `SWAY_REGISTRY`, `SWAY_GCS_BUCKET_ASSETS`, and `config/credentials.yml.enc`.
+3. [[lib/sway/deploy/target_check.rb#TargetCheck|Sway::Deploy::TargetCheck]] verifies `config/deploy.<target>.yml` when `--target` is present.
+4. [[lib/sway/deploy/practice_guard.rb#PracticeGuard|Sway::Deploy::PracticeGuard]] verifies that a practice target shares neither hosts nor `:/rails/storage` volumes with production.
+
+Once those checks pass, [[lib/sway/deploy/runner.rb#Runner#run|Runner#run]] records the start timestamps and enters an `ensure` block that always calls [[lib/sway/deploy/run_time_report.rb#RunTimeReport|Sway::Deploy::RunTimeReport]] on every later return or raised error:
+
+5. [[lib/sway/deploy/tailscale.rb#Tailscale|Sway::Deploy::Tailscale]] warns on inactive Tailscale without aborting the run.
+6. [[lib/sway/deploy/kamal_env.rb#KamalEnv|Sway::Deploy::KamalEnv]] parses `.env.kamal` and writes each entry into `ENV`, overwriting existing values.
+7. [[lib/sway/deploy/secrets_unlock.rb#SecretsUnlock|Sway::Deploy::SecretsUnlock]] unlocks and syncs the configured secret store and exports `BW_SESSION` when present.
+8. [[lib/sway/deploy/preflight.rb#Preflight|Sway::Deploy::Preflight]] checks registry reachability, name resolution, serving-machine readiness, and release notes unless `--skip-preflight` is set without `--preflight-only`. A `--preflight-only` run returns 0 here.
+9. [[lib/sway/deploy/bundle_install.rb#BundleInstall|Sway::Deploy::BundleInstall]] runs `bundle install` with `RAILS_ENV=production`.
+10. [[lib/sway/deploy/file_upload.rb#FileUpload|Sway::Deploy::FileUpload]] syncs GeoJSON and seed assets to Google Cloud Storage unless `--skip-file-upload` is set.
+11. [[lib/sway/deploy/release_metadata.rb#ReleaseMetadata|Sway::Deploy::ReleaseMetadata]] computes and exports `SWAY_RELEASE_VERSION`, `SWAY_RELEASE_SHA`, `SWAY_PREVIOUS_SHA`, `SWAY_DEPLOYED_AT`, and `SWAY_UNCOMMITTED_DIGEST` unless `--no-build` is set.
+12. [[lib/sway/deploy/litestream_key.rb#LitestreamKey|Sway::Deploy::LitestreamKey]] provisions the Litestream service-account keyfile on production.
+13. [[lib/sway/deploy/pdf_extractor.rb#PdfExtractor|Sway::Deploy::PdfExtractor]] cross-compiles, uploads, and health-checks `sway-pdf-extractor` on production.
+14. [[lib/sway/deploy/tailscale_mesh_ip.rb#TailscaleMeshIp|Sway::Deploy::TailscaleMeshIp]] probes and exports `SWAY_TAILSCALE_IP` when needed.
+15. [[lib/sway/deploy/image_builder.rb#ImageBuilder|Sway::Deploy::ImageBuilder]] ensures the local `docker-container` buildx builder exists.
+16. [[lib/sway/deploy/kamal_deploy.rb#KamalDeploy|Sway::Deploy::KamalDeploy]] runs `kamal deploy` or `kamal redeploy`. A `--target` practice run prints its completion banner and returns 0 here so production-only steps never touch the practice host.
+17. [[lib/sway/deploy/release_tag.rb#ReleaseTag|Sway::Deploy::ReleaseTag]] creates and pushes the `release-N` git tag unless `--no-build` is set.
+18. [[lib/sway/deploy/accessories.rb#Accessories|Sway::Deploy::Accessories]] reboots (or boots on `--initial-deploy`) each accessory in `config/deploy.yml`.
+19. [[lib/sway/deploy/first_deploy_seed.rb#FirstDeploySeed|Sway::Deploy::FirstDeploySeed]] runs `db:seed:bills` and `sway:scores:recompute_all` inside the web container when `--initial-deploy` is set.
+
 ### An open page pings the health check to stay inside the idle window
 
 A page left open asks for `/up` every 4.95 minutes, which is just under the

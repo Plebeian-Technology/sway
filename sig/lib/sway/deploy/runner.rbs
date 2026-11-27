@@ -1,0 +1,76 @@
+module Sway
+  module Deploy
+    class Runner
+      BORDER: String
+      DEFAULT_REPO_ROOT: String
+      KAMAL_DEPLOY_BANNER: String
+      PRACTICE_FINISHED_BANNER: String
+      SKIP_PREFLIGHT_LINE: String
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        ?Array[String] argv,
+        ?repo_root: String,
+        ?out: _OutputTarget,
+        ?err: _OutputTarget,
+        ?resolver_cmd: String?,
+        ?digest_script: String?,
+        ?litestream_script: String?,
+        ?poll_count: Integer,
+        ?poll_interval: Numeric,
+        ?macos_app_path: String?,
+        ?secrets_helper_path: String?,
+        ?now: Time?
+      ) -> Integer
+
+      @argv: Array[String]
+      @repo_root: String
+      @out: _OutputTarget
+      @err: _OutputTarget
+      @resolver_cmd: String?
+      @digest_script: String?
+      @litestream_script: String?
+      @poll_count: Integer
+      @poll_interval: Numeric
+      @macos_app_path: String?
+      @secrets_helper_path: String?
+      @now: Time?
+
+      def initialize: (
+        ?Array[String] argv,
+        ?repo_root: String,
+        ?out: _OutputTarget,
+        ?err: _OutputTarget,
+        ?resolver_cmd: String?,
+        ?digest_script: String?,
+        ?litestream_script: String?,
+        ?poll_count: Integer,
+        ?poll_interval: Numeric,
+        ?macos_app_path: String?,
+        ?secrets_helper_path: String?,
+        ?now: Time?
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def run_pre_report_checks: (Arguments::Result args) -> Integer
+      def run_with_time_report: (Arguments::Result args) -> Integer
+      def execute_pipeline: (Arguments::Result args) -> Integer
+      def warn_tailscale_if_inactive: () -> void
+      def load_kamal_env: () -> bool
+      def unlock_secrets: () -> Integer
+      def run_preflight: (Arguments::Result args) -> Integer
+      def export_release_metadata: (Arguments::Result args) -> Integer
+      def export_tailscale_mesh_ip: (Arguments::Result args) -> void
+      def resolved_digest_script: () -> String
+      def resolved_litestream_script: () -> String
+      def resolved_secrets_helper_path: () -> String
+      def current_time: () -> Time
+    end
+  end
+end

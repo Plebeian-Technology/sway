@@ -4,7 +4,7 @@ lat:
 ---
 # Deploy preflight
 
-[[scripts/deploy.sh]] spends minutes installing gems, building the PDF extractor and uploading it before it first touches the image store. A preflight step does the outside checks first, in seconds.
+[[scripts/deploy.sh]] (via [[system-shape#Deployment#Deploy step order]]) spends minutes installing gems, building the PDF extractor and uploading it before it first touches the image store. A preflight step does the outside checks first, in seconds.
 
 ## Why the checks run before the build
 

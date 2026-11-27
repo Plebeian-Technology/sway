@@ -17,7 +17,7 @@ When [[lib/sway/deploy/kamal_deploy.rb#KamalDeploy|Sway::Deploy::KamalDeploy]] r
 
 ## Tailscale is not active
 
-[[lib/sway/deploy/tailscale.rb#Tailscale|Sway::Deploy::Tailscale]] (called from [[scripts/deploy.sh]] via [[scripts/deploy/tailscale_warning.rb]]) warns at the start of a run when `deploy/config/sway.env` uses Tailscale and Tailscale is missing or stopped here. It counts as used when `SWAY_TAILSCALE_IP` is set or `SWAY_HOST` is a `100.x` address.
+[[lib/sway/deploy/tailscale.rb#Tailscale|Sway::Deploy::Tailscale]] (called from [[scripts/deploy.sh]] via [[system-shape#Deployment#Deploy step order]]) warns at the start of a run when `deploy/config/sway.env` uses Tailscale and Tailscale is missing or stopped here. It counts as used when `SWAY_TAILSCALE_IP` is set or `SWAY_HOST` is a `100.x` address.
 
 1. Open the Tailscale app, or run `tailscale up`.
 2. Run `tailscale status` and confirm it lists the serving machine and the standby machine.
