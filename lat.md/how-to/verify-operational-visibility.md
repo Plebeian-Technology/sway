@@ -172,7 +172,7 @@ Follow these steps to verify operational health signals, inspect live telemetry 
 
 ## Reading the Rails Pulse dashboard
 
-Operators and agents inspect collected Rails Pulse telemetry through the isolated dashboard accessory over Tailscale or the host's private address rather than the public site.
+Operators and agents inspect collected Rails Pulse telemetry through the isolated dashboard accessory over Tailscale, the host's private address or an SSH tunnel to its loopback, never the public site.
 
 1. Open port `3001` on the Tailscale address (`http://<tailscale-ip>:3001`), or on the host's private IP when `SWAY_HOST` is one. When `SWAY_HOST` is a name and no Tailscale address is set, the port is on the host's loopback only: reach it with an SSH tunnel, for example `ssh -L 3001:127.0.0.1:3001 <host>`, then open `http://localhost:3001`. The accessory never publishes through the Cloudflare tunnel.
 2. Sign in with HTTP Basic authentication using `RAILS_PULSE_USERNAME` (default `admin`) and `RAILS_PULSE_PASSWORD` from the secret store.
