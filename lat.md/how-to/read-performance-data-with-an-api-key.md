@@ -15,7 +15,7 @@ Follow these steps in order to provision a key for an admin operator, store it o
 
 1. Make sure the operator's account phone is on the lists for your environment (see [[lat.md/reference/settings-and-secrets#Phone lists that decide access|settings-and-secrets]] and [[lat.md/explanation/identity-and-access#The phone number is the account#Admin and API phone lists represent separate privileges|Admin and API phone lists represent separate privileges]]):
    - In production, the phone must be on both `ADMIN_PHONES` and `API_USER_PHONES`, because `/api_keys` requires `API_USER_PHONES`.
-   - In development, the phone must be on `ADMIN_PHONES` only, because `sway:dev:api_key` skips `API_USER_PHONES`. Also set `API_KEY_HMAC_SECRET_KEY` in the development environment, because the task aborts without it (see [[lat.md/explanation/api-key-hmac-secret-handling]]).
+   - In development, the phone needs only `ADMIN_PHONES`, because `sway:dev:api_key` skips `API_USER_PHONES`. Also set `API_KEY_HMAC_SECRET_KEY` in the development environment, because the task aborts without it (see [[lat.md/explanation/api-key-hmac-secret-handling]]).
 
    An API key owned by a non-admin receives `403` with error code `"forbidden"`, and a `.json` request with no key receives `401` with error code `"unauthenticated"`.
 2. Provision the API key for that operator account:

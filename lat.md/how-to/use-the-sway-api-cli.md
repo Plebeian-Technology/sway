@@ -2,7 +2,7 @@
 
 Read Sway's API from a shell with `sway-api`, which prints one JSON document per call for `jq`. [[sway-api-client/lib/sway_api_client/cli.rb#SwayApiClient#CLI]] holds the commands.
 
-1. Create an admin API key and store it in your credentials file by following the key and credentials steps in [[lat.md/how-to/read-performance-data-with-an-api-key#Steps]]. In development, also follow its mkcert step, because `sway-api` is Ruby and has the same certificate problem with `https://localhost:3333`. Both named commands read admin data, so the key must belong to a Sway admin account.
+1. Create an admin API key and store it in your credentials file by following the key and credentials steps in [[lat.md/how-to/read-performance-data-with-an-api-key#Steps]]. In development, also export `SSL_CERT_FILE` as its mkcert step shows, because `sway-api` is Ruby and has the same certificate problem with `https://localhost:3333`. Both named commands read admin data, so the key must belong to a Sway admin account.
 2. If you did not load the credentials file in step 1, set the key and, for a server other than the default `https://app.sway.vote`, its base URL. The base URL must use https unless its host is `localhost` or `127.0.0.1`:
 
    ```bash
