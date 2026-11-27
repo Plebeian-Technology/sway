@@ -160,42 +160,7 @@ echo "deploy.sh -> Kamal Deploy."
 echo "#############################################################################"
 echo ""
 
-# Kamal's local builder uses the docker-container driver, which spawns a
-# buildkit container with its own daemon — that daemon does NOT inherit
-# Docker Desktop's insecure-registries config. Without this, a push to the
-# image store over plain HTTP fails with "server gave HTTP response to HTTPS
-# client", which blames encryption for what is really a missing permission. We provision the builder once with a buildkitd.toml
-# that flags the registry as HTTP/insecure; the config is baked into the
-# buildkit container on creation.
-#
-# Idempotent: re-creating the builder every deploy would wipe BuildKit's
-# cache mounts (apk/bundler/pnpm caches from the Dockerfile), so we only
-# create when missing. To force-rebuild after changing the config or
-# registry hostname:
-#
-#     docker buildx rm kamal-local-docker-container
-#
-# and re-run this script.
-if ! docker buildx inspect kamal-local-docker-container >/dev/null 2>&1; then
-    # Unquoted heredoc on purpose: the store's address has to be substituted.
-    cat > /tmp/kamal-buildkitd.toml <<EOF
-[registry."${SWAY_REGISTRY}"]
-http = true
-insecure = true
-EOF
-
-    echo "deploy.sh -> building local kamal docker container."
-
-    docker buildx create \
-        --name kamal-local-docker-container \
-        --driver docker-container \
-        --config /tmp/kamal-buildkitd.toml \
-        --bootstrap
-
-    rm /tmp/kamal-buildkitd.toml
-else
-    echo "deploy.sh -> skip building local kamal docker container."
-fi
+ruby "$(dirname "$0")/deploy/image_builder.rb"
 
 # Production uses `redeploy`, which is `deploy` minus starting kamal-proxy and
 # minus pruning old images — both already done, and skipping them keeps a routine

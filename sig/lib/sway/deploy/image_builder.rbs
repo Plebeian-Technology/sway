@@ -1,0 +1,35 @@
+module Sway
+  module Deploy
+    class ImageBuilder
+      BUILDER_NAME: String
+      INSPECT_TIMEOUT: Integer
+      CREATE_TIMEOUT: Integer
+
+      def self.run: (
+        ?out: Command::_EchoTarget,
+        ?inspect_timeout: Numeric,
+        ?create_timeout: Numeric,
+        ?registry: String?
+      ) -> Integer
+
+      @out: Command::_EchoTarget
+      @inspect_timeout: Numeric
+      @create_timeout: Numeric
+      @registry: String?
+
+      def initialize: (
+        out: Command::_EchoTarget,
+        inspect_timeout: Numeric,
+        create_timeout: Numeric,
+        registry: String?
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def create_builder: (String reg) -> Integer
+      def buildkitd_toml: (String reg) -> String
+    end
+  end
+end
