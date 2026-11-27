@@ -216,23 +216,12 @@ _release_tag_args=()
 [[ "$NO_BUILD" == 1 ]] && _release_tag_args+=(--no-build)
 ruby "$(dirname "$0")/deploy/release_tag.rb" "${_release_tag_args[@]}" 
 
-if [[ "$INITIAL_DEPLOY" == 1 ]]; then
-    kamal accessory boot cloudflare_tunnel --verbose
-    kamal accessory boot litestream --verbose
-    kamal accessory boot beszel --verbose
-    kamal accessory boot beszel_agent --verbose
-    kamal accessory boot auditd --verbose
+_accessories_args=()
+[[ "$INITIAL_DEPLOY" == 1 ]] && _accessories_args+=(--initial-deploy)
+ruby "$(dirname "$0")/deploy/accessories.rb" "${_accessories_args[@]}"
 
+if [[ "$INITIAL_DEPLOY" == 1 ]]; then
     # @lat: [[system-shape#Deployment#First-deploy seeding runs inside the web container]]
     kamal app exec --reuse --roles web 'bin/rails db:seed:bills'
     kamal app exec --reuse --roles web 'bin/rails sway:scores:recompute_all'
-else # re-deploy
-    kamal accessory reboot cloudflare_tunnel --verbose
-
-    # @lat: [[litestream-credential#Why the accessory is restarted after each deploy]]
-    kamal accessory reboot litestream --verbose
-
-    kamal accessory reboot beszel --verbose
-    kamal accessory reboot beszel_agent --verbose
-    kamal accessory reboot auditd --verbose
 fi

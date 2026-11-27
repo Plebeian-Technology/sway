@@ -77,6 +77,6 @@ Deploying restarts the application containers and leaves accessories alone, so t
 
 Restarting it explicitly is what picks up a rotated key or a changed replication
 configuration. The gap while it restarts costs nothing, because replication
-resumes from where it stopped. `scripts/deploy.sh` runs `kamal accessory reboot`
+resumes from where it stopped. [[lib/sway/deploy/accessories.rb#Accessories|Sway::Deploy::Accessories]] runs `kamal accessory reboot`
 on routine deploys (`--initial-deploy` false, the default) and `kamal accessory boot`
 when `--initial-deploy` is passed on a fresh machine.

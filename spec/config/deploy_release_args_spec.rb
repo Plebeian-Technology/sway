@@ -56,22 +56,6 @@ RSpec.describe "config/deploy.yml release build args" do
     expect(args["SWAY_PREVIOUS_SHA"]).to eq("")
   end
 
-  # @lat: [[deploy-configuration#What the deploy file decides#Why the monitoring accessories are capped and bound to private addresses]]
-  it "boots and reboots every configured accessory in scripts/deploy.sh and probes Tailscale dynamically" do
-    deploy_config = YAML.load(ERB.new(Rails.root.join("config", "deploy.yml").read).result, aliases: true)
-    accessory_names = deploy_config.fetch("accessories").keys
-
-    deploy_script = Rails.root.join("scripts", "deploy.sh").read
-    initial_branch, redeploy_branch = deploy_script.split(/^if \[\[ "\$INITIAL_DEPLOY" == 1 \]\]; then$/).last.to_s.split(/^else.*$/)
-
-    accessory_names.each do |name|
-      expect(initial_branch).to match(/kamal accessory boot #{Regexp.escape(name)} --verbose/),
-        "expected initial deploy branch in scripts/deploy.sh to boot accessory #{name}"
-      expect(redeploy_branch).to match(/kamal accessory reboot #{Regexp.escape(name)} --verbose/),
-        "expected redeploy branch in scripts/deploy.sh to reboot accessory #{name}"
-    end
-  end
-
   # @lat: [[deploy-configuration#What the deploy file decides#Why Solid Queue runs in async supervisor mode with single-thread OpenMP]]
   it "renders SOLID_QUEUE_SUPERVISOR_MODE as async and OMP_THREAD_LIMIT as 1 in env.clear" do
     deploy_config = YAML.load(ERB.new(Rails.root.join("config", "deploy.yml").read).result, aliases: true)
