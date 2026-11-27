@@ -212,33 +212,9 @@ if [[ -n "$TARGET" ]]; then
     exit 0
 fi
 
-# Deploy succeeded (set -e would have aborted otherwise). Record the release:
-# tag the deployed SHA with the integer version and push the tag to origin so
-# the next deploy reads it back as the previous release.
-#
-# Not with --no-build. The number lives inside the image, put there when it was
-# built, and that is what the running app reports. Working out a fresh number
-# here would write a tag saying this commit shipped as release N while the app
-# says something else — and the tag is what the NEXT deploy reads to decide its
-# own number, so one wrong tag misnumbers everything after it.
-if [[ "$NO_BUILD" == 1 ]]; then
-    echo ""
-    echo "#############################################################################"
-    echo "deploy.sh -> No release tag: --no-build did not create this image."
-    echo "#############################################################################"
-    echo "  The release number is inside the image already. Tag by hand if you want"
-    echo "  one, using the number the app reports on /version."
-    echo ""
-else
-    echo ""
-    echo "#############################################################################"
-    echo "deploy.sh -> Tag release-$SWAY_RELEASE_VERSION and push"
-    echo "#############################################################################"
-    echo ""
-    git tag -a "release-$SWAY_RELEASE_VERSION" "$SWAY_RELEASE_SHA" \
-        -m "Release $SWAY_RELEASE_VERSION — $SWAY_DEPLOYED_AT — $SWAY_RELEASE_SHA"
-    git push origin "release-$SWAY_RELEASE_VERSION"
-fi
+_release_tag_args=()
+[[ "$NO_BUILD" == 1 ]] && _release_tag_args+=(--no-build)
+ruby "$(dirname "$0")/deploy/release_tag.rb" "${_release_tag_args[@]}" 
 
 if [[ "$INITIAL_DEPLOY" == 1 ]]; then
     kamal accessory boot cloudflare_tunnel --verbose
