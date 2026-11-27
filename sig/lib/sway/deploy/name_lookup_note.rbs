@@ -1,0 +1,65 @@
+module Sway
+  module Deploy
+    class NameLookupNote
+      DEFAULT_TIMEOUT: Integer
+      DEFAULT_SLOW_THRESHOLD: Float
+      TROUBLESHOOT_DOC: String
+      LOOKUP_SCRIPT: String
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      interface _Clock
+        def call: () -> Numeric
+      end
+
+      interface _Resolver
+        def call: (String host, timeout: Numeric) -> (bool | Command::Result)
+      end
+
+      type clock = ^() -> Numeric | _Clock
+      type resolver = ^(String, timeout: Numeric) -> (bool | Command::Result) | _Resolver
+
+      def self.run: (
+        ?registry: String?,
+        ?timeout: Numeric,
+        ?slow_threshold: Numeric,
+        ?out: _OutputTarget,
+        ?resolver_cmd: String?,
+        ?resolver: resolver?,
+        ?clock: clock?,
+        ?ruby_executable: String
+      ) -> Integer
+
+      @registry: String?
+      @timeout: Numeric
+      @slow_threshold: Numeric
+      @out: _OutputTarget
+      @resolver_cmd: String?
+      @resolver: resolver?
+      @clock: clock?
+      @ruby_executable: String
+
+      def initialize: (
+        registry: String?,
+        timeout: Numeric,
+        slow_threshold: Numeric,
+        out: _OutputTarget,
+        resolver_cmd: String?,
+        resolver: resolver?,
+        clock: clock?,
+        ruby_executable: String
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def resolve: (String host) -> bool
+      def write_status: (String host, succeeded: bool, elapsed: Float) -> void
+      def formatted_timeout: () -> String
+      def monotonic_now: () -> Float
+    end
+  end
+end

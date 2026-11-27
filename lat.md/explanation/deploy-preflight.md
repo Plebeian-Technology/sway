@@ -28,7 +28,7 @@ Each check is bounded by a timeout, and the slow ones run at the same time, so t
   The probe needs no credentials. `kamal registry login` was the first choice
   and was dropped: it resolves every deploy secret before logging in, which took longer than
   a minute on 2026-11-18 and is paid again by the deploy itself.
-- **Name lookup time.** The image store's name is looked up with a four-second
+- **Name lookup time.** [[lib/sway/deploy/name_lookup_note.rb#NameLookupNote|Sway::Deploy::NameLookupNote]] looks up the image store's name with a four-second
   limit. A slow answer is reported as a note, because Docker gives up on a slow
   lookup and then blames the connection — [[troubleshoot-deploys#Registry login times out]].
 - **Serving machine readiness.** [[scripts/verify-pi.sh]] is streamed over one

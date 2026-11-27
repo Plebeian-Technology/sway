@@ -291,7 +291,7 @@ sway_secrets_unlock --sync
 # @lat: [[deploy-preflight]]
 sway_preflight() {
     setopt local_options no_bg_nice
-    local started=$SECONDS failed=0 work pi_pid="" registry_host="${SWAY_REGISTRY%%:*}"
+    local started=$SECONDS failed=0 work pi_pid=""
     work="$(mktemp -d)"
 
     echo ""
@@ -337,19 +337,7 @@ PRELUDE
         pi_pid=$!
     fi
 
-    local lookup_started=$EPOCHREALTIME lookup_seconds
-    if sway_with_timeout 4 ruby -rsocket -e 'Addrinfo.getaddrinfo(ARGV[0], nil, nil, :STREAM)' "$registry_host" >/dev/null 2>&1; then
-        lookup_seconds=$(( EPOCHREALTIME - lookup_started ))
-        if (( lookup_seconds > 2 )); then
-            printf '  note  looking up %s took %.1fs; Docker can give up before it answers\n' "$registry_host" "$lookup_seconds"
-        else
-            echo "  ok    $registry_host resolves"
-        fi
-    else
-        echo "  note  looking up $registry_host failed or took more than 4s; Docker can give up before it answers"
-    fi
-    [[ "$registry_host" == *.local ]] && (( ${lookup_seconds:-99} > 2 )) &&
-        echo "        a .local name goes to multicast DNS; see lat.md/how-to/troubleshoot-deploys.md"
+    ruby "$(dirname "$0")/deploy/name_lookup_note.rb"
 
     if ! ruby "$(dirname "$0")/deploy/image_store_probe.rb"; then
         failed=1
@@ -396,7 +384,6 @@ PRELUDE
     echo "deploy.sh -> Preflight passed in $(( SECONDS - started ))s."
 }
 
-zmodload zsh/datetime
 if [[ "$SKIP_PREFLIGHT" == 1 && "$PREFLIGHT_ONLY" != 1 ]]; then
     echo "deploy.sh -> --skip-preflight: not checking connections before the build."
 else
