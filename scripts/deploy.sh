@@ -50,12 +50,10 @@ trap sway_report_run_time EXIT
 
 ruby "$(dirname "$0")/deploy/tailscale_warning.rb" || true
 
-# export $(cat .env.kamal | xargs)
-# set -a
-# source .env.kamal
-# set +a
-
-export $(cat .env.kamal | xargs)
+_kamal_env_out="$(ruby "$(dirname "$0")/deploy/kamal_env.rb")"
+if [[ -n "$_kamal_env_out" ]]; then
+    eval "$_kamal_env_out"
+fi
 
 _secrets_out="$(ruby "$(dirname "$0")/deploy/secrets_unlock.rb")"
 if [[ -n "$_secrets_out" ]]; then

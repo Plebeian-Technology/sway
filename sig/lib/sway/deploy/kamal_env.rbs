@@ -1,0 +1,20 @@
+module Sway
+  module Deploy
+    class KamalEnv
+      DEFAULT_PATH: String
+      VALID_KEY_PATTERN: Regexp
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      def self.parse: (?String path) -> Hash[String, String]
+      def self.to_shell_assignments: (Hash[String, String] values) -> String
+      def self.run: (?path: String, ?out: _OutputTarget, ?err: _OutputTarget) -> Integer
+
+      private
+
+      def self.unquote: (String value) -> String
+    end
+  end
+end
