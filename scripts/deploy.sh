@@ -7,12 +7,7 @@ set -eu
 # deploy/config/sway.env.example.
 . "$(dirname "$0")/../deploy/config/load.sh"
 sway_load_config
-sway_require SWAY_REGISTRY SWAY_GCS_BUCKET_ASSETS
-
-if [[ ! -f "config/credentials.yml.enc" ]]; then
-    echo "deploy.sh: missing config/credentials.yml.enc (required by production boot)" >&2
-    exit 1
-fi
+ruby "$(dirname "$0")/deploy/required_values.rb"
 
 _args_rc=0
 _args_out="$(ruby "$(dirname "$0")/deploy/arguments.rb" "$@")" || _args_rc=$?
