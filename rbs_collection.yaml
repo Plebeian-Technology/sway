@@ -31,27 +31,3 @@ gems:
     # @lat: [[rbs-signatures#Why a shim stops being a shim when the collection grows]]
     - name: geocoder
       ignore: true
-
-    - name: rack-session
-      ignore: true
-
-    - name: json_schemer
-      ignore: true
-
-    - name: twilio-ruby
-      ignore: true
-
-    - name: webauthn
-      ignore: true
-
-    - name: factory_bot
-      ignore: true
-
-    - name: jbuilder
-      ignore: true
-
-    - name: pdf-reader
-      ignore: true
-
-    - name: ruby-openai
-      ignore: true

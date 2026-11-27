@@ -149,6 +149,14 @@ gems:
           revision: fc61c527a4fc7667c1ea6289e9cd4ed2185498a1
           remote: https://github.com/ruby/gem_rbs_collection.git
           repo_dir: gems
+    - name: coderay
+      version: "1.1"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
     - name: concurrent-ruby
       version: "1.1"
       source:
@@ -177,6 +185,14 @@ gems:
       version: "0"
       source:
           type: stdlib
+    - name: declarative
+      version: "0.0"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
     - name: delegate
       version: "0"
       source:
@@ -239,6 +255,22 @@ gems:
           type: git
           name: ruby/gem_rbs_collection
           revision: fc61c527a4fc7667c1ea6289e9cd4ed2185498a1
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
+    - name: faraday-net_http
+      version: "3.5"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
+    - name: faraday-retry
+      version: "2.4"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
           remote: https://github.com/ruby/gem_rbs_collection.git
           repo_dir: gems
     - name: fileutils
@@ -393,6 +425,22 @@ gems:
           revision: fc61c527a4fc7667c1ea6289e9cd4ed2185498a1
           remote: https://github.com/ruby/gem_rbs_collection.git
           repo_dir: gems
+    - name: matrix
+      version: "0.4"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
+    - name: method_source
+      version: "1.1"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
     - name: mini_mime
       version: "0.1"
       source:
@@ -425,6 +473,14 @@ gems:
       version: 0.9.1
       source:
           type: rubygems
+    - name: multipart-post
+      version: "2.4"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
     - name: net-http
       version: 0.10.0
       source:
@@ -481,6 +537,14 @@ gems:
       version: "0"
       source:
           type: stdlib
+    - name: os
+      version: "1.1"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
     - name: parallel
       version: "1.20"
       source:
@@ -681,6 +745,14 @@ gems:
           revision: d31196dacf32773d2fa26631679a1180faddb5a2
           remote: https://github.com/ruby/gem_rbs_collection.git
           repo_dir: gems
+    - name: ruby-progressbar
+      version: "1.13"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
     - name: rubyzip
       version: "3.2"
       source:
@@ -801,10 +873,34 @@ gems:
           revision: fc61c527a4fc7667c1ea6289e9cd4ed2185498a1
           remote: https://github.com/ruby/gem_rbs_collection.git
           repo_dir: gems
+    - name: uber
+      version: "0.1"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
+    - name: unicode-display_width
+      version: "3.3"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
     - name: uri
       version: "0"
       source:
           type: stdlib
+    - name: vcr
+      version: "6.4"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
     - name: web-push
       version: "3.0"
       source:
@@ -827,6 +923,22 @@ gems:
           type: git
           name: ruby/gem_rbs_collection
           revision: fc61c527a4fc7667c1ea6289e9cd4ed2185498a1
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
+    - name: websocket
+      version: "1.2"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
+          remote: https://github.com/ruby/gem_rbs_collection.git
+          repo_dir: gems
+    - name: xpath
+      version: "3.2"
+      source:
+          type: git
+          name: ruby/gem_rbs_collection
+          revision: d528acfdbace7a3ea4ee0085f00a1df22321c623
           remote: https://github.com/ruby/gem_rbs_collection.git
           repo_dir: gems
     - name: zeitwerk
