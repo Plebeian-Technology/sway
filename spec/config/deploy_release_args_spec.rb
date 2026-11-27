@@ -74,14 +74,6 @@ RSpec.describe "config/deploy.yml release build args" do
       expect(redeploy_branch).to match(/kamal accessory reboot #{Regexp.escape(name)} --verbose/),
         "expected redeploy branch in scripts/deploy.sh to reboot accessory #{name}"
     end
-
-    expect(deploy_script).to match(/(?:timeout 2|ConnectTimeout=2|alarm 2)/),
-      "expected deploy.sh to include a short 2-second timeout probe for Tailscale"
-    expect(deploy_script).to include("tailscale status --peers=false")
-    expect(deploy_script).to include("tailscale ip -4")
-    expect(deploy_script).to match(%r{100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|100\\\.\(6\[4-9\]|100\.64\.0\.0/10}),
-      "expected deploy.sh to validate the 100.64.0.0/10 CGNAT pattern"
-    expect(deploy_script).to include("export SWAY_TAILSCALE_IP")
   end
 
   # @lat: [[deploy-configuration#What the deploy file decides#Why Solid Queue runs in async supervisor mode with single-thread OpenMP]]

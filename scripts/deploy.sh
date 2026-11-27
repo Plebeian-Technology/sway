@@ -81,27 +81,6 @@ sway_report_run_time() {
 }
 trap sway_report_run_time EXIT
 
-# The macOS app puts its command-line tool inside the app bundle, and the shell
-# alias that usually names it is not loaded in a script.
-sway_tailscale_cli() {
-    if command -v tailscale >/dev/null 2>&1; then
-        print -r -- tailscale
-    elif [[ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]]; then
-        print -r -- /Applications/Tailscale.app/Contents/MacOS/Tailscale
-    fi
-}
-
-sway_with_timeout() {
-    local seconds=$1
-    shift
-    if command -v timeout >/dev/null 2>&1; then
-        timeout "$seconds" "$@"
-    else
-        perl -e 'alarm shift; exec @ARGV' "$seconds" "$@"
-    fi
-}
-
-TAILSCALE_CLI="$(sway_tailscale_cli)"
 ruby "$(dirname "$0")/deploy/tailscale_warning.rb" || true
 
 # export $(cat .env.kamal | xargs)
@@ -238,49 +217,12 @@ _pdf_extractor_args=()
 [[ -n "$TARGET" ]] && _pdf_extractor_args+=(--target "$TARGET")
 ruby "$(dirname "$0")/deploy/pdf_extractor.rb" "${_pdf_extractor_args[@]}"
 
-echo ""
-echo "#############################################################################"
-echo "deploy.sh -> Probe for active Tailscale mesh IP"
-echo "#############################################################################"
-echo ""
-
-# @lat: [[deploy-configuration#What the deploy file decides#Why the monitoring accessories are capped and bound to private addresses]]
-CGNAT_REGEX="^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}$"
-if [[ -z "${SWAY_TAILSCALE_IP:-}" && -z "$TARGET" && "$SWAY_HOST" =~ $CGNAT_REGEX ]]; then
-    export SWAY_TAILSCALE_IP="$SWAY_HOST"
-    echo "  SWAY_HOST is already a Tailscale address: $SWAY_TAILSCALE_IP"
-elif [[ -z "${SWAY_TAILSCALE_IP:-}" && -z "$TARGET" ]]; then
-    echo "deploy.sh -> Probing for active Tailscale on $SWAY_HOST..."
-    PROBED_TS_IP=""
-
-    LOCAL_TS_IP=""
-    if [[ -n "$TAILSCALE_CLI" ]] && sway_with_timeout 2 "$TAILSCALE_CLI" status --peers=false >/dev/null 2>&1; then
-        LOCAL_TS_IP="$(sway_with_timeout 2 "$TAILSCALE_CLI" ip -4 2>/dev/null | head -n 1 || true)"
-    fi
-
-    if [[ "$LOCAL_TS_IP" =~ $CGNAT_REGEX ]]; then
-        SSH_PROBE_OPTS=(-o BatchMode=yes -o ConnectTimeout=2)
-        if [[ -n "${SWAY_SSH_KEY:-}" ]]; then
-            SSH_PROBE_OPTS+=(-i "${SWAY_SSH_KEY/#\~/$HOME}" -o IdentitiesOnly=yes)
-        fi
-        REMOTE_TS_IP="$(ssh "${SSH_PROBE_OPTS[@]}" "${SWAY_DEPLOY_USER:-kamal}@$SWAY_HOST" "timeout 2 tailscale status --peers=false >/dev/null 2>&1 && timeout 2 tailscale ip -4 2>/dev/null" 2>/dev/null || true)"
-        if [[ "$REMOTE_TS_IP" =~ $CGNAT_REGEX ]]; then
-            PROBED_TS_IP="$REMOTE_TS_IP"
-        fi
-    fi
-
-    if [[ -n "$PROBED_TS_IP" ]]; then
-        export SWAY_TAILSCALE_IP="$PROBED_TS_IP"
-        echo "  detected active Tailscale IP: $SWAY_TAILSCALE_IP"
-    else
-        echo "  Tailscale not active on both hosts; falling back to LAN-only SWAY_HOST ($SWAY_HOST)."
-    fi
-else
-    if [[ -n "${SWAY_TAILSCALE_IP:-}" ]]; then
-        echo "  using configured SWAY_TAILSCALE_IP: $SWAY_TAILSCALE_IP"
-    else
-        echo "  skipped: practice run does not probe Tailscale."
-    fi
+_mesh_ip_args=()
+[[ -n "$TARGET" ]] && _mesh_ip_args+=(--target "$TARGET")
+_mesh_ip_out="$(ruby "$(dirname "$0")/deploy/tailscale_mesh_ip.rb" "${_mesh_ip_args[@]}")"
+if [[ -n "$_mesh_ip_out" ]]; then
+    eval "$_mesh_ip_out"
+    export SWAY_TAILSCALE_IP
 fi
 
 echo ""
