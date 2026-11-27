@@ -126,21 +126,9 @@ echo ""
 # SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:clobber
 # RAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:clobber
 
-if [[ "$SKIP_FILE_UPLOADS" == 0 ]]; then
-    echo ""
-    echo "#############################################################################"
-    echo "deploy.sh -> Copy geojson files to google cloud gs://${SWAY_GCS_BUCKET_ASSETS}/"
-    echo "#############################################################################"
-    echo ""
-    gcloud storage cp --recursive $(pwd)/storage/geojson gs://${SWAY_GCS_BUCKET_ASSETS}/
-
-    echo ""
-    echo "#############################################################################"
-    echo "deploy.sh -> Copy seed file data to google cloud gs://${SWAY_GCS_BUCKET_ASSETS}/seeds/"
-    echo "#############################################################################"
-    echo ""
-    gcloud storage cp --recursive $(pwd)/db/seeds/data gs://${SWAY_GCS_BUCKET_ASSETS}/seeds/
-fi
+_file_upload_args=()
+[[ "$SKIP_FILE_UPLOADS" == 1 ]] && _file_upload_args+=(--skip-file-upload)
+ruby "$(dirname "$0")/deploy/file_upload.rb" "${_file_upload_args[@]}" 
 
 echo ""
 echo "#############################################################################"
