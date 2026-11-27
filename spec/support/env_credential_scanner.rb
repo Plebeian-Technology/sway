@@ -101,7 +101,7 @@ class EnvCredentialScanner
     "ADMIN_PHONES" => "a phone list, whitespace-immune via String#normalize_phone -- verified, " \
       "not merely asserted, by spec/models/user_spec.rb on Ruby 4.0.10 (68-03)",
     "RAILS_PULSE_PASSWORD" => "consumed by the rails_pulse gem's HTTP Basic fallback on the dashboard accessory, never by Sway",
-    "RAILS_PULSE_SECRET_KEY_BASE" => "consumed by the rails_pulse gem's server as the dashboard accessory's secret_key_base, never by Sway"
+    "RAILS_PULSE_SECRET_KEY_BASE" => "read only by Kamal, as the value of the dashboard accessory's aliased SECRET_KEY_BASE, never by Sway"
   }.freeze
 
   # @lat: [[env-credential-scanner-design#Why an undelivered credential is a claim rather than a silencer]]
