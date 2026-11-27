@@ -398,11 +398,18 @@ RSpec.describe "config/deploy.yml" do
       secrets = rails_pulse_env.fetch("secret")
       expect(secrets).to contain_exactly(
         "RAILS_MASTER_KEY",
-        "SECRET_KEY_BASE",
+        "SECRET_KEY_BASE:RAILS_PULSE_SECRET_KEY_BASE",
         "RAILS_PULSE_PASSWORD",
         "RAILS_PULSE_API_TOKEN"
       )
       expect(deploy_config.dig("env", "secret")).not_to include("RAILS_PULSE_PASSWORD", "RAILS_PULSE_API_TOKEN")
+    end
+
+    it "gives the rails_pulse dashboard its own secret key base, never the app's" do
+      secrets = deploy_config.dig("accessories", "rails_pulse", "env", "secret")
+      secret_key_base_entries = secrets.select { |entry| entry.split(":").first == "SECRET_KEY_BASE" }
+
+      expect(secret_key_base_entries).to eq(["SECRET_KEY_BASE:RAILS_PULSE_SECRET_KEY_BASE"])
     end
   end
 

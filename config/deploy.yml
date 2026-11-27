@@ -337,7 +337,7 @@ accessories:
                 RAILS_PULSE_INSECURE_SESSION: "1"
             secret:
                 - RAILS_MASTER_KEY
-                - SECRET_KEY_BASE
+                - SECRET_KEY_BASE:RAILS_PULSE_SECRET_KEY_BASE
                 - RAILS_PULSE_PASSWORD
                 - RAILS_PULSE_API_TOKEN
         options:
