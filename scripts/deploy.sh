@@ -39,8 +39,9 @@ Deploy Sway.
                          of making a new one. Fails if there is no such image.
     --initial-deploy     Run a first-time production deploy (`kamal deploy`
                          instead of `kamal redeploy`), boot accessories instead
-                         of rebooting them, and run initial bill seeding and
-                         score backfills inside the web container. Defaults to
+                         of rebooting them, and run `db:seed:bills` and
+                         `sway:scores:recompute_all` inside the web container
+                         (`db:seed` runs on container startup). Defaults to
                          false.
     --preflight-only     Run the checks that come before the build, then stop.
                          They take seconds: whether this machine's Docker and
@@ -852,9 +853,9 @@ if [[ "$INITIAL_DEPLOY" == 1 ]]; then
     kamal accessory boot beszel_agent --verbose
     kamal accessory boot auditd --verbose
 
-    bundle exec rails db:seed
-    bundle exec rails db:seed:bills
-    bundle exec rails sway:backfill:legislator_locale_scores
+    # @lat: [[system-shape#Deployment#First-deploy seeding runs inside the web container]]
+    kamal app exec --reuse --roles web 'bin/rails db:seed:bills'
+    kamal app exec --reuse --roles web 'bin/rails sway:scores:recompute_all'
 else # re-deploy
     kamal accessory reboot cloudflare_tunnel --verbose
 

@@ -357,6 +357,19 @@ Its build label distinguishes a clean commit, a commit plus uncommitted changes,
 
 The development-only user row appears only when a phone number is present. Guests have a null user prop, so omitting the row keeps the shared logo tooltip usable on public pages.
 
+### First-deploy seeding runs inside the web container
+
+On a first deploy, [[bin/docker-entrypoint]] runs `sway:deploy` and `db:seed` during web container startup, while [[scripts/deploy.sh]] runs the remaining tasks inside the running web container via `kamal app exec`.
+
+Because `config/boot.rb` blocks Rails outside Docker unless production or bypass flags are set, running seeding tasks on the deploying workstation either aborts or writes to a local database the serving host never reads. On web server startup, [[bin/docker-entrypoint]] already executes `./bin/rake sway:deploy` and `./bin/rails db:seed`, and `db/seeds.rb` deliberately omits bills and score recomputation. After booting the accessories, the `--initial-deploy` branch in [[scripts/deploy.sh]] executes only those remaining tasks inside the serving `web` role:
+
+```zsh
+kamal app exec --reuse --roles web 'bin/rails db:seed:bills'
+kamal app exec --reuse --roles web 'bin/rails sway:scores:recompute_all'
+```
+
+Passing `--reuse` targets the already-running container instead of booting a second one, and `--roles web` restricts execution to the `web` role so Kamal avoids parallel SQLite writes inside the `job` container (`sway:scores:recompute_all` replaces the retired `sway:backfill:legislator_locale_scores` task).
+
 ## Auth navigation
 
 The shared page shell switches navigation for administrators on admin routes. Reader navigation keeps public discovery separate from account membership, while both modes use the same sign-out handler.
