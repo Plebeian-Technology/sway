@@ -132,28 +132,7 @@ _kamal_deploy_args=()
 [[ "$INITIAL_DEPLOY" == 1 ]] && _kamal_deploy_args+=(--initial-deploy)
 [[ "$NO_BUILD" == 1 ]] && _kamal_deploy_args+=(--no-build)
 
-# @lat: [[troubleshoot-deploys#No route to host (EHOSTUNREACH)]]
-LOG_FILE=$(mktemp)
-set -o pipefail
-if ! ruby "$(dirname "$0")/deploy/kamal_deploy.rb" "${_kamal_deploy_args[@]}" 2>&1 | tee "$LOG_FILE"; then
-    if grep -q "ERROR (Errno::EHOSTUNREACH)" "$LOG_FILE"; then
-        echo ""
-        echo "=============================================================================="
-        echo "DEPLOY FAILED: No route to host (EHOSTUNREACH)"
-        echo "Your macOS routing table or firewall extension may have stale connections."
-        echo ""
-        echo "To flush stale VPN connections, run your VPN's down/up commands, for example:"
-        echo "  sudo tailscale down && sudo tailscale up"
-        echo ""
-        echo "Alternatively, fully quit your VPN client and toggle Wi-Fi off and on, or"
-        echo "restart your computer, then try again."
-        echo "=============================================================================="
-        echo ""
-    fi
-    rm -f "$LOG_FILE"
-    exit 1
-fi
-rm -f "$LOG_FILE"
+ruby "$(dirname "$0")/deploy/kamal_deploy.rb" "${_kamal_deploy_args[@]}" 
 
 # Everything from here is production-only.
 #

@@ -3,6 +3,8 @@ module Sway
     class KamalDeploy
       DEFAULT_TIMEOUT: Integer
       NO_BUILD_NOTICE: String
+      EHOSTUNREACH_MARKER: String
+      EHOSTUNREACH_MESSAGE: String
       DEFAULT_ENV: Hash[String, String]
 
       interface _OutputTarget
@@ -41,6 +43,7 @@ module Sway
 
       private
 
+      def write_ehostunreach_guidance: (Command::Result) -> void
       def build_argv: () -> Array[String]
       def build_child_env: () -> Hash[String, String?]
     end

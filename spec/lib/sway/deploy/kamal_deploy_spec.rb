@@ -163,4 +163,61 @@ RSpec.describe Sway::Deploy::KamalDeploy do
       expect(err.string).to eq("")
     end
   end
+
+  describe "EHOSTUNREACH failure guidance" do
+    it "prints the exact EHOSTUNREACH box and exits 1 when failure output contains ERROR (Errno::EHOSTUNREACH)" do
+      write_fake("kamal", <<~SH)
+        echo "step 1"
+        echo "ERROR (Errno::EHOSTUNREACH): No route to host" >&2
+        exit 2
+      SH
+
+      expected_box = <<~MESSAGE
+
+        ==============================================================================
+        DEPLOY FAILED: No route to host (EHOSTUNREACH)
+        Your macOS routing table or firewall extension may have stale connections.
+
+        To flush stale VPN connections, run your VPN's down/up commands, for example:
+          sudo tailscale down && sudo tailscale up
+
+        Alternatively, fully quit your VPN client and toggle Wi-Fi off and on, or
+        restart your computer, then try again.
+        ==============================================================================
+
+      MESSAGE
+
+      result = run_deploy_entry_point("scripts/deploy/kamal_deploy.rb")
+
+      expect(result.exit_status).to eq(1)
+      expect(result.stdout).to eq("step 1\nERROR (Errno::EHOSTUNREACH): No route to host\n#{expected_box}")
+      expect(result.stderr).to eq("")
+    end
+
+    it "prints no box and exits 1 for other failure output" do
+      write_fake("kamal", <<~SH)
+        echo "ERROR (SSHKit::Command::Failed)" >&2
+        exit 2
+      SH
+
+      result = run_deploy_entry_point("scripts/deploy/kamal_deploy.rb")
+
+      expect(result.exit_status).to eq(1)
+      expect(result.stdout).to eq("ERROR (SSHKit::Command::Failed)\n")
+      expect(result.stderr).to eq("")
+    end
+
+    it "prints no box and exits 0 on success even if output mentions the marker" do
+      write_fake("kamal", <<~SH)
+        echo "Recovered after ERROR (Errno::EHOSTUNREACH)"
+        exit 0
+      SH
+
+      result = run_deploy_entry_point("scripts/deploy/kamal_deploy.rb")
+
+      expect(result.exit_status).to eq(0)
+      expect(result.stdout).to eq("Recovered after ERROR (Errno::EHOSTUNREACH)\n")
+      expect(result.stderr).to eq("")
+    end
+  end
 end
