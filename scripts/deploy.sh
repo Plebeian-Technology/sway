@@ -108,12 +108,7 @@ if [[ "$PREFLIGHT_ONLY" == 1 ]]; then
     exit 0
 fi
 
-echo ""
-echo "#############################################################################"
-echo "deploy.sh -> RAILS_ENV=production bundle install"
-echo "#############################################################################"
-echo ""
-RAILS_ENV=production bundle install
+ruby "$(dirname "$0")/deploy/bundle_install.rb"
 
 echo ""
 echo "#############################################################################"
