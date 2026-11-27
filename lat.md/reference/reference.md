@@ -16,6 +16,7 @@ Neutral maps of the machinery: what exists, what it is called, and what it is bo
 - [Browser assertions](browser-assertions.md) — Browser checks distinguish visible output from hidden DOM text, script text, and HTML attributes.
 - [Census TIGERweb query response shape](census-tigerweb-response-shape.md) — \`Census::Congress#request\` \(\`lib/census.rb\`\) calls the Census Bureau's TIGERweb ArcGIS \`MapServer\` endpoint \(\`CENSUS_QUERY_URL\`\) and parses the body as JSON in \`#data\`.
 - [Delivery surfaces](surfaces.md) — The same models are read through five surfaces. Which one a controller action serves determines how it renders, how it authenticates, and which keys it may not rename.
+- [Deploy command runner](deploy-command-runner.md) — Runs external deploy commands with a monotonic deadline, merged output capture, live echo, and process-group termination in plain Ruby.
 - [Domain entities](domain-entities.md) — The record types Sway's domain is built from, grouped by the question each group answers. Canonical names follow \`docs/terminology.md\`; the vocabulary's reasoning is in \[\[naming-decisions#Two vocabularies, one per actor\]\].
 - [Download bounds](download-bounds.md) — Attachment limits must constrain received bytes and elapsed download time while the response is arriving.
 - [GenerateBillSummaryJob retry policy](bill-summary-retry-policy.md) — \`GenerateBillSummaryJob\` wraps every LLM adapter failure into one of two job-level errors, and each error class carries its own retry behavior.
