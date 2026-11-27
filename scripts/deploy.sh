@@ -14,129 +14,15 @@ if [[ ! -f "config/credentials.yml.enc" ]]; then
     exit 1
 fi
 
-TARGET=""
-SKIP_FILE_UPLOADS=0
-NO_BUILD=0
-INITIAL_DEPLOY=0
-PREFLIGHT_ONLY=0
-SKIP_PREFLIGHT=0
-
-usage() {
-    cat <<'USAGE'
-Deploy Sway.
-
-    ./scripts/deploy.sh [--target <name>] [--skip-file-upload] [--no-build] [--initial-deploy]
-                        [--preflight-only] [--skip-preflight]
-
-    --target <name>      Deploy to a practice machine instead of production.
-                         Reads config/deploy.<name>.yml layered on top of
-                         config/deploy.yml. There are no practice machines
-                         today, so this has nothing to read until you add one.
-    --skip-file-upload   Do not re-upload the map and seed files to cloud
-                         storage. They rarely change and the upload is slow.
-    --no-build           Do not build anything. Start the image that was
-                         already built and uploaded for this commit, instead
-                         of making a new one. Fails if there is no such image.
-    --initial-deploy     Run a first-time production deploy (`kamal deploy`
-                         instead of `kamal redeploy`), boot accessories instead
-                         of rebooting them, and run `db:seed:bills` and
-                         `sway:scores:recompute_all` inside the web container
-                         (`db:seed` runs on container startup). Defaults to
-                         false.
-    --preflight-only     Run the checks that come before the build, then stop.
-                         They take seconds: whether this machine's Docker and
-                         the serving machine's Docker reach the image store,
-                         and the serving machine's readiness check.
-    --skip-preflight     Do not run those checks. For when one of them is wrong
-                         and you have confirmed the deploy will work anyway.
-    -h, --help           Show this and stop.
-
-With no --target this deploys production, which is the normal case.
-
-A --target also SKIPS three steps that act on production, because doing them
-from a practice run would cause real damage. Each one says why at the point it
-is skipped: the release tag, the accessory restarts, and the Litestream keyfile
-push.
-
---no-build is for when the build already happened: `kamal build push` earlier,
-or a deploy that got as far as uploading and then failed. It keeps the slow
-part out of a maintenance window, and it guarantees the thing being started is
-the thing that was tested, rather than a rebuild that might differ.
-
-It does NOT tag a release, because the release number is decided when the image
-is built and baked into it — a tag written now could name a different number
-than the one the running app reports. Tag by hand if you want one.
-USAGE
-}
-
-# Anything unrecognised stops the script. This deploys production by default, so
-# a typo like `--taget spare` must not be quietly ignored and sent to the machine
-# serving the public.
-while [[ $# -gt 0 ]]; do
-    case "$1" in
-        --target)
-            if [[ $# -lt 2 || -z "$2" ]]; then
-                echo "deploy.sh: --target needs a name, e.g. --target spare" >&2
-                exit 1
-            fi
-            TARGET="$2"
-            shift 2
-            ;;
-        --target=*)
-            TARGET="${1#--target=}"
-            if [[ -z "$TARGET" ]]; then
-                echo "deploy.sh: --target needs a name, e.g. --target=spare" >&2
-                exit 1
-            fi
-            shift
-            ;;
-        --skip-file-upload|--skip-file-uploads)
-            SKIP_FILE_UPLOADS=1
-            shift
-            ;;
-        --no-build)
-            NO_BUILD=1
-            shift
-            ;;
-        --preflight-only)
-            PREFLIGHT_ONLY=1
-            shift
-            ;;
-        --skip-preflight)
-            SKIP_PREFLIGHT=1
-            shift
-            ;;
-        --initial-deploy)
-            INITIAL_DEPLOY=1
-            shift
-            ;;
-        --initial-deploy=*)
-            case "${1#--initial-deploy=}" in
-                1|true)
-                    INITIAL_DEPLOY=1
-                    ;;
-                0|false)
-                    INITIAL_DEPLOY=0
-                    ;;
-                *)
-                    echo "deploy.sh: --initial-deploy expects true or false (got '${1#--initial-deploy=}')" >&2
-                    exit 1
-                    ;;
-            esac
-            shift
-            ;;
-        -h|--help)
-            usage
-            exit 0
-            ;;
-        *)
-            echo "deploy.sh: unknown argument '$1'" >&2
-            echo "" >&2
-            usage >&2
-            exit 1
-            ;;
-    esac
-done
+_args_rc=0
+_args_out="$(ruby "$(dirname "$0")/deploy/arguments.rb" "$@")" || _args_rc=$?
+if [[ "$_args_rc" -eq 10 ]]; then
+    printf '%s\n' "$_args_out"
+    exit 0
+elif [[ "$_args_rc" -ne 0 ]]; then
+    exit "$_args_rc"
+fi
+eval "$_args_out"
 
 # Catch a mistyped target here rather than letting kamal fail partway in, or —
 # worse — letting a name with no config file behave like something it is not.

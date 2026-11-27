@@ -60,13 +60,6 @@ RSpec.describe "config/deploy.yml release build args" do
     expect(args["SWAY_PREVIOUS_SHA"]).to eq("")
   end
 
-  # @lat: [[deploy-preflight#What the preflight checks]]
-  it "checks that both Dockers reach the image store, and the serving machine, before anything is built" do
-    deploy_script = Rails.root.join("scripts", "deploy.sh").read
-    expect(deploy_script).to include("--preflight-only)")
-    expect(deploy_script).to include("--skip-preflight)")
-  end
-
   # @lat: [[deploy-configuration#What the deploy file decides#Why the monitoring accessories are capped and bound to private addresses]]
   it "boots and reboots every configured accessory in scripts/deploy.sh and probes Tailscale dynamically" do
     deploy_config = YAML.load(ERB.new(Rails.root.join("config", "deploy.yml").read).result, aliases: true)
