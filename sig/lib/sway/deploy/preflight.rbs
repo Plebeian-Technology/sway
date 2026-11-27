@@ -1,0 +1,35 @@
+module Sway
+  module Deploy
+    class Preflight
+      BANNER: String
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        ?target: String?,
+        ?initial_deploy: bool,
+        ?out: _OutputTarget,
+        ?err: _OutputTarget,
+        ?resolver_cmd: String?
+      ) -> Integer
+
+      @target: String?
+      @initial_deploy: bool
+      @out: _OutputTarget
+      @err: _OutputTarget
+      @resolver_cmd: String?
+
+      def initialize: (
+        ?target: String?,
+        ?initial_deploy: bool,
+        ?out: _OutputTarget,
+        ?err: _OutputTarget,
+        ?resolver_cmd: String?
+      ) -> void
+
+      def run: () -> Integer
+    end
+  end
+end

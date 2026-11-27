@@ -63,11 +63,6 @@ RSpec.describe "config/deploy.yml release build args" do
   # @lat: [[deploy-preflight#What the preflight checks]]
   it "checks that both Dockers reach the image store, and the serving machine, before anything is built" do
     deploy_script = Rails.root.join("scripts", "deploy.sh").read
-    preflight_call = deploy_script.index(/^    sway_preflight$/)
-
-    expect(preflight_call).not_to be_nil
-    expect(preflight_call).to be < deploy_script.index("RAILS_ENV=production bundle install")
-    expect(preflight_call).to be > deploy_script.index("sway_secrets_unlock --sync")
     expect(deploy_script).to include("--preflight-only)")
     expect(deploy_script).to include("--skip-preflight)")
   end

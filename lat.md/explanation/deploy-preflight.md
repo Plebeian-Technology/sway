@@ -10,7 +10,7 @@ lat:
 
 A deploy that fails at the image upload has already spent its slow minutes, and the failure says nothing those minutes needed.
 
-Every check here asks a question a later step would ask anyway: can this
+[[lib/sway/deploy/preflight.rb#Preflight|Sway::Deploy::Preflight]] (invoked via [[scripts/deploy/preflight.rb]]) asks every outside question first: can this
 machine's Docker reach the image store, can the serving machine's Docker reach
 it, and is the serving machine ready. Asking them first turns a failure at
 minute four into one at second ten, with nothing built and nothing changed.

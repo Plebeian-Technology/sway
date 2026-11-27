@@ -288,58 +288,13 @@ export $(cat .env.kamal | xargs)
 source "$(dirname "$0")/lib/secrets.sh"
 sway_secrets_unlock --sync
 
-# @lat: [[deploy-preflight]]
-sway_preflight() {
-    setopt local_options no_bg_nice
-    local started=$SECONDS failed=0 work pi_pid=""
-    work="$(mktemp -d)"
-
-    echo ""
-    echo "#############################################################################"
-    echo "deploy.sh -> Preflight: connections and readiness, before anything is built"
-    echo "#############################################################################"
-    echo ""
-
-    local -a readiness_args=()
-    [[ -n "$TARGET" ]] && readiness_args+=(--target "$TARGET")
-    [[ "$INITIAL_DEPLOY" == 1 ]] && readiness_args+=(--initial-deploy)
-    (
-        if ruby "$(dirname "$0")/deploy/serving_machine_readiness.rb" "${readiness_args[@]}" > "$work/pi" 2>&1; then
-            echo 0 > "$work/pi.rc"
-        else
-            echo $? > "$work/pi.rc"
-        fi
-    ) &
-    pi_pid=$!
-
-    ruby "$(dirname "$0")/deploy/name_lookup_note.rb"
-
-    if ! ruby "$(dirname "$0")/deploy/image_store_probe.rb"; then
-        failed=1
-    fi
-
-    wait "$pi_pid"
-    cat "$work/pi"
-    if [[ "$(cat "$work/pi.rc" 2>/dev/null || echo 1)" != 0 ]]; then
-        failed=1
-    fi
-
-    ruby "$(dirname "$0")/deploy/release_state_notes.rb"
-
-    rm -rf "$work"
-    echo ""
-    if [[ "$failed" == 1 ]]; then
-        echo "deploy.sh -> Preflight FAILED after $(( SECONDS - started ))s. Nothing was built or changed." >&2
-        echo "             Fix the FAIL lines above, or pass --skip-preflight." >&2
-        exit 1
-    fi
-    echo "deploy.sh -> Preflight passed in $(( SECONDS - started ))s."
-}
-
 if [[ "$SKIP_PREFLIGHT" == 1 && "$PREFLIGHT_ONLY" != 1 ]]; then
     echo "deploy.sh -> --skip-preflight: not checking connections before the build."
 else
-    sway_preflight
+    _preflight_args=()
+    [[ -n "$TARGET" ]] && _preflight_args+=(--target "$TARGET")
+    [[ "$INITIAL_DEPLOY" == 1 ]] && _preflight_args+=(--initial-deploy)
+    ruby "$(dirname "$0")/deploy/preflight.rb" "${_preflight_args[@]}"
 fi
 if [[ "$PREFLIGHT_ONLY" == 1 ]]; then
     exit 0
