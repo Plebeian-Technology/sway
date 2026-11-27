@@ -158,67 +158,8 @@ if [[ -n "$TARGET" && ! -f "config/deploy.$TARGET.yml" ]]; then
     exit 1
 fi
 
-# @lat: [[deploy-rehearsal#Why a practice run cannot land on the machine serving the public]]
 if [[ -n "$TARGET" ]]; then
-    echo "deploy.sh -> Checking that '$TARGET' is not the machine serving the public"
-
-    if ! live_config="$(kamal config 2>&1)"; then
-        echo "deploy.sh: could not read the production settings, so the check below" >&2
-        echo "           cannot be made. Stopping rather than guessing." >&2
-        printf '%s\n' "$live_config" | sed 's/^/    /' >&2
-        exit 1
-    fi
-    if ! practice_config="$(kamal config -d "$TARGET" 2>&1)"; then
-        echo "deploy.sh: could not read the settings for '$TARGET'." >&2
-        printf '%s\n' "$practice_config" | sed 's/^/    /' >&2
-        exit 1
-    fi
-
-    printf '%s' "$live_config"     > "${TMPDIR:-/tmp}/sway-live-config.$$.yml"
-    printf '%s' "$practice_config" > "${TMPDIR:-/tmp}/sway-practice-config.$$.yml"
-
-    clash="$(ruby -ryaml -e '
-        read = ->(p) { YAML.load(File.read(p), permitted_classes: [Symbol], aliases: true) }
-        live, practice = read.(ARGV[0]), read.(ARGV[1])
-
-        shared_machines = Array(live[:hosts]) & Array(practice[:hosts])
-        store = ->(c) { Array(c[:volume_args]).grep(%r{:/rails/storage\z}) }
-        shared_storage = store.(live) & store.(practice)
-
-        say = []
-        say << "the machine #{shared_machines.join(", ")}" unless shared_machines.empty?
-        say << "the storage folder #{shared_storage.map { |v| v.split(":").first }.join(", ")}" unless shared_storage.empty?
-        puts say.join(" and ")
-    ' "${TMPDIR:-/tmp}/sway-live-config.$$.yml" "${TMPDIR:-/tmp}/sway-practice-config.$$.yml")"
-
-    rm -f "${TMPDIR:-/tmp}/sway-live-config.$$.yml" "${TMPDIR:-/tmp}/sway-practice-config.$$.yml"
-
-    if [[ -n "$clash" ]]; then
-        echo "" >&2
-        echo "#############################################################################" >&2
-        echo "deploy.sh -> STOPPED. '$TARGET' is not a separate machine." >&2
-        echo "#############################################################################" >&2
-        echo "" >&2
-        echo "  It shares $clash with the deploy that serves the public." >&2
-        echo "" >&2
-        echo "  Going on would start a second app beside the live one, on the same" >&2
-        echo "  database file. A container runs migrations and seeds as it starts, so" >&2
-        echo "  the live database would be written by two programs at once." >&2
-        echo "" >&2
-        echo "  Point the practice settings at a different machine with its own disk," >&2
-        echo "  then run this again. See deploy/config/sway.env.example." >&2
-        echo "" >&2
-        exit 1
-    fi
-
-    echo "  ok: a different machine and a different storage folder"
-
-    echo ""
-    echo "#############################################################################"
-    echo "deploy.sh -> PRACTICE RUN on '$TARGET' — production is not touched"
-    echo "#############################################################################"
-    echo "  Skipping the release tag, the accessory restarts, and the Litestream"
-    echo "  keyfile push. All three act on production."
+    ruby "$(dirname "$0")/deploy/practice_guard.rb" "$TARGET"
 fi
 
 # Wall-clock bounds for the run, reported by the trap below. A trap rather than

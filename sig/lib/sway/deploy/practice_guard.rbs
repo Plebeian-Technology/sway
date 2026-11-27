@@ -1,0 +1,49 @@
+module Sway
+  module Deploy
+    class PracticeGuard
+      DEFAULT_TIMEOUT: Integer
+      BANNER_RULE: String
+      STORAGE_VOLUME_SUFFIX: Regexp
+
+      interface _Output
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        String? target,
+        ?out: _Output,
+        ?err: _Output,
+        ?timeout: Numeric
+      ) -> Integer
+
+      @target: String?
+      @out: _Output
+      @err: _Output
+      @timeout: Numeric
+
+      def initialize: (
+        String? target,
+        ?out: _Output,
+        ?err: _Output,
+        ?timeout: Numeric
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def valid_timeout?: (top value) -> bool
+      def run_kamal: (Array[String] argv) -> Command::Result
+      def parse_config: (String text) -> Hash[top, top]
+      def find_clash: (Hash[top, top] live, Hash[top, top] practice) -> String
+      def config_values: (Hash[top, top] config, Symbol key) -> Array[String]
+      def storage_volumes: (Hash[top, top] config) -> Array[String]
+      def write_production_read_error: (String output) -> void
+      def write_target_read_error: (String target, String output) -> void
+      def write_indented_output: (String output) -> void
+      def utf8_lines: (String output) -> Array[String]
+      def stopped_banner: (String target, String clash) -> String
+      def success_banner: (String target) -> String
+    end
+  end
+end

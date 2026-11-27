@@ -47,7 +47,7 @@ demand deploy values this check has no business needing.
 
 ## Why a practice run cannot land on the machine serving the public
 
-Which machine a target name resolves to is asked of the deploy tool rather than worked out separately, because the deploy tool is what decides in the end.
+[[lib/sway/deploy/practice_guard.rb#PracticeGuard|Sway::Deploy::PracticeGuard]] asks the deploy tool which machine a target name resolves to rather than working it out separately, because the deploy tool decides in the end.
 
 The practice settings can come to name the machine that serves the public, for
 example after the application moves onto the former practice machine. Deploying
