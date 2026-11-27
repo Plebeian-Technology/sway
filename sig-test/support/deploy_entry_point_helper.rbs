@@ -1,0 +1,63 @@
+# Spec-only declarations for spec/support/deploy_entry_point_helper.rb.
+module DeployEntryPointHelper : ::Object
+  class FakeCall
+    attr_reader args: Array[String]
+    attr_reader stdin: String
+
+    def initialize: (args: Array[String], stdin: String) -> void
+    def ==: (top other) -> bool
+  end
+
+  class RunResult
+    attr_reader stdout: String
+    attr_reader stderr: String
+    attr_reader status: Process::Status
+
+    def initialize: (stdout: String, stderr: String, status: Process::Status) -> void
+    def exit_status: () -> Integer
+    def success?: () -> bool
+  end
+
+  @_deploy_entry_point_root: String?
+  @_deploy_settings_seq: Integer?
+
+  def deploy_fake_bin_dir: () -> String
+  def write_fake: (String name, ?String body) -> String
+  def calls_to: (String name) -> Array[FakeCall]
+  def run_deploy_entry_point: (
+    String script,
+    *String args,
+    ?env: Hash[String, String?],
+    ?stdin: String?,
+    ?settings: Hash[String, String],
+    ?chdir: String,
+    ?path: String?
+  ) -> RunResult
+  def cleanup_deploy_entry_point_helper!: () -> void
+
+  private
+
+  def deploy_repo_root: () -> Pathname
+  def deploy_entry_point_root: () -> String
+  def deploy_entry_point_logs_dir: () -> String
+  def fake_wrapper_script: (String log_dir, String body) -> String
+  def build_deploy_child_env: (env: Hash[String, String?], config_file: String, path: String?) -> Hash[String, String?]
+  def write_deploy_settings_file: (Hash[String, String] settings) -> String
+  def format_deploy_env_value: (String value) -> String
+end
+
+module RSpec
+  module Core
+    class ExampleGroup
+      include DeployEntryPointHelper
+    end
+  end
+end
+
+class Object
+  include DeployEntryPointHelper
+end
+
+class DeployEntryPointSpecContext < Object
+  include DeployEntryPointHelper
+end

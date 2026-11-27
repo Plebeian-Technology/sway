@@ -73,6 +73,8 @@ The same argument covers a reader of the deploy configuration: a copy of its
 parsing in the spec would have gone on passing while the script itself was
 broken.
 
+For Ruby deploy entry points, [[spec/support/deploy_entry_point_helper.rb]] executes each script as a child process against fake commands, captures every command's arguments and stdin, and isolates `SWAY_*` settings.
+
 ## A guard asserts behaviour rather than source text
 
 A guard that greps the implementation for a class name proves nothing about what happens at runtime, and breaks when a comment moves.
