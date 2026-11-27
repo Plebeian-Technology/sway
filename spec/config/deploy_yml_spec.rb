@@ -321,28 +321,43 @@ RSpec.describe "config/deploy.yml" do
       expect(rails_pulse).not_to have_key("proxy")
     end
 
-    it "publishes port 3001 only on SWAY_HOST and optionally SWAY_TAILSCALE_IP with resource and capability caps" do
-      rails_pulse = deploy_config.dig("accessories", "rails_pulse")
-      options = rails_pulse.fetch("options")
+    describe "where the rails_pulse dashboard is published" do
+      def rails_pulse_publish(host:, tailscale_ip:)
+        allow(SwayDeployConfig).to receive(:fetch).and_call_original
+        allow(SwayDeployConfig).to receive(:fetch).with("SWAY_HOST").and_return(host)
+        allow(SwayDeployConfig).to receive(:[]).and_call_original
+        allow(SwayDeployConfig).to receive(:[]).with("SWAY_TAILSCALE_IP").and_return(tailscale_ip)
 
-      expected_publish = [
-        "#{SwayDeployConfig.fetch("SWAY_HOST")}:3001:3001",
-        "#{SwayDeployConfig["SWAY_TAILSCALE_IP"]}:3001:3001"
-      ]
-      expect(options["publish"]).to eq(expected_publish)
+        YAML.load(ERB.new(deploy_path.read).result, aliases: true).dig("accessories", "rails_pulse", "options", "publish")
+      end
+
+      it "publishes on both addresses when SWAY_HOST is a LAN IP and SWAY_TAILSCALE_IP differs" do
+        expect(rails_pulse_publish(host: "192.0.2.10", tailscale_ip: "100.64.0.10"))
+          .to eq(["192.0.2.10:3001:3001", "100.64.0.10:3001:3001"])
+      end
+
+      it "publishes only on SWAY_HOST when SWAY_TAILSCALE_IP is omitted, blank, or the same address" do
+        [nil, "", "   ", "100.64.0.10"].each do |value|
+          expect(rails_pulse_publish(host: "100.64.0.10", tailscale_ip: value)).to eq(["100.64.0.10:3001:3001"])
+        end
+      end
+
+      it "publishes only on SWAY_TAILSCALE_IP when SWAY_HOST is a name" do
+        expect(rails_pulse_publish(host: "sway-pi", tailscale_ip: "100.64.0.10")).to eq(["100.64.0.10:3001:3001"])
+      end
+
+      it "publishes only on loopback when SWAY_HOST is a name and no SWAY_TAILSCALE_IP is set" do
+        expect(rails_pulse_publish(host: "sway-pi.local", tailscale_ip: nil)).to eq(["127.0.0.1:3001:3001"])
+      end
+    end
+
+    it "caps the rails_pulse dashboard's CPU, memory, and capabilities" do
+      options = deploy_config.dig("accessories", "rails_pulse", "options")
+
       expect(options["cpus"]).to eq("0.25")
       expect(options["memory"]).to eq("512m")
       expect(options["cap-drop"]).to eq(["ALL"])
       expect(options["security-opt"]).to eq(["no-new-privileges:true"])
-
-      allow(SwayDeployConfig).to receive(:[]).and_call_original
-      [nil, "", "   ", SwayDeployConfig.fetch("SWAY_HOST")].each do |value|
-        allow(SwayDeployConfig).to receive(:[]).with("SWAY_TAILSCALE_IP").and_return(value)
-
-        rendered = YAML.load(ERB.new(deploy_path.read).result, aliases: true)
-        expect(rendered.dig("accessories", "rails_pulse", "options", "publish"))
-          .to eq(["#{SwayDeployConfig.fetch("SWAY_HOST")}:3001:3001"])
-      end
     end
 
     it "shares the app boot keys through a top-level x- anchor and pins the exact env key set" do

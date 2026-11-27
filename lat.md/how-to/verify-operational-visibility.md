@@ -174,7 +174,7 @@ Follow these steps to verify operational health signals, inspect live telemetry 
 
 Operators and agents inspect collected Rails Pulse telemetry through the isolated dashboard accessory over Tailscale or the host's private address rather than the public site.
 
-1. Open port `3001` over Tailscale or the host's private address (`http://<tailscale-ip>:3001`); the accessory never publishes through the Cloudflare tunnel.
+1. Open port `3001` on the Tailscale address (`http://<tailscale-ip>:3001`), or on the host's private IP when `SWAY_HOST` is one. When `SWAY_HOST` is a name and no Tailscale address is set, the port is on the host's loopback only: reach it with an SSH tunnel, for example `ssh -L 3001:127.0.0.1:3001 <host>`, then open `http://localhost:3001`. The accessory never publishes through the Cloudflare tunnel.
 2. Sign in with HTTP Basic authentication using `RAILS_PULSE_USERNAME` (default `admin`) and `RAILS_PULSE_PASSWORD` from the secret store.
 3. Let an agent query the read-only JSON API with `bundle exec rails-pulse` from this repository's bundle by setting `RAILS_PULSE_URL`, `RAILS_PULSE_TOKEN` (matching `RAILS_PULSE_API_TOKEN`), and `RAILS_PULSE_MOUNT_PATH=/`—the CLI defaults to a `/rails_pulse` prefix, whereas the standalone server serves at `/`, so omitting `RAILS_PULSE_MOUNT_PATH=/` returns 404.
 4. Expect the dashboard's coverage page to report requests as untracked on this accessory process because `RAILS_PULSE_ENABLED` is `"false"` there so dashboard browsing does not record telemetry itself.

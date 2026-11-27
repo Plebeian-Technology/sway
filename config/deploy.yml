@@ -342,7 +342,11 @@ accessories:
                 - RAILS_PULSE_API_TOKEN
         options:
             publish:
+                # <% if sway_host_is_ip %>
                 - "<%= sway_host %>:3001:3001"
+                # <% elsif sway_tailscale_ip.nil? %>
+                - "<%= sway_loopback %>:3001:3001"
+                # <% end %>
                 # <% if sway_tailscale_ip && sway_tailscale_ip != sway_host %>
                 - "<%= sway_tailscale_ip %>:3001:3001"
             # <% end %>
