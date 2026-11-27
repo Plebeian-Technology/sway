@@ -225,9 +225,11 @@ ruby "$(dirname "$0")/deploy/tailscale_warning.rb" || true
 
 export $(cat .env.kamal | xargs)
 
-# @lat: [[use-your-own-secret-store]]
-source "$(dirname "$0")/lib/secrets.sh"
-sway_secrets_unlock --sync
+_secrets_out="$(ruby "$(dirname "$0")/deploy/secrets_unlock.rb")"
+if [[ -n "$_secrets_out" ]]; then
+    eval "$_secrets_out"
+    export BW_SESSION
+fi
 
 if [[ "$SKIP_PREFLIGHT" == 1 && "$PREFLIGHT_ONLY" != 1 ]]; then
     echo "deploy.sh -> --skip-preflight: not checking connections before the build."
