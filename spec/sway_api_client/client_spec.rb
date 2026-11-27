@@ -83,6 +83,60 @@ RSpec.describe SwayApiClient::Client do
     end
   end
 
+  describe "#pdf_extraction" do
+    let(:body) do
+      {"time_range" => "30d", "time_ranges" => ["7d", "30d"], "extractor" => nil, "groups" => [], "slowest" => []}
+    end
+
+    it "requests the path without a query string when no parameters are given" do
+      stub = stub_request(:get, "https://api.example.test/admin/pdf_extraction.json").to_return(status: 200, body: body.to_json)
+
+      expect(api_client.pdf_extraction).to eq(body)
+      expect(stub).to have_been_requested
+    end
+
+    it "sends time_range and extractor when given" do
+      stub = stub_request(:get, "https://api.example.test/admin/pdf_extraction.json")
+        .with(query: {"time_range" => "7d", "extractor" => "TestimonyOcrProbe"})
+        .to_return(status: 200, body: body.to_json)
+
+      api_client.pdf_extraction(time_range: "7d", extractor: "TestimonyOcrProbe")
+
+      expect(stub).to have_been_requested
+    end
+
+    it "omits the parameter that is nil" do
+      stub = stub_request(:get, "https://api.example.test/admin/pdf_extraction.json?extractor=MupdfExtractor")
+        .to_return(status: 200, body: body.to_json)
+
+      api_client.pdf_extraction(extractor: "MupdfExtractor")
+
+      expect(stub).to have_been_requested
+    end
+
+    it "raises ForbiddenError on a 403" do
+      stub_request(:get, "https://api.example.test/admin/pdf_extraction.json").to_return(status: 403, body: "{}")
+
+      expect { api_client.pdf_extraction }.to raise_error(SwayApiClient::ForbiddenError)
+    end
+  end
+
+  describe "#pipeline_runs" do
+    it "returns the whole parsed body" do
+      body = {"runs" => [{"id" => 1, "stage_durations" => {}}]}
+      stub = stub_request(:get, "https://api.example.test/pipeline_runs.json").to_return(status: 200, body: body.to_json)
+
+      expect(api_client.pipeline_runs).to eq(body)
+      expect(stub).to have_been_requested
+    end
+
+    it "raises ForbiddenError on a 403" do
+      stub_request(:get, "https://api.example.test/pipeline_runs.json").to_return(status: 403, body: "{}")
+
+      expect { api_client.pipeline_runs }.to raise_error(SwayApiClient::ForbiddenError)
+    end
+  end
+
   describe ".new" do
     it "refuses an http base URL on a remote host" do
       expect { described_class.new(base_url: "http://api.example.test", api_key: "test-key-sentinel") }
