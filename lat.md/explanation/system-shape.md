@@ -361,7 +361,7 @@ The development-only user row appears only when a phone number is present. Guest
 
 On a first deploy, [[bin/docker-entrypoint]] runs `sway:deploy` and `db:seed` during web container startup, while [[scripts/deploy.sh]] runs the remaining tasks inside the running web container via `kamal app exec`.
 
-Because `config/boot.rb` blocks Rails outside Docker unless production or bypass flags are set, running seeding tasks on the deploying workstation either aborts or writes to a local database the serving host never reads. On web server startup, [[bin/docker-entrypoint]] already executes `./bin/rake sway:deploy` and `./bin/rails db:seed`, and `db/seeds.rb` deliberately omits bills and score recomputation. After booting the accessories, the `--initial-deploy` branch in [[scripts/deploy.sh]] executes only those remaining tasks inside the serving `web` role:
+Because `config/boot.rb` blocks Rails outside Docker unless production or bypass flags are set, running seeding tasks on the deploying workstation either aborts or writes to a local database the serving host never reads. On web server startup, [[bin/docker-entrypoint]] already executes `./bin/rake sway:deploy` and `./bin/rails db:seed`, and `db/seeds.rb` deliberately omits bills and score recomputation. After booting the accessories, [[lib/sway/deploy/first_deploy_seed.rb#FirstDeploySeed|Sway::Deploy::FirstDeploySeed]] (invoked by the `--initial-deploy` branch) executes only those remaining tasks inside the serving `web` role:
 
 ```zsh
 kamal app exec --reuse --roles web 'bin/rails db:seed:bills'

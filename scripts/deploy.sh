@@ -165,7 +165,5 @@ _accessories_args=()
 ruby "$(dirname "$0")/deploy/accessories.rb" "${_accessories_args[@]}"
 
 if [[ "$INITIAL_DEPLOY" == 1 ]]; then
-    # @lat: [[system-shape#Deployment#First-deploy seeding runs inside the web container]]
-    kamal app exec --reuse --roles web 'bin/rails db:seed:bills'
-    kamal app exec --reuse --roles web 'bin/rails sway:scores:recompute_all'
+    ruby "$(dirname "$0")/deploy/first_deploy_seed.rb"
 fi
