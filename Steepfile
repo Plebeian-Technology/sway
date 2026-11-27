@@ -12,6 +12,7 @@ target :app do
   library "ipaddr"
   # Sway::DocsIndex reads YAML header blocks with Psych.
   library "psych"
+  library "shellwords"
 
   check "app"
   check "lib"

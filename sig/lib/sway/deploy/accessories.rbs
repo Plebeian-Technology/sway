@@ -1,0 +1,38 @@
+module Sway
+  module Deploy
+    class Accessories
+      DEFAULT_TIMEOUT: Integer
+      DEFAULT_DEPLOY_CONFIG_PATH: String
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        ?initial_deploy: bool,
+        ?out: _OutputTarget,
+        ?timeout: Numeric,
+        ?deploy_config_path: String
+      ) -> Integer
+
+      @initial_deploy: bool
+      @out: _OutputTarget
+      @timeout: Numeric
+      @deploy_config_path: String
+
+      def initialize: (
+        ?initial_deploy: bool,
+        ?out: _OutputTarget,
+        ?timeout: Numeric,
+        ?deploy_config_path: String
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def accessory_names: () -> Array[String]
+      def valid_timeout?: (top value) -> bool
+    end
+  end
+end

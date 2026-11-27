@@ -8,10 +8,10 @@ Point the deploy at a secret store other than Bitwarden, or at plain environment
 
 ## Use another Kamal adapter
 
-Any store that `kamal secrets fetch` supports works, because [[scripts/lib/secrets.sh]] only chooses the adapter and its options.
+Any store that `kamal secrets fetch` supports works, because [[lib/sway/deploy/secrets_unlock.rb#SecretsUnlock|Sway::Deploy::SecretsUnlock]] delegates to [[scripts/lib/secrets.sh]], which chooses the adapter and its options.
 
 1. Create one item per name on the `SECRETS=` line of `.kamal/secrets-common`, each named exactly as listed. Add `LITESTREAM_GCS_SERVICE_ACCOUNT_JSON` and `LITESTREAM_GCS_READER_JSON` for backups, and the `SWAY_EXPO_*`/`SWAY_EAS_PROJECT_ID` items for mobile builds.
-2. Add the adapter to `.env.kamal`, for example `SWAY_SECRETS_ADAPTER=1password`.
+2. Add the adapter to `.env.kamal` (loaded by [[lib/sway/deploy/kamal_env.rb#KamalEnv|Sway::Deploy::KamalEnv]]), for example `SWAY_SECRETS_ADAPTER=1password`.
 3. Add `SWAY_SECRETS_ACCOUNT=<account>` to `.env.kamal` if the adapter takes one, and `SWAY_SECRETS_FROM=<vault or folder>` if it needs one (1Password `Vault/Item`, Doppler `project/config`).
 4. Sign in to the store's own command-line tool the way its Kamal adapter expects.
 5. Run `kamal secrets print > /dev/null` from the repository root and confirm it exits without an error; without the redirect it prints every value.

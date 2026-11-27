@@ -1,0 +1,55 @@
+module Sway
+  module Deploy
+    class Arguments
+      HELP_EXIT_CODE: Integer
+      USAGE: String
+
+      class ParseError < StandardError
+        attr_reader include_usage: bool
+
+        def initialize: (String message, ?include_usage: bool) -> void
+        def include_usage?: () -> bool
+      end
+
+      class Result
+        attr_reader target: String
+        attr_reader skip_file_uploads: bool
+        attr_reader no_build: bool
+        attr_reader initial_deploy: bool
+        attr_reader preflight_only: bool
+        attr_reader skip_preflight: bool
+        attr_reader help: bool
+
+        def initialize: (
+          ?target: String,
+          ?skip_file_uploads: bool,
+          ?no_build: bool,
+          ?initial_deploy: bool,
+          ?preflight_only: bool,
+          ?skip_preflight: bool,
+          ?help: bool
+        ) -> void
+
+        def skip_file_uploads?: () -> bool
+        def no_build?: () -> bool
+        def initial_deploy?: () -> bool
+        def preflight_only?: () -> bool
+        def skip_preflight?: () -> bool
+        def help?: () -> bool
+        def to_shell_assignments: () -> String
+      end
+
+      def self.parse: (Array[String] argv) -> Result
+
+      @argv: Array[String]
+
+      def initialize: (Array[String] argv) -> void
+      def parse: () -> Result
+
+      private
+
+      def require_target_value: (String? value, String example) -> String
+      def parse_initial_deploy_value: (String value) -> bool
+    end
+  end
+end

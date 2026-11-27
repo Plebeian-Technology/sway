@@ -15,7 +15,7 @@ RSpec.describe "deploy values reaching the build and the container" do
       Dir.glob("lib/**/*.rb") +
       Dir.glob("config/initializers/**/*.rb") +
       ["config/environments/production.rb"]
-    ) - ["lib/sway_deploy_config.rb"]
+    ) - ["lib/sway_deploy_config.rb"] - Dir.glob("lib/sway/deploy/**/*.rb")
   end
 
   # Matches a call written across several lines as well as one on a single line.

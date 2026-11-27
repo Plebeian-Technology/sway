@@ -1,0 +1,24 @@
+module Sway
+  module Deploy
+    class BundleInstall
+      DEFAULT_TIMEOUT: Integer
+      BANNER: String
+
+      interface _Output
+        def write: (String) -> Integer
+      end
+
+      def self.run: (?out: _Output, ?timeout: Numeric) -> Integer
+
+      @out: _Output
+      @timeout: Numeric
+
+      def initialize: (out: _Output, timeout: Numeric) -> void
+      def run: () -> Integer
+
+      private
+
+      def valid_timeout?: (top value) -> bool
+    end
+  end
+end

@@ -1,0 +1,57 @@
+module Sway
+  module Deploy
+    class ReleaseTag
+      TAG_TIMEOUT: Integer
+      PUSH_TIMEOUT: Integer
+      BANNER_RULE: String
+      SKIP_BANNER: String
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        ?no_build: bool,
+        ?release_version: String?,
+        ?release_sha: String?,
+        ?deployed_at: String?,
+        ?out: _OutputTarget,
+        ?err: _OutputTarget,
+        ?tag_timeout: Numeric,
+        ?push_timeout: Numeric,
+        ?chdir: String?
+      ) -> Integer
+
+      @no_build: bool
+      @release_version: String?
+      @release_sha: String?
+      @deployed_at: String?
+      @out: _OutputTarget
+      @err: _OutputTarget
+      @tag_timeout: Numeric
+      @push_timeout: Numeric
+      @chdir: String?
+
+      def initialize: (
+        ?no_build: bool,
+        ?release_version: String?,
+        ?release_sha: String?,
+        ?deployed_at: String?,
+        ?out: _OutputTarget,
+        ?err: _OutputTarget,
+        ?tag_timeout: Numeric,
+        ?push_timeout: Numeric,
+        ?chdir: String?
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def missing_metadata: (version: String, sha: String, at: String) -> Array[String]
+      def tag_banner: (String tag_name) -> String
+      def run_git: (Array[String] argv, timeout: Numeric) -> Command::Result
+      def failure_exit_status: (Command::Result result) -> Integer
+    end
+  end
+end
