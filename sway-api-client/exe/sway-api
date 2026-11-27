@@ -1,0 +1,6 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative "../lib/sway_api_client"
+
+exit SwayApiClient::CLI.new(ARGV, stdout: $stdout, stderr: $stderr).run

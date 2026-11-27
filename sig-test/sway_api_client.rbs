@@ -67,4 +67,44 @@ module SwayApiClient
 
     def redact: (String text) -> String
   end
+
+  class CLI
+    USAGE: String
+    COMMANDS: Array[String]
+    EXIT_CODES: Hash[singleton(Error), Integer]
+
+    @argv: Array[String]
+    @stdout: IO | StringIO
+    @stderr: IO | StringIO
+    @client: Client?
+    @pretty: bool
+    @help: bool
+    @global_parser: OptionParser?
+
+    def initialize: (Array[String] argv, stdout: IO | StringIO, stderr: IO | StringIO, ?client: Client?) -> void
+
+    def run: () -> Integer
+
+    private
+
+    def global_parser: () -> OptionParser
+
+    def command_parser: (String command, Hash[Symbol, String] options) -> OptionParser
+
+    def add_common_options: (OptionParser parser) -> void
+
+    def call: (String command, Hash[Symbol, String] options, String? path) -> untyped
+
+    def api_client: () -> Client
+
+    def print_json: (untyped result) -> void
+
+    def print_help: (OptionParser parser) -> Integer
+
+    def usage_error: (String message) -> Integer
+
+    def print_error: (String message) -> void
+
+    def error_message: (Error error) -> String
+  end
 end
