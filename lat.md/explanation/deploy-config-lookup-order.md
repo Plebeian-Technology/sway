@@ -5,9 +5,9 @@ lat:
 
 # Why SwayDeployConfig looks up values the way it does
 
-`SwayDeployConfig` (checked at deploy start by [[lib/sway/deploy/required_values.rb#RequiredValues|Sway::Deploy::RequiredValues]]) holds the values that differ between one copy of Sway and another: which machine serves it, its optional Tailscale address, where that machine keeps its database, and which Google account holds its backups.
+`SwayDeployConfig` holds the per-installation deploy settings: host address, optional Tailscale address, storage directory, and backup account.
 
-None of these are secrets. They are kept out of the tracked repository because they describe one deployment's network and cloud account — nobody else's copy can use them, and a public repo should not publish them.
+[[lib/sway/deploy/required_values.rb#RequiredValues|Sway::Deploy::RequiredValues]] validates the required keys before deploy starts. None of these are secrets. They are kept out of the tracked repository because they describe one deployment's network and cloud account — nobody else's copy can use them, and a public repo should not publish them.
 
 ## Lookup order
 
