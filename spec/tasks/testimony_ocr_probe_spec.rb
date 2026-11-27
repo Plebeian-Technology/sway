@@ -629,7 +629,7 @@ RSpec.describe "sway:testimony_ocr_probe" do
     end
   end
 
-  it "reports remaining eligible scans once per file across a run that stops early, counting all-failed scans only when RETRY_FAILED is 1" do
+  it "reports remaining eligible scans once per file across a run that stops at LIMIT, counting all-failed scans only when RETRY_FAILED is 1" do
     TestimonyOcrProbeSpecHelpers.with_probe_environment do |_root, locale|
       TestimonyOcrProbeSpecHelpers.write_pdf(locale: locale, attachment_id: "1001")
       TestimonyOcrProbeSpecHelpers.write_pdf(locale: locale, attachment_id: "1002")
