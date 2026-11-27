@@ -13,9 +13,13 @@ Background on phone-list authorization, PDF extraction telemetry, pipeline run s
 
 Follow these steps in order to provision a key for an admin operator, store it outside the repository, query the JSON endpoints, and revoke the key when no longer needed.
 
-1. Make sure the operator's account phone is on both `ADMIN_PHONES` and `API_USER_PHONES` (see [[lat.md/reference/settings-and-secrets#Phone lists that decide access|settings-and-secrets]] and [[lat.md/explanation/identity-and-access#The phone number is the account#Admin and API phone lists represent separate privileges|Admin and API phone lists represent separate privileges]]). An API key owned by a non-admin receives `403` with error code `"forbidden"`, and a `.json` request with no key receives `401` with error code `"unauthenticated"`.
+1. Make sure the operator's account phone is on the lists for your environment (see [[lat.md/reference/settings-and-secrets#Phone lists that decide access|settings-and-secrets]] and [[lat.md/explanation/identity-and-access#The phone number is the account#Admin and API phone lists represent separate privileges|Admin and API phone lists represent separate privileges]]):
+   - In production, the phone must be on both `ADMIN_PHONES` and `API_USER_PHONES`, because `/api_keys` requires `API_USER_PHONES`.
+   - In development, the phone must be on `ADMIN_PHONES` only, because `sway:dev:api_key` skips `API_USER_PHONES`. Also set `API_KEY_HMAC_SECRET_KEY` in the development environment, because the task aborts without it (see [[lat.md/explanation/api-key-hmac-secret-handling]]).
+
+   An API key owned by a non-admin receives `403` with error code `"forbidden"`, and a `.json` request with no key receives `401` with error code `"unauthenticated"`.
 2. Provision the API key for that operator account:
-   - In development, run `bin/rails sway:dev:api_key PHONE=...` (via `dip run rails sway:dev:api_key PHONE=...` when using the local Docker stack) and filter stdout with `grep '^SWAY_API_'` rather than evaluating all stdout.
+   - In development, with `API_KEY_HMAC_SECRET_KEY` set, run `bin/rails sway:dev:api_key PHONE=...` (via `dip run rails sway:dev:api_key PHONE=...` when using the local Docker stack) and filter stdout with `grep '^SWAY_API_'` rather than evaluating all stdout.
    - In production, sign in as that operator and create the key at `/api_keys`. The raw token is shown once at creation time, and each user can hold only one developer key.
 3. Store the credentials outside the repository, for example in `~/.config/sway/credentials` with file mode `600`, defining `SWAY_API_KEY` and `SWAY_API_BASE_URL` for the target host (`https://localhost:3333` in development).
 
@@ -28,6 +32,14 @@ Follow these steps in order to provision a key for an admin operator, store it o
    EOF
    chmod 600 ~/.config/sway/credentials
    ```
+
+   The file only defines the variables. Load them into the shell, once per shell session, before you run the commands in the steps below:
+
+   ```sh
+   set -a; . ~/.config/sway/credentials; set +a
+   ```
+
+   Once loaded, the `sway-api` command reads the same two variables and can replace `curl` below (see [[lat.md/how-to/use-the-sway-api-cli]]).
 
 4. Call each JSON endpoint with `curl -H "Authorization: Bearer $SWAY_API_KEY"` and the query parameters it accepts:
    - `GET /admin/pdf_extraction.json` accepts `time_range` (`24h`, `7d`, `30d`, or `all`; defaults to `30d`) and `extractor` (`MupdfExtractor`, `TestimonyTextExtractor`, or `TestimonyOcrProbe`), returning `time_range`, `time_ranges`, `extractor`, `groups`, and `slowest`:
