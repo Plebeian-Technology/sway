@@ -1,0 +1,7 @@
+class Object
+  def fake_client: () -> SwayApiClient::Client
+  def cli_stdout: () -> StringIO
+  def cli_stderr: () -> StringIO
+  def run_cli: (*String argv) -> Integer
+  def run_cli_from_env: (*String argv) -> Integer
+end

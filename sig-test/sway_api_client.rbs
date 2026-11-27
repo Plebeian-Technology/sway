@@ -1,0 +1,110 @@
+module SwayApiClient
+  VERSION: String
+
+  class Error < StandardError
+    attr_reader status: Integer?
+    attr_reader code: String?
+
+    def initialize: (String message, ?status: Integer?, ?code: String?) -> void
+  end
+
+  class ConfigurationError < Error
+  end
+
+  class UnauthorizedError < Error
+  end
+
+  class ForbiddenError < Error
+  end
+
+  class NotFoundError < Error
+  end
+
+  class ServerError < Error
+  end
+
+  class NetworkError < Error
+  end
+
+  class RateLimitedError < Error
+    attr_reader retry_after: Integer?
+
+    def initialize: (String message, ?status: Integer?, ?code: String?, ?retry_after: Integer?) -> void
+  end
+
+  class Client
+    DEFAULT_BASE_URL: String
+    PLAIN_HTTP_HOSTS: Array[String]
+    OPEN_TIMEOUT: Integer
+    READ_TIMEOUT: Integer
+    BODY_PREVIEW_LENGTH: Integer
+    ERRORS_BY_STATUS: Hash[Integer, singleton(Error)]
+    NETWORK_ERRORS: Array[singleton(Exception)]
+
+    def self.from_env: () -> Client
+
+    def initialize: (base_url: String, api_key: String) -> void
+
+    def inspect: () -> String
+
+    def get: (String path, ?Hash[Symbol | String, untyped] params) -> untyped
+
+    def pdf_extraction: (?time_range: String?, ?extractor: String?) -> untyped
+
+    def pipeline_runs: () -> untyped
+
+    private
+
+    def allowed_base_uri?: (URI::Generic uri) -> bool
+
+    def send_request: (URI::Generic uri) -> Net::HTTPResponse
+
+    def parse_json: (Net::HTTPResponse response) -> untyped
+
+    def error_for: (Net::HTTPResponse response) -> Error
+
+    def envelope_fields: (String body) -> [String?, String?]
+
+    def redact: (String text) -> String
+  end
+
+  class CLI
+    USAGE: String
+    COMMANDS: Array[String]
+    EXIT_CODES: Hash[singleton(Error), Integer]
+
+    @argv: Array[String]
+    @stdout: IO | StringIO
+    @stderr: IO | StringIO
+    @client: Client?
+    @pretty: bool
+    @help: bool
+    @global_parser: OptionParser?
+
+    def initialize: (Array[String] argv, stdout: IO | StringIO, stderr: IO | StringIO, ?client: Client?) -> void
+
+    def run: () -> Integer
+
+    private
+
+    def global_parser: () -> OptionParser
+
+    def command_parser: (String command, Hash[Symbol, String] options) -> OptionParser
+
+    def add_common_options: (OptionParser parser) -> void
+
+    def call: (String command, Hash[Symbol, String] options, String? path) -> untyped
+
+    def api_client: () -> Client
+
+    def print_json: (untyped result) -> void
+
+    def print_help: (OptionParser parser) -> Integer
+
+    def usage_error: (String message) -> Integer
+
+    def print_error: (String message) -> void
+
+    def error_message: (Error error) -> String
+  end
+end

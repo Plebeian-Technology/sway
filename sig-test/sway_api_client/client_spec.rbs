@@ -1,0 +1,3 @@
+class Object
+  def api_client: () -> SwayApiClient::Client
+end
