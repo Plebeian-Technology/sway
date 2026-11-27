@@ -162,93 +162,31 @@ echo ""
 
 ruby "$(dirname "$0")/deploy/image_builder.rb"
 
-# Production uses `redeploy`, which is `deploy` minus starting kamal-proxy and
-# minus pruning old images — both already done, and skipping them keeps a routine
-# deploy short.
-#
-# A practice run uses full `deploy`, because kamal-proxy has never been started on
-# a new machine and `redeploy` would leave the container with nothing in front of
-# it to route requests.
-#
-# A practice file MUST name the extra services as its own machine. Kamal's last
-# step prunes old images and stopped containers on EVERY machine named anywhere
-# in the merged settings, not only the ones being deployed to — so a practice
-# file that leaves them inherited would delete production's older images, which
-# are exactly what `kamal rollback` needs there.
-#
-# --no-build becomes kamal's `-P`, which is spelled "skip push" and reads like
-# it only skips the upload. It skips the build as well: kamal pulls the image
-# already sitting in the store instead of making one. That name is why this
-# script offers a plainer one.
-BUILD_ARGS=()
-if [[ "$NO_BUILD" == 1 ]]; then
-    BUILD_ARGS+=(-P)
-    echo "  --no-build: starting the image already built for this commit."
-fi
+_kamal_deploy_args=()
+[[ -n "$TARGET" ]] && _kamal_deploy_args+=(--target "$TARGET")
+[[ "$INITIAL_DEPLOY" == 1 ]] && _kamal_deploy_args+=(--initial-deploy)
+[[ "$NO_BUILD" == 1 ]] && _kamal_deploy_args+=(--no-build)
 
 # @lat: [[troubleshoot-deploys#No route to host (EHOSTUNREACH)]]
-export BUILDKIT_PROGRESS="${BUILDKIT_PROGRESS:-plain}"
-export SSHKIT_COLOR="${SSHKIT_COLOR:-1}"
 LOG_FILE=$(mktemp)
 set -o pipefail
-
-if [[ -n "$TARGET" ]]; then
-    if ! kamal deploy -d "$TARGET" "${BUILD_ARGS[@]}" --verbose 2>&1 | tee "$LOG_FILE"; then
-        if grep -q "ERROR (Errno::EHOSTUNREACH)" "$LOG_FILE"; then
-            echo ""
-            echo "=============================================================================="
-            echo "DEPLOY FAILED: No route to host (EHOSTUNREACH)"
-            echo "Your macOS routing table or firewall extension may have stale connections."
-            echo ""
-            echo "To flush stale VPN connections, run your VPN's down/up commands, for example:"
-            echo "  sudo tailscale down && sudo tailscale up"
-            echo ""
-            echo "Alternatively, fully quit your VPN client and toggle Wi-Fi off and on, or"
-            echo "restart your computer, then try again."
-            echo "=============================================================================="
-            echo ""
-        fi
-        rm -f "$LOG_FILE"
-        exit 1
+if ! ruby "$(dirname "$0")/deploy/kamal_deploy.rb" "${_kamal_deploy_args[@]}" 2>&1 | tee "$LOG_FILE"; then
+    if grep -q "ERROR (Errno::EHOSTUNREACH)" "$LOG_FILE"; then
+        echo ""
+        echo "=============================================================================="
+        echo "DEPLOY FAILED: No route to host (EHOSTUNREACH)"
+        echo "Your macOS routing table or firewall extension may have stale connections."
+        echo ""
+        echo "To flush stale VPN connections, run your VPN's down/up commands, for example:"
+        echo "  sudo tailscale down && sudo tailscale up"
+        echo ""
+        echo "Alternatively, fully quit your VPN client and toggle Wi-Fi off and on, or"
+        echo "restart your computer, then try again."
+        echo "=============================================================================="
+        echo ""
     fi
-elif [[ "$INITIAL_DEPLOY" == 1 ]]; then
-    if ! kamal deploy "${BUILD_ARGS[@]}" --verbose 2>&1 | tee "$LOG_FILE"; then
-        if grep -q "ERROR (Errno::EHOSTUNREACH)" "$LOG_FILE"; then
-            echo ""
-            echo "=============================================================================="
-            echo "DEPLOY FAILED: No route to host (EHOSTUNREACH)"
-            echo "Your macOS routing table or firewall extension may have stale connections."
-            echo ""
-            echo "To flush stale VPN connections, run your VPN's down/up commands, for example:"
-            echo "  sudo tailscale down && sudo tailscale up"
-            echo ""
-            echo "Alternatively, fully quit your VPN client and toggle Wi-Fi off and on, or"
-            echo "restart your computer, then try again."
-            echo "=============================================================================="
-            echo ""
-        fi
-        rm -f "$LOG_FILE"
-        exit 1
-    fi
-else
-    if ! kamal redeploy "${BUILD_ARGS[@]}" --verbose 2>&1 | tee "$LOG_FILE"; then
-        if grep -q "ERROR (Errno::EHOSTUNREACH)" "$LOG_FILE"; then
-            echo ""
-            echo "=============================================================================="
-            echo "DEPLOY FAILED: No route to host (EHOSTUNREACH)"
-            echo "Your macOS routing table or firewall extension may have stale connections."
-            echo ""
-            echo "To flush stale VPN connections, run your VPN's down/up commands, for example:"
-            echo "  sudo tailscale down && sudo tailscale up"
-            echo ""
-            echo "Alternatively, fully quit your VPN client and toggle Wi-Fi off and on, or"
-            echo "restart your computer, then try again."
-            echo "=============================================================================="
-            echo ""
-        fi
-        rm -f "$LOG_FILE"
-        exit 1
-    fi
+    rm -f "$LOG_FILE"
+    exit 1
 fi
 rm -f "$LOG_FILE"
 

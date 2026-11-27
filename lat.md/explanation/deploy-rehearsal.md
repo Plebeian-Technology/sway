@@ -80,3 +80,13 @@ both runs use that same image. The clue was that a second variable the script
 also printed read identically in every row, which is what says the variable
 under test is not the variable doing the work: the just-in-time compiler is
 already on by default and needs no setting.
+
+## Why production uses redeploy and a practice run uses deploy
+
+[[lib/sway/deploy/kamal_deploy.rb#KamalDeploy|Sway::Deploy::KamalDeploy]] chooses `kamal redeploy` for routine production runs and `kamal deploy` for first deploys and practice targets.
+
+Routine production deploys already have `kamal-proxy` running and old images managed, so `redeploy` skips proxy boot and image pruning to keep deploys short. A new machine or practice target has never started `kamal-proxy`, so `redeploy` would leave the container unreachable with nothing routing traffic in front of it.
+
+A practice target file names the extra accessory hosts as its own machine because Kamal prunes old images and stopped containers on every machine listed anywhere in the merged configuration. Leaving production hosts inherited in a practice file would prune production's older images, removing the rollback targets that `kamal rollback` relies on.
+
+The `--no-build` flag translates to Kamal's `-P` (skip push), which skips both building and pushing and pulls the image already in the registry for the current commit.

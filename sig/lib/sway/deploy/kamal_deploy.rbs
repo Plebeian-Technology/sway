@@ -1,0 +1,48 @@
+module Sway
+  module Deploy
+    class KamalDeploy
+      DEFAULT_TIMEOUT: Integer
+      NO_BUILD_NOTICE: String
+      DEFAULT_ENV: Hash[String, String]
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        ?target: String?,
+        ?initial_deploy: bool,
+        ?no_build: bool,
+        ?out: _OutputTarget,
+        ?err: _OutputTarget,
+        ?timeout: Numeric,
+        ?env: Hash[String, String?]
+      ) -> Command::Result
+
+      @target: String?
+      @initial_deploy: bool
+      @no_build: bool
+      @out: _OutputTarget
+      @err: _OutputTarget
+      @timeout: Numeric
+      @env: Hash[String, String?]
+
+      def initialize: (
+        ?target: String?,
+        ?initial_deploy: bool,
+        ?no_build: bool,
+        ?out: _OutputTarget,
+        ?err: _OutputTarget,
+        ?timeout: Numeric,
+        ?env: Hash[String, String?]
+      ) -> void
+
+      def run: () -> Command::Result
+
+      private
+
+      def build_argv: () -> Array[String]
+      def build_child_env: () -> Hash[String, String?]
+    end
+  end
+end
