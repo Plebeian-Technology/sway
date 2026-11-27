@@ -49,6 +49,10 @@ module SwayApiClient
 
     def get: (String path, ?Hash[Symbol | String, untyped] params) -> untyped
 
+    def pdf_extraction: (?time_range: String?, ?extractor: String?) -> untyped
+
+    def pipeline_runs: () -> untyped
+
     private
 
     def allowed_base_uri?: (URI::Generic uri) -> bool

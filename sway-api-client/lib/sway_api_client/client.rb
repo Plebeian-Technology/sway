@@ -56,6 +56,14 @@ module SwayApiClient
       parse_json(response)
     end
 
+    def pdf_extraction(time_range: nil, extractor: nil)
+      get("/admin/pdf_extraction.json", {time_range: time_range, extractor: extractor}.compact)
+    end
+
+    def pipeline_runs
+      get("/pipeline_runs.json")
+    end
+
     private
 
     def allowed_base_uri?(uri)
