@@ -49,7 +49,7 @@ demand deploy values this check has no business needing.
 
 [[lib/sway/deploy/practice_guard.rb#PracticeGuard|Sway::Deploy::PracticeGuard]] asks the deploy tool which machine a target name resolves to rather than working it out separately, because the deploy tool decides in the end.
 
-The practice settings can come to name the machine that serves the public, for
+[[lib/sway/deploy/target_check.rb#TargetCheck|Sway::Deploy::TargetCheck]] first verifies that `config/deploy.<target>.yml` exists before Kamal runs. The practice settings can still come to name the machine that serves the public, for
 example after the application moves onto the former practice machine. Deploying
 to the practice target would then start a second application there sharing the
 same storage directory — and a container runs migrations, sets up its job

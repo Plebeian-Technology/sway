@@ -19,24 +19,8 @@ elif [[ "$_args_rc" -ne 0 ]]; then
 fi
 eval "$_args_out"
 
-# Catch a mistyped target here rather than letting kamal fail partway in, or —
-# worse — letting a name with no config file behave like something it is not.
-if [[ -n "$TARGET" && ! -f "config/deploy.$TARGET.yml" ]]; then
-    echo "deploy.sh: no config/deploy.$TARGET.yml, so '--target $TARGET' has nothing to read." >&2
-    # `find`, not a glob. zsh treats a pattern that matches nothing as an error
-    # and prints "no matches found" over the top of the message below — which is
-    # exactly the case this branch exists to handle.
-    available="$(find config -maxdepth 1 -name 'deploy.*.yml' 2>/dev/null | sed 's#.*/deploy\.##; s#\.yml##' | sort)"
-    if [[ -n "$available" ]]; then
-        echo "           Available targets:" >&2
-        printf '%s\n' "$available" | sed 's#^#             #' >&2
-    else
-        # An empty list under a heading reads as "none found today", which is
-        # not the same as "this repository describes none". Say which it is.
-        echo "           There are no practice machines. Sway has one machine and" >&2
-        echo "           it serves the public, so every deploy goes there." >&2
-    fi
-    exit 1
+if [[ -n "$TARGET" ]]; then
+    ruby "$(dirname "$0")/deploy/target_check.rb" "$TARGET"
 fi
 
 if [[ -n "$TARGET" ]]; then
