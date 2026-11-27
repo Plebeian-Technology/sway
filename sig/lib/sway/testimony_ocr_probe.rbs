@@ -16,6 +16,7 @@ module Sway
 
     @base_url: String
     @limit: Integer?
+    @retry_failed: bool
     @output: IO | StringIO
     @seen_paths: Set[String]
     @counts: Hash[Symbol, Integer]
@@ -23,7 +24,7 @@ module Sway
 
     def self.parse_limit: (String? raw_limit) -> Integer?
 
-    def initialize: (?base_url: String?, ?limit: Integer?, ?output: IO | StringIO) -> void
+    def initialize: (?base_url: String?, ?limit: Integer?, ?retry_failed: bool, ?output: IO | StringIO) -> void
 
     def call: () -> Hash[Symbol, Integer | String]
 
@@ -31,9 +32,15 @@ module Sway
 
     def stop_now?: () -> bool
 
+    def testimony_provisionings: () -> BillLlmProvisioning::ActiveRecord_Relation
+
     def probe_eligible_scans: () -> void
 
     def no_text_layer_entry?: (untyped entry) -> bool
+
+    def count_remaining: () -> Integer
+
+    def pdf_path_for: (Hash[String, untyped] entry, String locale_name) -> String?
 
     def process_entry: (untyped entry, String locale_name) -> void
 

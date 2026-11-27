@@ -37,7 +37,7 @@ module Sway
       raise ConfigurationError, "LIMIT must be a positive integer (got #{raw_limit.inspect})"
     end
 
-    def initialize(base_url: Sway::Settings.legislation.pdf_extractor_url, limit: nil, output: $stdout)
+    def initialize(base_url: Sway::Settings.legislation.pdf_extractor_url, limit: nil, retry_failed: false, output: $stdout)
       @base_url = base_url.to_s.strip
       if @base_url.empty?
         raise ConfigurationError,
@@ -46,6 +46,7 @@ module Sway
       end
 
       @limit = limit
+      @retry_failed = retry_failed
       @output = output
       @seen_paths = Set.new #: Set[String]
       @counts = {
@@ -55,13 +56,15 @@ module Sway
         timed_out: 0,
         skipped_missing: 0,
         skipped_no_locale: 0,
-        skipped_already_probed: 0
+        skipped_already_probed: 0,
+        remaining: 0
       }
       @stop_reason = nil #: String?
     end
 
     def call
       probe_eligible_scans
+      @counts[:remaining] = count_remaining
       print_summary
       @counts.merge(stopped_early: @stop_reason || "none")
     end
@@ -73,8 +76,12 @@ module Sway
       !@stop_reason.nil? || (!limit.nil? && @counts[:probed] >= limit)
     end
 
+    def testimony_provisionings
+      BillLlmProvisioning.where.not(testimony_attachments: nil).includes(bill: :sway_locale)
+    end
+
     def probe_eligible_scans
-      BillLlmProvisioning.where.not(testimony_attachments: nil).includes(bill: :sway_locale).find_each do |provisioning|
+      testimony_provisionings.find_each do |provisioning|
         break if stop_now?
 
         attachments = provisioning.testimony_attachments
@@ -104,15 +111,43 @@ module Sway
         entry["error"] == NO_TEXT_LAYER_ERROR
     end
 
+    def count_remaining
+      remaining_paths = Set.new #: Set[String]
+      testimony_provisionings.find_each do |provisioning|
+        attachments = provisioning.testimony_attachments
+        next unless attachments.is_a?(::Array)
+
+        bill = provisioning.bill #: Bill?
+        sway_locale = bill&.sway_locale #: SwayLocale?
+        locale_name = sway_locale&.name
+        next if locale_name.blank?
+
+        attachments.each do |entry|
+          next unless no_text_layer_entry?(entry)
+
+          pdf_path = pdf_path_for(entry, locale_name)
+          next if pdf_path.nil? || !File.file?(pdf_path) || already_probed?(pdf_path)
+
+          remaining_paths.add(pdf_path)
+        end
+      end
+      remaining_paths.size
+    end
+
+    def pdf_path_for(entry, locale_name)
+      attachment_id = entry["attachment_id"].to_s.strip
+      return nil if attachment_id.empty?
+
+      Legislation::Paths.attachment_dir(sway_locale: locale_name)
+        .join(File.basename("attachment-#{attachment_id}.pdf"))
+        .to_s
+    end
+
     def process_entry(entry, locale_name)
       return unless entry.is_a?(::Hash)
 
-      attachment_id = entry["attachment_id"].to_s.strip
-      return if attachment_id.empty?
-
-      pdf_path = Legislation::Paths.attachment_dir(sway_locale: locale_name)
-        .join(File.basename("attachment-#{attachment_id}.pdf"))
-        .to_s
+      pdf_path = pdf_path_for(entry, locale_name)
+      return if pdf_path.nil?
       return unless @seen_paths.add?(pdf_path)
 
       unless File.file?(pdf_path)
@@ -136,11 +171,9 @@ module Sway
 
     def already_probed?(pdf_path)
       relative_path = PdfExtractionMeasurement.relative_pdf_path(pdf_path)
-      PdfExtractionMeasurement.where(
-        extractor: EXTRACTOR,
-        pdf_path: relative_path,
-        outcome: COMPLETED_OUTCOMES
-      ).exists?
+      rows = PdfExtractionMeasurement.where(extractor: EXTRACTOR, pdf_path: relative_path)
+      rows = rows.where(outcome: COMPLETED_OUTCOMES) if @retry_failed
+      rows.exists?
     end
 
     def probe_pdf(pdf_path)
@@ -279,7 +312,8 @@ module Sway
         "skipped_missing=#{@counts[:skipped_missing]} " \
         "skipped_no_locale=#{@counts[:skipped_no_locale]} " \
         "skipped_already_probed=#{@counts[:skipped_already_probed]} " \
-        "stopped_early=#{@stop_reason || "none"}"
+        "stopped_early=#{@stop_reason || "none"} " \
+        "remaining=#{@counts[:remaining]}"
       )
     end
   end

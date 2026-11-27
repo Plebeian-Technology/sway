@@ -190,7 +190,7 @@ RSpec.describe "sway:testimony_ocr_probe" do
     end
   end
 
-  it "skips PDFs with a succeeded or timed_out TestimonyOcrProbe row and re-probes one whose only row is failed" do
+  it "skips PDFs with any TestimonyOcrProbe row unless RETRY_FAILED is 1, which re-probes one whose only row is failed" do
     TestimonyOcrProbeSpecHelpers.with_probe_environment do |_root, locale|
       pdf_succeeded = TestimonyOcrProbeSpecHelpers.write_pdf(locale: locale, attachment_id: "201")
       pdf_timed_out = TestimonyOcrProbeSpecHelpers.write_pdf(locale: locale, attachment_id: "202")
@@ -239,7 +239,20 @@ RSpec.describe "sway:testimony_ocr_probe" do
           body: {text: "Reprobed text", ocr_used: true, truncated: false, stats: {mode: "tesseract"}}.to_json
         )
 
-      output = TestimonyOcrProbeSpecHelpers.capture_task_output(task)
+      default_output = with_env("RETRY_FAILED" => "true") do
+        TestimonyOcrProbeSpecHelpers.capture_task_output(task)
+      end
+
+      expect(stub).not_to have_been_requested
+      expect(default_output).to include(
+        "probed=0 succeeded=0 failed=0 timed_out=0 skipped_missing=0 skipped_no_locale=0 skipped_already_probed=3 stopped_early=none remaining=0"
+      )
+
+      task.reenable
+
+      output = with_env("RETRY_FAILED" => "1") do
+        TestimonyOcrProbeSpecHelpers.capture_task_output(task)
+      end
 
       expect(stub).to have_been_requested.once
       expect(PdfExtractionMeasurement.where(extractor: "TestimonyOcrProbe", pdf_path: PdfExtractionMeasurement.relative_pdf_path(pdf_failed)).count).to eq(2)
@@ -559,6 +572,119 @@ RSpec.describe "sway:testimony_ocr_probe" do
       expect(output).to include(
         "probed=2 succeeded=2 failed=0 timed_out=0 skipped_missing=0 skipped_no_locale=0 skipped_already_probed=0 stopped_early=none"
       )
+    end
+  end
+
+  it "moves past scans whose only rows are failed so a second LIMIT batch probes the next new scan" do
+    TestimonyOcrProbeSpecHelpers.with_probe_environment do |_root, locale|
+      pdf_first = TestimonyOcrProbeSpecHelpers.write_pdf(locale: locale, attachment_id: "901")
+      pdf_second = TestimonyOcrProbeSpecHelpers.write_pdf(locale: locale, attachment_id: "902")
+      pdf_new = TestimonyOcrProbeSpecHelpers.write_pdf(locale: locale, attachment_id: "903")
+
+      TestimonyOcrProbeSpecHelpers.create_provisioning(
+        locale: locale,
+        entries: [
+          TestimonyOcrProbeSpecHelpers.failed_no_text_entry(attachment_id: "901"),
+          TestimonyOcrProbeSpecHelpers.failed_no_text_entry(attachment_id: "902"),
+          TestimonyOcrProbeSpecHelpers.failed_no_text_entry(attachment_id: "903")
+        ]
+      )
+
+      [pdf_first, pdf_second].each do |pdf_path|
+        stub_request(:post, TestimonyOcrProbeSpecHelpers::EXTRACT_ENDPOINT)
+          .with(body: {pdf_path: pdf_path}.to_json)
+          .to_return(
+            status: 500,
+            headers: {"Content-Type" => "application/json"},
+            body: {error: "mutool png render produced no pages"}.to_json
+          )
+      end
+      new_scan_stub = stub_request(:post, TestimonyOcrProbeSpecHelpers::EXTRACT_ENDPOINT)
+        .with(body: {pdf_path: pdf_new}.to_json)
+        .to_return(
+          status: 200,
+          headers: {"Content-Type" => "application/json"},
+          body: {text: "new scan", ocr_used: true, truncated: false, stats: {mode: "tesseract"}}.to_json
+        )
+
+      first_output = with_env("LIMIT" => "2") do
+        TestimonyOcrProbeSpecHelpers.capture_task_output(task)
+      end
+
+      expect(first_output).to include(
+        "probed=2 succeeded=0 failed=2 timed_out=0 skipped_missing=0 skipped_no_locale=0 skipped_already_probed=0 stopped_early=none remaining=1"
+      )
+
+      task.reenable
+
+      second_output = with_env("LIMIT" => "2") do
+        TestimonyOcrProbeSpecHelpers.capture_task_output(task)
+      end
+
+      expect(new_scan_stub).to have_been_requested.once
+      expect(a_request(:post, TestimonyOcrProbeSpecHelpers::EXTRACT_ENDPOINT)).to have_been_made.times(3)
+      expect(second_output).to include(
+        "probed=1 succeeded=1 failed=0 timed_out=0 skipped_missing=0 skipped_no_locale=0 skipped_already_probed=2 stopped_early=none remaining=0"
+      )
+    end
+  end
+
+  it "reports remaining eligible scans once per file across a run that stops early, counting all-failed scans only when RETRY_FAILED is 1" do
+    TestimonyOcrProbeSpecHelpers.with_probe_environment do |_root, locale|
+      TestimonyOcrProbeSpecHelpers.write_pdf(locale: locale, attachment_id: "1001")
+      TestimonyOcrProbeSpecHelpers.write_pdf(locale: locale, attachment_id: "1002")
+      pdf_failed_before = TestimonyOcrProbeSpecHelpers.write_pdf(locale: locale, attachment_id: "1005")
+
+      PdfExtractionMeasurement.record(
+        extractor: "TestimonyOcrProbe",
+        pdf_path: pdf_failed_before,
+        outcome: "failed",
+        wall_ms: 50,
+        error: "HTTP 422"
+      )
+
+      TestimonyOcrProbeSpecHelpers.create_provisioning(
+        locale: locale,
+        entries: [
+          TestimonyOcrProbeSpecHelpers.failed_no_text_entry(attachment_id: "1002"),
+          TestimonyOcrProbeSpecHelpers.failed_no_text_entry(attachment_id: "1001"),
+          TestimonyOcrProbeSpecHelpers.failed_no_text_entry(attachment_id: "1003"),
+          TestimonyOcrProbeSpecHelpers.failed_no_text_entry(attachment_id: "1005")
+        ]
+      )
+      TestimonyOcrProbeSpecHelpers.create_provisioning(
+        locale: locale,
+        entries: [TestimonyOcrProbeSpecHelpers.failed_no_text_entry(attachment_id: "1001")]
+      )
+      TestimonyOcrProbeSpecHelpers.create_provisioning(
+        locale: locale,
+        archived: true,
+        entries: [TestimonyOcrProbeSpecHelpers.failed_no_text_entry(attachment_id: "1004")]
+      )
+
+      stub_request(:post, TestimonyOcrProbeSpecHelpers::EXTRACT_ENDPOINT)
+        .to_return(
+          status: 200,
+          headers: {"Content-Type" => "application/json"},
+          body: {text: "probe body", ocr_used: true, truncated: false, stats: {mode: "tesseract"}}.to_json
+        )
+
+      first_output = with_env("LIMIT" => "1") do
+        TestimonyOcrProbeSpecHelpers.capture_task_output(task)
+      end
+
+      expect(first_output).to include("probed=1 ")
+      expect(first_output).to end_with("stopped_early=none remaining=1\n")
+
+      task.reenable
+
+      second_output = with_env("LIMIT" => "1", "RETRY_FAILED" => "1") do
+        TestimonyOcrProbeSpecHelpers.capture_task_output(task)
+      end
+
+      expect(second_output).to include("probed=1 ")
+      expect(second_output).to end_with("stopped_early=none remaining=1\n")
+      expect(a_request(:post, TestimonyOcrProbeSpecHelpers::EXTRACT_ENDPOINT).with(body: {pdf_path: pdf_failed_before}.to_json)).not_to have_been_made
     end
   end
 
