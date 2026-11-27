@@ -19,7 +19,7 @@ minute four into one at second ten, with nothing built and nothing changed.
 
 Each check is bounded by a timeout, and the slow ones run at the same time, so the whole step takes as long as its slowest check.
 
-- **Image store reach.** This machine's Docker daemon is asked for a tag that
+- **Image store reach.** [[lib/sway/deploy/image_store_probe.rb#ImageStoreProbe|Sway::Deploy::ImageStoreProbe]] asks this machine's Docker daemon for a tag that
   does not exist. "Not found" proves the daemon resolved the name, connected and
   spoke to the store, which is the path the build's upload takes; a check from
   this machine alone is not enough, because the daemon resolves and connects

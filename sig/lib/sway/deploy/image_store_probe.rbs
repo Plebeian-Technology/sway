@@ -1,0 +1,44 @@
+module Sway
+  module Deploy
+    class ImageStoreProbe
+      DEFAULT_TIMEOUT: Integer
+      REGISTRY_SETTING: String
+      PROBE_TAG: String
+      REACHABLE_PATTERN: Regexp
+      MAX_FAILURE_LINES: Integer
+      MAX_LINE_LENGTH: Integer
+      SUCCESS_EXIT: Integer
+      FAILURE_EXIT: Integer
+
+      interface _Output
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        ?out: _Output,
+        ?timeout: Numeric,
+        ?registry: String?
+      ) -> Integer
+
+      @out: _Output
+      @timeout: Numeric
+      @registry: String
+
+      def initialize: (
+        out: _Output,
+        timeout: Numeric,
+        registry: String?
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def valid_timeout?: (top value) -> bool
+      def report_failure: (String output) -> Integer
+      def failure_lines: (String output) -> Array[String]
+      def formatted_timeout: () -> String
+      def write_line: (String text) -> void
+    end
+  end
+end

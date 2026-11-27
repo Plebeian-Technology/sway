@@ -351,16 +351,7 @@ PRELUDE
     [[ "$registry_host" == *.local ]] && (( ${lookup_seconds:-99} > 2 )) &&
         echo "        a .local name goes to multicast DNS; see lat.md/how-to/troubleshoot-deploys.md"
 
-    local probe_rc=0 probe_out
-    probe_out="$(sway_with_timeout 15 docker pull --quiet "$SWAY_REGISTRY/sway:preflight-probe-absent" 2>&1)" || probe_rc=$?
-    if [[ "$probe_out" == *("not found"|"manifest unknown"|unauthorized|"no basic auth")* ]]; then
-        echo "  ok    this machine's Docker reaches $SWAY_REGISTRY"
-    elif [[ "$probe_rc" == 124 || "$probe_rc" == 142 ]]; then
-        echo "  FAIL  this machine's Docker did not reach $SWAY_REGISTRY within 15s; the build would fail at its upload"
-        failed=1
-    else
-        echo "  FAIL  this machine's Docker cannot reach $SWAY_REGISTRY; the build would fail at its upload:"
-        print -r -- "$probe_out" | tail -n 2 | cut -c1-200 | sed 's/^/          /'
+    if ! ruby "$(dirname "$0")/deploy/image_store_probe.rb"; then
         failed=1
     fi
 
