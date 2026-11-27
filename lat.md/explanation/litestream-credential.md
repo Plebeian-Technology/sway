@@ -38,7 +38,7 @@ the paragraph above.
 
 ## Why the destination is read out of the deploy configuration
 
-The machine, the SSH identity and the path all come from `config/deploy.yml`, so the credential cannot drift from the deploy it is provisioning for.
+[[lib/sway/deploy/litestream_key.rb#LitestreamKey|Sway::Deploy::LitestreamKey]] invokes [[scripts/provision-litestream-key.sh]], which reads the machine, SSH identity, and path from `config/deploy.yml` so the credential cannot drift from the deploy.
 
 The destination comes from the accessory's own volume mount, which makes that
 one file the place to change when the accessory moves to another machine. It

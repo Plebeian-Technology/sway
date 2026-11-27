@@ -138,18 +138,9 @@ if [[ -n "$_release_meta_out" ]]; then
     export SWAY_RELEASE_VERSION SWAY_RELEASE_SHA SWAY_PREVIOUS_SHA SWAY_DEPLOYED_AT SWAY_UNCOMMITTED_DIGEST
 fi
 
-echo ""
-echo "#############################################################################"
-echo "deploy.sh -> Provision Litestream GCS keyfile on the replication host"
-echo "#############################################################################"
-echo ""
-
-# @lat: [[litestream-credential#Why the destination is read out of the deploy configuration]]
-if [[ -z "$TARGET" ]]; then
-    ./scripts/provision-litestream-key.sh
-else
-    echo "  skipped: practice run does not run Litestream."
-fi
+_litestream_args=()
+[[ -n "$TARGET" ]] && _litestream_args+=(--target "$TARGET")
+ruby "$(dirname "$0")/deploy/litestream_key.rb" "${_litestream_args[@]}" 
 
 _pdf_extractor_args=()
 [[ -n "$TARGET" ]] && _pdf_extractor_args+=(--target "$TARGET")
