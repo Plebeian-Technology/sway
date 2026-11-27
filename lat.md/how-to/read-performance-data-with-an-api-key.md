@@ -39,9 +39,17 @@ Follow these steps in order to provision a key for an admin operator, store it o
    set -a; . ~/.config/sway/credentials; set +a
    ```
 
-   Once loaded, the `sway-api` command reads the same two variables and can replace `curl` below (see [[lat.md/how-to/use-the-sway-api-cli]]). In development, also run `export SSL_CERT_FILE="$(mkcert -CAROOT)/rootCA.pem"` (step 5 says why) before step 4.
+   Once loaded, the `sway-api` command reads the same two variables and can replace `curl` below (see [[lat.md/how-to/use-the-sway-api-cli]]).
 
-4. Call each JSON endpoint with `curl -H "Authorization: Bearer $SWAY_API_KEY"` and the query parameters it accepts:
+4. When targeting `https://localhost:3333` in development, point Ruby and `curl` at the local mkcert root CA (`SSL_CERT_FILE="$(mkcert -CAROOT)/rootCA.pem"`), because Ruby's OpenSSL does not read the macOS keychain. Set it on each command, as below, rather than exporting it: it replaces the default CA bundle, so every other host would then fail certificate checks:
+
+   ```sh
+   SSL_CERT_FILE="$(mkcert -CAROOT)/rootCA.pem" curl -fsS \
+     -H "Authorization: Bearer $SWAY_API_KEY" \
+     "$SWAY_API_BASE_URL/pipeline_runs.json"
+   ```
+
+5. Call each JSON endpoint with `curl -H "Authorization: Bearer $SWAY_API_KEY"` and the query parameters it accepts:
    - `GET /admin/pdf_extraction.json` accepts `time_range` (`24h`, `7d`, `30d`, or `all`; defaults to `30d`) and `extractor` (`MupdfExtractor`, `TestimonyTextExtractor`, or `TestimonyOcrProbe`), returning `time_range`, `time_ranges`, `extractor`, `groups`, and `slowest`:
 
      ```sh
@@ -57,13 +65,5 @@ Follow these steps in order to provision a key for an admin operator, store it o
      ```
 
    - For request, SQL, and job timings from Rails Pulse, use the separate Rails Pulse API described in [[lat.md/how-to/verify-operational-visibility#Reading the Rails Pulse dashboard]].
-
-5. When targeting `https://localhost:3333` in development, point Ruby and `curl` at the local mkcert root CA (`SSL_CERT_FILE="$(mkcert -CAROOT)/rootCA.pem"`), because Ruby's OpenSSL does not read the macOS keychain:
-
-   ```sh
-   SSL_CERT_FILE="$(mkcert -CAROOT)/rootCA.pem" curl -fsS \
-     -H "Authorization: Bearer $SWAY_API_KEY" \
-     "$SWAY_API_BASE_URL/pipeline_runs.json"
-   ```
 
 6. Revoke a key by deleting it on `/api_keys` (or, in development, by re-running `sway:dev:api_key` to destroy and replace the user's developer key).
