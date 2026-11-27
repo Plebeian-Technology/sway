@@ -19,7 +19,7 @@ Follow these steps in order to provision a key for an admin operator, store it o
 
    An API key owned by a non-admin receives `403` with error code `"forbidden"`, and a `.json` request with no key receives `401` with error code `"unauthenticated"`.
 2. Provision the API key for that operator account:
-   - In development, with `API_KEY_HMAC_SECRET_KEY` set, run `bin/rails sway:dev:api_key PHONE=...` (via `dip run rails sway:dev:api_key PHONE=...` when using the local Docker stack) and filter stdout with `grep '^SWAY_API_'` rather than evaluating all stdout.
+   - In development, run `bin/rails sway:dev:api_key PHONE=...` (via `dip run rails sway:dev:api_key PHONE=...` when using the local Docker stack) and filter stdout with `grep '^SWAY_API_'` rather than evaluating all stdout.
    - In production, sign in as that operator and create the key at `/api_keys`. The raw token is shown once at creation time, and each user can hold only one developer key.
 3. Store the credentials outside the repository, for example in `~/.config/sway/credentials` with file mode `600`, defining `SWAY_API_KEY` and `SWAY_API_BASE_URL` for the target host (`https://localhost:3333` in development).
 
