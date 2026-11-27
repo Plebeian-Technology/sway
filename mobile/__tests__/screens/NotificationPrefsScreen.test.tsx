@@ -128,7 +128,7 @@ describe("NotificationPrefsScreen", () => {
         expect(screen.getByText(PARITY_COPY.notifications.botmAnnouncement.label)).toBeTruthy();
         expect(screen.getByText(PARITY_COPY.notifications.botmAnnouncement.description)).toBeTruthy();
         expect(screen.getByText("Bill of the Month announcements")).toBeTruthy();
-        expect(screen.getByText("We'll let you know when a new Bill of the Month is published.")).toBeTruthy();
+        expect(screen.getByText("We'll let you know when a new Bill of the Month is released.")).toBeTruthy();
         expect(screen.getByText(PARITY_COPY.notifications.legislatorVoted.label)).toBeTruthy();
         expect(screen.getByText(PARITY_COPY.notifications.voteWindowClosing.label)).toBeTruthy();
         expect(screen.getByText(PARITY_COPY.notifications.orgPositionTaken.label)).toBeTruthy();
@@ -300,6 +300,21 @@ describe("NotificationPrefsScreen", () => {
             expect(screen.getByTestId("org-default-toggle-support-change")).toBeTruthy();
             expect(screen.getByTestId("org-default-toggle-summary-change")).toBeTruthy();
             expect(screen.getByTestId("org-defaults-cadence-picker")).toBeTruthy();
+        });
+
+        test("describes every default event as Sway recording it, never the organization acting", async () => {
+            wrap(<NotificationPrefsScreen />);
+            expect(
+                await screen.findByText(
+                    "Notify by default when Sway records a change in this organization's for/against position.",
+                ),
+            ).toBeTruthy();
+            expect(
+                screen.getByText(
+                    "Notify by default when Sway records a change to this organization's position summary.",
+                ),
+            ).toBeTruthy();
+            expect(screen.queryByText(/this org (changes|updates)/)).toBeNull();
         });
 
         test("fetches GET /api/v1/notification_preferences/org_defaults on mount", async () => {

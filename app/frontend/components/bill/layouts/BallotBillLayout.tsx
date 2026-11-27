@@ -9,8 +9,14 @@ import ShareBillButton from "app/frontend/components/bill/ShareBillButton";
 import SwayLocaleFlag from "app/frontend/components/locales/SwayLocaleFlag";
 import { useSwayLocaleSlug } from "app/frontend/hooks/useSwayLocales";
 import { ROUTES, Support } from "app/frontend/sway_constants";
+import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 import { titleize } from "app/frontend/sway_utils";
-import { selectBillPositions, selectVoteTally } from "app/frontend/components/bill/sway_utils/billPositions";
+import {
+    isVoteComparisonSuppressed,
+    selectBillPositions,
+    selectVoteTally,
+} from "app/frontend/components/bill/sway_utils/billPositions";
+import VoteComparisonPlaceholder from "app/frontend/components/bill/VoteComparisonPlaceholder";
 import { splitBillTitle } from "app/frontend/components/bill/sway_utils/billTitle";
 import { toFormattedLocaleName } from "app/frontend/sway_utils/locales";
 import { formatDate } from "app/frontend/sway_utils/datetimes";
@@ -32,7 +38,8 @@ const BallotBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organizati
         : "Legislators have not yet voted on a final version.";
 
     const { all: positions } = selectBillPositions(organizations, bill.id);
-    const { forCount, againstCount } = selectVoteTally(bill_score);
+    const { forPercent, againstPercent } = selectVoteTally(bill_score);
+    const comparisonSuppressed = isVoteComparisonSuppressed(bill_score);
     const { headline, deck } = splitBillTitle(bill.title);
 
     return (
@@ -101,20 +108,26 @@ const BallotBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organizati
 
             <section className="bal-section">
                 <h2 className="bal-sectionlabel">The count</h2>
-                <div className="bal-count">
-                    <div className="bal-count__cell">
-                        <span className="bal-count__n">{forCount.toLocaleString()}</span>
-                        <span className="bal-count__l">voted for</span>
+                {comparisonSuppressed ? (
+                    <VoteComparisonPlaceholder showInvite />
+                ) : (
+                    <div className="bal-count">
+                        <div className="bal-count__cell">
+                            <span className="bal-count__n">{forPercent}%</span>
+                            <span className="bal-count__l">voted for</span>
+                        </div>
+                        <div className="bal-count__cell">
+                            <span className="bal-count__n">{againstPercent}%</span>
+                            <span className="bal-count__l">voted against</span>
+                        </div>
                     </div>
-                    <div className="bal-count__cell">
-                        <span className="bal-count__n">{againstCount.toLocaleString()}</span>
-                        <span className="bal-count__l">voted against</span>
-                    </div>
-                </div>
+                )}
             </section>
 
             <section className="bal-section">
                 <h2 className="bal-sectionlabel">Support &amp; opposition</h2>
+                {/* @lat: [[organization-affiliation-labels#Organization affiliation labels#The bill page carries the notice once]] */}
+                {positions.length > 0 && <p className="bal-empty">{PARITY_COPY.orgs.listNotice}</p>}
                 {positions.length ? (
                     <ul className="bal-orgs">
                         {positions.map(({ org, position }) => (
@@ -127,6 +140,9 @@ const BallotBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organizati
                                     <OrgPositionSummary
                                         summary={position.summary}
                                         summaryAiUnreviewed={position.summary_ai_unreviewed}
+                                        organizationName={org.name}
+                                        sourceKind={position.source_kind}
+                                        sourceUrl={position.source_url}
                                         className="bal-org__summary"
                                     />
                                 </div>

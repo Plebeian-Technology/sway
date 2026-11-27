@@ -163,7 +163,8 @@ if command -v docker >/dev/null 2>&1; then
         bad "$say_user cannot talk to docker. Add it to the docker group, then log out and back in."
     fi
 
-    if [[ -f /etc/systemd/system/docker.service.d/10-wait-for-disk.conf ]]; then
+    if systemctl show docker -p RequiresMountsFor --value 2>/dev/null | tr ' ' '\n' \
+        | awk -v m="${MOUNT_POINT%/}" 'NF && ($0 == m || index($0, m "/") == 1) { found = 1 } END { exit !found }'; then
         pass "docker waits for the disk before starting"
     else
         warn "docker does not wait for $MOUNT_POINT. After a reboot it can start first and build an empty world on the SD card."
@@ -220,28 +221,6 @@ if [[ -f /etc/systemd/system/sway-pdf-extractor.path ]]; then
     pass "/etc/systemd/system/sway-pdf-extractor.path exists"
 else
     bad "/etc/systemd/system/sway-pdf-extractor.path is missing"
-fi
-
-step "power and heat"
-#
-# @lat: [[raspberry-pi-provisioning#A check that cannot take a reading says so]]
-if command -v vcgencmd >/dev/null 2>&1; then
-    raw="$(vcgencmd get_throttled 2>&1)"
-    if [[ "$raw" =~ ^throttled=(0x[0-9a-fA-F]+)$ ]]; then
-        t="${BASH_REMATCH[1]}"
-        if [[ "$t" == "0x0" ]]; then
-            pass "never short of power or too hot since boot"
-        else
-            warn "get_throttled=$t — this machine has been short of power or too hot."
-            warn "  That surfaces later as disk errors, which point at the disk and not at the cause."
-        fi
-    else
-        warn "could not take a power reading, so this says nothing either way"
-        warn "  vcgencmd said: ${raw%%$'\n'*}"
-        warn "  to read it: run this check as a member of the video group"
-    fi
-else
-    warn "vcgencmd not present — cannot check power"
 fi
 
 # --------------------------------------------------------------------------

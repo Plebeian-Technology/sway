@@ -4,14 +4,15 @@
 class BillScoreResource < ApplicationResource
   attributes :id, :bill_id
 
-  attribute :for do |score|
-    score.for
+  # @lat: [[voter-privacy-threshold#No endpoint sends a count that could identify a voter]]
+  attributes :for_percent, :against_percent
+
+  attribute :comparison_suppressed do |score|
+    score.comparison_suppressed?
   end
 
-  attributes :against
-
   attribute :districts do |score|
-    district_scores = score.bill_score_districts
+    district_scores = score.publishable_districts
     # @lat: [[district-chart-tooltip#The mobile bill JSON carries the names, the web page does not]]
     if params[:district_legislator_names]
       names_by_district_id = legislator_names_by_district_id(district_scores)

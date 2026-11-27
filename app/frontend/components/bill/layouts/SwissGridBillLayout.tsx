@@ -14,7 +14,12 @@ import NewsArticleTestimony from "app/frontend/components/bill/NewsArticleTestim
 import OrgPositionSummary from "app/frontend/components/bill/OrgPositionSummary";
 import PublicTestimonySection from "app/frontend/components/bill/PublicTestimonySection";
 import RelatedNewsArticles from "app/frontend/components/bill/RelatedNewsArticles";
-import { selectBillPositions, selectVoteTally } from "app/frontend/components/bill/sway_utils/billPositions";
+import {
+    isVoteComparisonSuppressed,
+    selectBillPositions,
+    selectVoteTally,
+} from "app/frontend/components/bill/sway_utils/billPositions";
+import VoteComparisonPlaceholder from "app/frontend/components/bill/VoteComparisonPlaceholder";
 import { hasValidSourceLink } from "app/frontend/components/bill/sway_utils/billSourceLink";
 import { hasLegalClause, splitBillTitle } from "app/frontend/components/bill/sway_utils/billTitle";
 import { useSwayLocaleSlug } from "app/frontend/hooks/useSwayLocales";
@@ -38,7 +43,8 @@ const SwissGridBillLayout: React.FC<BillLayoutProps> = ({
     const { user, sway_locale, public_testimony_counts, public_testimony_letters } = usePage<sway.IPageProps>().props;
     const swayLocaleSlug = useSwayLocaleSlug();
     const { supporting, opposing } = selectBillPositions(organizations, bill.id);
-    const { forCount, againstCount } = selectVoteTally(bill_score);
+    const { forPercent, againstPercent } = selectVoteTally(bill_score);
+    const comparisonSuppressed = isVoteComparisonSuppressed(bill_score);
     const { headline, deck } = splitBillTitle(bill.title);
 
     const status = bill.vote_date_time_utc ? `Voted ${formatDate(bill.vote_date_time_utc)}` : "Awaiting final vote";
@@ -134,15 +140,21 @@ const SwissGridBillLayout: React.FC<BillLayoutProps> = ({
                 <section className="sgb-row">
                     <h2 className="sgb-index">{PARITY_COPY.bill.content.voteBreakdown}</h2>
                     <div className="sgb-content">
-                        <div className="sgb-tally" data-testid="score-panel">
-                            <div className="sgb-tally__cell">
-                                <div className="sgb-tally__num">{forCount.toLocaleString()}</div>
-                                <div className="sgb-tally__label">{PARITY_COPY.votePanel.forLabel}</div>
-                            </div>
-                            <div className="sgb-tally__cell">
-                                <div className="sgb-tally__num">{againstCount.toLocaleString()}</div>
-                                <div className="sgb-tally__label">{PARITY_COPY.votePanel.againstLabel}</div>
-                            </div>
+                        <div data-testid="score-panel">
+                            {comparisonSuppressed ? (
+                                <VoteComparisonPlaceholder showInvite />
+                            ) : (
+                                <div className="sgb-tally">
+                                    <div className="sgb-tally__cell">
+                                        <div className="sgb-tally__num">{forPercent}%</div>
+                                        <div className="sgb-tally__label">{PARITY_COPY.votePanel.forLabel}</div>
+                                    </div>
+                                    <div className="sgb-tally__cell">
+                                        <div className="sgb-tally__num">{againstPercent}%</div>
+                                        <div className="sgb-tally__label">{PARITY_COPY.votePanel.againstLabel}</div>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                         <BillChartsPanel
                             bill={bill}
@@ -156,6 +168,10 @@ const SwissGridBillLayout: React.FC<BillLayoutProps> = ({
                 <section className="sgb-row">
                     <h2 className="sgb-index">{PARITY_COPY.bill.content.whySupport}</h2>
                     <div className="sgb-content">
+                        {/* @lat: [[organization-affiliation-labels#Organization affiliation labels#The bill page carries the notice once]] */}
+                        {supporting.length + opposing.length > 0 && (
+                            <p className="sgb-empty">{PARITY_COPY.orgs.listNotice}</p>
+                        )}
                         {supporting.length ? (
                             <ul className="sgb-orgs">
                                 {supporting.map(({ org, position }) => (
@@ -165,6 +181,9 @@ const SwissGridBillLayout: React.FC<BillLayoutProps> = ({
                                         <OrgPositionSummary
                                             summary={position.summary}
                                             summaryAiUnreviewed={position.summary_ai_unreviewed}
+                                            organizationName={org.name}
+                                            sourceKind={position.source_kind}
+                                            sourceUrl={position.source_url}
                                             className="sgb-org__summary"
                                         />
                                     </li>
@@ -193,6 +212,9 @@ const SwissGridBillLayout: React.FC<BillLayoutProps> = ({
                                         <OrgPositionSummary
                                             summary={position.summary}
                                             summaryAiUnreviewed={position.summary_ai_unreviewed}
+                                            organizationName={org.name}
+                                            sourceKind={position.source_kind}
+                                            sourceUrl={position.source_url}
                                             className="sgb-org__summary"
                                         />
                                     </li>

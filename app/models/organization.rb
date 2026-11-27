@@ -43,16 +43,21 @@ class Organization < ApplicationRecord
   validates :name, uniqueness: {scope: :sway_locale_id, allow_nil: true}
 
   # @lat: [[organizations-controller-notes#What PUBLIC_FIELDS is, and the rule around it]]
-  PUBLIC_FIELDS = %i[id name icon_url sway_locale_id created_at follower_count].freeze
+  PUBLIC_FIELDS = %i[id name icon_url sway_locale_id created_at].freeze
 
-  # @lat: [[organization-follower-set-queries#follower_counts_for: batching the same query across a list]]
-  def to_public_json(follower_count: nil)
-    resolved_follower_count = follower_count.nil? ? self.follower_count : follower_count
+  # @lat: [[organizations-controller-notes#managed_on_sway: an active member, batched across a list]]
+  def self.managed_on_sway_ids(org_ids)
+    UserOrganizationMembership
+      .where(organization_id: org_ids, status: "active")
+      .distinct
+      .pluck(:organization_id)
+  end
+
+  # managed_on_sway: nil reads it from the database.
+  def to_public_json(managed_on_sway: nil)
     initial = {} #: Hash[Symbol, untyped]
     payload = PUBLIC_FIELDS.each_with_object(initial) do |field, hash|
       case field
-      when :follower_count
-        hash[:follower_count] = resolved_follower_count
       when :icon_url
         # @lat: [[organizations-controller-notes#Why icon URL provenance rules exist]]
         hash[:icon_url] = mirrored_icon_url
@@ -61,6 +66,8 @@ class Organization < ApplicationRecord
       end
     end
     payload[:sway_locale_slug] = sway_locale&.city if respond_to?(:sway_locale)
+    payload[:managed_on_sway] =
+      managed_on_sway.nil? ? user_organization_memberships.where(status: "active").exists? : managed_on_sway
     payload
   end
 
@@ -98,48 +105,6 @@ class Organization < ApplicationRecord
 
   def mirrored_icon_url
     MirroredAssetUrl.for(icon, fallback: icon_url)
-  end
-
-  # @lat: [[organization-follower-set-queries#follower_set: the one raw-SQL UNION in the codebase]]
-  def follower_set
-    sql = <<~SQL
-      SELECT user_id FROM user_organization_memberships
-        WHERE organization_id = ? AND status = 'active'
-      UNION
-      SELECT user_id FROM organization_follows
-        WHERE organization_id = ?
-    SQL
-    self.class.connection.execute(
-      self.class.sanitize_sql_array([sql, id, id])
-    ).map { |row| (row["user_id"] || row.values.first).to_i }
-  end
-
-  def follower_count
-    follower_set.size
-  end
-
-  # @lat: [[organization-follower-set-queries#follower_counts_for: batching the same query across a list]]
-  def self.follower_counts_for(org_ids)
-    ids = Array(org_ids).map(&:to_i).uniq
-    return {} if ids.empty?
-
-    placeholders = ids.map { "?" }.join(", ")
-    sql = <<~SQL
-      SELECT organization_id, COUNT(*) AS follower_count FROM (
-        SELECT organization_id, user_id FROM user_organization_memberships
-          WHERE organization_id IN (#{placeholders}) AND status = 'active'
-        UNION
-        SELECT organization_id, user_id FROM organization_follows
-          WHERE organization_id IN (#{placeholders})
-      ) AS deduped
-      GROUP BY organization_id
-    SQL
-    args = [sql] + ids + ids
-    connection.execute(sanitize_sql_array(args)).each_with_object({}) do |row, acc|
-      oid = (row["organization_id"] || row.values[0]).to_i
-      cnt = (row["follower_count"] || row.values[1]).to_i
-      acc[oid] = cnt
-    end
   end
 
   # @lat: [[organization-follower-set-queries#notifiable_follower_set_for: the notify set across two sub-populations]]

@@ -82,6 +82,74 @@ RSpec.describe "OrganizationsController", type: :request do
       expect(OrganizationBillPosition.where(bill_id: bill.id).pluck(:active)).to all(be(true))
     end
 
+    it "records each saved position as a Sway admin entry with no URL" do
+      sway_locale, = setup
+      organization_params = get_params(sway_locale)
+
+      post organizations_path, params: organization_params
+
+      positions = OrganizationBillPosition.where(bill_id: organization_params[:bill_id])
+      expect(positions.count).to eq(2)
+      expect(positions.pluck(:source_kind)).to all(eq("sway_admin"))
+      expect(positions.pluck(:source_url)).to all(be_nil)
+    end
+
+    # @lat: [[news-org-position-persistence#Position origin and affiliation#Values and write paths]]
+    it "keeps the origin of positions a re-save leaves unchanged and marks a changed one as a Sway admin entry" do
+      sway_locale, = setup
+      bill = create(:bill, sway_locale:)
+      news_org = create(:organization, name: "News Org", sway_locale:)
+      member_org = create(:organization, name: "Member Org", sway_locale:)
+      edited_org = create(:organization, name: "Edited Org", sway_locale:)
+      news_position = OrganizationBillPosition.create!(
+        bill:, organization: news_org, support: "FOR", summary: "Reported in the news.",
+        active: true, source_kind: "news_article", source_url: "https://news.example.com/story"
+      )
+      member_position = OrganizationBillPosition.create!(
+        bill:, organization: member_org, support: "AGAINST", summary: "Written by the members.",
+        active: true, source_kind: "organization"
+      )
+      edited_position = OrganizationBillPosition.create!(
+        bill:, organization: edited_org, support: "FOR", summary: "Before the edit.",
+        active: true, source_kind: "news_article", source_url: "https://news.example.com/other"
+      )
+
+      post organizations_path, params: {
+        bill_id: bill.id,
+        organizations: [
+          {label: news_org.name, value: news_org.id, support: "FOR", summary: "Reported in the news."},
+          {label: member_org.name, value: member_org.id, support: "AGAINST", summary: "Written by the members."},
+          {label: edited_org.name, value: edited_org.id, support: "FOR", summary: "After the edit."}
+        ]
+      }
+
+      expect(news_position.reload.slice(:source_kind, :source_url))
+        .to eq("source_kind" => "news_article", "source_url" => "https://news.example.com/story")
+      expect(member_position.reload.source_kind).to eq("organization")
+      expect(edited_position.reload.slice(:source_kind, :source_url))
+        .to eq("source_kind" => "sway_admin", "source_url" => nil)
+    end
+
+    it "marks a withdrawn position an admin turns back on as a Sway admin entry" do
+      sway_locale, = setup
+      bill = create(:bill, sway_locale:)
+      member_org = create(:organization, name: "Member Org", sway_locale:)
+      withdrawn = OrganizationBillPosition.create!(
+        bill:, organization: member_org, support: "FOR", summary: "Written by the members.",
+        active: false, source_kind: "organization"
+      )
+
+      post organizations_path, params: {
+        bill_id: bill.id,
+        organizations: [
+          {label: member_org.name, value: member_org.id, support: "FOR", summary: "Written by the members."}
+        ]
+      }
+
+      expect(withdrawn.reload.slice(:active, :source_kind, :source_url))
+        .to eq("active" => true, "source_kind" => "sway_admin", "source_url" => nil)
+    end
+
     # @lat: [[organizations-controller#Icon addresses keep their source meaning]]
     describe "the icon_url column" do
       it "stays empty when an admin uploads an icon" do
@@ -256,6 +324,76 @@ RSpec.describe "OrganizationsController", type: :request do
       expect(OrganizationBillPosition.find_by(organization_id: existing_local.id, bill_id: bill.id)).to be_present
       expect(OrganizationBillPosition.find_by(organization_id: foreign_org.id, bill_id: bill.id)).to be_nil
     end
+
+    it "keeps the web failure redirect with its alert flash and row errors" do
+      sway_locale, = setup
+      params = get_params(sway_locale)
+      params[:organizations][0][:summary] = ""
+
+      post organizations_path, params: params
+
+      expect(response).to have_http_status(302)
+      follow_redirect!
+      expect(inertia).to have_flash(alert: "Error Saving Supporting/Opposing Arguments")
+      expect(inertia).to have_props { |props| props.dig(:errors, :organizations, 0, :summary).present? }
+    end
+
+    describe "for a bearer request" do
+      let(:bearer_json_headers) do
+        lambda do |user|
+          authenticate_as(user).merge("Accept" => "application/json", "Content-Type" => "application/json")
+        end
+      end
+
+      # @lat: [[mobile-bill-creator#Sections#The organizations section]]
+      it "saves the organizations and answers 200 JSON with no redirect" do
+        sway_locale, user = setup
+        organization_params = get_params(sway_locale)
+
+        expect {
+          post organizations_path, params: organization_params.to_json, headers: bearer_json_headers.call(user)
+        }.to change(Organization, :count).by(2)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("application/json")
+        expect(response.headers["Location"]).to be_nil
+        expect(Organization.find_by!(name: organization_params[:organizations][1][:label]).positions.sole.support).to eq("AGAINST")
+      end
+
+      it "answers an invalid row with 422 and each row's errors under organizations, saving nothing" do
+        sway_locale, user = setup
+        params = get_params(sway_locale)
+        params[:organizations][1][:summary] = ""
+
+        expect {
+          post organizations_path, params: params.to_json, headers: bearer_json_headers.call(user)
+        }.not_to change(Organization, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        error = response.parsed_body.fetch("error")
+        expect(error.fetch("code")).to eq("validation_failed")
+        expect(error.fetch("message")).to eq("Error Saving Supporting/Opposing Arguments")
+        rows = error.dig("details", "organizations")
+        expect(rows.size).to eq(2)
+        expect(rows[0].values).to all(be_nil)
+        expect(rows[1]["summary"]).to be_present
+      end
+
+      it "refuses a non-admin with a forbidden JSON error" do
+        sway_locale, _admin = setup
+        organization_params = get_params(sway_locale)
+        non_admin = create(:user)
+        create(:user_legislator, user: non_admin)
+        non_admin.complete!
+
+        expect {
+          post organizations_path, params: organization_params.to_json, headers: bearer_json_headers.call(non_admin)
+        }.not_to change(Organization, :count)
+
+        expect(response).to have_http_status(:forbidden)
+        expect(response.parsed_body.dig("error", "code")).to eq("forbidden")
+      end
+    end
   end
 
   describe "organization membership redirects" do
@@ -379,6 +517,75 @@ RSpec.describe "OrganizationsController", type: :request do
         params: {name: "Scoped Org Renamed", sway_locale_id: other_locale.id, bill_id: bill.id, tab_key: "summary"}
 
       expect(org.reload.sway_locale_id).to eq(sway_locale.id)
+    end
+
+    it "keeps the web alert flash when the name is refused" do
+      sway_locale, = setup
+      create(:organization, sway_locale:, name: "Existing Org")
+      org = create(:organization, sway_locale:, name: "Org To Rename")
+
+      patch "/organizations/#{org.id}", params: {name: "Existing Org"}
+      follow_redirect!
+
+      expect(inertia).to have_flash(alert: "Could not rename organization: Name has already been taken")
+    end
+
+    describe "for a bearer request" do
+      let(:bearer_json_headers) do
+        lambda do |user|
+          authenticate_as(user).merge("Accept" => "application/json", "Content-Type" => "application/json")
+        end
+      end
+
+      # @lat: [[mobile-bill-creator#Sections#The organizations section]]
+      it "renames the organization and answers 200 JSON with no redirect" do
+        sway_locale, user = setup
+        org = create(:organization, sway_locale:, name: "Md Tenants Union")
+
+        patch "/organizations/#{org.id}", params: {name: "Maryland Tenants Union"}.to_json, headers: bearer_json_headers.call(user)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("application/json")
+        expect(response.headers["Location"]).to be_nil
+        expect(org.reload.name).to eq("Maryland Tenants Union")
+      end
+
+      it "answers an invalid name with 422 whose message is the alert" do
+        sway_locale, user = setup
+        create(:organization, sway_locale:, name: "Existing Org")
+        org = create(:organization, sway_locale:, name: "Org To Rename")
+
+        patch "/organizations/#{org.id}", params: {name: "Existing Org"}.to_json, headers: bearer_json_headers.call(user)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        error = response.parsed_body.fetch("error")
+        expect(error.fetch("code")).to eq("validation_failed")
+        expect(error.fetch("message")).to start_with("Could not rename organization")
+        expect(org.reload.name).to eq("Org To Rename")
+      end
+
+      it "answers an unknown organization with 422 and the not-found alert" do
+        _sway_locale, user = setup
+
+        patch "/organizations/0", params: {name: "Anything"}.to_json, headers: bearer_json_headers.call(user)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body.dig("error", "message")).to eq("Organization not found.")
+      end
+
+      it "refuses a non-admin with a forbidden JSON error" do
+        sway_locale, _admin = setup
+        org = create(:organization, sway_locale:, name: "Md Tenants Union")
+        non_admin = create(:user)
+        create(:user_legislator, user: non_admin)
+        non_admin.complete!
+
+        patch "/organizations/#{org.id}", params: {name: "Renamed"}.to_json, headers: bearer_json_headers.call(non_admin)
+
+        expect(response).to have_http_status(:forbidden)
+        expect(response.parsed_body.dig("error", "code")).to eq("forbidden")
+        expect(org.reload.name).to eq("Md Tenants Union")
+      end
     end
   end
 end

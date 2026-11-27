@@ -276,18 +276,26 @@ declare module "sway" {
             district_name: string | null;
             is_executive: boolean;
             active: boolean;
-            district_score: scoring.IAgreeable | null;
-            locale_score: scoring.IAgreeable | null;
+            district_score: scoring.IGroupAgreeable | null;
+            locale_score: scoring.IGroupAgreeable | null;
             user_score: scoring.IAgreeable | null;
             correction_explanation: IHistoricalScoreExplanation | null;
         }
 
+        // @lat: [[voter-privacy-threshold#Bill totals are sent as rounded percentages]]
         interface IBaseScore {
-            for: number;
-            against: number;
+            for_percent: number | null;
+            against_percent: number | null;
+            comparison_suppressed: boolean;
         }
-        interface IBillScoreDistrct extends IBaseScore {
+
+        // @lat: [[voter-privacy-threshold#Districts are sent as percentages only]]
+        interface IBillScoreDistrct {
             district: IDistrict;
+            comparison_suppressed: boolean;
+            for_percent: number | null;
+            against_percent: number | null;
+            at_large: boolean;
         }
 
         interface IBillScore extends IBaseScore {
@@ -453,6 +461,9 @@ declare module "sway" {
             summary: string | null;
             // @lat: [[ai-unreviewed-notice-component-design#AiUnreviewedNotice component design#The server sends a derived boolean, not the source text]]
             summary_ai_unreviewed?: boolean;
+            // @lat: [[news-org-position-persistence#Position origin and affiliation]]
+            source_kind: "hearing_testimony" | "news_article" | "sway_admin" | "organization" | null;
+            source_url: string | null;
         }
 
         // @lat: [[organization-position-removal#Bill reader positions include their organization]]
@@ -475,8 +486,7 @@ declare module "sway" {
             sway_locale_id: number;
             sway_locale_slug?: string | null;
             created_at?: string;
-            // @lat: [[public-organizations-endpoint#What a signed-out reader is never sent]]
-            follower_count: number;
+            managed_on_sway: boolean;
         }
 
         // @lat: [[organization-follows-controller#The follow preference payload matches the saved controls]]
@@ -515,6 +525,9 @@ declare module "sway" {
             summary_ai_unreviewed?: boolean;
             active: boolean;
             created_at?: string;
+            // @lat: [[news-org-position-persistence#Position origin and affiliation]]
+            source_kind: "hearing_testimony" | "news_article" | "sway_admin" | "organization" | null;
+            source_url: string | null;
         }
 
         interface IFormField<T> {
@@ -539,19 +552,6 @@ declare module "sway" {
         }
 
         namespace scoring {
-            interface ISupportable {
-                for: number;
-                against: number;
-            }
-            interface IBillScoreDistrctSupport extends ISupportable {
-                district: IDistrict;
-            }
-
-            interface IBillScoreSupport extends ISupportable {
-                bill_id: number;
-                districts: IBillScoreDistrct[];
-            }
-
             interface IAgreeable {
                 count_agreed: number;
                 count_disagreed: number;
@@ -559,7 +559,18 @@ declare module "sway" {
                 count_legislator_abstained: number;
             }
 
-            interface ILegislatorDistrictScore extends IAgreeable {
+            // @lat: [[voter-privacy-threshold#Legislator scores are sent as percentages]]
+            interface IGroupAgreeable {
+                comparison_suppressed: boolean;
+                agreed_percent: number | null;
+                disagreed_percent: number | null;
+                no_legislator_vote_percent: number | null;
+                legislator_abstained_percent: number | null;
+                // Agreed share of agreed plus disagreed pairs.
+                voter_agreement_percent: number | null;
+            }
+
+            interface ILegislatorDistrictScore extends IGroupAgreeable {
                 legislator_id: number;
             }
 

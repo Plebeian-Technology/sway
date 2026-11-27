@@ -62,6 +62,14 @@ export const PARITY_COPY = {
         reportFailed: "Could not send your report. Please try again.",
         detailError: "Could not load this bill. Pull to refresh.",
         noVotesYet: "No votes recorded yet.",
+        // @lat: [[voter-privacy-threshold#The placeholder shown in place of a hidden comparison]]
+        voteComparisonPlaceholder: {
+            invitePrompt: "Invite others by sharing Sway",
+            copyInviteLink: "Copy invite link",
+            inviteLinkCopied: "Invite link copied to clipboard.",
+            signUp: "Sign up",
+            notEnoughVotes: "Not enough votes yet",
+        },
         compareWithReps: "Compare with representatives",
         voteOnPastLegislation: "Vote on past legislation",
         summaryPending: "Summary pending. Check back soon.",
@@ -157,11 +165,22 @@ export const PARITY_COPY = {
     orgs: {
         title: "Organizations",
         noneFound: (formattedSwayLocaleName: string) => `No organizations found for ${formattedSwayLocaleName}.`,
-        noPositions: "This organization hasn't published any positions yet.",
-        follow: "Follow",
-        following: "Following",
-        followerLabel: (count: number) => (count === 1 ? "1 follower" : `${count} followers`),
-        unfollow: "Unfollow",
+        subtitle: "Browse organizations and the positions Sway has recorded from public testimony and news.",
+        noPositions: "Sway has not recorded any positions from this organization yet.",
+        noBillPositions: "Sway has not found any organization positions on this bill.",
+        // @lat: [[organization-affiliation-labels#Organization affiliation labels]]
+        listNotice:
+            "Sway compiles organizations' positions from public testimony and news reporting. An organization is not affiliated with Sway unless its page says it manages its positions on Sway.",
+        notAffiliated: (organizationName: string) =>
+            `${organizationName} is not affiliated with Sway and is not responsible for its content.`,
+        managedOnSway: (organizationName: string) => `${organizationName} manages its positions on Sway.`,
+        postedBy: (organizationName: string) => `Posted by ${organizationName}`,
+        compiledBySway: "Compiled by Sway",
+        sourceHearingTestimony: "Source: hearing testimony",
+        sourceNewsArticle: "Source: news article",
+        track: "Track",
+        tracking: "Tracking",
+        untrack: "Stop tracking",
     },
 
     // @lat: [[org-notification-cascade-and-defaults#Where organization notification copy is shared across pickers and settings]]
@@ -177,8 +196,8 @@ export const PARITY_COPY = {
         eventSupportChange: "Change in support (for/against)",
         eventSummaryChange: "Summary update",
         panelTitle: "Organization position updates",
-        panelDescription: "Get notified when organizations you follow publish or update their position on legislation.",
-        defaultsEventsLabel: "Default for new follows",
+        panelDescription: "Get notified when Sway records or updates a position from an organization you track.",
+        defaultsEventsLabel: "Default for newly tracked organizations",
         defaultsCadenceLabel: "Default delivery",
     },
 
@@ -201,7 +220,7 @@ export const PARITY_COPY = {
     positions: {
         supports: "Supports",
         opposes: "Opposes",
-        empty: "No positions have been published for this organization.",
+        empty: "No positions have been added for this organization.",
         newModalTitle: "Propose new position",
         newSubmitLabel: "Propose position",
         newBillPickerPlaceholder: "Search bills…",
@@ -310,6 +329,8 @@ export const PARITY_COPY = {
             signOutAllTitle: "Sign out all devices",
             signOutAllBody: "You'll be signed out on every device. Sign back in with your passkey.",
             signOutAllAction: "Sign Out All Devices",
+            deleteAccountTitle: "Delete account",
+            deleteAccountBody: "This permanently removes your votes, profile, and history. This cannot be undone.",
         },
     },
 
@@ -318,7 +339,7 @@ export const PARITY_COPY = {
         lead: "Choose how Sway reaches you. Bill of the Month is on by default; the others are opt-in.",
         botmAnnouncement: {
             label: "Bill of the Month announcements",
-            description: "We'll let you know when a new Bill of the Month is published.",
+            description: "We'll let you know when a new Bill of the Month is released.",
         },
         legislatorVoted: {
             label: "Legislator voted on a bill you voted on",
@@ -329,8 +350,8 @@ export const PARITY_COPY = {
             description: "A reminder before voting closes on a bill you haven't voted on yet.",
         },
         orgPositionTaken: {
-            label: "Organization you follow took a position",
-            description: "When an org you follow publishes a position on a new bill.",
+            label: "Sway recorded a position from an organization you track",
+            description: "When Sway records a position from an organization you track on a new bill.",
         },
         push: {
             title: "Push Notifications",
@@ -371,6 +392,7 @@ export const PARITY_COPY = {
         devicePrefix: "Device",
         deviceUnknown: "Unknown device",
         empty: "No passkeys on this account.",
+        lastPasskeyCannotBeRemoved: "You must keep at least one passkey to sign in.",
         errorLoad: "Could not load passkeys.",
         addCta: "Add a passkey",
         addLead: "Add this device so you can sign in on it without your phone. We'll text a code to confirm it's you.",
@@ -387,6 +409,13 @@ export const PARITY_COPY = {
         addSuccess: "Passkey added.",
         addError: "Couldn't add the passkey. Please try again.",
         codeError: "That code didn't work. Please try again.",
+        removeCta: "Remove",
+        removeCodeHint: "We texted you a code. Enter it to remove this passkey.",
+        removeConfirmCodeCta: "Continue",
+        removeConfirmTitle: "Remove this passkey?",
+        removeConfirmBody: (label: string) => `"${label}" will no longer sign you in to Sway.`,
+        removeSuccess: "Passkey removed.",
+        removeError: "Couldn't remove the passkey. Please try again.",
     },
 
     address: {
@@ -407,12 +436,15 @@ export const PARITY_COPY = {
         edit: {
             saveCta: "Save address",
             cancelCta: "Cancel",
+            currentLabel: "Current address:",
         },
         switchConfirm: {
             editLead:
                 "Updating your address re-checks your district and legislators. Switching to a new address deactivates your current representative links, updates district scores, and records the change for audit.",
             title: "Confirm address change",
             body: "Switching your address will deactivate your current representative links, match you with the representatives for your new address, and record this switch so accounts cannot vote across multiple districts or locales.",
+            votesKept:
+                "Your past votes stay on your account and will count toward your new district and representatives.",
             confirmCta: "Confirm address change",
             cancelCta: "Keep current address",
         },
@@ -507,6 +539,7 @@ export const PARITY_COPY = {
         legislatorVotedVerb: "voted ",
         aLocaleBill: (localeName: string) => `a ${localeName} bill`,
         legislatorAbstainedOnLocaleBill: (localeName: string) => `abstained on a ${localeName} bill`,
+        organizationPositionRecordedPrefix: "Sway recorded that",
         organizationPositionTaken: (positionVerb: string, localeName: string) => `${positionVerb} a ${localeName} bill`,
         organizationPositionVerbs: {
             Support: "supports",
@@ -516,7 +549,7 @@ export const PARITY_COPY = {
         userJoinedActor: "You",
         userJoinedAction: "joined Sway",
         userJoinedSummary:
-            "New Bills of the Month, your representatives' votes and positions from organizations you follow will show up here, newest first.",
+            "New Bills of the Month, your representatives' votes and positions from organizations you track will show up here, newest first.",
         representativesFoundActor: "Sway",
         representativesFoundAction: "found your representatives",
         seeYourRepresentatives: "See your representatives",
@@ -534,7 +567,6 @@ export const PARITY_COPY = {
         searchBrowsePrefix: "Search covers your feed only. To find any bill, browse ",
         searchBrowseLink: "all bills",
         showNewItems: (count: number, isCapped: boolean) => (isCapped ? `Show ${count}+ new` : `Show ${count} new`),
-        votedCount: (count: number) => `${count} voted`,
         viewedCount: (count: number) => `${count} viewed`,
         sharedCount: (count: number) => `${count} shared`,
     },

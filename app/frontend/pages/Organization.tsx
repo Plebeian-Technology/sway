@@ -10,7 +10,7 @@ import { supportTone } from "app/frontend/sway_utils/support";
 import { Badge } from "app/frontend/components/ui/badge";
 import { Card, CardContent } from "app/frontend/components/ui/card";
 import { cn } from "app/frontend/lib/utils";
-import OrganizationFollowControl from "app/frontend/components/organizations/OrganizationFollowControl";
+import OrganizationTrackControl from "app/frontend/components/organizations/OrganizationTrackControl";
 import { sway } from "sway";
 import OrgPositionSummary from "app/frontend/components/bill/OrgPositionSummary";
 import BillRowLink from "app/frontend/components/bill/BillRowLink";
@@ -64,8 +64,6 @@ const Organization: React.FC<IProps> = ({
     const positions = organization_bill_positions ?? [];
     const hasIcon = Boolean(organization.icon_url);
 
-    const followerLabel = PARITY_COPY.orgs.followerLabel(organization.follower_count ?? 0);
-
     return (
         <div className="space-y-6" data-testid="public-organization-detail">
             <Link
@@ -98,23 +96,23 @@ const Organization: React.FC<IProps> = ({
                     <div className="min-w-0 flex-1">
                         <h1 className="text-2xl font-black text-foreground">{organization.name}</h1>
                         {swayLocaleLabel && <p className="mt-1 text-sm text-muted-foreground">{swayLocaleLabel}</p>}
-                        <p
-                            className="mt-1 text-sm text-muted-foreground [font-variant-numeric:tabular-nums_lining-nums]"
-                            data-testid="org-detail-follower-count"
-                        >
-                            {followerLabel}
+                        {/* @lat: [[organization-affiliation-labels#Organization affiliation labels#Organization pages say whether the organization takes part]] */}
+                        <p data-testid="org-detail-affiliation" className="mt-2 text-sm text-muted-foreground">
+                            {organization.managed_on_sway
+                                ? PARITY_COPY.orgs.managedOnSway(organization.name)
+                                : PARITY_COPY.orgs.notAffiliated(organization.name)}
                         </p>
                     </div>
 
                     {isSignedIn && (
-                        <OrganizationFollowControl
+                        <OrganizationTrackControl
                             organization={organization}
                             followId={current_user_follow_id}
                             isMember={isMember}
                             isMuted={isMuted}
                             isSignedIn={isSignedIn}
                             masterEnabled={org_position_taken}
-                            followPrefs={followPrefs}
+                            trackPrefs={followPrefs}
                             orgDefaults={current_user_org_defaults}
                         />
                     )}
@@ -145,6 +143,9 @@ const Organization: React.FC<IProps> = ({
                                         summary={position.summary}
                                         summaryAiUnreviewed={position.summary_ai_unreviewed}
                                         className="text-sm leading-6 text-muted-foreground"
+                                        organizationName={organization.name}
+                                        sourceKind={position.source_kind}
+                                        sourceUrl={position.source_url}
                                     />
                                 </CardContent>
                             </Card>

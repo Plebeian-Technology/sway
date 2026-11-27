@@ -45,7 +45,7 @@ describe("PARITY_COPY — keys (nested paths)", () => {
     it("notifications.botmAnnouncement has monthly label and description", () => {
         expect(PARITY_COPY.notifications.botmAnnouncement.label).toBe("Bill of the Month announcements");
         expect(PARITY_COPY.notifications.botmAnnouncement.description).toBe(
-            "We'll let you know when a new Bill of the Month is published.",
+            "We'll let you know when a new Bill of the Month is released.",
         );
     });
 
@@ -60,6 +60,19 @@ describe("PARITY_COPY — keys (nested paths)", () => {
 
     it("bill.shareCopied is 'Bill link copied to clipboard.'", () => {
         expect(PARITY_COPY.bill.shareCopied).toBe("Bill link copied to clipboard.");
+    });
+
+    it("bill.voteComparisonPlaceholder has no copy that counts the users still needed", () => {
+        expect(PARITY_COPY.bill.voteComparisonPlaceholder).not.toHaveProperty("votersNeeded");
+    });
+
+    it("bill.voteComparisonPlaceholder carries the invite, sign-up and no-number strings", () => {
+        const copy = PARITY_COPY.bill.voteComparisonPlaceholder;
+        expect(copy.invitePrompt).toBe("Invite others by sharing Sway");
+        expect(copy.copyInviteLink).toBe("Copy invite link");
+        expect(copy.inviteLinkCopied).toBe("Invite link copied to clipboard.");
+        expect(copy.signUp).toBe("Sign up");
+        expect(copy.notEnoughVotes).toBe("Not enough votes yet");
     });
 });
 
@@ -125,7 +138,62 @@ describe("PARITY_COPY — Organizations keys (nested)", () => {
     });
 
     it("orgs.noPositions is the public organization page's positions empty state", () => {
-        expect(PARITY_COPY.orgs.noPositions).toBe("This organization hasn't published any positions yet.");
+        expect(PARITY_COPY.orgs.noPositions).toBe("Sway has not recorded any positions from this organization yet.");
+    });
+
+    it("orgs.noBillPositions says Sway found no organization positions on the bill", () => {
+        expect(PARITY_COPY.orgs.noBillPositions).toBe("Sway has not found any organization positions on this bill.");
+    });
+
+    it("orgs.subtitle says Sway recorded the positions", () => {
+        expect(PARITY_COPY.orgs.subtitle).toBe(
+            "Browse organizations and the positions Sway has recorded from public testimony and news.",
+        );
+    });
+
+    it("feed.organizationPositionRecordedPrefix names Sway as the recorder", () => {
+        expect(PARITY_COPY.feed.organizationPositionRecordedPrefix).toBe("Sway recorded that");
+    });
+
+    it("notifications.orgPositionTaken says Sway records the position", () => {
+        expect(PARITY_COPY.notifications.orgPositionTaken.label).toBe(
+            "Sway recorded a position from an organization you track",
+        );
+        expect(PARITY_COPY.notifications.orgPositionTaken.description).toBe(
+            "When Sway records a position from an organization you track on a new bill.",
+        );
+    });
+
+    it("orgNotifications.panelDescription says Sway records the positions", () => {
+        expect(PARITY_COPY.orgNotifications.panelDescription).toBe(
+            "Get notified when Sway records or updates a position from an organization you track.",
+        );
+    });
+
+    it("orgs.listNotice says where positions come from and when an organization is affiliated", () => {
+        expect(PARITY_COPY.orgs.listNotice).toBe(
+            "Sway compiles organizations' positions from public testimony and news reporting. An organization is not affiliated with Sway unless its page says it manages its positions on Sway.",
+        );
+    });
+
+    it("orgs.notAffiliated names the organization and makes no claim about who wrote its positions", () => {
+        expect(PARITY_COPY.orgs.notAffiliated("Bikemore")).toBe(
+            "Bikemore is not affiliated with Sway and is not responsible for its content.",
+        );
+    });
+
+    it("orgs.managedOnSway names the organization", () => {
+        expect(PARITY_COPY.orgs.managedOnSway("Bikemore")).toBe("Bikemore manages its positions on Sway.");
+    });
+
+    it("orgs.postedBy and orgs.compiledBySway are the per-position tags", () => {
+        expect(PARITY_COPY.orgs.postedBy("Bikemore")).toBe("Posted by Bikemore");
+        expect(PARITY_COPY.orgs.compiledBySway).toBe("Compiled by Sway");
+    });
+
+    it("orgs.sourceHearingTestimony and orgs.sourceNewsArticle label a position's source", () => {
+        expect(PARITY_COPY.orgs.sourceHearingTestimony).toBe("Source: hearing testimony");
+        expect(PARITY_COPY.orgs.sourceNewsArticle).toBe("Source: news article");
     });
 });
 
@@ -279,6 +347,8 @@ describe("PARITY_COPY — address keys", () => {
                 "Updating your address re-checks your district and legislators. Switching to a new address deactivates your current representative links, updates district scores, and records the change for audit.",
             title: "Confirm address change",
             body: "Switching your address will deactivate your current representative links, match you with the representatives for your new address, and record this switch so accounts cannot vote across multiple districts or locales.",
+            votesKept:
+                "Your past votes stay on your account and will count toward your new district and representatives.",
             confirmCta: "Confirm address change",
             cancelCta: "Keep current address",
         });

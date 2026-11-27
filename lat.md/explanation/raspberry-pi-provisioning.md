@@ -33,14 +33,12 @@ fails so it can gate a deploy rather than merely inform one. Its error handling
 is deliberately permissive in one direction: one failed check must not stop the
 rest from running.
 
-## A check that cannot take a reading says so
-
-A check that fails to measure something reports that it could not measure it, rather than reporting the value it did not obtain.
-
-The power-supply check is the example. Comparing whatever the firmware tool
-prints against the healthy value and announcing low power on anything else would
-report a machine short of power purely because the reading failed, since reading
-the device needs a group the deploy account does not have and does not need.
+The wait-for-disk check asks systemd rather than the file system. It reads the
+`RequiresMountsFor=` setting systemd has loaded for Docker and passes when that
+names the data disk's mount point or a path under it, because systemd then waits
+for every mount on the way to that path. A drop-in under any file name counts.
+A drop-in not yet loaded with `daemon-reload` does not count, and neither does
+any other route to the same dependency.
 
 ## Why the container's own account has to own the storage directory before the first deploy
 

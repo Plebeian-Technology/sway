@@ -75,6 +75,10 @@ A mayor, a council president and the like carry a district number of zero or
 none, and their screens draw the reader's own chart and the locale chart
 without a district one.
 
+[[app/models/district.rb#District#at_large?]] defines the rule: a district is
+at large when its number is zero, which includes a name with no digits. The
+district rows of a bill score carry it as `at_large`.
+
 They stand for the whole jurisdiction, so their district totals are the locale
 totals. Drawing both would put the same numbers on the page twice under two
 different labels, which reads as a coincidence rather than as the identity it
@@ -120,12 +124,6 @@ resolves which term a bill falls into, using the bill's anchor date rather than
 the current date, so re-running a recomputation years later produces the same
 answer.
 
-[[app/models/legislator.rb#Legislator#current_district_score]] reads the active
-term's district score. It returns nil when no term is current or no score row
-exists. The helper remains available to the model regression in
-[[spec/models/legislator_spec.rb]] even without a production caller, so the
-person-level read cannot substitute a departed term's score.
-
 Legislators with no current term — such as a former representative whose
 service has ended — are skipped rather than scored against an empty term.
 
@@ -151,3 +149,11 @@ the first appends the qualifier, as `Your agreement with <name> · lifetime`;
 the district title becomes `All districts · lifetime agreement with <name>`,
 which drops the district number, and the jurisdiction title carries
 `· lifetime` after the locale name. Neither surface names the metric a score.
+
+## Privacy thresholds for aggregates
+
+Bill totals, district splits and legislator agreement scores stay hidden until ten distinct users stand behind each number. [[voter-privacy-threshold]] owns the rule, its reasons and the threat it answers.
+
+A unanimous split stays hidden at any size, and bill totals and district splits are sent as rounded percentages.
+
+A lifetime score is a sum across terms, and [[voter-privacy-threshold#A lifetime figure needs every summed term at the minimum]] says when that sum may be shown.

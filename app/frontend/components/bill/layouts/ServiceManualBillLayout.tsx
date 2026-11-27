@@ -14,7 +14,12 @@ import NewsArticleTestimony from "app/frontend/components/bill/NewsArticleTestim
 import OrgPositionSummary from "app/frontend/components/bill/OrgPositionSummary";
 import PublicTestimonySection from "app/frontend/components/bill/PublicTestimonySection";
 import RelatedNewsArticles from "app/frontend/components/bill/RelatedNewsArticles";
-import { selectBillPositions, selectVoteTally } from "app/frontend/components/bill/sway_utils/billPositions";
+import {
+    isVoteComparisonSuppressed,
+    selectBillPositions,
+    selectVoteTally,
+} from "app/frontend/components/bill/sway_utils/billPositions";
+import VoteComparisonPlaceholder from "app/frontend/components/bill/VoteComparisonPlaceholder";
 import { hasValidSourceLink } from "app/frontend/components/bill/sway_utils/billSourceLink";
 import { splitBillTitle } from "app/frontend/components/bill/sway_utils/billTitle";
 import { useSwayLocaleSlug } from "app/frontend/hooks/useSwayLocales";
@@ -38,7 +43,8 @@ const ServiceManualBillLayout: React.FC<BillLayoutProps> = ({
     const { user, sway_locale, public_testimony_counts, public_testimony_letters } = usePage<sway.IPageProps>().props;
     const swayLocaleSlug = useSwayLocaleSlug();
     const { supporting, opposing } = selectBillPositions(organizations, bill.id);
-    const { forCount, againstCount } = selectVoteTally(bill_score);
+    const { forPercent, againstPercent } = selectVoteTally(bill_score);
+    const comparisonSuppressed = isVoteComparisonSuppressed(bill_score);
     const { headline, deck } = splitBillTitle(bill.title);
 
     const status = bill.vote_date_time_utc ? `Voted ${formatDate(bill.vote_date_time_utc)}` : "Awaiting final vote";
@@ -73,6 +79,10 @@ const ServiceManualBillLayout: React.FC<BillLayoutProps> = ({
 
                     <section className="smb-section">
                         <h2 className="smb-sectionlabel">{PARITY_COPY.bill.content.whySupport}</h2>
+                        {/* @lat: [[organization-affiliation-labels#Organization affiliation labels#The bill page carries the notice once]] */}
+                        {supporting.length + opposing.length > 0 && (
+                            <p className="smb-empty">{PARITY_COPY.orgs.listNotice}</p>
+                        )}
                         {supporting.length ? (
                             <ul className="smb-orgs">
                                 {supporting.map(({ org, position }) => (
@@ -82,6 +92,9 @@ const ServiceManualBillLayout: React.FC<BillLayoutProps> = ({
                                         <OrgPositionSummary
                                             summary={position.summary}
                                             summaryAiUnreviewed={position.summary_ai_unreviewed}
+                                            organizationName={org.name}
+                                            sourceKind={position.source_kind}
+                                            sourceUrl={position.source_url}
                                             className="smb-org__summary"
                                         />
                                     </li>
@@ -108,6 +121,9 @@ const ServiceManualBillLayout: React.FC<BillLayoutProps> = ({
                                         <OrgPositionSummary
                                             summary={position.summary}
                                             summaryAiUnreviewed={position.summary_ai_unreviewed}
+                                            organizationName={org.name}
+                                            sourceKind={position.source_kind}
+                                            sourceUrl={position.source_url}
                                             className="smb-org__summary"
                                         />
                                     </li>
@@ -137,15 +153,21 @@ const ServiceManualBillLayout: React.FC<BillLayoutProps> = ({
                 <aside className="smb-rail">
                     <div className="smb-meta-card">
                         <VotePanel bill={bill} user_vote={user_vote} />
-                        <div className="smb-tally" data-testid="score-panel">
-                            <div className="smb-tally__cell">
-                                <div className="smb-tally__num">{forCount.toLocaleString()}</div>
-                                <div className="smb-tally__label">{PARITY_COPY.votePanel.forLabel}</div>
-                            </div>
-                            <div className="smb-tally__cell">
-                                <div className="smb-tally__num">{againstCount.toLocaleString()}</div>
-                                <div className="smb-tally__label">{PARITY_COPY.votePanel.againstLabel}</div>
-                            </div>
+                        <div data-testid="score-panel">
+                            {comparisonSuppressed ? (
+                                <VoteComparisonPlaceholder showInvite />
+                            ) : (
+                                <div className="smb-tally">
+                                    <div className="smb-tally__cell">
+                                        <div className="smb-tally__num">{forPercent}%</div>
+                                        <div className="smb-tally__label">{PARITY_COPY.votePanel.forLabel}</div>
+                                    </div>
+                                    <div className="smb-tally__cell">
+                                        <div className="smb-tally__num">{againstPercent}%</div>
+                                        <div className="smb-tally__label">{PARITY_COPY.votePanel.againstLabel}</div>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                         <div
                             className="mt-4 flex flex-wrap items-center gap-3"

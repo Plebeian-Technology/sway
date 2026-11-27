@@ -5,6 +5,7 @@ import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { apiClient } from "../api/client";
 import { PositionsList } from "../components/PositionsList";
+import type { OrgPositionDisplay } from "../components/PositionCard";
 import { Pressable } from "../components/ui/Pressable";
 import { OrgPreferenceSheet } from "../components/OrgPreferenceSheet";
 import type { OrgFollowPrefs } from "../hooks/useOrganizationFollow";
@@ -18,6 +19,8 @@ interface OrgPosition {
     summary: string;
     active?: boolean;
     created_at?: string;
+    source_kind?: OrgPositionDisplay["source_kind"];
+    source_url?: string | null;
 }
 
 interface OrgDetailPayload {
@@ -108,10 +111,10 @@ function OrgDetailFollowSection({
                         testID="org-detail-following-btn"
                         variant="outline"
                         onPress={handleUnfollowPress}
-                        accessibilityLabel={`Unfollow ${orgName}`}
+                        accessibilityLabel={`${PARITY_COPY.orgs.untrack} ${orgName}`}
                     >
                         <Text className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
-                            {PARITY_COPY.orgs.following}
+                            {PARITY_COPY.orgs.tracking}
                         </Text>
                     </Pressable>
                 ) : (
@@ -119,9 +122,9 @@ function OrgDetailFollowSection({
                         testID="org-detail-follow-btn"
                         variant="default"
                         onPress={handleFollowPress}
-                        accessibilityLabel={`Follow ${orgName}`}
+                        accessibilityLabel={`${PARITY_COPY.orgs.track} ${orgName}`}
                     >
-                        <Text className="text-sm font-open-sans-semibold text-white">{PARITY_COPY.orgs.follow}</Text>
+                        <Text className="text-sm font-open-sans-semibold text-white">{PARITY_COPY.orgs.track}</Text>
                     </Pressable>
                 )}
                 {followError ? (
@@ -195,7 +198,6 @@ export default function OrgDetailScreen({ route }: OrgDetailScreenProps) {
 
     const org = data.organization;
     const positions = data.organization_bill_positions ?? [];
-    const followerLabel = PARITY_COPY.orgs.followerLabel(org.follower_count ?? 0);
 
     const isSignedIn = data.current_user_follow_id !== undefined || data.is_member_of_org_ids !== undefined;
     const isMember = isSignedIn && (data.is_member_of_org_ids?.includes(orgId) ?? false);
@@ -215,12 +217,14 @@ export default function OrgDetailScreen({ route }: OrgDetailScreenProps) {
                         {org.sway_locale_slug}
                     </Text>
                 ) : null}
-
+                {/* @lat: [[organization-affiliation-labels#Organization affiliation labels#Organization pages say whether the organization takes part]] */}
                 <Text
-                    testID="org-detail-follower-count"
-                    className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                    testID="org-detail-affiliation"
+                    className="mt-2 text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
                 >
-                    {followerLabel}
+                    {org.managed_on_sway
+                        ? PARITY_COPY.orgs.managedOnSway(org.name)
+                        : PARITY_COPY.orgs.notAffiliated(org.name)}
                 </Text>
 
                 {isSignedIn ? (
@@ -238,7 +242,7 @@ export default function OrgDetailScreen({ route }: OrgDetailScreenProps) {
             </View>
 
             <View testID="org-detail-positions">
-                <PositionsList positions={positions} isAdmin={false} />
+                <PositionsList positions={positions} isAdmin={false} organizationName={org.name} />
             </View>
         </ScrollView>
     );

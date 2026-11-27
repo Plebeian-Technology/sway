@@ -64,17 +64,17 @@ A `User` is a verified phone number with passkeys, an address, and per-locale le
 - `UserLegislator` and `UserDistrict` — the two links written at registration for each matched legislator
 - `Address` and `UserAddress` — the geocoded address registration resolves districts from
 - `Invite` and `UserInviteLink` — referral records feeding the sway count
-- [[app/models/user_bill_share.rb#UserBillShare]] — tracks per-user per-bill share link generation and redemption; unique on (user_id, bill_id) and share_uuid; feeds sway influence on redemption
+- [[app/models/user_bill_share.rb#UserBillShare]] — tracks per-user per-bill share link generation and redemption; unique on (user_id, bill_id) and share_uuid; feeds sway influence on redemption; `GET /bill_shares/:share_uuid` redeems, then redirects a browser to the bill and answers a bearer or JSON request with [[app/serializers/user_bill_share_resource.rb#UserBillShareResource]]
 - [[app/models/bill_view.rb#BillView]] — one row per `(user_id, bill_id)` recording distinct signed-in bill views, destroyed with the user
 - `NotificationPreference`, `PushNotificationSubscription`, `UserBillReminder` — notification opt-ins, web push endpoints, per-bill reminders
 
 ## Organizations and campaigns
 
-Organizations are advocacy groups scoped to a locale. They hold positions on bills and run testimony campaigns.
+Organizations are advocacy groups scoped to a locale. Sway records their positions on bills, and a campaign may name the organization behind it.
 
 - `Organization` — `belongs_to :sway_locale`; name unique per locale; followers via `organization_follows`
 - The `Sway` organization is seeded in every locale by `SeedSwayOrganization` during `db:seed`, before any other organization exists there
-- `OrganizationBillPosition` — `active`, `support`, `summary` (a change to any of the three notifies followers); `activated_at` is set when `active` becomes true
+- `OrganizationBillPosition` — `active`, `support`, `summary` (a change to any of the three notifies followers), `source_kind` and `source_url` ([[news-org-position-persistence#Position origin and affiliation]]); `activated_at` is set when `active` becomes true
 - `OrganizationBillPositionChange` — the audit trail of edits awaiting approval
 - `Campaign` — `belongs_to :bill`, optional `:organization`; name unique per bill; `organization_link_decision` records a four-state match outcome
 - `UserOrganizationMembership` — membership, with a separate invite record for pending ones

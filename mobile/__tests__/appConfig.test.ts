@@ -1,4 +1,4 @@
-import appConfig from "../app.config";
+import appConfig, { addPodDeploymentTargetFloor } from "../app.config";
 import { DEEP_LINK_PATTERNS } from "../src/navigation/deepLinkPatterns.ts";
 
 const build = () => appConfig({ config: { name: "Sway", slug: "sway-mobile" } } as never);
@@ -42,17 +42,35 @@ describe("app.config.ts", () => {
         expect(build().ios?.associatedDomains).toEqual([
             "webcredentials:app.sway.vote",
             "applinks:sway.vote",
+            "applinks:app.sway.vote",
             "webcredentials:tunnel.example.test?mode=developer",
             "applinks:tunnel.example.test?mode=developer",
         ]);
-        expect(build().android?.intentFilters).toHaveLength(2);
+        expect(build().android?.intentFilters).toHaveLength(3);
 
         delete process.env.EXPO_PUBLIC_DEV_TUNNEL_HOST;
 
-        expect(build().ios?.associatedDomains).toEqual(["webcredentials:app.sway.vote", "applinks:sway.vote"]);
+        expect(build().ios?.associatedDomains).toEqual([
+            "webcredentials:app.sway.vote",
+            "applinks:sway.vote",
+            "applinks:app.sway.vote",
+        ]);
         expect(build().android?.intentFilters?.map((filter) => filter.data)).toEqual([
             expect.arrayContaining([expect.objectContaining({ host: "sway.vote" })]),
+            expect.arrayContaining([expect.objectContaining({ host: "app.sway.vote" })]),
         ]);
+    });
+
+    // @lat: [[mobile-expo-config#Deployment identifiers come from the environment#Links are claimed on both Sway hosts]]
+    it("claims every link pattern on app.sway.vote as well as sway.vote", () => {
+        const hostsOf = (filter: { data?: unknown }) => (filter.data as { host: string }[]).map((entry) => entry.host);
+        const appHostFilter = build().android?.intentFilters?.find((filter) =>
+            hostsOf(filter).includes("app.sway.vote"),
+        );
+
+        expect(appHostFilter?.autoVerify).toBe(true);
+        expect(new Set(hostsOf(appHostFilter!))).toEqual(new Set(["app.sway.vote"]));
+        expect(appHostFilter?.data).toHaveLength(DEEP_LINK_PATTERNS.length);
     });
 
     // @lat: [[mobile-sentry-init-design#Why the DSN is trimmed at config time]]
@@ -72,9 +90,31 @@ describe("app.config.ts", () => {
     it("derives both platforms' deep links from one list", () => {
         const config = build();
 
-        expect(config.ios?.associatedDomains).toHaveLength(4);
+        expect(config.ios?.associatedDomains).toHaveLength(5);
         config.android?.intentFilters?.forEach((filter) => {
             expect(filter.data).toHaveLength(DEEP_LINK_PATTERNS.length);
         });
+    });
+
+    // @lat: [[mobile-expo-config#Why every Pods target gets the iOS floor]]
+    it("raises every Pods target, resource bundles included, to the app's iOS floor", () => {
+        const podfile = [
+            "target 'Sway' do",
+            "  post_install do |installer|",
+            "    react_native_post_install(installer)",
+            "  end",
+            "end",
+            "",
+        ].join("\n");
+
+        const patched = addPodDeploymentTargetFloor(podfile);
+
+        expect(patched).toContain("installer.pods_project.targets.each do |target|");
+        expect(patched).toContain("podfile_properties['ios.deploymentTarget']");
+        expect(patched.indexOf("pods_project.targets")).toBeLessThan(patched.indexOf("react_native_post_install"));
+        expect(addPodDeploymentTargetFloor(patched)).toBe(patched);
+        expect(() => addPodDeploymentTargetFloor("target 'Sway' do\nend\n")).toThrow(/post_install/);
+        const { mods } = build() as { mods?: { ios?: { podfile?: unknown } } };
+        expect(mods?.ios?.podfile).toEqual(expect.any(Function));
     });
 });

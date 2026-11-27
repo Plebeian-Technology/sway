@@ -20,6 +20,7 @@ Recipes for tasks that recur, written as ordered steps. Each one assumes the rea
 - [Scope spec helper types](scoping-spec-helper-types.md) — Extract duplicate spec helpers from top-level example groups into named support modules with explicit RBS signatures to eliminate global Object pollution and prospective method collisions.
 - [Submit the mobile app to the stores](submit-the-mobile-app.md) — Sway's phone app reaches the App Store and Google Play from one operator's machine. Several values cannot exist until the store records do, so the order is fixed: records first, then the values they yield, then builds.
 - [Troubleshoot deploys](troubleshoot-deploys.md) — How to resolve common deployment failures.
+- [Use the sway-api CLI](use-the-sway-api-cli.md) — Read Sway's API from a shell with `sway-api`, which prints one JSON document per call for `jq`. \[\[sway-api-client/lib/sway_api_client/cli.rb#SwayApiClient#CLI\]\] holds the commands.
 - [Use your own secret store](use-your-own-secret-store.md) — Point the deploy at a secret store other than Bitwarden, or at plain environment variables. The settings are listed in \[\[settings-and-secrets#Secret store settings\]\]; a setup that sets none of them keeps using Bitwarden.
 - [Verify operational visibility](verify-operational-visibility.md) — How an operator verifies Sway system health using the consolidated verification script, inspects New Relic APM metrics, and configures Cloudflare Health Checks for external availability alerting.
 <!-- lat:index:end -->

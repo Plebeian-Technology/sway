@@ -563,6 +563,49 @@ RSpec.describe "/registration", type: :request do
         expect(user.reload.registration_status).to eq("completed")
       end
     end
+
+    context "when a registered user switches to a different address" do
+      let!(:current_address) { create(:address, street: "1 E Pratt St", latitude: 39.2866, longitude: -76.6131) }
+
+      before do
+        user.update_columns(registration_status: "completed", is_registration_complete: true)
+        create(:user_address, user: user, address: current_address)
+      end
+
+      def post_switch(**overrides)
+        post "/sway_registration",
+          params: {sway_registration: address_params.merge(overrides)},
+          headers: {"Accept" => "application/json"}
+      end
+
+      it "leaves the flag unchanged when the switch is refused for a missing confirmation" do
+        user.update_column(:is_voter_registration_address_confirmed, true)
+
+        post_switch
+
+        expect(response.parsed_body.dig("error", "code")).to eq("confirmation_required")
+        expect(user.reload.is_voter_registration_address_confirmed).to be(true)
+      end
+
+      it "leaves the flag unchanged when the switch is refused for the cooldown" do
+        create(:user_address_change, user: user, previous_address: create(:address, street: "200 W Lombard St"),
+          new_address: current_address, created_at: 2.days.ago)
+
+        post_switch(is_voter_registration_address_confirmed: true, confirm_deactivate_legislators: true)
+
+        expect(response.parsed_body.dig("error", "code")).to eq("address_switch_cooldown")
+        expect(user.reload.is_voter_registration_address_confirmed).to be(false)
+      end
+
+      it "stores the flag when the switch goes through" do
+        allow_any_instance_of(UserAddressSwitchService).to receive(:call).and_return(true) # rubocop:disable RSpec/AnyInstance
+
+        post_switch(is_voter_registration_address_confirmed: true, confirm_deactivate_legislators: true)
+
+        expect(response).to have_http_status(:ok)
+        expect(user.reload.is_voter_registration_address_confirmed).to be(true)
+      end
+    end
   end
 
   # @lat: [[address-place-classification#Why an empty list is not a rejection]]
@@ -924,12 +967,14 @@ RSpec.describe "/registration", type: :request do
         .with(error, extra: {user_id: user.id, address_id: Address.order(:id).last&.id})
     end
 
-    it "redirects back to registration with the switch alert (web)" do
+    it "redirects the change-address page back to itself with the switch alert (web)" do
       allow_any_instance_of(SwayRegistrationService).to receive(:district_legislators).and_raise(RuntimeError, "unexpected resolution failure") # rubocop:disable RSpec/AnyInstance
 
-      post "/sway_registration", params: address_switch_params
+      post "/sway_registration",
+        params: {sway_registration: address_switch_params[:sway_registration].merge(change_address: true)},
+        headers: {"X-Inertia" => "true", "X-Inertia-Version" => InertiaRails.configuration.version.to_s}
 
-      expect(response).to redirect_to(sway_registration_index_path)
+      expect(response).to redirect_to(edit_users_address_path)
       expect(flash[:alert]).to eq(SwayRegistrationController::REGISTRATION_ADDRESS_SWITCH_UNAVAILABLE_MESSAGE)
       expect(user.reload.address).to eq(address_before_switch)
       expect(UserLegislator.find_by!(user: user, legislator: legislator).active).to be(true)
@@ -1657,6 +1702,8 @@ RSpec.describe "/registration", type: :request do
     end
 
     context "when a user corrects an unlocated address that already linked the state's Senators" do
+      include_context "with a voter minimum of one"
+
       unlocated_md_address = {street: "100 N Holliday St", city: "", region_code: "MD", postal_code: "", country: ""}
       richmond_address = {
         street: "1000 Bank St",
@@ -1815,6 +1862,11 @@ RSpec.describe "/registration", type: :request do
         post_address(richmond_address)
 
         expect(response).to have_http_status(:ok)
+        expect(RecomputeDistrictScoresJob).to have_been_enqueued.with([bill.id], include(senator.id))
+        expect(LegislatorDistrictScore.find_by!(legislator_term: senator_term).count_agreed).to eq(1)
+
+        perform_enqueued_jobs(only: RecomputeDistrictScoresJob)
+
         expect(LegislatorDistrictScore.find_by!(legislator_term: senator_term).count_agreed).to eq(0)
       end
 
@@ -1824,13 +1876,15 @@ RSpec.describe "/registration", type: :request do
         end
         senator = senator_link.legislator
         senator.active_term.destroy!
-        allow(ScoreRecomputeService).to receive(:recompute_legislator!)
+        allow(ScoreRecomputeService).to receive(:recompute_legislator_locale!)
+        allow(ScoreRecomputeService).to receive(:recompute_legislator_district!)
 
         stub_census(status: 200, body: census_district_body("04"))
         post_address(richmond_address)
 
         expect(response).to have_http_status(:ok)
-        expect(ScoreRecomputeService).not_to have_received(:recompute_legislator!).with(nil)
+        expect(ScoreRecomputeService).not_to have_received(:recompute_legislator_locale!).with(nil)
+        expect(ScoreRecomputeService).not_to have_received(:recompute_legislator_district!).with(nil)
       end
     end
 
@@ -1875,17 +1929,20 @@ RSpec.describe "/registration", type: :request do
         )
       end
 
-      it "redirects a browser to /sway_registration and renders the address_not_located outcome (web)" do
+      it "redirects the change-address page back to itself and renders the address_not_located outcome (web)" do
         with_env("OPEN_STATES_API_KEY" => "test-open-states-key") do
-          post "/sway_registration", params: {sway_registration: street_only_switch}
+          post "/sway_registration",
+            params: {sway_registration: street_only_switch.merge(change_address: true)},
+            headers: {"X-Inertia" => "true", "X-Inertia-Version" => InertiaRails.configuration.version.to_s}
         end
 
-        expect(response).to redirect_to(sway_registration_index_path)
+        expect(response).to redirect_to(edit_users_address_path)
 
         follow_redirect!
 
         expect(inertia).to render_component Pages::REGISTRATION
         expect(inertia).to have_props(
+          change_address: true,
           registration_outcome: {
             "reason" => "address_not_located",
             "message" => SwayRegistrationController::ADDRESS_NOT_LOCATED_MESSAGE
@@ -2146,6 +2203,70 @@ RSpec.describe "/registration", type: :request do
         expect(response).to redirect_to(feed_path)
         expect(reg_user.reload.completed?).to be(true)
       end
+    end
+  end
+
+  # @lat: [[identity-and-access#The app names its inviter with an attribution key]]
+  describe "POST /sway_registration with invite_attribution_key" do
+    let!(:sway_locale) { create(:sway_locale, city: "Baltimore", state: "MD", country: "US") }
+    let!(:district) { create(:district, sway_locale: sway_locale) }
+    let!(:legislator) { create(:legislator, district: district) }
+    let!(:inviter) { create(:user) }
+    let!(:invite_link) { inviter.user_invite_link || create(:user_invite_link, user: inviter) }
+    let!(:user) { create(:user, is_registration_complete: false, registration_status: "pending") }
+    let(:address_params) do
+      {
+        street: "100 N Holliday St",
+        city: "Baltimore",
+        region_code: "MD",
+        postal_code: "21202",
+        country: "US",
+        latitude: 39.29105,
+        longitude: -76.61069
+      }
+    end
+
+    before do
+      allow(SwayLocale).to receive(:find_or_create_by_normalized!).and_return(sway_locale)
+      allow_any_instance_of(SwayRegistrationService).to receive(:district_legislators).and_return([legislator]) # rubocop:disable RSpec/AnyInstance
+    end
+
+    def register_with(invite_attribution_key)
+      post "/sway_registration",
+        params: {sway_registration: address_params.merge(invite_attribution_key:)},
+        headers: authenticate_as(user)
+    end
+
+    it "credits the link's user for an invite:<uuid> key" do
+      register_with("invite:#{invite_link.invite_uuid}")
+
+      expect(response).to have_http_status(:ok)
+      expect(Invite.where(invitee: user).pluck(:inviter_id)).to eq([inviter.id])
+    end
+
+    it "credits the link's user for an s:<short key> key" do
+      register_with("s:#{invite_link.shortened_urls.first!.unique_key}")
+
+      expect(response).to have_http_status(:ok)
+      expect(Invite.where(invitee: user).pluck(:inviter_id)).to eq([inviter.id])
+    end
+
+    it "creates no Invite and still completes registration for an unknown key" do
+      register_with("s:unknownkey")
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["registration_status"]).to eq("completed")
+      expect(Invite.where(invitee: user)).to be_empty
+    end
+
+    it "credits the invited_by_id cookie's user when both are present" do
+      cookie_inviter = create(:user)
+      cookies_hash[UserInviteLink::INVITED_BY_SESSION_KEY] = cookie_inviter.id
+
+      register_with("invite:#{invite_link.invite_uuid}")
+
+      expect(response).to have_http_status(:ok)
+      expect(Invite.where(invitee: user).pluck(:inviter_id)).to eq([cookie_inviter.id])
     end
   end
 end

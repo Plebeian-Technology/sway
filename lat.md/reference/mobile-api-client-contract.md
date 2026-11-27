@@ -15,7 +15,7 @@ Supported HTTP request signatures, parameter structures, and return types provid
 apiClient.get<T>(path, opts?)        : Promise<T>
 apiClient.post<T>(path, body, opts?) : Promise<T>
 apiClient.patch<T>(path, body, opts?): Promise<T>
-apiClient.delete(path, opts?)        : Promise<void>
+apiClient.delete<T = void>(path, opts?): Promise<T>
 ```
 
 - Every method takes an optional `signal: AbortSignal`, so a screen's hook can cancel a request that is still running when the screen goes away. That stops the React warning about setting state on a screen that is gone, which happens when someone switches between tabs on a slow network. An `AbortError` raised by the caller's own signal is swallowed rather than surfaced as a failure.
@@ -28,9 +28,10 @@ Each request reads the bearer token from `tokenStore` and sends `Authorization: 
 
 The server may send either error shape; `apiClient` accepts both — the JSON:API-style `{ errors: [...] }` array, and the older `{ error: { code, message, details? } }` object.
 
+- a string `error`: `{ error: "message" }` gives that message, and `{ error: "code", message: "..." }` gives the code and the message
 - `401` → clears both `tokenStore` and `sessionStore`, then throws `UnauthorizedError`
 - `429` → throws `RateLimitedError`, carrying the `Retry-After` header's positive whole seconds as `retryAfterSeconds`, or nothing when the header is absent or unreadable
-- any other non-2xx → throws `ApiRequestError`
+- any other non-2xx → throws `ApiRequestError`, whose `body` holds the parsed response body and whose `details` values are `unknown` (arrays, nested hashes or strings, as the endpoint sent them)
 - `fetch` itself failing (DNS, TCP) → throws `NetworkError`
 - the request outliving its timeout (15 seconds unless `timeoutMs` is passed) → throws `NetworkError`
 - the caller's signal aborting → throws `ApiRequestError` with code `aborted`
@@ -62,6 +63,7 @@ Once the user has switched to another locale (a city, state, or federal jurisdic
 
 The array form (`{ errors: [...] }`) is what the server is meant to send; some older endpoints still send the older `{ error: {...} }` shape.
 
+- An `errors` entry that is plain text, which the membership invite endpoints send, becomes the message with the code `http_<status>`.
 - When either shape lacks a title, detail or message, the converted error carries [[mobile/src/api/errors.ts#GENERIC_ERROR_MESSAGE]] rather than `HTTP <status>`, so no screen prints a bare status line. Screens that show server messages for 4xx errors compare against that constant to fall back to their own copy.
 - Either way `apiClient` converts it to the same internal error object, so the `code` checks in `passkeyAuth` and the SMS fallback keep matching (`"no_passkey_enrolled"` and the rest). `detail` (and `source` where useful) passes through as `details`, so screens can keep showing the specifics.
 

@@ -7,6 +7,7 @@ export type RootParamList = {
     Legislators: undefined;
     Orgs: undefined;
     Profile: undefined;
+    Admin: undefined;
 };
 
 // @lat: [[mobile-auth-and-onboarding-flow#AuthStack#types.ts's AuthStackParamList]]
@@ -27,6 +28,7 @@ export type AppDrawerParamList = {
     Legislators: undefined;
     Orgs: undefined;
     Profile: undefined;
+    Admin: undefined;
 };
 
 export type FeedStackParamList = {
@@ -43,6 +45,7 @@ export type BillsStackParamList = {
     BillsList: { mode?: "all_bills" | "past_bills_of_the_month" } | undefined;
     PastBillsOfTheMonth?: { mode?: "all_bills" | "past_bills_of_the_month" } | undefined;
     BillDetail: { id: number };
+    BillShare: { shareUuid: string };
 };
 
 export type LegislatorsStackParamList = {
@@ -65,4 +68,24 @@ export type ProfileStackParamList = {
     DeleteAccount: undefined;
     MembershipsList: undefined;
     MembershipDetail: { orgId: number; id: number; tab?: string };
+    MembershipInviteConfirm: { orgId: number; token: string };
+};
+
+// @lat: [[mobile-admin-area#The admin stack]]
+export type AdminStackParamList = {
+    AdminHub: undefined;
+    AdminSharedAddresses: undefined;
+    AdminUserAddressChanges: undefined;
+    AdminSystemPrompts: undefined;
+    AdminLocales: undefined;
+    AdminCategories: undefined;
+    AdminLlmSettings: undefined;
+    AdminBillSummaryReports: undefined;
+    AdminBillSummaryReport: { id: number };
+    AdminPartnerReports: undefined;
+    AdminPartnerReport: { partnerSlug: string };
+    AdminRegistrationFunnel: undefined;
+    AdminPipelineRuns: undefined;
+    AdminBillPicker: undefined;
+    AdminBillCreator: { billId: number | null };
 };

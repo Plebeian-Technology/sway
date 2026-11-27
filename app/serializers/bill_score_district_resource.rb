@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# @lat: [[scores-and-agreement#Scores and agreement#The five score families]]
+# @lat: [[voter-privacy-threshold#No endpoint sends a count that could identify a voter]]
 class BillScoreDistrictResource < ApplicationResource
   attributes :bill_score_id
 
@@ -8,9 +8,13 @@ class BillScoreDistrictResource < ApplicationResource
     BillPageDistrictResource.new(district_score.district).serializable_hash
   end
 
-  attribute :for do |district_score|
-    district_score.for
+  attribute :comparison_suppressed do |district_score|
+    district_score.comparison_suppressed?
   end
 
-  attributes :against
+  attributes :for_percent, :against_percent
+
+  attribute :at_large do |district_score|
+    district_score.at_large?
+  end
 end

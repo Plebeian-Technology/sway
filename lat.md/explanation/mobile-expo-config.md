@@ -103,6 +103,14 @@ increase, and Play refuses a repeated version code the same way. Each block
 therefore spreads the static config first and overrides only the keys it
 owns.
 
+## Why every Pods target gets the iOS floor
+
+[[mobile/app.config.ts#addPodDeploymentTargetFloor]] raises every target in the generated Pods project to the app's iOS deployment target, including the resource bundles a pod ships beside its library.
+
+React Native's own `post_install` step already raises each pod's library target to its minimum, but it skips the resource bundles. Those keep whatever floor the pod's specification declares: 12.4 for the filter bundle in `react-native-svg`, 11.0 for the privacy-manifest bundle in the Sentry SDK. Older Xcode releases only warned about a floor that low. The iOS 27.2 SDK supports nothing below 15.0 and fails the archive.
+
+`expo-build-properties` does not reach these targets either. It sets the app target and writes `ios.deploymentTarget` into `Podfile.properties.json`, and nothing applies that value to the pods. The inserted step reads the same property, so the app and every pod share one floor, and it only ever raises a target, never lowers one. It runs before React Native's step, which only raises as well, so the order does not matter. The `ios/` directory is regenerated on every store build, so the change belongs in a config plugin and not in a hand-edited Podfile.
+
 ## Deployment identifiers come from the environment
 
 The Apple team id, the Expo account that owns the project and the EAS project id are read from `APPLE_TEAM_ID`, `EXPO_OWNER` and `EAS_PROJECT_ID` rather than written into `app.config.ts`, `app.json` or `eas.json`.
@@ -128,6 +136,14 @@ A development run needs only the bundle id, which is not secret, so unlocking a 
 [[mobile/scripts/run-ios.sh]] points the app at `https://<tunnel>` when `DEV_TUNNEL_HOST` is set in `deploy/config/sway.env`, and at `https://localhost:3333` otherwise. An exported `EXPO_PUBLIC_DEV_TUNNEL_HOST` or `EXPO_PUBLIC_API_URL` wins.
 
 iOS creates or uses a passkey only for a domain whose association file it can fetch from the public internet, so against `localhost` every passkey ceremony fails with "not associated with domain". The tunnel host is the one name that works. Reading it from the file `scripts/dip/dev.sh` already loads means a single entry sets the Rails host, the passkey domain and the app's associated domain together, and two copies cannot drift. The fallback prints a warning that names the missing value, because the localhost build otherwise looks healthy until sign-in.
+
+### Links are claimed on both Sway hosts
+
+The built app claims app links on `sway.vote` and on `app.sway.vote`, on iOS through `associatedDomains` and on Android through one verified intent filter per host.
+
+Production builds every link on `app.sway.vote`: emails take their host from the Rails `APP_HOST` setting, and the Share button builds its link from the API base address. While only `sway.vote` was claimed, none of those links opened the app. `sway.vote` stays claimed for links people already hold.
+
+Both hosts carry the same path list, [[mobile/src/navigation/deepLinkPatterns.ts#DEEP_LINK_PATTERNS]], and Rails serves the ownership files on both ([[well-known-controller-notes#Why both hosts are authoritative]]).
 
 ### The dev tunnel host is claimed only when set
 

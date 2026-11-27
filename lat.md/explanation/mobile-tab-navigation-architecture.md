@@ -5,13 +5,13 @@ lat:
 
 # Mobile drawer navigation architecture
 
-Why the mobile app's six drawer items each own a native stack, why some screens are registered in more than one stack, and the header/SafeArea conventions shared across them.
+Why the mobile app's drawer items each own a native stack, why some screens are registered in more than one stack, and the header/SafeArea conventions shared across them.
 
 ## AppDrawer
 
-`AppDrawer` ([[mobile/src/navigation/AppDrawer.tsx]]) is a left drawer with six items. Each one holds its own set of screens: Feed, Home, Bills, Legislators, Organizations and Profile.
+`AppDrawer` ([[mobile/src/navigation/AppDrawer.tsx]]) is a left drawer with six items for every user, and a seventh, Admin, for Sway admins ([[mobile-admin-area#The drawer entry]]). Each one holds its own set of screens: Feed, Home, Bills, Legislators, Organizations, Profile and, for admins, the admin hub.
 
-Six labelled items fit in a drawer at any screen size, where a bottom bar on a small phone such as the iPhone SE clips its labels against the bottom of the screen.
+Up to seven labelled items fit in a drawer at any screen size, where a bottom bar on a small phone such as the iPhone SE clips its labels against the bottom of the screen.
 
 Deep links and calls such as `navigate("Legislators")` address the items by their route names: `Feed`, `Home`, `Bills`, `Legislators`, `Orgs` and `Profile`. The `Home` route keeps its name for those links, but its drawer label is "Bill of the Month", the same label and bookmark icon the web navigation uses.
 
@@ -47,7 +47,7 @@ On a pushed screen such as Bill Detail, the same edge swipe is the iOS back gest
 
 `FeedStack` ([[mobile/src/navigation/FeedStack.tsx]]) is the Feed drawer item: the newest-first feed (`FeedList`) and one bill's detail (`BillDetail`). `HomeStack` (`mobile/src/navigation/HomeStack.tsx`) is the "Bill of the Month" drawer item: the Bill of the Month, and one bill's detail.
 
-The same detail screen is registered across `FeedStack`, `HomeStack`, `BillsStack`, and `LegislatorsStack`. That is what lets a link to a bill open inside whichever section the reader was already in, rather than moving them to another one.
+The same detail screen is registered across `FeedStack`, `HomeStack`, `BillsStack`, and `LegislatorsStack`. That is what lets a bill opened from inside the app stay in the section the reader was already in, rather than moving them to another one. A web link is different: it names the detail screen once, under Bills ([[well-known-controller-notes#Mobile: linking.ts#Why each path maps to one screen]]).
 
 `BillsStack` (`mobile/src/navigation/BillsStack.tsx`) is the Bills drawer item: the list of bills (`BillsList` and `PastBillsOfTheMonth`), and one bill's detail. Its initial route is `PastBillsOfTheMonth`, so opening Bills from the drawer shows Past Bills of the Month ([[mobile-bills-list-screen#BillsListScreen#Opens on Past Bills of the Month]]). The detail screen is registered under the same route name here as it is in `HomeStack`, for the same reason.
 

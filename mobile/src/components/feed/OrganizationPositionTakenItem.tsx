@@ -33,9 +33,11 @@ const OrganizationPositionTakenItem: React.FC<IProps> = ({ item, onPressBill, on
     return (
         <FeedItemShell
             item={item}
+            subject="organization"
             avatar={<FeedAvatar kind="organization" organizationName={organization.name} />}
             whoLine={
                 <>
+                    {PARITY_COPY.feed.organizationPositionRecordedPrefix}{" "}
                     <Text style={{ fontFamily: "OpenSans-SemiBold" }}>{organization.name}</Text>{" "}
                     {PARITY_COPY.feed.organizationPositionTaken(positionVerb, localeName)}
                 </>

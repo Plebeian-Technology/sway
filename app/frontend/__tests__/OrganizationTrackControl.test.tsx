@@ -1,16 +1,16 @@
-// @lat: [[organization-follow-control-test-regressions#OrganizationFollowControl: two regression guards]]
+// @lat: [[organization-track-control-test-regressions#OrganizationFollowControl: two regression guards]]
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 
-import OrganizationFollowControl from "app/frontend/components/organizations/OrganizationFollowControl";
+import OrganizationTrackControl from "app/frontend/components/organizations/OrganizationTrackControl";
 import { renderV2, resetInertiaStubs, type InertiaStubs } from "./test-utils";
 import { sway } from "sway";
 
 // By repo convention a component does not export its IProps interface, so read
 // the shape of the props back off the component itself.
-type OrganizationFollowControlProps = ComponentProps<typeof OrganizationFollowControl>;
+type OrganizationTrackControlProps = ComponentProps<typeof OrganizationTrackControl>;
 
 // ---------------------------------------------------------------------------
 // Inertia mock
@@ -89,7 +89,7 @@ const org: sway.IPublicOrganization = {
     id: 42,
     name: "Civic League",
     sway_locale_id: 1,
-    follower_count: 7,
+    managed_on_sway: false,
 };
 
 const savedFollowPrefs: sway.IOrgFollowPrefs = {
@@ -108,7 +108,7 @@ const orgDefaults: sway.IOrgDefaultPrefs = {
     notification_cadence: "every_change",
 };
 
-const defaultProps: OrganizationFollowControlProps = {
+const defaultProps: OrganizationTrackControlProps = {
     organization: org,
     followId: null,
     isMember: false,
@@ -124,14 +124,14 @@ beforeEach(() => {
     patchSpy.mockReset();
 });
 
-const renderControl = (overrides: Partial<OrganizationFollowControlProps> = {}) =>
-    renderV2(<OrganizationFollowControl {...defaultProps} {...overrides} />);
+const renderControl = (overrides: Partial<OrganizationTrackControlProps> = {}) =>
+    renderV2(<OrganizationTrackControl {...defaultProps} {...overrides} />);
 
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
-describe("OrganizationFollowControl — signed-out", () => {
+describe("OrganizationTrackControl — signed-out", () => {
     it("renders nothing when signed out", () => {
         const { container } = renderControl({ isSignedIn: false });
         // renderV2 puts everything inside a <div data-theme="v2">, so look
@@ -142,20 +142,20 @@ describe("OrganizationFollowControl — signed-out", () => {
     });
 });
 
-describe("OrganizationFollowControl — not following (signed-in, non-member)", () => {
-    it("renders a Follow button", () => {
+describe("OrganizationTrackControl — not following (signed-in, non-member)", () => {
+    it("renders a Track button", () => {
         renderControl({ followId: null, isMember: false });
         expect(screen.getByTestId("follow-btn-42")).toBeTruthy();
-        expect(screen.getByText("Follow")).toBeTruthy();
+        expect(screen.getByText("Track")).toBeTruthy();
     });
 
-    it("does not render an Unfollow or Following button", () => {
+    it("does not render a Stop tracking or Tracking button", () => {
         renderControl({ followId: null, isMember: false });
-        expect(screen.queryByText("Following")).toBeNull();
-        expect(screen.queryByText("Unfollow")).toBeNull();
+        expect(screen.queryByText("Tracking")).toBeNull();
+        expect(screen.queryByText("Stop tracking")).toBeNull();
     });
 
-    it("POSTs to /organization_follows on Follow submit", () => {
+    it("POSTs to /organization_follows on Track submit", () => {
         renderControl({ followId: null, isMember: false });
         const form = screen.getByTestId("follow-btn-42").closest("form")!;
         fireEvent.submit(form);
@@ -185,15 +185,15 @@ describe("OrganizationFollowControl — not following (signed-in, non-member)", 
     });
 });
 
-describe("OrganizationFollowControl — following (non-member)", () => {
-    it("renders an 'Unfollow' button, with the follow state shown on the card instead of a badge here", () => {
+describe("OrganizationTrackControl — following (non-member)", () => {
+    it("renders a 'Stop tracking' button, with the follow state shown on the card instead of a badge here", () => {
         renderControl({ followId: 99, isMember: false });
         expect(screen.getByTestId("following-btn-42")).toBeTruthy();
-        expect(screen.getByText("Unfollow", { selector: "button" })).toBeTruthy();
-        expect(screen.queryByText("Following", { selector: "span[data-slot='badge']" })).toBeNull();
+        expect(screen.getByText("Stop tracking", { selector: "button" })).toBeTruthy();
+        expect(screen.queryByText("Tracking", { selector: "span[data-slot='badge']" })).toBeNull();
     });
 
-    it("DELETEs to /organization_follows/:id on Following submit", () => {
+    it("DELETEs to /organization_follows/:id on Tracking submit", () => {
         renderControl({ followId: 99, isMember: false });
         const form = screen.getByTestId("following-btn-42").closest("form")!;
         fireEvent.submit(form);
@@ -210,12 +210,12 @@ describe("OrganizationFollowControl — following (non-member)", () => {
 
     it("does NOT render a member badge", () => {
         renderControl({ followId: 99, isMember: false });
-        expect(screen.queryByText("Following · member")).toBeNull();
+        expect(screen.queryByText("Tracking · member")).toBeNull();
         expect(screen.queryByText("Muted · member")).toBeNull();
     });
 
     it("clicking Preferences opens the picker dialog", () => {
-        renderControl({ followId: 99, isMember: false, followPrefs: savedFollowPrefs });
+        renderControl({ followId: 99, isMember: false, trackPrefs: savedFollowPrefs });
         const prefBtn = screen.getByTestId("preferences-btn-42");
         fireEvent.click(prefBtn);
         // The dialog's contents should be on screen now.
@@ -223,7 +223,7 @@ describe("OrganizationFollowControl — following (non-member)", () => {
     });
 
     it("Preferences Save PATCHes to /organization_follows/:id/preferences (never /0/preferences)", () => {
-        renderControl({ followId: 99, isMember: false, followPrefs: savedFollowPrefs });
+        renderControl({ followId: 99, isMember: false, trackPrefs: savedFollowPrefs });
         fireEvent.click(screen.getByTestId("preferences-btn-42"));
         const saveBtn = screen.getByText("Save preferences");
         const form = saveBtn.closest("form")!;
@@ -237,22 +237,22 @@ describe("OrganizationFollowControl — following (non-member)", () => {
     });
 });
 
-describe("OrganizationFollowControl — member with followId", () => {
-    it("renders 'Following · member' badge", () => {
+describe("OrganizationTrackControl — member with followId", () => {
+    it("renders 'Tracking · member' badge", () => {
         renderControl({ followId: 99, isMember: true, isMuted: false });
         expect(screen.getByTestId("member-badge-42")).toBeTruthy();
-        expect(screen.getByText("Following · member")).toBeTruthy();
+        expect(screen.getByText("Tracking · member")).toBeTruthy();
     });
 
     it("renders Preferences button (not Unfollow) — no-Unfollow rule", () => {
         renderControl({ followId: 99, isMember: true });
         expect(screen.getByTestId("member-preferences-btn-42")).toBeTruthy();
-        // Spelled out: no form with an Unfollow or Following submit button.
+        // Spelled out: no form with an Unfollow or Tracking submit button.
         expect(screen.queryByTestId("following-btn-42")).toBeNull();
-        expect(screen.queryByText("Follow", { selector: "button" })).toBeNull();
+        expect(screen.queryByText("Track", { selector: "button" })).toBeNull();
     });
 
-    it("does NOT render a Follow or Following submit button — no Unfollow for members", () => {
+    it("does NOT render a Follow or Tracking submit button — no Unfollow for members", () => {
         renderControl({ followId: 99, isMember: true });
         // Members get no delete or unfollow form at all.
         expect(screen.queryByTestId("following-btn-42")).toBeNull();
@@ -260,10 +260,10 @@ describe("OrganizationFollowControl — member with followId", () => {
     });
 });
 
-describe("OrganizationFollowControl — member with NO follow row", () => {
-    it("renders 'Following · member' badge even without followId", () => {
+describe("OrganizationTrackControl — member with NO follow row", () => {
+    it("renders 'Tracking · member' badge even without followId", () => {
         renderControl({ followId: null, isMember: true, isMuted: false });
-        expect(screen.getByText("Following · member")).toBeTruthy();
+        expect(screen.getByText("Tracking · member")).toBeTruthy();
     });
 
     it("renders Preferences button even without followId", () => {
@@ -330,7 +330,7 @@ describe("OrganizationFollowControl — member with NO follow row", () => {
     });
 });
 
-describe("OrganizationFollowControl — muted member", () => {
+describe("OrganizationTrackControl — muted member", () => {
     it("renders 'Muted · member' badge when isMuted=true", () => {
         renderControl({ followId: 99, isMember: true, isMuted: true });
         expect(screen.getByText("Muted · member")).toBeTruthy();
@@ -342,9 +342,9 @@ describe("OrganizationFollowControl — muted member", () => {
     });
 });
 
-describe("OrganizationFollowControl — pref seeding (CR-04)", () => {
+describe("OrganizationTrackControl — pref seeding (CR-04)", () => {
     it("picker opens and Save PATCHes to the correct follow preferences URL", () => {
-        renderControl({ followId: 99, isMember: false, followPrefs: savedFollowPrefs });
+        renderControl({ followId: 99, isMember: false, trackPrefs: savedFollowPrefs });
         fireEvent.click(screen.getByTestId("preferences-btn-42"));
         const form = screen.getByText("Save preferences").closest("form")!;
         fireEvent.submit(form);
@@ -355,7 +355,7 @@ describe("OrganizationFollowControl — pref seeding (CR-04)", () => {
     });
 });
 
-describe("OrganizationFollowControl — no select-none", () => {
+describe("OrganizationTrackControl — no select-none", () => {
     it("does not use select-none in any rendered state (project rule)", () => {
         const { container } = renderControl({ followId: 99, isMember: true });
         expect(container.innerHTML).not.toContain("select-none");
@@ -363,18 +363,18 @@ describe("OrganizationFollowControl — no select-none", () => {
 });
 
 // @lat: [[organization-follow-control#Why the control carries no aria-pressed]]
-describe("OrganizationFollowControl — an action button, not a toggle", () => {
+describe("OrganizationTrackControl — an action button, not a toggle", () => {
     it("names the action on the follow button and reports no pressed state", () => {
         renderControl({ followId: null, isMember: false });
 
-        const follow = screen.getByRole("button", { name: "Follow" });
+        const follow = screen.getByRole("button", { name: "Track" });
         expect(follow.getAttribute("aria-pressed")).toBeNull();
     });
 
     it("names the organization on the unfollow button and reports no pressed state", () => {
         renderControl({ followId: 99, isMember: false });
 
-        const unfollow = screen.getByRole("button", { name: "Unfollow Civic League" });
+        const unfollow = screen.getByRole("button", { name: "Stop tracking Civic League" });
         expect(unfollow).toBe(screen.getByTestId("following-btn-42"));
         expect(unfollow.getAttribute("aria-pressed")).toBeNull();
     });

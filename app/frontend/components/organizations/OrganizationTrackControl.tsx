@@ -19,7 +19,7 @@ interface IProps {
     isSignedIn: boolean;
     masterEnabled: boolean;
     // @lat: [[organization-follow-control-state-machine#IProps fields]]
-    followPrefs?: sway.IOrgFollowPrefs | null;
+    trackPrefs?: sway.IOrgFollowPrefs | null;
     // @lat: [[organization-follow-control-state-machine#IProps fields]]
     orgDefaults?: sway.IOrgDefaultPrefs | null;
 }
@@ -28,10 +28,10 @@ interface FollowFormProps {
     organization: sway.IPublicOrganization;
     masterEnabled: boolean;
     // @lat: [[organization-follow-control-state-machine#Why the preferences-picker's open/closed state lives above the follow/unfollow branch]]
-    onFollowSuccess: () => void;
+    onTrackSuccess: () => void;
 }
 
-const FollowForm: React.FC<FollowFormProps> = ({ organization, masterEnabled: _masterEnabled, onFollowSuccess }) => {
+const FollowForm: React.FC<FollowFormProps> = ({ organization, masterEnabled: _masterEnabled, onTrackSuccess }) => {
     const { post, processing } = useForm({
         organization_id: organization.id,
     });
@@ -41,14 +41,14 @@ const FollowForm: React.FC<FollowFormProps> = ({ organization, masterEnabled: _m
         post(ROUTES.organizationFollows, {
             preserveScroll: true,
             // @lat: [[organization-follow-control-state-machine#Why the preferences-picker's open/closed state lives above the follow/unfollow branch]]
-            onSuccess: onFollowSuccess,
+            onSuccess: onTrackSuccess,
         });
     };
 
     return (
         <form onSubmit={follow}>
             <Button type="submit" variant="default" disabled={processing} data-testid={`follow-btn-${organization.id}`}>
-                {PARITY_COPY.orgs.follow}
+                {PARITY_COPY.orgs.track}
             </Button>
         </form>
     );
@@ -83,10 +83,10 @@ const UnfollowControl: React.FC<UnfollowControlProps> = ({
                     type="submit"
                     variant="outline"
                     disabled={processing}
-                    aria-label={`Unfollow ${organization.name}`}
+                    aria-label={`${PARITY_COPY.orgs.untrack} ${organization.name}`}
                     data-testid={`following-btn-${organization.id}`}
                 >
-                    {PARITY_COPY.orgs.unfollow}
+                    {PARITY_COPY.orgs.untrack}
                 </Button>
             </form>
             <Button variant="outline" onClick={onPreferencesClick} data-testid={`preferences-btn-${organization.id}`}>
@@ -105,7 +105,7 @@ interface MemberControlProps {
 const MemberControl: React.FC<MemberControlProps> = ({ organization, isMuted, onPreferencesClick }) => (
     <div className="flex flex-wrap items-center gap-2">
         <Badge variant="stamp" tone="neutral" data-testid={`member-badge-${organization.id}`}>
-            {isMuted ? "Muted · member" : "Following · member"}
+            {isMuted ? "Muted · member" : "Tracking · member"}
         </Badge>
         <Button
             variant="outline"
@@ -117,14 +117,14 @@ const MemberControl: React.FC<MemberControlProps> = ({ organization, isMuted, on
     </div>
 );
 
-const OrganizationFollowControl: React.FC<IProps> = ({
+const OrganizationTrackControl: React.FC<IProps> = ({
     organization,
     followId,
     isMember,
     isMuted = false,
     isSignedIn,
     masterEnabled,
-    followPrefs,
+    trackPrefs,
     orgDefaults,
 }) => {
     // @lat: [[organization-follow-control-state-machine#Why the preferences-picker's open/closed state lives above the follow/unfollow branch]]
@@ -136,7 +136,7 @@ const OrganizationFollowControl: React.FC<IProps> = ({
     }
 
     // @lat: [[organization-follow-control-state-machine#Why the preferences-picker's open/closed state lives above the follow/unfollow branch]]
-    const seedPrefs = followPrefs ?? orgDefaults;
+    const seedPrefs = trackPrefs ?? orgDefaults;
     const initialNotifyOnNewPosition = seedPrefs?.notify_on_new_position;
     const initialNotifyOnSupportChange = seedPrefs?.notify_on_support_change;
     const initialNotifyOnSummaryChange = seedPrefs?.notify_on_summary_change;
@@ -145,7 +145,7 @@ const OrganizationFollowControl: React.FC<IProps> = ({
     if (isMember) {
         // @lat: [[organization-follow-control-state-machine#Why the preferences-picker's open/closed state lives above the follow/unfollow branch]]
         const isCreateMode = !followId;
-        const memberSeedPrefs = followPrefs ?? orgDefaults;
+        const memberSeedPrefs = trackPrefs ?? orgDefaults;
         return (
             <>
                 <MemberControl
@@ -210,7 +210,7 @@ const OrganizationFollowControl: React.FC<IProps> = ({
         <FollowForm
             organization={organization}
             masterEnabled={masterEnabled}
-            onFollowSuccess={() => {
+            onTrackSuccess={() => {
                 setPickerIsFirstFollow(true);
                 setPickerOpen(true);
             }}
@@ -218,4 +218,4 @@ const OrganizationFollowControl: React.FC<IProps> = ({
     );
 };
 
-export default OrganizationFollowControl;
+export default OrganizationTrackControl;

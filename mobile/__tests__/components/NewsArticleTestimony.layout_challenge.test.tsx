@@ -95,7 +95,7 @@ const baseBillPayload = {
     },
     sponsor: { full_name: "Del. Jordan Taylor" },
     user_vote: { support: "for" },
-    bill_score: { for: 150, against: 75 },
+    bill_score: { for_percent: 70, against_percent: 30, comparison_suppressed: false },
     organizations: [
         {
             id: 1,
@@ -146,20 +146,25 @@ const baseBotmDetail = {
     bill_score: {
         id: 5,
         bill_id: 99,
-        for: 85,
-        against: 45,
+        for_percent: 65,
+        against_percent: 35,
+        comparison_suppressed: false,
         districts: [
             {
                 bill_score_id: 5,
                 district: { name: "MD1", number: 1, region_code: "MD" },
-                for: 24,
-                against: 12,
+                comparison_suppressed: false,
+                for_percent: 67,
+                against_percent: 33,
+                at_large: false,
             },
             {
                 bill_score_id: 5,
                 district: { name: "MD2", number: 2, region_code: "MD" },
-                for: 8,
-                against: 14,
+                comparison_suppressed: false,
+                for_percent: 36,
+                against_percent: 64,
+                at_large: false,
             },
         ],
     },
@@ -540,8 +545,18 @@ describe("NewsArticleTestimony Layout & Volumetric Challenge Suite", () => {
             const { toJSON } = wrap(
                 <OrgPositionsSection
                     positions={[
-                        { id: 1, support: "FOR", organization: { name: "Supporters Org" }, summary: "Org Support" },
-                        { id: 2, support: "AGAINST", organization: { name: "Opponents Org" }, summary: "Org Oppose" },
+                        {
+                            id: 1,
+                            support: "FOR",
+                            organization: { name: "Supporters Org" },
+                            summary: "Org Support",
+                        },
+                        {
+                            id: 2,
+                            support: "AGAINST",
+                            organization: { name: "Opponents Org" },
+                            summary: "Org Oppose",
+                        },
                     ]}
                     newsTestimonies={mixedTestimonies}
                 />,
@@ -551,7 +566,7 @@ describe("NewsArticleTestimony Layout & Volumetric Challenge Suite", () => {
             expect(root).toBeTruthy();
 
             const cards = (root.children ?? []).filter(
-                (child) => typeof child === "object" && child !== null,
+                (child) => typeof child === "object" && child !== null && (child as { type?: string }).type === "View",
             ) as JsonNode[];
             expect(cards).toHaveLength(2);
 

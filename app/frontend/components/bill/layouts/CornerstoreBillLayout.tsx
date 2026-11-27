@@ -9,8 +9,14 @@ import ShareBillButton from "app/frontend/components/bill/ShareBillButton";
 import SwayLocaleFlag from "app/frontend/components/locales/SwayLocaleFlag";
 import { useSwayLocaleSlug } from "app/frontend/hooks/useSwayLocales";
 import { Support } from "app/frontend/sway_constants";
+import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 import { titleize } from "app/frontend/sway_utils";
-import { selectBillPositions, selectVoteTally } from "app/frontend/components/bill/sway_utils/billPositions";
+import {
+    isVoteComparisonSuppressed,
+    selectBillPositions,
+    selectVoteTally,
+} from "app/frontend/components/bill/sway_utils/billPositions";
+import VoteComparisonPlaceholder from "app/frontend/components/bill/VoteComparisonPlaceholder";
 import { splitBillTitle } from "app/frontend/components/bill/sway_utils/billTitle";
 import { toFormattedLocaleName } from "app/frontend/sway_utils/locales";
 import { formatDate } from "app/frontend/sway_utils/datetimes";
@@ -32,7 +38,8 @@ const CornerstoreBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organ
         : "Legislators have not yet voted on a final version.";
 
     const { all: positions } = selectBillPositions(organizations, bill.id);
-    const { forCount, againstCount } = selectVoteTally(bill_score);
+    const { forPercent, againstPercent } = selectVoteTally(bill_score);
+    const comparisonSuppressed = isVoteComparisonSuppressed(bill_score);
     const { headline, deck } = splitBillTitle(bill.title);
 
     return (
@@ -100,14 +107,20 @@ const CornerstoreBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organ
 
                     <div className="cs-card">
                         <h2 className="cs-card__title">The count</h2>
-                        <div className="cs-tally">
-                            <span className="cs-tally__n">{forCount.toLocaleString()}</span>
-                            <span className="cs-tally__l">for</span>
-                        </div>
-                        <div className="cs-tally">
-                            <span className="cs-tally__n">{againstCount.toLocaleString()}</span>
-                            <span className="cs-tally__l">against</span>
-                        </div>
+                        {comparisonSuppressed ? (
+                            <VoteComparisonPlaceholder showInvite />
+                        ) : (
+                            <>
+                                <div className="cs-tally">
+                                    <span className="cs-tally__n">{forPercent}%</span>
+                                    <span className="cs-tally__l">for</span>
+                                </div>
+                                <div className="cs-tally">
+                                    <span className="cs-tally__n">{againstPercent}%</span>
+                                    <span className="cs-tally__l">against</span>
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>
@@ -116,6 +129,8 @@ const CornerstoreBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organ
 
             <div className="cs-card cs-card--wide">
                 <h2 className="cs-card__title">Who&rsquo;s for it, who&rsquo;s against</h2>
+                {/* @lat: [[organization-affiliation-labels#Organization affiliation labels#The bill page carries the notice once]] */}
+                {positions.length > 0 && <p className="cs-empty">{PARITY_COPY.orgs.listNotice}</p>}
                 {positions.length ? (
                     <ul className="cs-orgs">
                         {positions.map(({ org, position }) => (
@@ -132,6 +147,9 @@ const CornerstoreBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organ
                                     <OrgPositionSummary
                                         summary={position.summary}
                                         summaryAiUnreviewed={position.summary_ai_unreviewed}
+                                        organizationName={org.name}
+                                        sourceKind={position.source_kind}
+                                        sourceUrl={position.source_url}
                                         className="cs-org__summary"
                                     />
                                 </div>
@@ -139,7 +157,7 @@ const CornerstoreBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organ
                         ))}
                     </ul>
                 ) : (
-                    <p className="cs-empty">No statements of support or opposition are on file yet.</p>
+                    <p className="cs-empty">{PARITY_COPY.orgs.noBillPositions}</p>
                 )}
                 <NewsArticleTestimony testimonies={bill.news_testimonies} variant="cornerstore" />
             </div>
