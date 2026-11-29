@@ -36,11 +36,11 @@ The form compares its current summary with the previous published summary before
 
 The storage callback reads the current form data when a field stores the draft. The summary text and its provenance stamp therefore describe the same form state, including when another field triggers the save after a summary refresh.
 
-## The dirty flag starts clean for a new bill form
+## The dirty flag outlives the form's mounts
 
-Each new bill form starts with a clean navigation-warning flag.
+The form never clears the shell's navigation-warning flag on mount; only a save, or a reset, does.
 
-The shell keys the form by bill id, which gives each bill a separate form instance. Clearing the parent's dirty flag at mount prevents the prior bill's unsaved state from warning about the newly mounted form; a successful save clears the flag and the temporary draft together.
+A new bill, locale or tab arrives through a visit that does not preserve state, so the shell remounts and its flag starts clean without help from the form. A closed accordion panel unmounts the form, and reopening it remounts the form over a draft restored from browser storage. Clearing the flag at that mount would hide the unsaved draft from the leave prompt, so a successful save clears the flag and the temporary draft together.
 
 ## Dropdown drafts are stored after selection
 

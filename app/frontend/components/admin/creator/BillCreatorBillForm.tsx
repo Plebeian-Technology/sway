@@ -8,7 +8,7 @@ import { BILL_INPUTS } from "app/frontend/components/bill/creator/inputs";
 import { useSwayLocale } from "app/frontend/hooks/useSwayLocales";
 import { logDev, SWAY_STORAGE } from "app/frontend/sway_utils";
 import { Save } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { sway } from "sway";
 import { Button } from "app/frontend/components/ui/button";
 import SwayFormContext from "app/frontend/components/admin/creator/context/SwayFormContext";
@@ -72,17 +72,12 @@ const BillCreatorBillForm: React.FC<IProps> = ({ setCreatorDirty }) => {
     );
 
     // @lat: [[phase-60-advisory-resolutions#Category Feature Advisory Resolutions#Modern Form Change Tracking]]
+    // @lat: [[bill-creator-form-state#The dirty flag outlives the form's mounts]]
     const onSaved = useCallback(() => {
         logDev("BillCreatorBillForm.onSaved -> Set not dirty and remove temp storage.");
         setCreatorDirty(false);
         storage.remove();
     }, [storage, setCreatorDirty]);
-
-    // @lat: [[bill-creator-form-state#The dirty flag starts clean for a new bill form]]
-    useEffect(() => {
-        setCreatorDirty(false);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     // @lat: [[toasts#Flash toast dedupe]]
     const { onSubmit } = useBillFormSubmit({
