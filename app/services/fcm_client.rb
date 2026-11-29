@@ -74,6 +74,7 @@ class FcmClient
       json_key_io: StringIO.new(sa_json),
       scope: FCM_OAUTH_SCOPE
     )
-    creds.fetch_access_token!["access_token"]
+    token = creds.fetch_access_token! || raise(FcmError, "no OAuth token")
+    token["access_token"]
   end
 end

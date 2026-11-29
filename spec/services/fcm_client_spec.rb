@@ -121,6 +121,15 @@ RSpec.describe FcmClient do
         expect(Google::Auth::ServiceAccountCredentials).to have_received(:make_creds).once
       end
 
+      it "raises FcmError when the credentials return no OAuth token" do
+        creds = double("ServiceAccountCredentials", fetch_access_token!: nil)
+        allow(Google::Auth::ServiceAccountCredentials).to receive(:make_creds).and_return(creds)
+
+        expect {
+          described_class.deliver(push_token: "t", title: "T", body: "B")
+        }.to raise_error(FcmClient::FcmError, "no OAuth token")
+      end
+
       it "passes explicit open/read timeouts to Net::HTTP.start" do
         allow(described_class).to receive(:oauth2_token).and_return("fake-bearer")
         expect(Net::HTTP).to receive(:start).with(
