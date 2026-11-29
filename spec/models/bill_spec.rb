@@ -27,7 +27,6 @@
 #  status                     :string
 #  summary                    :text
 #  title                      :string           not null
-#  vote_import_state          :string           default("unimported"), not null
 #  created_at                 :datetime         not null
 #  updated_at                 :datetime         not null
 #  external_id                :string           not null
@@ -46,7 +45,6 @@
 #  index_bills_on_scheduled_release_date_utc_and_sway_locale_id  (scheduled_release_date_utc,sway_locale_id) UNIQUE
 #  index_bills_on_sway_locale_id                                 (sway_locale_id)
 #  index_bills_on_sway_locale_id_and_archived_at                 (sway_locale_id,archived_at)
-#  index_bills_on_vote_import_state                              (vote_import_state)
 #
 # Foreign Keys
 #
