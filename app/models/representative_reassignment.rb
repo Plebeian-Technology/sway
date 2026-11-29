@@ -55,6 +55,6 @@ class RepresentativeReassignment < ApplicationRecord
   scope :pending_delivery, -> { where(notified_at: nil) }
 
   def dismiss!
-    touch(:dismissed_at)
+    touch(:dismissed_at) ? true : false
   end
 end

@@ -32,7 +32,7 @@ module MobileFormatNegotiation
         render_error(code: "validation_failed", message: alert.presence || "Validation failed.", status: :unprocessable_content, details: errors.presence&.to_hash)
       end
     else
-      options = {status: status, notice: notice, alert: alert}
+      options = {status: status, notice: notice, alert: alert} #: Hash[Symbol, Symbol | String | Hash[Symbol, untyped] | nil]
       options[:inertia] = {errors: errors} if errors.present?
       back ? redirect_back_or_to(path, **options) : redirect_to(path, **options)
     end

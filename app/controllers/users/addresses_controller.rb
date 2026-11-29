@@ -23,7 +23,9 @@ module Users
 
     def registration_outcome
       outcome = flash[:registration_outcome]
-      RegistrationOutcomeResource.new(outcome.symbolize_keys).serializable_hash if outcome.present?
+      return nil if outcome.blank?
+
+      RegistrationOutcomeResource.new(outcome.symbolize_keys).serializable_hash #: Hash[String, untyped]
     end
   end
 end

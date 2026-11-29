@@ -223,7 +223,7 @@ class ScoreRecomputeService
             "user_votes.support",
             "legislator_votes.support",
             "user_votes.bill_id"
-          )
+          ) #: Array[[Integer, String, String?, Integer]]
 
       bill_ids = rows.pluck(3).uniq
       bills = Bill.where(id: bill_ids).includes(:legislative_session)

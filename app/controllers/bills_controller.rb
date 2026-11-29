@@ -835,7 +835,7 @@ class BillsController < ApplicationController
   def written_bill_json(bill)
     return {} unless mobile_api_request?
 
-    BillResource.new(bill).serializable_hash
+    BillResource.new(bill).serializable_hash #: Hash[String, untyped]
   end
 
   # @lat: [[bill-creator-summary-tab#Choosing the model for one regeneration]]
