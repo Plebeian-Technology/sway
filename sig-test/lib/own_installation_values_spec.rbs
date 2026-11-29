@@ -15,6 +15,9 @@ module OwnInstallationValues
   # The value, the host without its port, and each parent folder.
   def self.searches_for: (String value) -> Array[String]
 
+  # Whether contents holds candidate; a bare machine name matches only as a whole name.
+  def self.found_in?: (String contents, String candidate) -> bool
+
   # Every tracked path. Raises rather than returning nothing.
   def self.tracked_paths: () -> Array[String]
 end

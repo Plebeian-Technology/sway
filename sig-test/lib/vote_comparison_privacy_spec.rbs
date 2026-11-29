@@ -1,0 +1,5 @@
+# Helpers defined at describe-block scope in spec/lib/vote_comparison_privacy_spec.rb.
+# @lat: [[rbs-signatures#Why a spec's helpers are invisible to Steep]]
+class Object
+  def rounded: (Hash[Symbol, Integer] counts, Integer voters) -> Hash[Symbol, Integer]?
+end
