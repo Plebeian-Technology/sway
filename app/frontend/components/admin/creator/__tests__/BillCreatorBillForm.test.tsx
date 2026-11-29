@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -247,5 +248,32 @@ describe("BillCreatorBillForm — when bills.summary moves under the open form",
         fireEvent.blur(screen.getByTestId("field-title"));
 
         expect(storedDraft().summary).toBe("Programmatic summary update");
+    });
+});
+
+// Radix unmounts a closed accordion panel, so reopening Details remounts the form while the
+// unsaved draft is restored from browser storage. The flag must survive that remount.
+describe("BillCreatorBillForm — the dirty flag across a remount", () => {
+    beforeEach(() => {
+        localStorage.clear();
+        pagePropsRef.current = {
+            bill: { id: 42, title: "Bill Forty-Two", summary: "The published summary." },
+            legislators: [],
+            organizations: [],
+        };
+    });
+
+    it("does not clear the flag when the form remounts over an unsaved draft", () => {
+        const setCreatorDirty = vi.fn<Dispatch<SetStateAction<boolean>>>();
+        const first = render(<BillCreatorBillForm setCreatorDirty={setCreatorDirty} />);
+        fireEvent.change(screen.getByTestId("field-summary"), { target: { value: "An unsaved edit." } });
+        fireEvent.blur(screen.getByTestId("field-title"));
+        expect(setCreatorDirty).toHaveBeenCalledWith(true);
+        first.unmount();
+        setCreatorDirty.mockClear();
+
+        render(<BillCreatorBillForm setCreatorDirty={setCreatorDirty} />);
+
+        expect(setCreatorDirty).not.toHaveBeenCalledWith(false);
     });
 });
