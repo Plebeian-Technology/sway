@@ -1,0 +1,6 @@
+# @lat: [[rbs-signatures#Why a spec's helpers are invisible to Steep]]
+class Object
+  def scored_term: () -> LegislatorTerm
+  def current_term_score: () -> Hash[String, untyped]
+  def lifetime_score: () -> Hash[String, untyped]
+end

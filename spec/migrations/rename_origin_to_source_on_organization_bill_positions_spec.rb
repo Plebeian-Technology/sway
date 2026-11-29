@@ -5,14 +5,14 @@ require Rails.root.join("db", "migrate", "20261124171036_rename_origin_to_source
 
 RSpec.describe "RenameOriginToSourceOnOrganizationBillPositions migration", type: :model do
   let(:migration) { RenameOriginToSourceOnOrganizationBillPositions.new }
-  let(:member) { create(:user) }
+  let(:change_author) { create(:user) }
 
   def position_with_approved_change(position_written_at:, change_approved_at:)
     position = create(:organization_bill_position, organization: create(:organization, name: SecureRandom.hex(6)))
     change = create(:organization_bill_position_change,
-      organization_bill_position: position, updated_by: member, status: :pending)
+      organization_bill_position: position, updated_by: change_author, status: :pending)
     change.update_columns(status: OrganizationBillPositionChange.statuses[:approved],
-      approved_by_id: member.id, updated_at: change_approved_at)
+      approved_by_id: change_author.id, updated_at: change_approved_at)
     position.update_columns(updated_at: position_written_at, source_kind: nil)
     position
   end
@@ -61,7 +61,7 @@ RSpec.describe "RenameOriginToSourceOnOrganizationBillPositions migration", type
   it "leaves a position alone when its only change is still pending" do
     position = create(:organization_bill_position)
     create(:organization_bill_position_change,
-      organization_bill_position: position, updated_by: member, status: :pending)
+      organization_bill_position: position, updated_by: change_author, status: :pending)
 
     backfill
 

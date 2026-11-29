@@ -53,16 +53,16 @@ RSpec.describe UserInviteLink, type: :model do
 
   # @lat: [[identity-and-access#The app names its inviter with an attribution key]]
   describe ".inviter_id_for" do
-    let(:invite_link) { create(:user_invite_link) }
+    let(:inviter_link) { create(:user_invite_link) }
 
     it "resolves an invite:<uuid> key to the link's user" do
-      expect(described_class.inviter_id_for("invite:#{invite_link.invite_uuid}")).to eq(invite_link.user_id)
+      expect(described_class.inviter_id_for("invite:#{inviter_link.invite_uuid}")).to eq(inviter_link.user_id)
     end
 
     it "resolves an s:<short key> key to the link's user" do
-      short_key = invite_link.shortened_urls.first!.unique_key
+      short_key = inviter_link.shortened_urls.first!.unique_key
 
-      expect(described_class.inviter_id_for("s:#{short_key}")).to eq(invite_link.user_id)
+      expect(described_class.inviter_id_for("s:#{short_key}")).to eq(inviter_link.user_id)
     end
 
     it "resolves anything else to nil" do

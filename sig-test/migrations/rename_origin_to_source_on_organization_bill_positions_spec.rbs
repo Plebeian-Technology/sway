@@ -1,0 +1,11 @@
+# @lat: [[signature-placement#Why a spec-only class is declared under sig-test]]
+class RenameOriginToSourceOnOrganizationBillPositions < ActiveRecord::Migration
+  def backfill_organization_source_kind: () -> void
+end
+
+# @lat: [[rbs-signatures#Why a spec's helpers are invisible to Steep]]
+class Object
+  def change_author: () -> User
+  def position_with_approved_change: (position_written_at: ActiveSupport::TimeWithZone, change_approved_at: ActiveSupport::TimeWithZone) -> OrganizationBillPosition
+  def backfill: () -> void
+end
