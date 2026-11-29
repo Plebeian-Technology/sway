@@ -1,0 +1,7 @@
+module PublicOrganizationsSpecHelpers : ::Object
+  def org_names_for: (Hash[Symbol, String | Integer] params) -> Array[String]
+end
+
+class PublicOrganizationsRequestSpecContext
+  include PublicOrganizationsSpecHelpers
+end

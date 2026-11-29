@@ -1,0 +1,13 @@
+interface _UserBillSharesRequestSpecLets
+  def share: () -> UserBillShare
+  def not_found_body: () -> Hash[String, Hash[String, String]]
+end
+
+module UserBillSharesSpecHelpers : ::Object, _UserBillSharesRequestSpecLets
+  def bearer_headers_for: (User bearer) -> Hash[String, String]
+end
+
+class UserBillSharesRequestSpecContext
+  include _UserBillSharesRequestSpecLets
+  include UserBillSharesSpecHelpers
+end

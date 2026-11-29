@@ -1,0 +1,12 @@
+interface _BillOfTheMonthScheduleRequestSpecLets
+  def bearer_json_headers: () -> ^(User user) -> Hash[String, String]
+end
+
+module BillOfTheMonthScheduleSpecHelpers : ::Object, _BillOfTheMonthScheduleRequestSpecLets
+  def patch_schedule: (Bill bill, String date, User user) -> void
+end
+
+class BillOfTheMonthScheduleRequestSpecContext
+  include _BillOfTheMonthScheduleRequestSpecLets
+  include BillOfTheMonthScheduleSpecHelpers
+end

@@ -1,0 +1,14 @@
+interface _UsersAddressChangeRequestSpecLets
+  def current_address: () -> Address
+  def new_address_params: () -> Hash[Symbol, String | Float]
+end
+
+module UsersAddressChangeSpecHelpers : ::Object, _UsersAddressChangeRequestSpecLets
+  def submit_new_address: (**(String | Float | bool | nil) overrides) -> void
+  def expect_back_on_change_address_page: (error_code: String, message: String) -> void
+end
+
+class UsersAddressChangeRequestSpecContext
+  include _UsersAddressChangeRequestSpecLets
+  include UsersAddressChangeSpecHelpers
+end

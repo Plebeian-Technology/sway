@@ -2,3 +2,11 @@
 class Object
   def pipeline_start_params: () -> {stages: Array[String], sway_locale_id: Integer, download_missing_assets: bool}
 end
+
+module PipelineStartReturnStateSpecHelpers : ::Object
+  def post_pipeline_start: (Hash[Symbol, untyped] params, ?referer: String?) -> void
+end
+
+class PipelineStartReturnStateRequestSpecContext
+  include PipelineStartReturnStateSpecHelpers
+end

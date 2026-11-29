@@ -1,0 +1,7 @@
+module DraftOrgPositionJsonAnswersSpecHelpers : ::Object
+  def draft_org_names: () -> Array[String]
+end
+
+class DraftOrgPositionJsonAnswersRequestSpecContext
+  include DraftOrgPositionJsonAnswersSpecHelpers
+end

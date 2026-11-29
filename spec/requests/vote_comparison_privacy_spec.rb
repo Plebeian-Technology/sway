@@ -2,31 +2,10 @@
 
 require "rails_helper"
 
-# @lat: [[voter-privacy-threshold#No endpoint sends a count that could identify a voter]]
-RSpec.describe "Vote comparison privacy", type: :request do
-  include_context "SessionDouble"
-  include_context "Setup"
-
-  district_row_keys = %w[bill_score_id district comparison_suppressed for_percent against_percent at_large]
-
-  let!(:sway_locale) { setup.first }
-  let(:user) { User.last }
-  let!(:bill) { create(:bill, sway_locale:, scheduled_release_date_utc: Time.zone.today) }
-  let(:json_headers) { {"Accept" => "application/json"} }
-
-  # The reader's own numbered district, so the bills index keeps its row.
-  let!(:reader_district) do
-    district = create(:district, sway_locale:, name: "#{sway_locale.region_code}4")
-    legislator = create(:legislator, district:)
-    create(:legislator_term, legislator:, district:)
-    create(:user_legislator, user:, legislator:)
-    district
-  end
-  let!(:small_district) { create(:district, sway_locale:, name: "#{sway_locale.region_code}7") }
-  let(:at_large_district) { sway_locale.at_large_district }
-
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module VoteComparisonPrivacySpecHelpers
   def tally(bill_for:, bill_against:, reader:, small:, at_large:)
-    score = bill.bill_score
+    score = bill.bill_score #: BillScore
     score.update!(for: bill_for, against: bill_against)
     {reader_district => reader, small_district => small, at_large_district => at_large}.each do |district, (district_for, district_against)|
       create(:bill_score_district, bill_score: score, district:, for: district_for, against: district_against)
@@ -60,6 +39,41 @@ RSpec.describe "Vote comparison privacy", type: :request do
     response.parsed_body
   end
 
+  def keys_in(node)
+    case node
+    when Hash then node.flat_map { |key, value| [key.to_s] + keys_in(value) }
+    when Array then node.flat_map { |value| keys_in(value) }
+    else []
+    end
+  end
+end
+
+# @lat: [[voter-privacy-threshold#No endpoint sends a count that could identify a voter]]
+RSpec.describe "Vote comparison privacy", type: :request do
+  # @type self: VoteComparisonPrivacyRequestSpecContext
+  include VoteComparisonPrivacySpecHelpers
+
+  include_context "SessionDouble"
+  include_context "Setup"
+
+  district_row_keys = %w[bill_score_id district comparison_suppressed for_percent against_percent at_large]
+
+  let!(:sway_locale) { setup.first }
+  let(:user) { User.last }
+  let!(:bill) { create(:bill, sway_locale:, scheduled_release_date_utc: Time.zone.today) }
+  let(:json_headers) { {"Accept" => "application/json"} }
+
+  # The reader's own numbered district, so the bills index keeps its row.
+  let!(:reader_district) do
+    district = create(:district, sway_locale:, name: "#{sway_locale.region_code}4")
+    legislator = create(:legislator, district:)
+    create(:legislator_term, legislator:, district:)
+    create(:user_legislator, user:, legislator:)
+    district
+  end
+  let!(:small_district) { create(:district, sway_locale:, name: "#{sway_locale.region_code}7") }
+  let(:at_large_district) { sway_locale.at_large_district }
+
   score_readers = {
     "GET /bills/:id" => :bill_show_score,
     "GET /bills" => :bills_index_score,
@@ -85,14 +99,6 @@ RSpec.describe "Vote comparison privacy", type: :request do
   end
 
   count_keys = %w[for against voters_needed pro_count con_count total_votes]
-
-  def keys_in(node)
-    case node
-    when Hash then node.flat_map { |key, value| [key.to_s] + keys_in(value) }
-    when Array then node.flat_map { |value| keys_in(value) }
-    else []
-    end
-  end
 
   # @lat: [[voter-privacy-threshold#No endpoint sends a count that could identify a voter]]
   context "when the bill has thirty voters" do

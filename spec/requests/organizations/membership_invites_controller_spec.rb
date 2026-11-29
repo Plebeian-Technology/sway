@@ -2,7 +2,19 @@
 
 require "rails_helper"
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module MembershipInvitesControllerSpecHelpers
+  def bearer_headers_for(bearer)
+    raw_token = "test-bearer-#{SecureRandom.hex(8)}"
+    ApiKey.create!(bearer:, token: raw_token)
+    {"Authorization" => "Bearer #{raw_token}", "Accept" => "application/json"}
+  end
+end
+
 RSpec.describe Organizations::MembershipInvitesController, type: :request do
+  # @type self: MembershipInvitesControllerRequestSpecContext
+  include MembershipInvitesControllerSpecHelpers
+
   include_context "SessionDouble"
   include_context "Setup"
 
@@ -55,12 +67,6 @@ RSpec.describe Organizations::MembershipInvitesController, type: :request do
     # @lat: [[membership-invite-accept-flow#MembershipInviteConfirm.tsx, the frontend confirm page]]
     context "when the mobile app asks with a bearer token" do
       let(:confirm_path) { "/organizations/#{organization.id}/membership_invites/#{signed_token(invite)}/confirm_accept" }
-
-      def bearer_headers_for(bearer)
-        raw_token = "test-bearer-#{SecureRandom.hex(8)}"
-        ApiKey.create!(bearer:, token: raw_token)
-        {"Authorization" => "Bearer #{raw_token}", "Accept" => "application/json"}
-      end
 
       it "returns the confirm props as JSON for a valid pending invite" do
         get confirm_path, headers: bearer_headers_for(invitee_user)

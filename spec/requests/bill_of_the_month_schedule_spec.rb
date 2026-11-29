@@ -2,7 +2,19 @@
 
 require "rails_helper"
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module BillOfTheMonthScheduleSpecHelpers
+  def patch_schedule(bill, date, user)
+    patch "/bill_of_the_month_schedule/#{bill.id}",
+      params: {bill_id: bill.id, scheduled_release_date_utc: date}.to_json,
+      headers: bearer_json_headers.call(user)
+  end
+end
+
 RSpec.describe "BillOfTheMonthSchedules", type: :request do
+  # @type self: BillOfTheMonthScheduleRequestSpecContext
+  include BillOfTheMonthScheduleSpecHelpers
+
   include_context "SessionDouble"
   include_context "Setup"
 
@@ -371,12 +383,6 @@ RSpec.describe "BillOfTheMonthSchedules", type: :request do
       lambda do |user|
         authenticate_as(user).merge("Accept" => "application/json", "Content-Type" => "application/json")
       end
-    end
-
-    def patch_schedule(bill, date, user)
-      patch "/bill_of_the_month_schedule/#{bill.id}",
-        params: {bill_id: bill.id, scheduled_release_date_utc: date}.to_json,
-        headers: bearer_json_headers.call(user)
     end
 
     # @lat: [[mobile-bill-creator#Sections#The schedule section]]

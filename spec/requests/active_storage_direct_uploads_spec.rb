@@ -2,8 +2,24 @@
 
 require "rails_helper"
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module ActiveStorageDirectUploadsSpecHelpers
+  def bearer_headers(raw_token)
+    {"Authorization" => "Bearer #{raw_token}"}
+  end
+
+  def api_key_for(bearer, **attributes)
+    raw_token = "direct-upload-#{SecureRandom.hex(8)}"
+    ApiKey.create!(bearer:, token: raw_token, **attributes)
+    raw_token
+  end
+end
+
 # @lat: [[admin-only-direct-uploads-design#Why the request spec checks blob count, not just status]]
 RSpec.describe "Active Storage direct uploads", type: :request do
+  # @type self: ActiveStorageDirectUploadsRequestSpecContext
+  include ActiveStorageDirectUploadsSpecHelpers
+
   include_context "SessionDouble"
 
   let(:blob_params) do
@@ -89,16 +105,6 @@ RSpec.describe "Active Storage direct uploads", type: :request do
   end
 
   describe "with a bearer token" do
-    def bearer_headers(raw_token)
-      {"Authorization" => "Bearer #{raw_token}"}
-    end
-
-    def api_key_for(bearer, **attributes)
-      raw_token = "direct-upload-#{SecureRandom.hex(8)}"
-      ApiKey.create!(bearer:, token: raw_token, **attributes)
-      raw_token
-    end
-
     context "with forgery protection enabled" do
       around do |example|
         original = ActionController::Base.allow_forgery_protection

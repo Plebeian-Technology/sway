@@ -21,6 +21,16 @@ The fix is to declare the helper outside `RSpec.describe` entirely: a module hol
 
 At runtime RSpec binds it to the example group and it works fine — this is a gap in the type model, not a real error, and the repo silences such cases the same way elsewhere rather than always restructuring around it.
 
+## A context class types a spec's lets, a helper module types its defs
+
+A spec's `let` names are typed on a per-spec context class selected with `# @type self:`, and its `def` helpers live in a module included into the example group, so neither lands on `::Object`.
+
+The first line inside the top-level `RSpec.describe` block names the context class, such as `# @type self: VoteComparisonPrivacyRequestSpecContext`. Steep then resolves every `let` call in that block, nested `context` blocks included, against the class declared in `sig-test/<path>_spec.rbs`. The same helper name can carry a different type in another spec, because nothing is shared through `::Object`.
+
+A `def` inside the block is still attributed to `::Object` whatever the annotation says, which Steep reports as an undeclared method definition. The spec therefore moves such helpers into a module above the `RSpec.describe` block, named for the spec, and includes it in the group. The module's signature names its callers' `let` methods through a private interface: the module cannot declare the context class as its self type, because the class includes the module and RBS rejects the cycle. The context class includes both the interface and the module.
+
+Signatures state the real shape of each helper, such as a header hash or a lambda from a user to a header hash; `untyped` appears only for a parsed JSON tree whose depth the spec does not fix. The `steep:ignore` precedent above stays a single case because this route needs no ignore.
+
 ## Class.new(SomeBase) do ... end
 
 A block passed to `Class.new` types its own `self` as plain `::Class`, so a macro call inside the block.

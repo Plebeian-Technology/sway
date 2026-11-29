@@ -3,7 +3,25 @@
 require "rails_helper"
 require Rails.root.join("db", "seeds", "models", "legislator")
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module SwayRegistrationControllerSpecHelpers
+  def post_switch(**overrides)
+    post "/sway_registration",
+      params: {sway_registration: address_params.merge(overrides)},
+      headers: {"Accept" => "application/json"}
+  end
+
+  def register_with(invite_attribution_key)
+    post "/sway_registration",
+      params: {sway_registration: address_params.merge(invite_attribution_key:)},
+      headers: authenticate_as(user)
+  end
+end
+
 RSpec.describe "/registration", type: :request do
+  # @type self: SwayRegistrationControllerRequestSpecContext
+  include SwayRegistrationControllerSpecHelpers
+
   include_context "SessionDouble"
   include_context "Setup"
 
@@ -570,12 +588,6 @@ RSpec.describe "/registration", type: :request do
       before do
         user.update_columns(registration_status: "completed", is_registration_complete: true)
         create(:user_address, user: user, address: current_address)
-      end
-
-      def post_switch(**overrides)
-        post "/sway_registration",
-          params: {sway_registration: address_params.merge(overrides)},
-          headers: {"Accept" => "application/json"}
       end
 
       it "leaves the flag unchanged when the switch is refused for a missing confirmation" do
@@ -2229,12 +2241,6 @@ RSpec.describe "/registration", type: :request do
     before do
       allow(SwayLocale).to receive(:find_or_create_by_normalized!).and_return(sway_locale)
       allow_any_instance_of(SwayRegistrationService).to receive(:district_legislators).and_return([legislator]) # rubocop:disable RSpec/AnyInstance
-    end
-
-    def register_with(invite_attribution_key)
-      post "/sway_registration",
-        params: {sway_registration: address_params.merge(invite_attribution_key:)},
-        headers: authenticate_as(user)
     end
 
     it "credits the link's user for an invite:<uuid> key" do

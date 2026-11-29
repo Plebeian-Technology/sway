@@ -1,0 +1,8 @@
+module ActiveStorageDirectUploadsSpecHelpers : ::Object
+  def bearer_headers: (String raw_token) -> Hash[String, String]
+  def api_key_for: (User | Organization bearer, ?expires_at: ActiveSupport::TimeWithZone) -> String
+end
+
+class ActiveStorageDirectUploadsRequestSpecContext
+  include ActiveStorageDirectUploadsSpecHelpers
+end

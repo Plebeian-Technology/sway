@@ -21,3 +21,19 @@ end
 class Object
   def city_hall_address_id: () -> Integer
 end
+
+# Helpers declared inside the describe blocks of sway_registration_controller_spec.rb.
+interface _SwayRegistrationControllerRequestSpecLets
+  def current_address: () -> Address
+  def invite_link: () -> UserInviteLink
+end
+
+module SwayRegistrationControllerSpecHelpers : ::Object, _SwayRegistrationControllerRequestSpecLets
+  def post_switch: (**bool overrides) -> void
+  def register_with: (String invite_attribution_key) -> void
+end
+
+class SwayRegistrationControllerRequestSpecContext
+  include _SwayRegistrationControllerRequestSpecLets
+  include SwayRegistrationControllerSpecHelpers
+end

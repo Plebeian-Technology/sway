@@ -2,10 +2,21 @@
 
 require "rails_helper"
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module PublicOrganizationsSpecHelpers
+  def org_names_for(params)
+    get "/public/organizations", params: params, headers: {"Accept" => "application/json"}
+    JSON.parse(response.body, symbolize_names: true)[:organizations].pluck(:name)
+  end
+end
+
 # Browsing and filtering organizations as a non-admin, plus the props that say
 # whether the signed-in user follows or belongs to each one, and the ?following
 # filter.
 RSpec.describe "Public::OrganizationsController", type: :request do
+  # @type self: PublicOrganizationsRequestSpecContext
+  include PublicOrganizationsSpecHelpers
+
   include_context "SessionDouble"
 
   let(:sway_locale) { create(:sway_locale, :baltimore) }
@@ -53,11 +64,6 @@ RSpec.describe "Public::OrganizationsController", type: :request do
     end
 
     describe "?org_search=" do
-      def org_names_for(params)
-        get "/public/organizations", params: params, headers: {"Accept" => "application/json"}
-        JSON.parse(response.body, symbolize_names: true)[:organizations].pluck(:name)
-      end
-
       it "returns only organizations whose name contains the text, in any case" do
         create(:organization, name: "Housing Coalition", sway_locale: sway_locale)
         create(:organization, name: "Lighthouse Fund", sway_locale: sway_locale)

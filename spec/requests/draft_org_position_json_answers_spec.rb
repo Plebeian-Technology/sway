@@ -2,8 +2,18 @@
 
 require "rails_helper"
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module DraftOrgPositionJsonAnswersSpecHelpers
+  def draft_org_names
+    provisioning.reload.draft_org_positions.pluck("org_name")
+  end
+end
+
 # @lat: [[mobile-bill-creator#Sections#The draft positions section#Answering approve and review in JSON]]
 RSpec.describe "Draft organization position writes for a bearer request", type: :request do
+  # @type self: DraftOrgPositionJsonAnswersRequestSpecContext
+  include DraftOrgPositionJsonAnswersSpecHelpers
+
   let(:admin) { create(:user, :sway_admin) }
   let(:bill) { create(:bill) }
   let(:json_headers) { authenticate_as(admin).merge("Accept" => "application/json") }
@@ -34,10 +44,6 @@ RSpec.describe "Draft organization position writes for a bearer request", type: 
         {"org_name" => "Org C", "stance" => "oppose", "summary" => "Opposes."}
       ]
     )
-  end
-
-  def draft_org_names
-    provisioning.reload.draft_org_positions.map { |d| d["org_name"] }
   end
 
   describe "POST /bills/:id/approve_org_position" do

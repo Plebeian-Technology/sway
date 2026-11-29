@@ -1,0 +1,7 @@
+module UsersPasskeysSpecHelpers : ::Object
+  def confirm_phone: () -> void
+end
+
+class UsersPasskeysRequestSpecContext
+  include UsersPasskeysSpecHelpers
+end

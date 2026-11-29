@@ -14,7 +14,30 @@ module BillsControllerSpecHelpers
   end
 end
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module BillsControllerTabHelpers
+  def search_titles(sway_locale, titles, search)
+    titles.each_with_index do |title, index|
+      bill, _params = build_bill_params.call(sway_locale)
+      bill.title = title
+      bill.scheduled_release_date_utc = Date.current + (index + 1).days
+      bill.save!
+    end
+
+    get "/bills", params: {bills_search: search}
+    inertia_load_deferred_props
+    inertia.props[:bills].pluck("title")
+  end
+
+  def get_tab_as_json(bill, user, tab)
+    get "/admin/bill_creator/#{bill.id}/#{tab}", headers: authenticate_as(user).merge("Accept" => "application/json")
+  end
+end
+
 RSpec.describe "BillsController", type: :request do
+  # @type self: BillsControllerRequestSpecContext
+  include BillsControllerTabHelpers
+
   include_context "SessionDouble"
   include_context "Setup"
 
@@ -325,19 +348,6 @@ RSpec.describe "BillsController", type: :request do
     end
 
     describe "title search" do
-      def search_titles(sway_locale, titles, search)
-        titles.each_with_index do |title, index|
-          bill, _params = build_bill_params.call(sway_locale)
-          bill.title = title
-          bill.scheduled_release_date_utc = Date.current + (index + 1).days
-          bill.save!
-        end
-
-        get "/bills", params: {bills_search: search}
-        inertia_load_deferred_props
-        inertia.props[:bills].pluck("title")
-      end
-
       it "matches a percent sign as text" do
         sway_locale, _user = setup
 
@@ -1425,10 +1435,6 @@ RSpec.describe "BillsController", type: :request do
     end
 
     describe "one tab's props for a bearer request" do
-      def get_tab_as_json(bill, user, tab)
-        get "/admin/bill_creator/#{bill.id}/#{tab}", headers: authenticate_as(user).merge("Accept" => "application/json")
-      end
-
       # @lat: [[mobile-bill-creator#Each tab gets only its own props]]
       it "serves the schedule tab only the bill and the picker bills" do
         sway_locale, user = setup

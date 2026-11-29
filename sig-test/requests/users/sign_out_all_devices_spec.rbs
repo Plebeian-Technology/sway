@@ -1,0 +1,16 @@
+interface _UsersSignOutAllDevicesRequestSpecLets
+  def open_session: () -> ActionDispatch::Integration::Session
+end
+
+module UsersSignOutAllDevicesSpecHelpers : ::Object, _UsersSignOutAllDevicesRequestSpecLets
+  def browser_signed_in_as: (User person) -> ActionDispatch::Integration::Session
+  def signed_in?: (ActionDispatch::Integration::Session browser, ?headers: Hash[String, String]) -> bool
+  def encrypted_cookie: (Symbol name, String value) -> String
+  def bearer_token_for: (User person) -> String
+  def bearer_accepted?: (String raw_token) -> bool
+end
+
+class UsersSignOutAllDevicesRequestSpecContext
+  include _UsersSignOutAllDevicesRequestSpecLets
+  include UsersSignOutAllDevicesSpecHelpers
+end

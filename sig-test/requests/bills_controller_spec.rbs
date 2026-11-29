@@ -1,3 +1,12 @@
 module BillsControllerSpecHelpers
   def self.seat_legislator: (District district, String first_name, String last_name, **untyped term_dates) -> Legislator
 end
+
+module BillsControllerTabHelpers : ::Object
+  def search_titles: (SwayLocale sway_locale, Array[String] titles, String search) -> Array[String]
+  def get_tab_as_json: (Bill bill, User user, String tab) -> void
+end
+
+class BillsControllerRequestSpecContext
+  include BillsControllerTabHelpers
+end

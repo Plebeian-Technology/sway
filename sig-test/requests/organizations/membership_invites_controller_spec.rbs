@@ -1,3 +1,16 @@
 class Object
   def pending_membership: () -> UserOrganizationMembership
 end
+
+interface _MembershipInvitesControllerRequestSpecLets
+  def confirm_path: () -> String
+end
+
+module MembershipInvitesControllerSpecHelpers : ::Object, _MembershipInvitesControllerRequestSpecLets
+  def bearer_headers_for: (User bearer) -> Hash[String, String]
+end
+
+class MembershipInvitesControllerRequestSpecContext
+  include _MembershipInvitesControllerRequestSpecLets
+  include MembershipInvitesControllerSpecHelpers
+end

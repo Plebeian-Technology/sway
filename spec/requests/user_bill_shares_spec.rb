@@ -2,8 +2,20 @@
 
 require "rails_helper"
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module UserBillSharesSpecHelpers
+  def bearer_headers_for(bearer)
+    raw_token = "test-bearer-token-#{SecureRandom.hex(8)}"
+    ApiKey.create!(bearer:, token: raw_token)
+    {"Authorization" => "Bearer #{raw_token}", "Accept" => "application/json"}
+  end
+end
+
 # @lat: [[domain-entities#People and identity]]
 RSpec.describe "UserBillShares", type: :request do
+  # @type self: UserBillSharesRequestSpecContext
+  include UserBillSharesSpecHelpers
+
   include_context "SessionDouble"
   include_context "Setup"
 
@@ -249,12 +261,6 @@ RSpec.describe "UserBillShares", type: :request do
       let!(:share) { create(:user_bill_share, user:, bill:) }
       let(:other_user) { create(:user, is_registration_complete: true, registration_status: "completed") }
       let(:not_found_body) { {"error" => {"code" => "not_found", "message" => "Bill not found."}} }
-
-      def bearer_headers_for(bearer)
-        raw_token = "test-bearer-token-#{SecureRandom.hex(8)}"
-        ApiKey.create!(bearer:, token: raw_token)
-        {"Authorization" => "Bearer #{raw_token}", "Accept" => "application/json"}
-      end
 
       before { session_hash.clear }
 

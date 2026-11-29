@@ -1,0 +1,12 @@
+interface _LegislatorsControllerRequestSpecLets
+  def term: () -> LegislatorTerm
+end
+
+module LegislatorsControllerCounterHelpers : ::Object, _LegislatorsControllerRequestSpecLets
+  def expect_no_counters: (Hash[String, untyped] district_score, Hash[String, untyped] locale_score, Array[String] counter_keys, Array[String] percent_keys) -> void
+end
+
+class LegislatorsControllerRequestSpecContext
+  include _LegislatorsControllerRequestSpecLets
+  include LegislatorsControllerCounterHelpers
+end

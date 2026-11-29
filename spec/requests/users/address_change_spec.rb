@@ -2,8 +2,30 @@
 
 require "rails_helper"
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module UsersAddressChangeSpecHelpers
+  def submit_new_address(**overrides)
+    post "/sway_registration",
+      params: {sway_registration: new_address_params.merge(change_address: true).merge(overrides)},
+      headers: inertia_headers
+  end
+
+  def expect_back_on_change_address_page(error_code:, message:)
+    expect(response).to redirect_to(edit_users_address_path)
+    follow_redirect!
+    expect(inertia).to render_component(Pages::REGISTRATION)
+    expect(inertia).to have_props(change_address: true, errors: {code: error_code, message: message})
+    expect(user.reload.address).to eq(current_address)
+    expect(UserLegislator.find_by!(user: user, legislator: legislator).active).to be(true)
+    expect(UserAddressChange.count).to eq(0)
+  end
+end
+
 # @lat: [[web-profile-page#Web profile page#Changing the address from the web]]
 RSpec.describe "Changing a registered user's address on the web", type: :request do
+  # @type self: UsersAddressChangeRequestSpecContext
+  include UsersAddressChangeSpecHelpers
+
   include_context "SessionDouble"
 
   let!(:sway_locale) { create(:sway_locale, city: "Baltimore", state: "MD", country: "US") }
@@ -32,22 +54,6 @@ RSpec.describe "Changing a registered user's address on the web", type: :request
     allow(SwayLocale).to receive(:find_or_create_by_normalized!).and_return(sway_locale)
     allow(Sentry).to receive(:capture_exception)
     allow(Sentry).to receive(:capture_message)
-  end
-
-  def submit_new_address(**overrides)
-    post "/sway_registration",
-      params: {sway_registration: new_address_params.merge(change_address: true).merge(overrides)},
-      headers: inertia_headers
-  end
-
-  def expect_back_on_change_address_page(error_code:, message:)
-    expect(response).to redirect_to(edit_users_address_path)
-    follow_redirect!
-    expect(inertia).to render_component(Pages::REGISTRATION)
-    expect(inertia).to have_props(change_address: true, errors: {code: error_code, message: message})
-    expect(user.reload.address).to eq(current_address)
-    expect(UserLegislator.find_by!(user: user, legislator: legislator).active).to be(true)
-    expect(UserAddressChange.count).to eq(0)
   end
 
   describe "GET /users/address/edit" do

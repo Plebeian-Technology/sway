@@ -1,0 +1,24 @@
+interface _VoteComparisonPrivacyRequestSpecLets
+  def sway_locale: () -> SwayLocale
+  def user: () -> User
+  def bill: () -> Bill
+  def json_headers: () -> Hash[String, String]
+  def reader_district: () -> District
+  def small_district: () -> District
+  def at_large_district: () -> District
+end
+
+module VoteComparisonPrivacySpecHelpers : ::Object, _VoteComparisonPrivacyRequestSpecLets
+  def tally: (bill_for: Integer, bill_against: Integer, reader: [Integer, Integer], small: [Integer, Integer], at_large: [Integer, Integer]) -> void
+  def bill_show_score: () -> Hash[String, untyped]
+  def bill_of_the_month_score: () -> Hash[String, untyped]
+  def bills_index_score: () -> Hash[String, untyped]
+  def bill_scores_score: () -> Hash[String, untyped]
+  def district_rows: () -> Array[Hash[String, untyped]]
+  def keys_in: (untyped node) -> Array[String]
+end
+
+class VoteComparisonPrivacyRequestSpecContext
+  include _VoteComparisonPrivacyRequestSpecLets
+  include VoteComparisonPrivacySpecHelpers
+end

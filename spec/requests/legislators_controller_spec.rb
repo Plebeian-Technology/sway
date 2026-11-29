@@ -1,7 +1,22 @@
 require "rails_helper"
 require Rails.root.join("db", "seeds", "models", "legislator")
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module LegislatorsControllerCounterHelpers
+  def expect_no_counters(district_score, locale_score, counter_keys, percent_keys)
+    expect(district_score.keys & counter_keys).to be_empty
+    expect(locale_score.keys & counter_keys).to be_empty
+    expect(district_score["comparison_suppressed"]).to be(true)
+    expect(district_score.values_at(*percent_keys, "voter_agreement_percent")).to all(be_nil)
+    expect(locale_score["comparison_suppressed"]).to be(false)
+    expect(locale_score.values_at(*percent_keys, "voter_agreement_percent")).to eq([80, 20, 0, 0, 80])
+  end
+end
+
 RSpec.describe "LegislatorsController", type: :request do
+  # @type self: LegislatorsControllerRequestSpecContext
+  include LegislatorsControllerCounterHelpers
+
   include_context "SessionDouble"
   include_context "Setup"
 
@@ -1115,15 +1130,6 @@ RSpec.describe "LegislatorsController", type: :request do
       create(:legislator_locale_score, legislator_term: term, count_agreed: 9, count_disagreed: 3, distinct_voter_count: 10)
       create(:user_legislator_term_score, user_legislator: user.user_legislators.find_by(legislator:),
         legislator_term: term, count_agreed: 2, count_disagreed: 1)
-    end
-
-    def expect_no_counters(district_score, locale_score, counter_keys, percent_keys)
-      expect(district_score.keys & counter_keys).to be_empty
-      expect(locale_score.keys & counter_keys).to be_empty
-      expect(district_score["comparison_suppressed"]).to be(true)
-      expect(district_score.values_at(*percent_keys, "voter_agreement_percent")).to all(be_nil)
-      expect(locale_score["comparison_suppressed"]).to be(false)
-      expect(locale_score.values_at(*percent_keys, "voter_agreement_percent")).to eq([80, 20, 0, 0, 80])
     end
 
     it "GET /legislators/:id sends no raw counter on a district or locale score and keeps the user's own" do

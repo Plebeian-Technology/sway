@@ -2,7 +2,17 @@
 
 require "rails_helper"
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module UsersPasskeysSpecHelpers
+  def confirm_phone
+    post confirm_phone_users_passkeys_path, params: {code: "123456"}
+    expect(response.parsed_body).to eq({"success" => true})
+  end
+end
+
 RSpec.describe "Users::Passkeys", type: :request do
+  # @type self: UsersPasskeysRequestSpecContext
+  include UsersPasskeysSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 
   include_context "SessionDouble"
@@ -398,11 +408,6 @@ RSpec.describe "Users::Passkeys", type: :request do
 
     around do |example|
       with_app_config(:dev_login, skip_phone_verification: false) { example.run }
-    end
-
-    def confirm_phone
-      post confirm_phone_users_passkeys_path, params: {code: "123456"}
-      expect(response.parsed_body).to eq({"success" => true})
     end
 
     it "removes the chosen passkey inside a confirmed window and closes the window" do

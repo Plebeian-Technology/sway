@@ -1,6 +1,18 @@
 require "rails_helper"
 
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module PipelineStartReturnStateSpecHelpers
+  def post_pipeline_start(params, referer: nil)
+    headers = {"CONTENT_TYPE" => "application/json", "Accept" => "text/html, application/xhtml+xml", "X-Inertia" => "true"}
+    headers["HTTP_REFERER"] = referer if referer
+    post "/bills/run_pipeline", params: params.to_json, headers: headers
+  end
+end
+
 RSpec.describe "Pipeline start return state", type: :request do
+  # @type self: PipelineStartReturnStateRequestSpecContext
+  include PipelineStartReturnStateSpecHelpers
+
   let(:admin) { create(:user, :sway_admin) }
   let(:sway_locale) { create(:sway_locale, :baltimore) }
   let(:stages) { %w[fetch-bills extract-text] }
@@ -9,12 +21,6 @@ RSpec.describe "Pipeline start return state", type: :request do
   before do
     sign_in admin
     allow(PipelinePreviewService).to receive(:fetch).and_return(nil)
-  end
-
-  def post_pipeline_start(params, referer: nil)
-    headers = {"CONTENT_TYPE" => "application/json", "Accept" => "text/html, application/xhtml+xml", "X-Inertia" => "true"}
-    headers["HTTP_REFERER"] = referer if referer
-    post "/bills/run_pipeline", params: params.to_json, headers: headers
   end
 
   # @lat: [[bill-creator-pipeline-controls-panel#Pipeline actions preserve the working address]]

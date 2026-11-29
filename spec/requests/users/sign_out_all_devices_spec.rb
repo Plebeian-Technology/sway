@@ -2,10 +2,8 @@
 
 require "rails_helper"
 
-# @lat: [[identity-and-access#Sessions, cookies and bearer tokens#Signing out every browser]]
-RSpec.describe "POST /users/sign_out_all_devices", type: :request do
-  let(:user) { create(:user).tap { |u| complete_registration_with_active_link(u) } }
-
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module UsersSignOutAllDevicesSpecHelpers
   def browser_signed_in_as(person)
     open_session.tap do |browser|
       browser.post "/test/sessions", params: {user_id: person.id}
@@ -34,6 +32,14 @@ RSpec.describe "POST /users/sign_out_all_devices", type: :request do
     get "/users/passkeys", headers: {"Authorization" => "Bearer #{raw_token}", "Accept" => "application/json"}
     response.successful?
   end
+end
+
+# @lat: [[identity-and-access#Sessions, cookies and bearer tokens#Signing out every browser]]
+RSpec.describe "POST /users/sign_out_all_devices", type: :request do
+  # @type self: UsersSignOutAllDevicesRequestSpecContext
+  include UsersSignOutAllDevicesSpecHelpers
+
+  let(:user) { create(:user).tap { |u| complete_registration_with_active_link(u) } }
 
   it "signs out the calling browser and lands it on the public home page" do
     caller = browser_signed_in_as(user)
