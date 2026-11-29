@@ -1,0 +1,10 @@
+# @lat: [[rbs-signatures#Why a spec's helpers are invisible to Steep]]
+class Object
+  def constituents_vote: (Integer count, legislator: Legislator, bill: Bill, ?support: String) -> Array[User]
+  def seat_in: (SwayLocale sway_locale, String district_name) -> [Legislator, LegislatorTerm]
+  def seat_beside: (Legislator legislator) -> [Legislator, LegislatorTerm]
+  def bill_voted_for_by: (Legislator legislator, SwayLocale sway_locale) -> Bill
+  def recompute: (Array[Bill] bills, Array[LegislatorTerm] terms) -> void
+  def pairs: (LegislatorDistrictScore | LegislatorLocaleScore score) -> Integer
+  def at_large_tallies: (home_voters: Integer, other_voters: Integer) -> LegislatorDistrictScore
+end

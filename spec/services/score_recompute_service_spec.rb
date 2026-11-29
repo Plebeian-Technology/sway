@@ -486,7 +486,7 @@ RSpec.describe ScoreRecomputeService do
       end
     end
 
-    def seat(sway_locale, district_name)
+    def seat_in(sway_locale, district_name)
       district = create(:district, sway_locale:, name: district_name)
       legislator = create(:legislator, district:)
       [legislator, create(:legislator_term, legislator:, district:)]
@@ -509,7 +509,7 @@ RSpec.describe ScoreRecomputeService do
 
     it "stores the distinct voters behind a score, not the number of user-vote and bill pairs" do
       sway_locale = create(:sway_locale)
-      legislator, term = seat(sway_locale, "#{sway_locale.region_code}1")
+      legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}1")
       first_bill = bill_voted_for_by(legislator, sway_locale)
       second_bill = bill_voted_for_by(legislator, sway_locale)
       voters = constituents_vote(10, legislator:, bill: first_bill)
@@ -527,7 +527,7 @@ RSpec.describe ScoreRecomputeService do
 
     it "leaves a bill with nine voters out of a locale score until a tenth user votes" do
       sway_locale = create(:sway_locale)
-      legislator, term = seat(sway_locale, "#{sway_locale.region_code}1")
+      legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}1")
       bill = bill_voted_for_by(legislator, sway_locale)
       constituents_vote(8, legislator:, bill:)
       constituents_vote(1, legislator:, bill:, support: LegislatorVote::Support::AGAINST)
@@ -549,7 +549,7 @@ RSpec.describe ScoreRecomputeService do
     # @lat: [[voter-privacy-threshold#Legislator scores count only bills that reached the minimum]]
     it "leaves a bill whose total split is unanimous out of a locale score until one user votes the other way" do
       sway_locale = create(:sway_locale)
-      legislator, term = seat(sway_locale, "#{sway_locale.region_code}1")
+      legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}1")
       bill = bill_voted_for_by(legislator, sway_locale)
       constituents_vote(10, legislator:, bill:)
 
@@ -569,9 +569,9 @@ RSpec.describe ScoreRecomputeService do
 
     it "leaves a bill out of a district score when that district has fewer than ten of its voters" do
       sway_locale = create(:sway_locale)
-      large_legislator, large_term = seat(sway_locale, "#{sway_locale.region_code}1")
-      small_legislator, small_term = seat(sway_locale, "#{sway_locale.region_code}2")
-      other_small_legislator, = seat(sway_locale, "#{sway_locale.region_code}3")
+      large_legislator, large_term = seat_in(sway_locale, "#{sway_locale.region_code}1")
+      small_legislator, small_term = seat_in(sway_locale, "#{sway_locale.region_code}2")
+      other_small_legislator, = seat_in(sway_locale, "#{sway_locale.region_code}3")
       bill = bill_voted_for_by(large_legislator, sway_locale)
       create(:legislator_vote, bill:, legislator: small_legislator, support: LegislatorVote::Support::FOR)
       constituents_vote(9, legislator: large_legislator, bill:)
@@ -598,8 +598,8 @@ RSpec.describe ScoreRecomputeService do
 
     it "leaves a bill out of a district score while one to nine of its voters sit outside every shown district" do
       sway_locale = create(:sway_locale)
-      legislator, term = seat(sway_locale, "#{sway_locale.region_code}4")
-      neighbour, = seat(sway_locale, "#{sway_locale.region_code}5")
+      legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}4")
+      neighbour, = seat_in(sway_locale, "#{sway_locale.region_code}5")
       bill = bill_voted_for_by(legislator, sway_locale)
       constituents_vote(7, legislator:, bill:)
       constituents_vote(3, legislator:, bill:, support: LegislatorVote::Support::AGAINST)
@@ -615,7 +615,7 @@ RSpec.describe ScoreRecomputeService do
 
     it "counts a bill in a district score once nobody sits outside the shown districts" do
       sway_locale = create(:sway_locale)
-      legislator, term = seat(sway_locale, "#{sway_locale.region_code}4")
+      legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}4")
       bill = bill_voted_for_by(legislator, sway_locale)
       constituents_vote(7, legislator:, bill:)
       constituents_vote(3, legislator:, bill:, support: LegislatorVote::Support::AGAINST)
@@ -635,7 +635,7 @@ RSpec.describe ScoreRecomputeService do
 
       it "leaves a bill out of a district score when fewer than ten of that legislator's own users voted on it" do
         sway_locale = create(:sway_locale)
-        legislator, term = seat(sway_locale, "#{sway_locale.region_code}44")
+        legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}44")
         neighbour, neighbour_term = seat_beside(legislator)
         bill = bill_voted_for_by(legislator, sway_locale)
         create(:legislator_vote, bill:, legislator: neighbour, support: LegislatorVote::Support::FOR)
@@ -653,7 +653,7 @@ RSpec.describe ScoreRecomputeService do
 
       it "counts a bill in a district score once ten of that legislator's own users voted on it" do
         sway_locale = create(:sway_locale)
-        legislator, term = seat(sway_locale, "#{sway_locale.region_code}44")
+        legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}44")
         neighbour, neighbour_term = seat_beside(legislator)
         bill = bill_voted_for_by(legislator, sway_locale)
         create(:legislator_vote, bill:, legislator: neighbour, support: LegislatorVote::Support::FOR)
@@ -672,7 +672,7 @@ RSpec.describe ScoreRecomputeService do
 
     it "leaves a bill out of a locale score when fewer than ten of its voters have a representative in that locale" do
       sway_locale = create(:sway_locale)
-      legislator, term = seat(sway_locale, "#{sway_locale.region_code}1")
+      legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}1")
       bill = bill_voted_for_by(legislator, sway_locale)
       constituents_vote(2, legislator:, bill:)
       Array.new(7) { create(:user_vote, user: create(:user), bill:, support: LegislatorVote::Support::FOR) }
@@ -688,8 +688,8 @@ RSpec.describe ScoreRecomputeService do
     describe "an at-large district score" do
       def at_large_tallies(home_voters:, other_voters:)
         sway_locale = create(:sway_locale)
-        senator, term = seat(sway_locale, "MD0")
-        other_senator, = seat(sway_locale, "VA0")
+        senator, term = seat_in(sway_locale, "MD0")
+        other_senator, = seat_in(sway_locale, "VA0")
         bill = bill_voted_for_by(senator, sway_locale)
         constituents_vote(home_voters - 1, legislator: senator, bill:)
         constituents_vote(1, legislator: senator, bill:, support: LegislatorVote::Support::AGAINST)
@@ -719,7 +719,7 @@ RSpec.describe ScoreRecomputeService do
 
     it "does not count a user whose only votes are on bills under the minimum" do
       sway_locale = create(:sway_locale)
-      legislator, term = seat(sway_locale, "#{sway_locale.region_code}1")
+      legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}1")
       counted_bill = bill_voted_for_by(legislator, sway_locale)
       small_bill = bill_voted_for_by(legislator, sway_locale)
       constituents_vote(9, legislator:, bill: counted_bill)
@@ -736,7 +736,7 @@ RSpec.describe ScoreRecomputeService do
 
     it "lowers the distinct voter count when a recompute follows a removed vote" do
       sway_locale = create(:sway_locale)
-      legislator, term = seat(sway_locale, "#{sway_locale.region_code}1")
+      legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}1")
       bill = bill_voted_for_by(legislator, sway_locale)
       voters = constituents_vote(10, legislator:, bill:)
       constituents_vote(1, legislator:, bill:, support: LegislatorVote::Support::AGAINST)
@@ -752,7 +752,7 @@ RSpec.describe ScoreRecomputeService do
 
     it "keeps counting every bill in a user's own agreement with a legislator" do
       sway_locale = create(:sway_locale)
-      legislator, term = seat(sway_locale, "#{sway_locale.region_code}1")
+      legislator, term = seat_in(sway_locale, "#{sway_locale.region_code}1")
       bill = bill_voted_for_by(legislator, sway_locale)
       user = constituents_vote(1, legislator:, bill:).first
 
