@@ -70,11 +70,13 @@ RSpec.describe VoteComparisonPrivacy do
     end
 
     it "keeps the key order of the input" do
-      expect(rounded({against: 3, for: 7}, 10).keys).to eq(%i[against for])
+      result = rounded({against: 3, for: 7}, 10) || raise("rounded returned nil")
+      expect(result.keys).to eq(%i[against for])
     end
 
     it "always sums to 100" do
-      expect(rounded({a: 1, b: 1, c: 1}, 12).values.sum).to eq(100)
+      result = rounded({a: 1, b: 1, c: 1}, 12) || raise("rounded returned nil")
+      expect(result.values.sum).to eq(100)
     end
 
     it "returns nil when every count is zero" do

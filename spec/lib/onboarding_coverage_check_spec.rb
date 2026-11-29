@@ -104,7 +104,7 @@ RSpec.describe OnboardingCoverageCheck do
 
   # @lat: [[verification-gates#Onboarding coverage gate#Loading the check without SimpleCov]]
   it "loads in a Ruby without gems, as production eager-loads it without SimpleCov" do
-    path = File.expand_path("../../lib/onboarding_coverage_check.rb", __dir__)
+    path = File.expand_path("../../lib/onboarding_coverage_check.rb", __dir__.to_s)
 
     _stdout, stderr, status = Sway::Subprocess.capture3(
       "/usr/bin/env", "-i", RbConfig.ruby, "--disable-gems", "-e", "require #{path.inspect}",
