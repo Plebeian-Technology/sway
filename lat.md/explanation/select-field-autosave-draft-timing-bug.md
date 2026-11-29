@@ -33,9 +33,11 @@ The three buttons reproduce the ORDER a real Radix Select fires its callbacks in
 
 The three buttons reproduce the ORDER a real Radix Select fires its callbacks in, which is the whole subject of the timing-bug examples: `onOpenChange(true)` runs on the trigger's pointerdown, and only then does `FocusScope` move focus into the listbox and blur the trigger. Choosing fires `onValueChange`; closing fires `onOpenChange(false)` and returns focus to the trigger, which is a focus and not a blur.
 
-## Why toStore is a plain useCallback, not a useMemo
+## Why toStore is a useCallback over the form data and the summary provenance
 
-A function, not a memo — summaryRef doesn't trigger re-renders, so a memo keyed on state would be one blur stale. This reads the ref fresh each time useTempStorage writes.
+`toStore` is a function rebuilt whenever the form data or the summary provenance changes, so each store call sees the latest of both.
+
+Both inputs are state, so a render always precedes the store call that needs them. [[bill-creator-form-state#Autosaved drafts read current form data]] owns why the stamp and the summary text must come from the same form state.
 
 Spreads the LIVE form.data, not frozen initialValues, so title/link/date edits land in the draft too — modern fields write via setData, so navigating away and back keeps them.
 
