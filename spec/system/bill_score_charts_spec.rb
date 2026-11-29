@@ -2,22 +2,11 @@
 
 require "rails_helper"
 
-# @lat: [[query-plan-indexes#Index shapes the query planner can use#A query-cost guard measures growth, not a ceiling]]
-# @lat: [[scores-and-agreement#Scores and agreement#The five score families]]
-RSpec.describe "Bill score charts", type: :system, js: true do
-  let(:sway_locale) { create(:sway_locale) }
-  let(:bill) do
-    create(
-      :bill,
-      sway_locale:,
-      title: "Charted bill",
-      scheduled_release_date_utc: Time.zone.today
-    )
-  end
-
+# @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
+module BillScoreChartsSpecHelpers
   # District 1 has twelve split voters. District 2 has five voters and district 3 is unanimous.
   def tally(bill_for:, bill_against:)
-    score = bill.bill_score
+    score = bill.bill_score #: BillScore
     score.update!(for: bill_for, against: bill_against)
 
     {1 => [9, 3], 2 => [4, 1], 3 => [11, 0]}.each do |number, (district_for, district_against)|
@@ -55,6 +44,23 @@ RSpec.describe "Bill score charts", type: :system, js: true do
 
   def bill_of_the_month_path
     "/bill_of_the_month?sway_locale_id=#{sway_locale.id}"
+  end
+end
+
+# @lat: [[query-plan-indexes#Index shapes the query planner can use#A query-cost guard measures growth, not a ceiling]]
+# @lat: [[scores-and-agreement#Scores and agreement#The five score families]]
+RSpec.describe "Bill score charts", type: :system, js: true do
+  # @type self: BillScoreChartsSystemSpecContext
+  include BillScoreChartsSpecHelpers
+
+  let(:sway_locale) { create(:sway_locale) }
+  let(:bill) do
+    create(
+      :bill,
+      sway_locale:,
+      title: "Charted bill",
+      scheduled_release_date_utc: Time.zone.today
+    )
   end
 
   it "shows rounded percentages on the bill page for a split bill with thirty votes" do

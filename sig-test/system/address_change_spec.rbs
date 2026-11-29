@@ -1,0 +1,18 @@
+interface _AddressChangeSystemSpecLets
+  def old_district: () -> District
+  def old_legislator: () -> Legislator
+  def new_district: () -> District
+  def new_legislator: () -> Legislator
+  def old_address: () -> Address
+end
+
+module AddressChangeSpecHelpers : ::Object, _AddressChangeSystemSpecLets
+  def nominatim_place: (place_id: Integer, number: String, road: String, lat: String, lon: String) -> Hash[String, untyped]
+  def open_address_from_profile: () -> void
+  def switch_to: (String search_text, String suggestion_text) -> void
+end
+
+class AddressChangeSystemSpecContext
+  include _AddressChangeSystemSpecLets
+  include AddressChangeSpecHelpers
+end

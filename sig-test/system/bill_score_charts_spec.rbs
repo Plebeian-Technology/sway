@@ -1,4 +1,16 @@
-# Helper defined at describe-block scope in spec/system/bill_score_charts_spec.rb.
-class Object
-  def expect_populated_charts: () -> void
+interface _BillScoreChartsSystemSpecLets
+  def sway_locale: () -> SwayLocale
+  def bill: () -> Bill
+end
+
+module BillScoreChartsSpecHelpers : ::Object, _BillScoreChartsSystemSpecLets
+  def tally: (bill_for: Integer, bill_against: Integer) -> void
+  def expect_rounded_percentages: () -> void
+  def expect_placeholder_instead_of_charts: () -> void
+  def bill_of_the_month_path: () -> String
+end
+
+class BillScoreChartsSystemSpecContext
+  include _BillScoreChartsSystemSpecLets
+  include BillScoreChartsSpecHelpers
 end
