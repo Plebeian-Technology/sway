@@ -8,7 +8,7 @@ import { BILL_INPUTS } from "app/frontend/components/bill/creator/inputs";
 import { useSwayLocale } from "app/frontend/hooks/useSwayLocales";
 import { logDev, SWAY_STORAGE } from "app/frontend/sway_utils";
 import { Save } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { sway } from "sway";
 import { Button } from "app/frontend/components/ui/button";
 import SwayFormContext from "app/frontend/components/admin/creator/context/SwayFormContext";
@@ -37,7 +37,7 @@ const BillCreatorBillForm: React.FC<IProps> = ({ setCreatorDirty }) => {
     const { processing, reset, setData } = form;
 
     // @lat: [[bill-creator-form-state#Published summary and draft provenance are separate]]
-    const summaryWrittenAgainstRef = useRef<string>(publishedSummary);
+    const [summaryWrittenAgainst, setSummaryWrittenAgainst] = useState<string>(publishedSummary);
 
     // @lat: [[bill-creator-form-state#A refreshed summary replaces only untouched text]]
     const [lastPublishedSummary, setLastPublishedSummary] = useState<string>(publishedSummary);
@@ -49,7 +49,7 @@ const BillCreatorBillForm: React.FC<IProps> = ({ setCreatorDirty }) => {
             setData("summary", publishedSummary);
         }
         if (untouched || summaryValue === publishedSummary) {
-            summaryWrittenAgainstRef.current = publishedSummary;
+            setSummaryWrittenAgainst(publishedSummary);
         }
     }
 
@@ -61,9 +61,9 @@ const BillCreatorBillForm: React.FC<IProps> = ({ setCreatorDirty }) => {
                     ...form.data,
                     summary: form.data.summary ?? "",
                 },
-                summaryWrittenAgainstRef.current,
+                summaryWrittenAgainst,
             ),
-        [form.data],
+        [form.data, summaryWrittenAgainst],
     );
 
     const { storage, onBlur, storeField, blurredFieldName } = useTempStorage(

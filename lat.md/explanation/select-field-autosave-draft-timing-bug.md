@@ -39,4 +39,4 @@ A function, not a memo — summaryRef doesn't trigger re-renders, so a memo keye
 
 Spreads the LIVE form.data, not frozen initialValues, so title/link/date edits land in the draft too — modern fields write via setData, so navigating away and back keeps them.
 
-Draft carries the published summary it was written against (see summaryWrittenAgainstRef), so a restore can tell an edit from a later save; the key is stripped on the way back out.
+Draft carries the published summary it was written against (see summaryWrittenAgainst), so a restore can tell an edit from a later save; the key is stripped on the way back out.
