@@ -30,4 +30,14 @@ RSpec.describe ".kamal/secrets-common" do
     expect(fetch_line.delete_prefix("SECRETS=$(")).not_to include("$("),
       "the fetch line cannot use $(...) inside it — Kamal never gives a kamal secrets line to a shell."
   end
+
+  # @lat: [[deploy-configuration#What the deploy file decides#Why no vault item name contains another]]
+  it "fetches no item whose name sits inside another item's name" do
+    names = secrets_file_text[/^SECRETS=\$\(\$SWAY_SECRETS_FETCH (.*)\)$/, 1].to_s.split
+    clashes = names.product(names).select { |inner, outer| inner != outer && outer.include?(inner) }
+
+    expect(names).not_to be_empty
+    expect(clashes).to be_empty,
+      "Bitwarden looks an item up by search, so each pair matches two items and the deploy stops: #{clashes.inspect}"
+  end
 end
