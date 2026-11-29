@@ -40,6 +40,7 @@
         "@testing-library/jest-dom": "6.9.1",
         "@testing-library/react": "16.3.3",
         "@testing-library/user-event": "14.6.8",
+        "@types/google.maps": "3.58.1",
         "@types/lodash": "^4.17.27",
         "@types/node": "^24.19.2",
         "@types/rails__actioncable": "^8.0.3",
