@@ -1,0 +1,6 @@
+# Helpers defined at describe-block scope in spec/config/deploy_yml_spec.rb.
+# @lat: [[rbs-signatures#Why a spec's helpers are invisible to Steep]]
+class Object
+  def beszel_publish: (host: String, tailscale_ip: String?) -> Array[String]?
+  def rails_pulse_publish: (host: String, tailscale_ip: String?) -> Array[String]?
+end
