@@ -1,3 +1,4 @@
+# @lat: [[rbs-signatures#RBS signatures#Why a shim stops being a shim when the collection grows]]
 module Twilio
     module REST
         module Verify
@@ -21,114 +22,34 @@ module Twilio
             end
         end
 
-        module Messaging
-            class DeactivationFetchResult
-                def deactivated_phone_numbers: -> Array[String]
-            end
-
-            class Deactivations
-                def fetch: (date: Date | Time | DateTime) -> DeactivationFetchResult
-            end
-
+        class Messaging
             class V1
-                def deactivations: -> Deactivations
-            end
+                def deactivations: -> DeactivationsContext
 
-            class MessagingService
-                def v1: -> V1
-            end
-        end
+                class DeactivationsContext < InstanceContext
+                    def fetch: (?date: Date | Time | String) -> DeactivationsInstance
+                end
 
-        module Api
-            module V2010
-                class AccountContext
-                    class MessageList
-                        def create: (**(String | nil) kwargs) -> top
-                    end
+                class DeactivationsInstance < InstanceResource
+                    def redirect_to: -> String?
                 end
             end
         end
 
-        class TwilioError < StandardError
-        end
-
         class RestError < TwilioError
-            def code: -> (String | Integer | nil)
-            def status_code: -> (Integer | nil)
+            # nil when the error body carries a null code.
+            def code: -> Integer? | ...
             def full_message: -> String
         end
 
         class Client
-            def initialize: (String? account_sid, String? auth_token, ?String? account_sid_override, ?String? region, ?Twilio::HTTP::Client? http_client) -> void
-            def http_client: -> Twilio::HTTP::Client
-            def verify: -> Twilio::REST::Verify::VerifyService
-            def messages: -> Twilio::REST::Api::V2010::AccountContext::MessageList
-            def messaging: -> Twilio::REST::Messaging::MessagingService
-        end
-    end
-
-    module HTTP
-        class Client
-            def initialize: (?timeout: Integer?) -> void
-            def timeout: -> Integer?
-        end
-    end
-
-    module Security
-        class RequestValidator
-            def initialize: (String? auth_token) -> void
-            def validate: (String url, untyped params, String? signature) -> bool
+            def verify: -> Twilio::REST::Verify::VerifyService | ...
         end
     end
 end
 
 module Faraday
     def self.get: (*top args, **top kwargs) -> Faraday::Response
-end
-
-module WebAuthn
-    class Error < StandardError
-    end
-
-    def self.generate_user_id: -> String
-
-    # 68-10: webauthn_initializer_spec.rb re-runs config/initializers/webauthn.rb's
-    # own configuration block and reads the result back off the module-level
-    # singleton the gem builds it into.
-    def self.configuration: () -> WebAuthn::Configuration
-    def self.configure: () { (WebAuthn::Configuration) -> void } -> void
-
-    class Configuration
-        def allowed_origins: () -> Array[String]?
-        def allowed_origins=: (Array[String]?) -> Array[String]?
-        def rp_name: () -> String?
-        def rp_name=: (String) -> String
-        def rp_id: () -> String?
-        def rp_id=: (String?) -> String?
-    end
-
-    class RelyingParty
-        def initialize: (*top args, **String | bool | Integer | Array[String] | nil kwargs) -> void
-        def options_for_authentication: (*top args, **top kwargs) -> untyped
-        def verify_authentication:
-            (*top args, **top kwargs) -> [untyped, untyped]
-            | (*top args, **top kwargs) { (untyped) -> untyped } -> [untyped, untyped]
-        def options_for_registration: (*top args, **top kwargs) -> untyped
-        def verify_registration: (*top args, **top kwargs) -> untyped
-
-        # 68-10: relying_party_spec.rb reads these three back off the real
-        # object #relying_party builds, to prove what the concern actually
-        # handed the library rather than what it merely logged.
-        def id: () -> String?
-        def name: () -> String?
-        def allowed_origins: () -> Array[String]?
-    end
-
-    class Credential
-        class PublicKey
-            def self.deserialize: (*top args, **top kwargs) -> top
-        end
-    end
 end
 
 module CBOR
@@ -219,9 +140,7 @@ end
 
 class Jbuilder
     def abandoned: (*top args) -> Jbuilder
-    def initialize: (*top args, **top kwargs) -> void | (*top args, **top kwargs) { (Jbuilder) -> top? } -> void
-    def attributes!: -> Hash[(String | Symbol), top]
-    def target!: -> String
+    def attributes!: -> Hash[(String | Symbol), top] | ...
     def []=: (String | Symbol key, top value) -> top
     def method_missing: (Symbol name, *top args, **top kwargs) -> top
     def active: (*top args) -> Jbuilder
@@ -384,25 +303,6 @@ module SQLite3
         def pagecount: -> Integer
         def finish: -> top
     end
-end
-
-module Down
-    class NotFound < StandardError
-    end
-
-    class ConnectionError < StandardError
-    end
-
-    class TooLarge < StandardError
-    end
-
-    class DownloadedFile
-        def content_type: -> String?
-        def original_filename: -> String?
-        def close!: -> nil
-    end
-
-    def self.download: (*top args, **top kwargs) -> DownloadedFile
 end
 
 module PDF

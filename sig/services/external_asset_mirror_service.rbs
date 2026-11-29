@@ -35,7 +35,7 @@ class ExternalAssetMirrorService
 
     def self.host_addresses: (String host) -> Array[String]
 
-    def self.mirror_filename: (Down::DownloadedFile downloaded_file, String source_url) -> String?
+    def self.mirror_filename: (Down::downloaded_file downloaded_file, String source_url) -> String?
 
     def self.purge_attachment: (ApplicationRecord record, Symbol attachment_name) -> nil
 end

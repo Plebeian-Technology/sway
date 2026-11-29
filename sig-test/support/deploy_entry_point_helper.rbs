@@ -1,5 +1,6 @@
 # Spec-only declarations for spec/support/deploy_entry_point_helper.rb.
-module DeployEntryPointHelper : ::Object
+# @lat: [[rbs-signatures#RBS signatures#Why a helper mixed into Object names Kernel as its self type]]
+module DeployEntryPointHelper : ::BasicObject, ::Kernel
   class FakeCall
     attr_reader args: Array[String]
     attr_reader stdin: String

@@ -65,6 +65,16 @@ That statement expires. `rbs collection install` runs on every verification pass
 
 The library's own signature is usually the better one to keep: it is maintained by people who know the library and it covers the whole surface rather than the part Sway happened to need. Four of the six were adopted on that basis; Geocoder and `ActionController::Parameters#transform_keys` were not, for the reason the next section gives. What survives in a shim is the part upstream still does not say — `anyway_config`'s private callbacks, the `Anthropic::Errors` hierarchy — and a header comment naming a library as unpublished is a claim with a shelf life.
 
+A later turnover took six more at once: `json_schemer`, `twilio-ruby`, `webauthn`, `faraday-retry` and `jbuilder` arrived in the collection, and `down` began shipping its own `sig/`. Their shims had guessed at shapes the libraries do not have — `Twilio::REST::Messaging` and `WebAuthn::Credential` as the wrong kind of constant, `Down::NotFound` with the wrong superclass, `Down::DownloadedFile` as a class that does not exist. What stayed is what upstream leaves out or types more loosely than Sway relies on: the Twilio Verify chain, which upstream returns as `untyped`; Messaging's deactivation lookup; `RestError#code` admitting `nil`; and `Jbuilder#attributes!` as a Hash. Each is added to the upstream method as an extra overload rather than a second definition, so it narrows the call without becoming a duplicate.
+
+## Why a helper mixed into Object names Kernel as its self type
+
+A module that `class Object` includes cannot declare `: ::Object` as its self type, because RBS reads the self type as part of the module's ancestors.
+
+`Object` would then include a module that requires `Object`. The cycle stops every definition in the tree from building, and Steep reports a library error on every checked file.
+
+`DeployEntryPointHelper` is mixed into `Object` so that its helpers resolve in a `describe` block (see [[rbs-signatures#RBS signatures#Why the declarations land on ::Object]]). Its self type is `::BasicObject, ::Kernel`, the same constraint core's `Kernel` itself declares, which gives the module's own bodies `raise`, `system` and the rest of the methods they call without naming `Object`.
+
 ## Why a hand-written signature can outrank the standard library's
 
 The rule that upstream signatures win has an inverse. A shim is sometimes kept because the published signature is narrower than the language itself, and adopting it would reject working code.
