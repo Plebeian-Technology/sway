@@ -60,16 +60,16 @@ RSpec.describe BillScore, type: :model do
       build(:bill_score, for: bill_for, against: bill_against)
     end
 
-    {
-      [7, 3] => [70, 30],
-      [13, 6] => [70, 30],
-      [39, 1] => [95, 5]
-    }.each do |(bill_for, bill_against), (for_percent, against_percent)|
-      it "send #{for_percent} and #{against_percent} for #{bill_for} For and #{bill_against} Against" do
-        score = score_with(bill_for, bill_against)
+    [
+      {bill_for: 7, bill_against: 3, for_percent: 70, against_percent: 30},
+      {bill_for: 13, bill_against: 6, for_percent: 70, against_percent: 30},
+      {bill_for: 39, bill_against: 1, for_percent: 95, against_percent: 5}
+    ].each do |row|
+      it "send #{row[:for_percent]} and #{row[:against_percent]} for #{row[:bill_for]} For and #{row[:bill_against]} Against" do
+        score = score_with(row[:bill_for], row[:bill_against])
 
         expect(score.comparison_suppressed?).to be(false)
-        expect([score.for_percent, score.against_percent]).to eq([for_percent, against_percent])
+        expect([score.for_percent, score.against_percent]).to eq([row[:for_percent], row[:against_percent]])
       end
     end
 
@@ -131,7 +131,7 @@ RSpec.describe BillScore, type: :model do
     let(:district_seven) { create(:district, sway_locale:, name: "#{sway_locale.region_code}7") }
     let(:at_large) { create(:district, sway_locale:, name: "#{sway_locale.region_code}0") }
 
-    def tally(bill_for:, bill_against:, rows:)
+    def tally_districts(bill_for:, bill_against:, rows:)
       score.update!(for: bill_for, against: bill_against)
       rows.each do |district, (district_for, district_against)|
         create(:bill_score_district, bill_score: score, district:, for: district_for, against: district_against)
@@ -144,38 +144,38 @@ RSpec.describe BillScore, type: :model do
     end
 
     it "publishes nothing when one voter sits outside the only district with ten voters" do
-      tally(bill_for: 8, bill_against: 3, rows: {district_four => [7, 3], district_seven => [1, 0], at_large => [8, 3]})
+      tally_districts(bill_for: 8, bill_against: 3, rows: {district_four => [7, 3], district_seven => [1, 0], at_large => [8, 3]})
 
       expect(score.comparison_suppressed?).to be(false)
       expect(published_names).to eq([])
     end
 
     it "publishes the districts when every voter sits inside them" do
-      tally(bill_for: 7, bill_against: 3, rows: {district_four => [7, 3], at_large => [7, 3]})
+      tally_districts(bill_for: 7, bill_against: 3, rows: {district_four => [7, 3], at_large => [7, 3]})
 
       expect(published_names).to eq([district_four.name])
     end
 
     it "publishes the districts when exactly the minimum of voters sits outside them" do
-      tally(bill_for: 7 + minimum, bill_against: 3, rows: {district_four => [7, 3], at_large => [7 + minimum, 3]})
+      tally_districts(bill_for: 7 + minimum, bill_against: 3, rows: {district_four => [7, 3], at_large => [7 + minimum, 3]})
 
       expect(published_names).to eq([district_four.name])
     end
 
     it "publishes nothing when one voter short of the minimum sits outside the districts" do
-      tally(bill_for: 7 + minimum - 1, bill_against: 3, rows: {district_four => [7, 3], at_large => [7 + minimum - 1, 3]})
+      tally_districts(bill_for: 7 + minimum - 1, bill_against: 3, rows: {district_four => [7, 3], at_large => [7 + minimum - 1, 3]})
 
       expect(published_names).to eq([])
     end
 
     it "publishes nothing when the districts hold more voters than the bill" do
-      tally(bill_for: 12, bill_against: 3, rows: {district_four => [7, 3], district_seven => [7, 3]})
+      tally_districts(bill_for: 12, bill_against: 3, rows: {district_four => [7, 3], district_seven => [7, 3]})
 
       expect(published_names).to eq([])
     end
 
     it "leaves out a unanimous district with ten voters" do
-      tally(bill_for: 20, bill_against: 3, rows: {district_four => [7, 3], district_seven => [10, 0], at_large => [20, 3]})
+      tally_districts(bill_for: 20, bill_against: 3, rows: {district_four => [7, 3], district_seven => [10, 0], at_large => [20, 3]})
 
       expect(published_names).to eq([district_four.name])
     end
@@ -193,7 +193,7 @@ RSpec.describe BillScore, type: :model do
     let(:at_large) { create(:district, sway_locale:, name: "MD0") }
     let(:other_at_large) { create(:district, sway_locale:, name: "VA0") }
 
-    def tally(bill_for:, bill_against:, rows:)
+    def tally_districts(bill_for:, bill_against:, rows:)
       score.update!(for: bill_for, against: bill_against)
       rows.each do |district, (district_for, district_against)|
         create(:bill_score_district, bill_score: score, district:, for: district_for, against: district_against)
@@ -202,19 +202,19 @@ RSpec.describe BillScore, type: :model do
     end
 
     it "counts nothing for a district with ten voters while one voter sits outside the shown districts" do
-      tally(bill_for: 8, bill_against: 3, rows: {district_four => [7, 3], district_seven => [1, 0]})
+      tally_districts(bill_for: 8, bill_against: 3, rows: {district_four => [7, 3], district_seven => [1, 0]})
 
       expect(score.countable_district_ids).to eq([])
     end
 
     it "counts the shown districts when the voters outside them number zero or the minimum" do
-      tally(bill_for: 7 + minimum, bill_against: 3, rows: {district_four => [7, 3], district_seven => [minimum - 1, 0]})
+      tally_districts(bill_for: 7 + minimum, bill_against: 3, rows: {district_four => [7, 3], district_seven => [minimum - 1, 0]})
 
       expect(score.countable_district_ids).to eq([district_four.id])
     end
 
     it "counts an at-large tally only when the voters outside it number zero or the minimum" do
-      tally(bill_for: 12, bill_against: 1, rows: {at_large => [10, 1], other_at_large => [2, 0]})
+      tally_districts(bill_for: 12, bill_against: 1, rows: {at_large => [10, 1], other_at_large => [2, 0]})
       expect(score.countable_district_ids).to eq([])
 
       score.bill_score_districts.find_by!(district: other_at_large).update!(for: minimum, against: 1)
@@ -223,19 +223,19 @@ RSpec.describe BillScore, type: :model do
     end
 
     it "counts an at-large tally that holds every voter of the bill" do
-      tally(bill_for: 7, bill_against: 3, rows: {at_large => [7, 3]})
+      tally_districts(bill_for: 7, bill_against: 3, rows: {at_large => [7, 3]})
 
       expect(score.countable_district_ids).to eq([at_large.id])
     end
 
     it "never counts a unanimous district tally" do
-      tally(bill_for: 20, bill_against: 3, rows: {district_four => [7, 3], district_seven => [10, 0]})
+      tally_districts(bill_for: 20, bill_against: 3, rows: {district_four => [7, 3], district_seven => [10, 0]})
 
       expect(score.countable_district_ids).to eq([district_four.id])
     end
 
     it "never counts an at-large tally under the minimum" do
-      tally(bill_for: 7, bill_against: 2, rows: {at_large => [7, 2]})
+      tally_districts(bill_for: 7, bill_against: 2, rows: {at_large => [7, 2]})
 
       expect(score.countable_district_ids).to eq([])
     end

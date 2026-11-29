@@ -1,0 +1,11 @@
+# @lat: [[rbs-signatures#Why a spec's helpers are invisible to Steep]]
+class Object
+  def score_with: (Integer bill_for, Integer bill_against) -> BillScore
+  def score: () -> BillScore
+  def district_four: () -> District
+  def district_seven: () -> District
+  def at_large: () -> District
+  def other_at_large: () -> District
+  def tally_districts: (bill_for: Integer, bill_against: Integer, rows: Hash[District, [Integer, Integer]]) -> BillScore
+  def published_names: () -> Array[String]
+end
