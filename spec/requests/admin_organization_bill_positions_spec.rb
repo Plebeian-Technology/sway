@@ -7,6 +7,7 @@ require "rails_helper"
 # tests sign in and out to pin that down, using the :sway_admin factory trait, which
 # gives the user a phone number listed in ADMIN_PHONES.
 RSpec.describe "Admin organization bill positions", type: :request do
+  # @type self: AdminOrganizationBillPositionsRequestSpecContext
   let(:admin) { create(:user, :sway_admin) }
   let(:sway_locale) { create(:sway_locale) }
   let(:organization) { create(:organization, sway_locale: sway_locale) }

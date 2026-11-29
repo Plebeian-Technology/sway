@@ -4,6 +4,7 @@ require "rails_helper"
 
 # @lat: [[admin-hub-and-tabs#Why /admin exists]]
 RSpec.describe "Admin::Index", type: :request do
+  # @type self: AdminIndexRequestSpecContext
   include_context "SessionDouble"
 
   include_examples "requires sway admin",

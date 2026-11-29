@@ -33,6 +33,7 @@ RSpec.describe "Bills testimony_letter_stance admin gate", type: :request do
 end
 
 RSpec.describe "Bills LLM actions", type: :request do
+  # @type self: BillsRequestSpecContext
   include_context "SessionDouble"
   include_context "Setup"
 

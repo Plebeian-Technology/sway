@@ -20,3 +20,7 @@ class Object
   def pipeline_tab_poll: () -> String
   def summary_tab_poll: () -> String
 end
+
+class BillsRequestSpecContext
+  def bearer_headers: () -> Hash[String, String]
+end

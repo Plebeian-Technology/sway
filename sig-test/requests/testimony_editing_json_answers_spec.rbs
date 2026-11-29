@@ -1,0 +1,3 @@
+class TestimonyEditingJsonAnswersRequestSpecContext
+  def non_admin_headers: () -> Hash[String, String]
+end

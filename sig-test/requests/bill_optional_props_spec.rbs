@@ -1,0 +1,3 @@
+class BillOptionalPropsRequestSpecContext
+  def partial_headers: () -> Hash[String, String]
+end

@@ -1,0 +1,3 @@
+class AdminOrganizationBillPositionsRequestSpecContext
+  def bearer_json_headers: () -> ^(User user) -> Hash[String, String]
+end

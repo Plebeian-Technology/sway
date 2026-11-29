@@ -4,6 +4,7 @@ require "rails_helper"
 
 # The admin-only force_fail action on PipelineRunsController.
 RSpec.describe "PipelineRunsForceFail", type: :request do
+  # @type self: PipelineRunsForceFailRequestSpecContext
   include_context "SessionDouble"
 
   let!(:run) { create(:legislation_pipeline_run, :running) }

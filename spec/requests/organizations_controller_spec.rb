@@ -16,6 +16,7 @@ RSpec.describe "OrganizationsController admin gate", type: :request do
 end
 
 RSpec.describe "OrganizationsController", type: :request do
+  # @type self: OrganizationsControllerRequestSpecContext
   include_context "SessionDouble"
   include_context "Setup"
 

@@ -14,6 +14,7 @@ RSpec.describe "Bill pipeline runs sweep_stale_pipeline_runs admin gate", type: 
 end
 
 RSpec.describe "Bill pipeline runs", type: :request do
+  # @type self: BillPipelineRunsRequestSpecContext
   let(:admin) { create(:user, :sway_admin) }
   let(:sway_locale) { create(:sway_locale, :baltimore) }
 

@@ -4,6 +4,7 @@ require "rails_helper"
 
 # @lat: [[lazy-inertia-props#Lazy Inertia props]]
 RSpec.describe "Bill page optional props", type: :request do
+  # @type self: BillOptionalPropsRequestSpecContext
   include_context "SessionDouble"
   include_context "Setup"
 

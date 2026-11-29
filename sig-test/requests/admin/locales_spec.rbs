@@ -1,0 +1,4 @@
+class AdminLocalesRequestSpecContext
+  def api_token: () -> String
+  def headers: () -> Hash[String, String]
+end

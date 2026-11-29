@@ -3,6 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Admin::SharedAddresses", type: :request do
+  # @type self: AdminSharedAddressesRequestSpecContext
   include_context "SessionDouble"
 
   include_examples "requires sway admin",

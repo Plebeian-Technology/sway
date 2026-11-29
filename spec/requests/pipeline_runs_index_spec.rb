@@ -5,6 +5,7 @@ require "rails_helper"
 # The /pipeline_runs index page sends what RunSummarySerializer produces, not
 # the raw `.map(&:attributes)` dump it used to send.
 RSpec.describe "PipelineRunsIndex", type: :request do
+  # @type self: PipelineRunsIndexRequestSpecContext
   include_context "SessionDouble"
 
   include_examples "requires sway admin",

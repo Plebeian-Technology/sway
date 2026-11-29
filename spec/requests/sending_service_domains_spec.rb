@@ -14,6 +14,7 @@ RSpec.describe "SendingServiceDomains admin gate", type: :request do
 end
 
 RSpec.describe "PATCH /sending_service_domains/:id", type: :request do
+  # @type self: SendingServiceDomainsRequestSpecContext
   include_context "SessionDouble"
   include_context "Setup"
 

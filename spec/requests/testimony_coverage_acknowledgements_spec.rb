@@ -112,6 +112,7 @@ end
 
 # @lat: [[mobile-bill-creator#Sections#The testimony coverage section#Answering the acknowledgement in JSON]]
 RSpec.describe "POST /bills/:bill_id/testimony_coverage_acknowledgement for a bearer request", type: :request do
+  # @type self: TestimonyCoverageAcknowledgementsRequestSpecContext
   include TestimonySpecHelpers
 
   let(:admin) { create(:user, :sway_admin) }

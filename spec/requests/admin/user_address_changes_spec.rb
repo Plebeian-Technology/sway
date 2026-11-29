@@ -3,6 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Admin::UserAddressChanges", type: :request do
+  # @type self: AdminUserAddressChangesRequestSpecContext
   include_context "SessionDouble"
 
   include_examples "requires sway admin",

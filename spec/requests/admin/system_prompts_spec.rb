@@ -5,6 +5,7 @@ require Rails.root.join("db", "seeds", "models", "sway_locale")
 require Rails.root.join("db", "seeds", "models", "seed_llm_bill_summarization_instruction")
 
 RSpec.describe "Admin::SystemPrompts", type: :request do
+  # @type self: AdminSystemPromptsRequestSpecContext
   include_context "SessionDouble"
 
   include_examples "requires sway admin",

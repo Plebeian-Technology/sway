@@ -4,6 +4,7 @@ require "rails_helper"
 
 # @lat: [[mobile-bill-creator#Sections#The campaign drafts section#Answering campaign writes in JSON]]
 RSpec.describe "Campaign writes for a bearer request", type: :request do
+  # @type self: CampaignJsonAnswersRequestSpecContext
   let(:admin) { create(:user, :sway_admin) }
   let(:bill) { create(:bill) }
   let(:json_headers) { authenticate_as(admin).merge("Accept" => "application/json") }

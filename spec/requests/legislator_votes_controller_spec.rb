@@ -10,6 +10,7 @@ RSpec.describe "LegislatorVotesController admin gate", type: :request do
 end
 
 RSpec.describe "LegislatorVotesController", type: :request do
+  # @type self: LegislatorVotesControllerRequestSpecContext
   include_context "SessionDouble"
   include_context "Setup"
 

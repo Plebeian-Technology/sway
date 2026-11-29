@@ -1,0 +1,5 @@
+class CampaignJsonAnswersRequestSpecContext
+  def non_admin_headers: () -> Hash[String, String]
+  def approval: () -> Hash[Symbol, String]
+  def link_path: () -> String
+end
