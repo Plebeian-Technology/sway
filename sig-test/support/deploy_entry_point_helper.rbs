@@ -6,7 +6,7 @@ module DeployEntryPointHelper : ::BasicObject, ::Kernel
     attr_reader stdin: String
 
     def initialize: (args: Array[String], stdin: String) -> void
-    def ==: (top other) -> bool
+    def ==: (Object other) -> bool
   end
 
   class RunResult
@@ -63,4 +63,6 @@ end
 
 class DeployEntryPointSpecContext < Object
   include DeployEntryPointHelper
+
+  def a_string_starting_with: (*String prefixes) -> untyped
 end
