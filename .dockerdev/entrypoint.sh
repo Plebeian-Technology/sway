@@ -4,11 +4,15 @@
 set -u
 
 runs_rspec=0
+set -f
 for arg in "$@"; do
-    case "$arg" in
-        rspec | */rspec) runs_rspec=1 ;;
-    esac
+    for word in $arg; do
+        case "$word" in
+            rspec | */rspec) runs_rspec=1 ;;
+        esac
+    done
 done
+set +f
 
 if [ "$runs_rspec" = "1" ]; then
     # @lat: [[verification-gates#The frontend test bundle a spec run reads]]

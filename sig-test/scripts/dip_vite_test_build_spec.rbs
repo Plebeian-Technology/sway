@@ -12,4 +12,6 @@ class Object
   def hash_of: (untyped root) -> String
 
   def with_frontend_tree: () { (String dir) -> void } -> void
+
+  def builds_for?: (*String command) -> bool
 end

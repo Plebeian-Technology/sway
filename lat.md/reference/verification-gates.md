@@ -90,6 +90,7 @@ Every page a request or system spec renders reads the manifest under `public/vit
 
 - `.dockerdev/entrypoint.sh` is the entrypoint of the `rails` and `rspec` services and rebuilds the bundle when, and only when, the frontend has changed
 - The check runs whenever an invocation names `rspec`, which covers `dip run rspec`, `dip run bundle exec rspec spec/path_spec.rb` and a bare `docker compose run rspec bundle exec rspec …` — the focused form replaces the compose command, so a command-line build step could not cover it
+- Each argument is split into words before the match, so `dip run bash -c "… bundle exec rspec …"` is checked too. Matching whole arguments missed that form, and it read the root `public/vite-test/manifest.json`, left there by a build long out of date. A word that only contains `rspec`, such as `sway:lint:rspec_constants`, does not match
 - `scripts/dip/vite-test-build.sh hash` reads `app/frontend`, `package.json`, `pnpm-lock.yaml`, `vite.config.ts`, both tsconfigs and `config/vite.json` if it exists, and hashes each file's path together with its contents
 - Paths are in the hash, not only contents: over contents alone, adding or deleting a zero-byte file left the hash byte-identical, so a bundle built from a different set of files read as unchanged. With paths, an addition, a deletion and a rename each move it
 - The hash is stamped into `.frontend-inputs` inside the build directory after a successful build, so `SWAY_VITE_BUILD_DIR` gives each run its own stamp as well as its own bundle

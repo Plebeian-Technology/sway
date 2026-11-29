@@ -152,6 +152,38 @@ RSpec.describe "the frontend test bundle a spec run reads" do
       expect(script).to include("vite-test-build.sh ensure")
     end
 
+    describe "which commands it checks the bundle for" do
+      def builds_for?(*command)
+        Dir.mktmpdir("entrypoint", Rails.root.join("tmp").to_s) do |dir|
+          log = File.join(dir, "build.log")
+          stub = File.join(dir, "vite-test-build.sh")
+          File.write(stub, "#!/usr/bin/env bash\necho \"$@\" >> #{log}\n")
+          File.chmod(0o755, stub)
+          entrypoint = File.join(dir, "entrypoint.sh")
+          File.write(entrypoint, container_entrypoint.read.gsub("/app/scripts/dip/vite-test-build.sh", stub))
+
+          _stdout, stderr, status = Open3.capture3("bash", entrypoint, *command)
+          expect(status).to be_success, "the entrypoint failed on #{command.inspect}: #{stderr}"
+          File.exist?(log)
+        end
+      end
+
+      it "checks for an rspec command given as separate arguments" do
+        expect(builds_for?("echo", "bundle", "exec", "rspec", "spec/a_spec.rb")).to be(true)
+      end
+
+      it "checks for an rspec command inside a shell command string" do
+        expect(builds_for?("bash", "-c", ": SWAY_TEST_DATABASE_DIR=/tmp/x bundle exec rspec spec/a_spec.rb")).to be(true),
+          "`dip run bash -c \"bundle exec rspec spec/a_spec.rb\"` skips the check, so the run reads whatever bundle " \
+          "is left in the shared volume"
+      end
+
+      it "does not check for a command that only mentions rspec inside a longer word" do
+        expect(builds_for?("echo", "sway:lint:rspec_constants")).to be(false)
+        expect(builds_for?("bash", "-c", ": bundle exec rake sway:lint:rspec_constants")).to be(false)
+      end
+    end
+
     it "never builds into the directory every run's own build directory lives inside" do
       script = container_entrypoint.read
 
