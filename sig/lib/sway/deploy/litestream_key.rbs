@@ -1,0 +1,42 @@
+module Sway
+  module Deploy
+    class LitestreamKey
+      DEFAULT_TIMEOUT: Integer
+      DEFAULT_SCRIPT_PATH: String
+      BANNER: String
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        ?target: String?,
+        ?out: _OutputTarget,
+        ?timeout: Numeric,
+        ?script_path: String,
+        ?env: Hash[String, String?]
+      ) -> Integer
+
+      @target: String?
+      @out: _OutputTarget
+      @timeout: Numeric
+      @script_path: String
+      @env: Hash[String, String?]
+
+      def initialize: (
+        ?target: String?,
+        ?out: _OutputTarget,
+        ?timeout: Numeric,
+        ?script_path: String,
+        ?env: Hash[String, String?]
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def skip?: () -> bool
+      def valid_timeout?: (top value) -> bool
+    end
+  end
+end

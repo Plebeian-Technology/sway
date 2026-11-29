@@ -1,0 +1,20 @@
+module Sway
+  module Deploy
+    class RequiredValues
+      REQUIRED_SETTINGS: Array[String]
+      CREDENTIALS_RELATIVE_PATH: String
+
+      interface _ErrorTarget
+        def write: (String) -> Integer
+      end
+
+      def self.run: (?root: String, ?err: _ErrorTarget) -> Integer
+
+      @root: String
+      @err: _ErrorTarget
+
+      def initialize: (root: String, err: _ErrorTarget) -> void
+      def run: () -> Integer
+    end
+  end
+end

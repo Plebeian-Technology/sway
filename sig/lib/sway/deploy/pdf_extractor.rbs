@@ -1,0 +1,96 @@
+module Sway
+  module Deploy
+    class PdfExtractor
+      BUILD_TIMEOUT: Integer
+      PREREQ_TIMEOUT: Integer
+      PROVISION_COPY_TIMEOUT: Integer
+      PROVISION_RUN_TIMEOUT: Integer
+      UPLOAD_TIMEOUT: Integer
+      HEALTH_POLL_TIMEOUT: Integer
+      STATUS_TIMEOUT: Integer
+      DEFAULT_HEALTH_POLLS: Integer
+      DEFAULT_HEALTH_POLL_INTERVAL: Float
+
+      DEFAULT_REPO_ROOT: String
+      DEFAULT_DEPLOY_USER: String
+      SSH_CONNECT_TIMEOUT: Integer
+      BANNER: String
+      PROVISION_COPY_COMMAND: String
+      UPLOAD_COMMAND: String
+      HEALTH_CHECK_COMMAND: String
+      STATUS_COMMAND: String
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        ?target: String?,
+        ?poll_count: Integer,
+        ?poll_interval: Numeric,
+        ?out: _OutputTarget,
+        ?err: _OutputTarget,
+        ?repo_root: String
+      ) -> Integer
+
+      @target: String?
+      @poll_count: Integer
+      @poll_interval: Numeric
+      @out: _OutputTarget
+      @err: _OutputTarget
+      @repo_root: String
+
+      def initialize: (
+        ?target: String?,
+        ?poll_count: Integer,
+        ?poll_interval: Numeric,
+        ?out: _OutputTarget,
+        ?err: _OutputTarget,
+        ?repo_root: String
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def skip?: () -> bool
+      def valid_non_negative_numeric?: (top value) -> bool
+      def resolve_deploy_user: () -> String
+      def resolve_admin_host: (String host) -> String
+      def build_deploy_ssh_opts: () -> Array[String]
+      def build_admin_ssh_opts: () -> Array[String]
+      def resolve_admin_ssh_key: () -> String
+      def deploy_binary: (
+        host: String,
+        storage_dir: String,
+        deploy_user: String,
+        ssh_opts: Array[String],
+        deploy_target: String,
+        admin_ssh_opts: Array[String],
+        admin_host: String
+      ) -> bool
+      def create_temp_binary: () -> String
+      def remove_temp_file: (String? path) -> void
+      def build_binary: (String tmp_binary) -> bool
+      def check_prereqs: (ssh_opts: Array[String], deploy_target: String, storage_dir: String) -> bool
+      def provision_host: (
+        admin_ssh_opts: Array[String],
+        admin_host: String,
+        deploy_user: String,
+        storage_dir: String
+      ) -> bool
+      def upload_binary: (ssh_opts: Array[String], deploy_target: String, tmp_binary: String) -> bool
+      def verify_health: (
+        host: String,
+        storage_dir: String,
+        deploy_user: String,
+        ssh_opts: Array[String],
+        deploy_target: String,
+        admin_ssh_opts: Array[String],
+        admin_host: String
+      ) -> Integer
+      def wait_for_health: (ssh_opts: Array[String], deploy_target: String) -> bool
+      def prereq_check_command: (String storage_dir) -> String
+    end
+  end
+end

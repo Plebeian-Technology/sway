@@ -35,7 +35,7 @@ Each boot-time value needs, in `docker/dockerfiles/production.alpine.dockerfile`
 
 plus a matching entry under `builder.args` in `config/deploy.yml`, and a usable value under `env: clear:` so the running container gets its own copy (the build-stage settings never reach the final image).
 
-`spec/config/deploy_build_values_spec.rb` checks all three, by scanning `app/`, `lib/`, and `config/initializers/` for every `SwayDeployConfig.fetch`/`.require_values!` call and cross-checking the result against the Dockerfile and `config/deploy.yml`.
+`spec/config/deploy_build_values_spec.rb` checks all three, by scanning `app/`, `lib/` (excluding `lib/sway_deploy_config.rb` and host-side deploy steps under `lib/sway/deploy/`), and `config/initializers/` for every `SwayDeployConfig.fetch`/`.require_values!` call and cross-checking the result against the Dockerfile and `config/deploy.yml`.
 
 ## How the spec parses the Dockerfile
 

@@ -1,0 +1,33 @@
+module Sway
+  module Deploy
+    class TargetCheck
+      TARGET_FILE_PATTERN: Regexp
+
+      interface _Output
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        String? target,
+        ?config_dir: String,
+        ?err: _Output
+      ) -> Integer
+
+      @target: String?
+      @config_dir: String
+      @err: _Output
+
+      def initialize: (
+        String? target,
+        ?config_dir: String,
+        ?err: _Output
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def available_targets: () -> Array[String]
+    end
+  end
+end

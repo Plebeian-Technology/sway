@@ -1,0 +1,55 @@
+module Sway
+  module Deploy
+    class TailscaleMeshIp
+      LOCAL_TIMEOUT: Integer
+      SSH_TIMEOUT: Integer
+      DEFAULT_DEPLOY_USER: String
+      REMOTE_PROBE_COMMAND: String
+      BANNER: String
+
+      interface _ErrorStream
+        def write: (String) -> Integer
+      end
+
+      class Result
+        attr_reader tailscale_ip: String?
+        attr_reader exit_status: Integer
+
+        def initialize: (tailscale_ip: String?) -> void
+      end
+
+      def self.run: (
+        ?target: String?,
+        ?macos_app_path: String?,
+        ?local_timeout: Numeric,
+        ?ssh_timeout: Numeric,
+        ?err: _ErrorStream
+      ) -> Result
+
+      @target: String?
+      @macos_app_path: String?
+      @local_timeout: Numeric
+      @ssh_timeout: Numeric
+      @err: _ErrorStream
+
+      def initialize: (
+        ?target: String?,
+        ?macos_app_path: String?,
+        ?local_timeout: Numeric,
+        ?ssh_timeout: Numeric,
+        ?err: _ErrorStream
+      ) -> void
+
+      def run: () -> Result
+
+      private
+
+      def valid_timeout?: (top value) -> bool
+      def present?: (String? value) -> bool
+      def resolve_deploy_user: () -> String
+      def probe_remote_tailscale_ip: (host: String?, deploy_user: String, ssh_key: String?) -> String?
+      def probe_local_tailscale_ip: () -> String?
+      def build_ssh_argv: (deploy_user: String, host: String, ssh_key: String?) -> Array[String]
+    end
+  end
+end

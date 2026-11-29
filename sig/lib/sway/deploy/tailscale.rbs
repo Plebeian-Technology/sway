@@ -1,0 +1,29 @@
+module Sway
+  module Deploy
+    class Tailscale
+      CGNAT_HOST_PREFIX: Regexp
+      CGNAT_IPV4: Regexp
+      DEFAULT_MACOS_APP_PATH: String
+      DEFAULT_TIMEOUT: Integer
+
+      interface _ErrorStream
+        def write: (String) -> Integer
+      end
+
+      def self.uses_tailscale?: (?host: String?, ?tailscale_ip: String?) -> bool
+      def self.cli_path: (?macos_app_path: String?, ?path: String?) -> String?
+      def self.active?: (?cli: String?, ?timeout: Numeric) -> bool
+      def self.warn_if_inactive: (?err: _ErrorStream, ?macos_app_path: String?, ?timeout: Numeric) -> Integer
+
+      def uses_tailscale?: (?host: String?, ?tailscale_ip: String?) -> bool
+      def cli_path: (?macos_app_path: String?, ?path: String?) -> String?
+      def active?: (?cli: String?, ?timeout: Numeric) -> bool
+      def warn_if_inactive: (?err: _ErrorStream, ?macos_app_path: String?, ?timeout: Numeric) -> Integer
+
+      private
+
+      def executable_file?: (String path) -> bool
+      def format_warning: (String problem, String? host) -> String
+    end
+  end
+end

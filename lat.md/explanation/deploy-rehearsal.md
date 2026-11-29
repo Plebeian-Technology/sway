@@ -47,9 +47,9 @@ demand deploy values this check has no business needing.
 
 ## Why a practice run cannot land on the machine serving the public
 
-Which machine a target name resolves to is asked of the deploy tool rather than worked out separately, because the deploy tool is what decides in the end.
+[[lib/sway/deploy/practice_guard.rb#PracticeGuard|Sway::Deploy::PracticeGuard]] asks the deploy tool which machine a target name resolves to rather than working it out separately, because the deploy tool decides in the end.
 
-The practice settings can come to name the machine that serves the public, for
+[[lib/sway/deploy/target_check.rb#TargetCheck|Sway::Deploy::TargetCheck]] first verifies that `config/deploy.<target>.yml` exists before Kamal runs. The practice settings can still come to name the machine that serves the public, for
 example after the application moves onto the former practice machine. Deploying
 to the practice target would then start a second application there sharing the
 same storage directory — and a container runs migrations, sets up its job
@@ -80,3 +80,21 @@ both runs use that same image. The clue was that a second variable the script
 also printed read identically in every row, which is what says the variable
 under test is not the variable doing the work: the just-in-time compiler is
 already on by default and needs no setting.
+
+## Why production uses redeploy and a practice run uses deploy
+
+[[lib/sway/deploy/kamal_deploy.rb#KamalDeploy|Sway::Deploy::KamalDeploy]] chooses `kamal redeploy` for routine production runs and `kamal deploy` for first deploys and practice targets.
+
+Routine production deploys already have `kamal-proxy` running and old images managed, so `redeploy` skips proxy boot and image pruning to keep deploys short. A new machine or practice target has never started `kamal-proxy`, so `redeploy` would leave the container unreachable with nothing routing traffic in front of it.
+
+A practice target file names the extra accessory hosts as its own machine because Kamal prunes old images and stopped containers on every machine listed anywhere in the merged configuration. Leaving production hosts inherited in a practice file would prune production's older images, removing the rollback targets that `kamal rollback` relies on.
+
+The `--no-build` flag translates to Kamal's `-P` (skip push), which skips both building and pushing and pulls the image already in the registry for the current commit.
+
+## Why a practice run and --no-build write no release tag
+
+[[lib/sway/deploy/release_tag.rb#ReleaseTag|Sway::Deploy::ReleaseTag]] tags and pushes a `release-N` version only after a production deploy that built a new image.
+
+The next production deploy reads the highest `release-N` tag to decide both its new version number and its `SWAY_PREVIOUS_SHA`. Creating a tag during a practice run would make the next real deploy treat the rehearsal as production, whereas leaving the number untagged keeps it unclaimed just like a failed deploy.
+
+A `--no-build` deploy reuses an image whose release number was already baked in when it was built. Computing and tagging a fresh number would record a tag that disagrees with what the running app reports on `/version` and shift every subsequent release number.

@@ -1,0 +1,39 @@
+module Sway
+  module Deploy
+    class FileUpload
+      DEFAULT_TIMEOUT: Integer
+
+      interface _OutputTarget
+        def write: (String) -> Integer
+      end
+
+      def self.run: (
+        ?skip: bool,
+        ?out: _OutputTarget,
+        ?timeout: Numeric,
+        ?repo_root: String
+      ) -> Integer
+
+      @skip: bool
+      @out: _OutputTarget
+      @timeout: Numeric
+      @repo_root: String
+
+      def initialize: (
+        ?skip: bool,
+        ?out: _OutputTarget,
+        ?timeout: Numeric,
+        ?repo_root: String
+      ) -> void
+
+      def run: () -> Integer
+
+      private
+
+      def valid_timeout?: (top value) -> bool
+      def uploads: (String bucket, String root) -> Array[[String, String, String]]
+      def banner: (String label) -> String
+      def copy_to_gcs: (banner: String, source: String, destination: String) -> Integer
+    end
+  end
+end

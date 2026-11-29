@@ -1,0 +1,29 @@
+module Sway
+  module Deploy
+    class ReleaseStateNotes
+      DEFAULT_TIMEOUT: Integer
+
+      interface _Output
+        def write: (String) -> Integer
+      end
+
+      def self.run: (?out: _Output, ?timeout: Numeric, ?chdir: String?) -> Integer
+
+      @out: _Output
+      @timeout: Numeric
+      @chdir: String?
+      @short_sha: String?
+
+      def initialize: (?out: _Output, ?timeout: Numeric, ?chdir: String?) -> void
+      def run: () -> Integer
+
+      private
+
+      def uncommitted_changes?: () -> bool
+      def on_upstream_branch?: () -> bool
+      def short_sha: () -> String
+      def fetch_short_sha: () -> String
+      def run_git: (Array[String] args) -> Command::Result
+    end
+  end
+end

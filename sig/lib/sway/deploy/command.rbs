@@ -1,0 +1,83 @@
+module Kernel
+  def self?.spawn: (Hash[String, String?] env, [String, String] command, *String args, ?unsetenv_others: bool, ?pgroup: true | Integer, ?umask: Integer, ?in: redirect_fd, ?out: redirect_fd, ?err: redirect_fd, ?close_others: bool, ?chdir: String) -> Integer
+                 | ...
+end
+
+module Sway
+  module Deploy
+    class Command
+      CHUNK_BYTES: Integer
+      TERM_GRACE_SECONDS: Float
+      KILL_REAP_SECONDS: Float
+      POLL_INTERVAL_SECONDS: Float
+
+      interface _EchoTarget
+        def write: (String) -> Integer
+      end
+
+      class Result
+        attr_reader exit_status: Integer?
+        attr_reader timed_out: bool
+        attr_reader output: String
+
+        def initialize: (exit_status: Integer?, timed_out: bool, output: String) -> void
+        def timed_out?: () -> bool
+        def success?: () -> bool
+      end
+
+      def self.run: (
+        Array[String] argv,
+        timeout: Numeric,
+        ?stdin: String?,
+        ?env: Hash[String, String?],
+        ?chdir: String?,
+        ?echo_to: _EchoTarget?,
+        ?terminal: bool
+      ) -> Result
+
+      @argv: Array[String]
+      @timeout: Numeric
+      @stdin: String?
+      @env: Hash[String, String?]
+      @chdir: String?
+      @echo_to: _EchoTarget?
+      @terminal: bool
+
+      def initialize: (
+        Array[String] argv,
+        timeout: Numeric,
+        stdin: String?,
+        env: Hash[String, String?],
+        chdir: String?,
+        echo_to: _EchoTarget?,
+        terminal: bool
+      ) -> void
+
+      def run: () -> Result
+
+      private
+
+      def run_terminal: () -> Result
+      def run_captured: () -> Result
+      def drain_and_wait: (Integer pid, IO out_read, Encoding out_encoding, IO? in_write, String stdin_bytes) -> Result
+      def spawn_child: (in_fd: Kernel::redirect_fd, out_fd: Kernel::redirect_fd, err_fd: Kernel::redirect_fd, pgroup: bool) -> Integer
+      def write_stdin_chunk: (IO in_write, String stdin_bytes, Integer offset) -> Integer
+      def read_output_chunk: (IO out_read, String buffer) -> bool
+      def drain_nonblock: (IO out_read, String buffer) -> void
+      def write_echo: (String chunk) -> void
+      def await_child_exit: (Integer pid, Float deadline) -> Process::Status?
+      def terminate_process: (Integer pid, use_pgroup: bool, out_read: IO?, buffer: String?) -> Process::Status?
+      def wait_for_termination: (Integer pid, grace_seconds: Float, use_pgroup: bool, out_read: IO?, buffer: String?, status: Process::Status?) -> Process::Status?
+      def target_alive?: (Integer pid, use_pgroup: bool, status: Process::Status?) -> bool
+      def group_alive?: (Integer pid) -> bool
+      def process_alive?: (Integer pid) -> bool
+      def signal_target: (String signal, Integer pid, use_pgroup: bool) -> void
+      def reap_direct_child: (Integer pid) -> Process::Status?
+      def reap_group_zombies: (Integer pid, Process::Status? status) -> Process::Status?
+      def monotonic_now: () -> Float
+      def remaining: (Float deadline) -> Float
+      def open_io?: (IO? io) -> bool
+      def close_if_open: (IO? io) -> void
+    end
+  end
+end
