@@ -47,7 +47,7 @@ RSpec.describe PipelineRuns::RunSummarySerializer do
         expect(row.keys).to match_array(
           # remote_run_id is the PipelineRunChannel stream name the front-end
           # Index page subscribes to so it updates itself.
-          %i[id status kind bill_id bill_external_id remote_run_id started_at completed_at current_stage bills_total bills_succeeded bills_failed failing_stage]
+          %i[id status kind bill_id bill_external_id remote_run_id started_at completed_at current_stage bills_total bills_succeeded bills_failed failing_stage stage_durations]
         )
       end
 

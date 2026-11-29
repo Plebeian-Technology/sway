@@ -61,6 +61,8 @@ A new-account creation callback could mask an unsafe privilege assignment by res
 
 [[app/models/user.rb#User#ADMIN_PHONES]] and [[app/models/user.rb#User#API_USER_PHONES]] are independently loaded credentials. Admin access follows only the former, while [[app/controllers/api_keys_controller.rb#ApiKeysController#verify_is_sway_api_user]] gates API key management on the latter; an API identity must not gain interactive admin rights merely because its phone is on the API allowlist.
 
+The development-only `sway:dev:api_key` task in [[lib/tasks/dev_api_key.rake]] deliberately skips [[app/models/user.rb#User#API_USER_PHONES]] (which gates the web API key page) so local admins can provision or replace a developer key via `ADMIN_PHONES` and capture its `SWAY_API_KEY` and `SWAY_API_BASE_URL` lines with `grep '^SWAY_API_'` rather than evaluating all stdout.
+
 ### A rejected verification needs a parameter diagnosis
 
 Twilio error 60200 identifies an invalid parameter, but the SMS verification report retains only its code and HTTP status. The planned diagnosis needs the rejected field before it can distinguish caller input from service configuration.

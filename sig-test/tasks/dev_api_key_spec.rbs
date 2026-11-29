@@ -1,0 +1,8 @@
+# Spec-only declarations for spec/tasks/dev_api_key_spec.rb.
+module DevApiKeySpecHelpers
+  def capture_dev_api_key_output: (untyped rake_task) -> String
+end
+
+class Object
+  def capture_dev_api_key_output: (untyped rake_task) -> String
+end

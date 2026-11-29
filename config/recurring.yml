@@ -47,6 +47,18 @@ development:
         queue: background
         args: []
         schedule: "20 4 * * *"
+    # @lat: [[rails-pulse-spike#Maintenance jobs]]
+    rails_pulse_summary:
+        class: RailsPulse::SummaryJob
+        queue: background
+        args: []
+        schedule: "7 * * * *"
+    # @lat: [[rails-pulse-spike#Maintenance jobs]]
+    rails_pulse_cleanup:
+        class: RailsPulse::CleanupJob
+        queue: background
+        args: []
+        schedule: "50 4 * * *"
     # @lat: [[scheduled-job-monitoring#Scheduled job monitoring#Every entry names schedule, and every schedule is a UTC cron string]]
     reclaim_abandoned_summary_runs:
         class: ReclaimAbandonedSummaryRunsJob
@@ -151,6 +163,18 @@ production:
         queue: background
         args: []
         schedule: "20 4 * * *"
+    # @lat: [[rails-pulse-spike#Maintenance jobs]]
+    rails_pulse_summary:
+        class: RailsPulse::SummaryJob
+        queue: background
+        args: []
+        schedule: "7 * * * *"
+    # @lat: [[rails-pulse-spike#Maintenance jobs]]
+    rails_pulse_cleanup:
+        class: RailsPulse::CleanupJob
+        queue: background
+        args: []
+        schedule: "50 4 * * *"
     # @lat: [[scheduled-job-monitoring#Scheduled job monitoring#Every entry names schedule, and every schedule is a UTC cron string]]
     reclaim_abandoned_summary_runs:
         class: ReclaimAbandonedSummaryRunsJob

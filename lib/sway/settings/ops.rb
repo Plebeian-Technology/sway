@@ -42,6 +42,11 @@ module Sway
       coerce_types beszel_admin_email_domains: {array: true, type: :string}
       required :beszel_admin_email_domains
 
+      # @lat: [[rails-pulse-spike#Off by default]]
+      attr_config rails_pulse_enabled: false
+      coerce_types rails_pulse_enabled: :boolean
+      required :rails_pulse_enabled
+
       # @lat: [[settings-groups#Why the fingerprint list is compacted on load]]
       on_load { self.beszel_admin_email_domains = beszel_admin_email_domains.compact }
 

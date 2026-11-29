@@ -22,6 +22,9 @@ module Sway::Settings
     def beszel_url=: (String) -> void
     def beszel_admin_email_domains: () -> Array[String]
     def beszel_admin_email_domains=: (Array[String]) -> void
+    def rails_pulse_enabled: () -> bool
+    def rails_pulse_enabled=: (bool) -> void
+    def rails_pulse_enabled?: () -> bool
   end
 
   class Ops < Sway::Settings::Base

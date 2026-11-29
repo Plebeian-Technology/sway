@@ -1,0 +1,5 @@
+class Object
+  def initializer_path: () -> Pathname
+  def database_config_with_env: (?Hash[String, String?] env_overrides) -> Hash[String, untyped]
+  def reload_rails_pulse_initializer: () -> RailsPulse::Configuration
+end

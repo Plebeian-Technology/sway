@@ -28,7 +28,8 @@ namespace :sway do
         "app/controllers/admin/registration_funnel_controller.rb",
         "app/controllers/admin/partner_reports_controller.rb",
         "app/controllers/admin/bill_news_articles_controller.rb",
-        "app/controllers/admin/user_address_changes_controller.rb"
+        "app/controllers/admin/user_address_changes_controller.rb",
+        "app/controllers/admin/pdf_extraction_controller.rb"
       ]
       offenders = admin_controllers.reject do |path|
         Rails.root.join(path).read.match?(/^\s*before_action\s+:verify_is_sway_admin/)

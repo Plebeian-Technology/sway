@@ -17,7 +17,20 @@ class TestimonyTextExtractor
 
   private
 
-  def extract_remote: (String base_url) -> String
+  def extract: (Hash[Symbol, untyped] measurement) -> String
+
+  def extract_remote: (String base_url, Hash[Symbol, untyped] measurement) -> String
+
+  def parse_remote_error: (String body) -> [String, Object?]
+
+  def record_measurement: (
+    started_at: Float | Integer,
+    ?error: Exception?,
+    ?text_chars: Integer?,
+    ?mode: String?,
+    ?page_count: Integer?,
+    ?stats: Object?
+  ) -> PdfExtractionMeasurement?
 
   # PROD-CR-02: raises ExtractionFailed for BOTH a non-zero mutool exit and
   # a SystemCallError (absent/unexecutable binary) — the caller's per-attachment

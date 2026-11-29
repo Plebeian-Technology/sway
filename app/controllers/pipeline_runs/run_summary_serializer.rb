@@ -3,6 +3,8 @@
 # @lat: [[pipeline-runs-index-only-surface#Why index precomputes bill counts]]
 module PipelineRuns
   class RunSummarySerializer
+    STAGE_ORDER = LegislationPipelineRun::STAGE_STATUS_TO_DAG_NAME.values.uniq.each_with_index.to_h.freeze
+
     def self.call(scope)
       scope
         .includes(:bill, :pipeline_run_bills, :pipeline_run_stages)
@@ -28,8 +30,27 @@ module PipelineRuns
         bills_total: bills.length,
         bills_succeeded: bills.count { |b| b.status == "succeeded" },
         bills_failed: bills.count { |b| b.status == "failed" },
-        failing_stage: stages.find { |s| s.status == "failed" }&.stage_name
+        failing_stage: stages.find { |s| s.status == "failed" }&.stage_name,
+        stage_durations: serialize_stage_durations(stages)
       }
     end
+
+    def self.serialize_stage_durations(stages)
+      stages
+        .sort_by { |stage| STAGE_ORDER.fetch(stage.stage_name, STAGE_ORDER.size) }
+        .map do |stage|
+          started_at = stage.started_at
+          finished_at = stage.finished_at
+          duration_seconds = if started_at && finished_at
+            (finished_at - started_at).round
+          end
+          {
+            stage_name: stage.stage_name,
+            status: stage.status,
+            duration_seconds: duration_seconds
+          }
+        end
+    end
+    private_class_method :serialize_stage_durations
   end
 end

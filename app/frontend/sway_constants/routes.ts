@@ -84,6 +84,7 @@ export const ROUTES = {
     admin_llm_settings: "/admin/llm_settings",
     admin_categories: "/admin/categories",
     admin_bill_summary_reports: "/admin/bill_summary_reports",
+    admin_pdf_extraction: "/admin/pdf_extraction",
     admin_registration_funnel: "/admin/registration_funnel",
     // @lat: [[news-article-evidence#Article identity and bill association]]
     admin_bill_news_articles: (bill_id: string | number) => `/admin/bills/${bill_id}/news_articles`,

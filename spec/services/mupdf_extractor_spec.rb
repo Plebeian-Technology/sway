@@ -882,4 +882,392 @@ RSpec.describe MupdfExtractor do
       end
     end
   end
+
+  describe "#call — extraction measurements" do
+    native_path = MupdfExtractorSpecHelpers::NATIVE_PDF_PATH
+    image_path = MupdfExtractorSpecHelpers::IMAGE_PDF_PATH
+
+    context "when extracting remotely" do
+      remote_url = "http://pdf-extractor:8085"
+      extract_endpoint = "#{remote_url}/extract"
+
+      around do |example|
+        with_app_config(
+          :legislation,
+          tessdata_prefix: MupdfExtractorSpecHelpers::TESSDATA_DIR,
+          pdf_extractor_url: remote_url
+        ) { example.run }
+      end
+
+      it "records a succeeded row with mapped stats, text_chars, truncated, and wall_ms >= 0" do
+        stats = {
+          mode: "tesseract",
+          wait_ms: 14,
+          duration_ms: 1_250,
+          native_ms: 12,
+          render_ms: 210,
+          ocr_ms: 1_015,
+          page_count: 60,
+          ocr_page_count: 50,
+          cpu_ms: 1_900,
+          peak_rss_kb: 81_920,
+          timed_out: false
+        }
+        stub_request(:post, extract_endpoint)
+          .to_return(
+            status: 200,
+            headers: {"Content-Type" => "application/json"},
+            body: {text: "partial remote ocr text", ocr_used: true, truncated: true, stats: stats}.to_json
+          )
+
+        result = ""
+        expect do
+          result = described_class.new(native_path).call
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        expect(result).to eq("partial remote ocr text#{described_class::OCR_PAGE_TRUNCATION_NOTICE}")
+        measurement = PdfExtractionMeasurement.order(:id).last!
+        expect(measurement).to have_attributes(
+          extractor: "MupdfExtractor",
+          pdf_path: PdfExtractionMeasurement.relative_pdf_path(native_path),
+          outcome: "succeeded",
+          mode: "tesseract",
+          service_wait_ms: 14,
+          service_duration_ms: 1_250,
+          native_ms: 12,
+          render_ms: 210,
+          ocr_ms: 1_015,
+          page_count: 60,
+          ocr_page_count: 50,
+          cpu_ms: 1_900,
+          peak_rss_kb: 81_920,
+          text_chars: result.length,
+          truncated: true,
+          error: nil
+        )
+        expect(measurement.wall_ms).to be >= 0
+      end
+
+      it "records nil stats columns when a remote success omits stats" do
+        stub_request(:post, extract_endpoint)
+          .to_return(
+            status: 200,
+            headers: {"Content-Type" => "application/json"},
+            body: {text: "plain remote text", ocr_used: false, truncated: false}.to_json
+          )
+
+        result = ""
+        expect do
+          result = described_class.new(native_path).call
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        measurement = PdfExtractionMeasurement.order(:id).last!
+        expect(measurement).to have_attributes(
+          extractor: "MupdfExtractor",
+          outcome: "succeeded",
+          mode: nil,
+          service_wait_ms: nil,
+          service_duration_ms: nil,
+          native_ms: nil,
+          render_ms: nil,
+          ocr_ms: nil,
+          page_count: nil,
+          ocr_page_count: nil,
+          cpu_ms: nil,
+          peak_rss_kb: nil,
+          text_chars: result.length,
+          truncated: false,
+          error: nil
+        )
+        expect(measurement.wall_ms).to be >= 0
+      end
+
+      it "records outcome failed with stats columns when a remote 200 returns blank text" do
+        stats = {
+          mode: "mutool_ocr",
+          wait_ms: 3,
+          duration_ms: 400,
+          native_ms: 8,
+          render_ms: 0,
+          ocr_ms: 390,
+          page_count: 2,
+          ocr_page_count: 2,
+          cpu_ms: 350,
+          peak_rss_kb: 24_576,
+          timed_out: false
+        }
+        stub_request(:post, extract_endpoint)
+          .to_return(
+            status: 200,
+            headers: {"Content-Type" => "application/json"},
+            body: {text: "  \n\t ", ocr_used: true, truncated: false, stats: stats}.to_json
+          )
+
+        expect do
+          expect { described_class.new(native_path).call }
+            .to raise_error(MupdfExtractor::ExtractionFailed, /empty text/i)
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        measurement = PdfExtractionMeasurement.order(:id).last!
+        expect(measurement).to have_attributes(
+          extractor: "MupdfExtractor",
+          outcome: "failed",
+          mode: "mutool_ocr",
+          service_wait_ms: 3,
+          service_duration_ms: 400,
+          page_count: 2,
+          ocr_page_count: 2,
+          text_chars: nil,
+          truncated: false
+        )
+        expect(measurement.error).to include("empty text")
+      end
+
+      it "records outcome timed_out and excludes stats from ExtractionFailed when a remote 500 JSON carries timed_out true" do
+        stub_request(:post, extract_endpoint)
+          .to_return(
+            status: 500,
+            headers: {"Content-Type" => "application/json"},
+            body: {error: "boom", stats: {mode: "tesseract", duration_ms: 300_000, timed_out: true}}.to_json
+          )
+
+        message = ""
+        expect do
+          message = begin
+            described_class.new(native_path).call
+            ""
+          rescue MupdfExtractor::ExtractionFailed => e
+            e.message
+          end
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        expect(message).to include("boom")
+        expect(message).not_to include("stats")
+        measurement = PdfExtractionMeasurement.order(:id).last!
+        expect(measurement).to have_attributes(
+          extractor: "MupdfExtractor",
+          outcome: "timed_out",
+          mode: "tesseract",
+          service_duration_ms: 300_000,
+          text_chars: nil,
+          truncated: false
+        )
+        expect(measurement.error).to include("boom")
+        expect(measurement.error).not_to include("stats")
+      end
+
+      it "records outcome failed with the error message when a remote 500 returns non-JSON" do
+        stub_request(:post, extract_endpoint)
+          .to_return(status: 500, body: "internal worker error")
+
+        expect do
+          expect { described_class.new(native_path).call }
+            .to raise_error(MupdfExtractor::ExtractionFailed, /internal worker error/)
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        measurement = PdfExtractionMeasurement.order(:id).last!
+        expect(measurement).to have_attributes(
+          extractor: "MupdfExtractor",
+          outcome: "failed",
+          mode: nil,
+          service_duration_ms: nil,
+          text_chars: nil,
+          truncated: false
+        )
+        expect(measurement.error).to include("internal worker error")
+      end
+
+      it "records timed_out on Net::ReadTimeout and failed on Net::OpenTimeout" do
+        stub_request(:post, extract_endpoint).to_raise(Net::ReadTimeout.new("read timed out"))
+
+        expect do
+          expect { described_class.new(native_path).call }
+            .to raise_error(MupdfExtractor::ExtractionFailed, /timed out/i)
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        expect(PdfExtractionMeasurement.order(:id).last!).to have_attributes(
+          extractor: "MupdfExtractor",
+          outcome: "timed_out",
+          mode: nil,
+          text_chars: nil,
+          truncated: false
+        )
+
+        stub_request(:post, extract_endpoint).to_raise(Net::OpenTimeout.new("execution expired"))
+
+        expect do
+          expect { described_class.new(native_path).call }
+            .to raise_error(MupdfExtractor::ExtractionFailed, /timed out/i)
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        expect(PdfExtractionMeasurement.order(:id).last!).to have_attributes(
+          extractor: "MupdfExtractor",
+          outcome: "failed",
+          mode: nil,
+          text_chars: nil,
+          truncated: false
+        )
+      end
+    end
+
+    context "when extracting locally" do
+      around do |example|
+        with_app_config(:legislation, tessdata_prefix: MupdfExtractorSpecHelpers::TESSDATA_DIR) { example.run }
+      end
+
+      before { described_class.reset_mutool_ocr_detection! }
+      after { described_class.reset_mutool_ocr_detection! }
+
+      it "records mode native and form-feed page_count with nil resource stats" do
+        native_text = "#{"a" * 60}\f#{"b" * 60}\f#{"c" * 60}\f"
+        stub_mutool("draw", "-F", "txt", native_path, stdout: native_text)
+
+        result = ""
+        expect do
+          result = described_class.new(native_path).call
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        expect(result).to eq(native_text)
+        expect(PdfExtractionMeasurement.order(:id).last!).to have_attributes(
+          extractor: "MupdfExtractor",
+          outcome: "succeeded",
+          mode: "native",
+          page_count: 3,
+          ocr_page_count: nil,
+          cpu_ms: nil,
+          peak_rss_kb: nil,
+          native_ms: nil,
+          render_ms: nil,
+          ocr_ms: nil,
+          service_wait_ms: nil,
+          service_duration_ms: nil,
+          text_chars: native_text.length,
+          truncated: false,
+          error: nil
+        )
+
+        no_form_feeds = "a" * 60
+        stub_mutool("draw", "-F", "txt", native_path, stdout: no_form_feeds)
+
+        expect do
+          described_class.new(native_path).call
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        expect(PdfExtractionMeasurement.order(:id).last!).to have_attributes(
+          mode: "native",
+          page_count: nil,
+          ocr_page_count: nil
+        )
+      end
+
+      it "records mode mutool_ocr with page_count and ocr_page_count from form feeds" do
+        ocr_text = "first page\fsecond page\f"
+        stub_mutool("draw", "-F", "txt", image_path, stdout: "abc")
+        stub_mutool("draw", "-F", "ocr.txt", "-r", "300", image_path, stdout: ocr_text)
+
+        result = ""
+        expect do
+          result = described_class.new(image_path).call
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        expect(result).to eq(ocr_text)
+        expect(PdfExtractionMeasurement.order(:id).last!).to have_attributes(
+          extractor: "MupdfExtractor",
+          outcome: "succeeded",
+          mode: "mutool_ocr",
+          page_count: 2,
+          ocr_page_count: 2,
+          cpu_ms: nil,
+          peak_rss_kb: nil,
+          ocr_ms: nil,
+          text_chars: ocr_text.length,
+          truncated: false,
+          error: nil
+        )
+      end
+
+      it "records mode tesseract, rendered page_count, capped ocr_page_count, and truncated true" do
+        described_class.instance_variable_set(:@mutool_ocr_unavailable, true)
+        stub_const("#{described_class}::MAX_OCR_PAGES", 2)
+        tmpdir = "/tmp/mupdf-ocr-measurement-cap"
+        rendered = (1..5).map { |page| File.join(tmpdir, "page#{page}.png") }
+        allow(Dir).to receive(:mktmpdir).with("mupdf-ocr-").and_yield(tmpdir)
+        allow(Dir).to receive(:[]).with(File.join(tmpdir, "page*.png")).and_return(rendered)
+        success = instance_double(Process::Status, success?: true)
+        stub_mutool("draw", "-F", "txt", image_path, stdout: "abc")
+        stub_mutool("draw", "-F", "png", "-r", "300", "-o", File.join(tmpdir, "page%d.png"), image_path)
+        rendered.first(2).each do |png|
+          allow(Sway::Subprocess).to receive(:capture3)
+            .with("tesseract", png, "stdout", "-l", "eng")
+            .and_return(["text from #{File.basename(png)}", "", success])
+        end
+
+        result = ""
+        expect do
+          result = described_class.new(image_path).call
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        expect(result).to include(described_class::OCR_PAGE_TRUNCATION_NOTICE)
+        expect(PdfExtractionMeasurement.order(:id).last!).to have_attributes(
+          extractor: "MupdfExtractor",
+          outcome: "succeeded",
+          mode: "tesseract",
+          page_count: 5,
+          ocr_page_count: 2,
+          cpu_ms: nil,
+          peak_rss_kb: nil,
+          native_ms: nil,
+          render_ms: nil,
+          ocr_ms: nil,
+          text_chars: result.length,
+          truncated: true,
+          error: nil
+        )
+      end
+
+      it "records outcome timed_out when a local subprocess times out" do
+        allow(Sway::Subprocess).to receive(:capture3)
+          .and_raise(Sway::Subprocess::TimedOut, "mutool exceeded 300s and was killed")
+
+        expect do
+          expect { described_class.new(native_path).call }
+            .to raise_error(MupdfExtractor::ExtractionFailed, /timed out/i)
+        end.to change(PdfExtractionMeasurement, :count).by(1)
+
+        measurement = PdfExtractionMeasurement.order(:id).last!
+        expect(measurement).to have_attributes(
+          extractor: "MupdfExtractor",
+          outcome: "timed_out",
+          mode: "native",
+          text_chars: nil,
+          truncated: false
+        )
+        expect(measurement.error).to match(/timed out/i)
+      end
+    end
+
+    context "when measurement recording fails or preflight fails" do
+      it "still returns the extracted text when PdfExtractionMeasurement.record returns nil" do
+        with_app_config(:legislation, tessdata_prefix: MupdfExtractorSpecHelpers::TESSDATA_DIR) do
+          native_text = "a" * 100
+          stub_mutool("draw", "-F", "txt", native_path, stdout: native_text)
+          allow(PdfExtractionMeasurement).to receive(:record).and_return(nil)
+
+          result = described_class.new(native_path).call
+
+          expect(result).to eq(native_text)
+          expect(PdfExtractionMeasurement).to have_received(:record).once
+        end
+      end
+
+      it "does not record a measurement when .preflight! fails during construction" do
+        with_app_config(:legislation, tessdata_prefix: nil) do
+          expect do
+            expect { described_class.new(native_path) }
+              .to raise_error(MupdfExtractor::MissingTessdataError)
+          end.not_to change(PdfExtractionMeasurement, :count)
+        end
+      end
+    end
+  end
 end

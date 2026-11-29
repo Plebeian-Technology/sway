@@ -965,6 +965,57 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
     end
   end
 
+  describe "GET /admin/pdf_extraction.json (PdfExtractionMetricsResource)" do
+    it "ships the exact key set for PDF extraction telemetry" do
+      _sway_locale, _user = setup
+      admin = create(:user, :sway_admin)
+      session_hash[:user_id] = admin.id
+
+      PdfExtractionMeasurement.create!(
+        extractor: "TestimonyOcrProbe",
+        pdf_path: "testimony/24-0001/letter.pdf",
+        mode: "mutool_ocr",
+        outcome: "succeeded",
+        wall_ms: 1_200,
+        page_count: 2,
+        ocr_page_count: 2,
+        ocr_ms: 1_000,
+        peak_rss_kb: 40_960,
+        cpu_ms: 900,
+        text_chars: 250,
+        truncated: false
+      )
+
+      get "/admin/pdf_extraction.json"
+
+      expect(response).to have_http_status(:ok)
+      body = response.parsed_body
+      expect(body.keys).to match_array(
+        %w[
+          time_range
+          time_ranges
+          extractor
+          groups
+          slowest
+        ]
+      )
+      expect(body["groups"].first.keys).to match_array(
+        %w[
+          extractor mode count failed_count timed_out_count truncated_count empty_text_count
+          wall_ms_p50 wall_ms_p95 wall_ms_max pages_total ocr_pages_total page_count_max
+          over_cap_count seconds_per_ocr_page_p50 seconds_per_ocr_page_p95
+          seconds_per_render_page_p50 peak_rss_kb_max cpu_ms_total
+        ]
+      )
+      expect(body["slowest"].first.keys).to match_array(
+        %w[
+          id extractor pdf_path mode outcome wall_ms page_count ocr_page_count
+          peak_rss_kb truncated created_at
+        ]
+      )
+    end
+  end
+
   # @lat: [[toasts#Flash toast dedupe]]
   describe "the shared flash prop" do
     let(:admin) { create(:user, :sway_admin) }

@@ -109,6 +109,14 @@ module Admin
           group: "Data",
           external: false,
           icon: "TrendingUp"
+        },
+        {
+          id: "pdf_extraction",
+          label: "PDF Extraction",
+          description: "Inspect PDF text extraction and OCR durations, page counts, memory, and failures.",
+          path: admin_pdf_extraction_path,
+          group: "Operations",
+          external: false
         }
       ]
 

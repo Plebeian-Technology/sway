@@ -23,7 +23,7 @@ RSpec.describe Sway::Deploy::Accessories do
     values[name.strip] = raw.strip
   end #: Hash[String, String]
 
-  expected_accessories = %w[cloudflare_tunnel litestream beszel beszel_agent auditd]
+  expected_accessories = %w[cloudflare_tunnel litestream rails_pulse beszel beszel_agent auditd]
 
   describe "scripts/deploy/accessories.rb" do
     it "reboots every accessory in config/deploy.yml in order by default and exits 0" do

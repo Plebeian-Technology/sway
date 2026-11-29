@@ -16,6 +16,12 @@ export type PipelineRunStatus =
     | "failed"
     | "cancelled";
 
+export interface PipelineRunStageDuration {
+    stage_name: string;
+    status: string;
+    duration_seconds: number | null;
+}
+
 export interface PipelineRunSummary {
     id: number;
     status: string;
@@ -31,4 +37,5 @@ export interface PipelineRunSummary {
     bills_succeeded: number;
     bills_failed: number;
     failing_stage: string | null;
+    stage_durations: PipelineRunStageDuration[];
 }

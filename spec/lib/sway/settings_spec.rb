@@ -68,6 +68,7 @@ module SettingsSpecHelpers
     DEV_TUNNEL_HOST
     BESZEL_URL
     BESZEL_ADMIN_EMAIL_DOMAINS
+    RAILS_PULSE_ENABLED
     WEBAUTHN_ALLOWED_ORIGINS
     WEBAUTHN_RELATED_HOSTS
     WEBAUTHN_RP_ID
@@ -278,7 +279,7 @@ module SettingsSpecHelpers
 
   # @lat: [[steep-typed-spec-helpers#let and def inside a describe block]]
   def self.deploy_clear_env
-    @deploy_clear_env ||= YAML.load_file(Rails.root.join("config", "deploy.yml")).fetch("env").fetch("clear")
+    @deploy_clear_env ||= YAML.load_file(Rails.root.join("config", "deploy.yml"), aliases: true).fetch("env").fetch("clear")
   end
 end
 
@@ -347,6 +348,7 @@ RSpec.describe Sway::Settings do
         "DEV_TUNNEL_HOST",
         "BESZEL_URL",
         "BESZEL_ADMIN_EMAIL_DOMAINS",
+        "RAILS_PULSE_ENABLED",
         "WEBAUTHN_ALLOWED_ORIGINS",
         "WEBAUTHN_RELATED_HOSTS",
         "WEBAUTHN_RP_ID"
@@ -1106,6 +1108,27 @@ RSpec.describe Sway::Settings do
           instance = Sway::Settings::Ops.new
 
           expect(instance.beszel_url).to eq("http://203.0.113.10:8090")
+        end
+      end
+    end
+
+    describe "the Rails Pulse collection switch" do
+      it "reads false (collection stays off) for every value that is not a recognized truthy word" do
+        [nil, "", "   ", "banana", "0", "false"].each do |raw|
+          with_env("RAILS_PULSE_ENABLED" => raw) do
+            instance = Sway::Settings::Ops.new
+
+            expect(instance.rails_pulse_enabled).to eq(false),
+              "RAILS_PULSE_ENABLED=#{raw.inspect} did not leave Rails Pulse off"
+          end
+        end
+      end
+
+      it "reads true for a recognized truthy word" do
+        with_env("RAILS_PULSE_ENABLED" => "true") do
+          instance = Sway::Settings::Ops.new
+
+          expect(instance.rails_pulse_enabled).to eq(true)
         end
       end
     end

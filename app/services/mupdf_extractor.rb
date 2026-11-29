@@ -65,14 +65,23 @@ class MupdfExtractor
   end
 
   def call
-    if (url = Sway::Settings.legislation.pdf_extractor_url).present?
-      return extract_remote(url)
+    started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    measurement = {truncated: false} #: Hash[Symbol, untyped]
+
+    begin
+      text =
+        if (url = Sway::Settings.legislation.pdf_extractor_url).present?
+          extract_remote(url, measurement)
+        else
+          extract_local(measurement)
+        end
+    rescue => e
+      record_measurement(started_at, measurement, error: e)
+      raise
     end
 
-    native = run_mutool(["draw", "-F", "txt", @pdf_path])
-    return native if native.length >= MIN_NATIVE_CHARS
-
-    ocr_extract
+    record_measurement(started_at, measurement, text: text)
+    text
   end
 
   # @lat: [[mupdf-ocr-unavailable-memoization#Why self.class, not the literal class name]]
@@ -87,8 +96,19 @@ class MupdfExtractor
 
   private
 
+  def extract_local(measurement)
+    measurement[:mode] = "native"
+    native = run_mutool(["draw", "-F", "txt", @pdf_path])
+    if native.length >= MIN_NATIVE_CHARS
+      measurement[:page_count] = count_form_feeds(native)
+      return native
+    end
+
+    ocr_extract(measurement)
+  end
+
   # @lat: [[pdf-extraction-mutool-ocr-fallback#Optional remote extraction service]]
-  def extract_remote(base_url)
+  def extract_remote(base_url, measurement)
     uri = URI.parse("#{base_url.chomp("/")}/extract")
     req = Net::HTTP::Post.new(uri, "Content-Type" => "application/json")
     req.body = {
@@ -106,17 +126,22 @@ class MupdfExtractor
     ) { |http| http.request(req) }
 
     unless res.is_a?(Net::HTTPSuccess)
-      error_detail = Sway::Utf8.scrub(res.body.to_s)
+      error_detail = extract_remote_error_detail(res.body.to_s, measurement)
       raise ExtractionFailed, Sway::Utf8.scrub("remote pdf extractor failed (HTTP #{res.code}): #{error_detail}")[0, 500]
     end
 
     data = JSON.parse(res.body)
+    if data.is_a?(Hash)
+      measurement[:stats] = data["stats"]
+      measurement[:truncated] = data["truncated"] == true
+    end
+
     text = Sway::Utf8.scrub(data["text"].to_s)
     if text.strip.empty?
       raise ExtractionFailed, "remote pdf extractor produced empty text for #{File.basename(@pdf_path)}"
     end
 
-    data["truncated"] ? text + OCR_PAGE_TRUNCATION_NOTICE : text
+    measurement[:truncated] ? text + OCR_PAGE_TRUNCATION_NOTICE : text
   rescue ExtractionFailed
     raise
   rescue Timeout::Error => e
@@ -126,9 +151,29 @@ class MupdfExtractor
     raise ExtractionFailed, scrubbed
   end
 
+  def extract_remote_error_detail(raw_body, measurement)
+    scrubbed = Sway::Utf8.scrub(raw_body)
+    parsed = parse_json_hash(scrubbed)
+    return scrubbed unless parsed
+
+    measurement[:stats] = parsed["stats"]
+    error = parsed["error"]
+    return error.to_s unless error.nil? || error.to_s.strip.empty?
+
+    parsed.except("stats").to_json
+  end
+
+  def parse_json_hash(body)
+    parsed = JSON.parse(body)
+    parsed.is_a?(Hash) ? parsed : nil
+  rescue JSON::ParserError
+    nil
+  end
+
   # @lat: [[mupdf-empty-ocr-text-guard#What happened before this guard existed]]
-  def ocr_extract
-    text, truncated = run_ocr
+  def ocr_extract(measurement)
+    text, truncated = run_ocr(measurement)
+    measurement[:truncated] = truncated
 
     if text.strip.empty?
       raise ExtractionFailed,
@@ -141,20 +186,26 @@ class MupdfExtractor
   end
 
   # @lat: [[mupdf-ocr-unavailable-detection#Why a missed detection is expensive]]
-  def run_ocr
-    return ocr_via_tesseract if self.class.mutool_ocr_unavailable?
+  def run_ocr(measurement)
+    return ocr_via_tesseract(measurement) if self.class.mutool_ocr_unavailable?
 
+    measurement[:mode] = "mutool_ocr"
     begin
-      [run_mutool(["draw", "-F", "ocr.txt", "-r", OCR_DPI.to_s, @pdf_path]), false]
+      text = run_mutool(["draw", "-F", "ocr.txt", "-r", OCR_DPI.to_s, @pdf_path])
+      pages = count_form_feeds(text)
+      measurement[:page_count] = pages
+      measurement[:ocr_page_count] = pages
+      [text, false]
     rescue OcrUnavailable
       # @lat: [[mupdf-ocr-unavailable-memoization#Why self.class, not the literal class name]]
       self.class.instance_variable_set(:@mutool_ocr_unavailable, true)
-      ocr_via_tesseract
+      ocr_via_tesseract(measurement)
     end
   end
 
   # @lat: [[pdf-extraction-mutool-ocr-fallback#How the standalone-tesseract fallback is implemented]]
-  def ocr_via_tesseract
+  def ocr_via_tesseract(measurement)
+    measurement[:mode] = "tesseract"
     Dir.mktmpdir("mupdf-ocr-") do |tmpdir|
       run_png_render(File.join(tmpdir, "page%d.png"))
 
@@ -165,7 +216,11 @@ class MupdfExtractor
         raise ExtractionFailed, "mutool png render produced no pages for #{@pdf_path}"
       end
 
-      text = pages.first(MAX_OCR_PAGES).map { |png| run_tesseract(png) }.join("\n\n")
+      pages_to_ocr = pages.first(MAX_OCR_PAGES)
+      measurement[:page_count] = pages.length
+      measurement[:ocr_page_count] = pages_to_ocr.length
+
+      text = pages_to_ocr.map { |png| run_tesseract(png) }.join("\n\n")
       return [text, false] if pages.length <= MAX_OCR_PAGES
 
       SwayLogging.warn(
@@ -179,6 +234,27 @@ class MupdfExtractor
   rescue SystemCallError => e
     # @lat: [[mupdf-ocr-workspace-error-handling#Why it must become ExtractionFailed]]
     raise ExtractionFailed, "ocr workspace unavailable: #{e.class.name.demodulize}: #{e.message.to_s[0, 200]}"
+  end
+
+  def count_form_feeds(text)
+    pages = text.count("\f")
+    pages.positive? ? pages : nil
+  end
+
+  def record_measurement(started_at, measurement, text: nil, error: nil)
+    elapsed_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round
+    stats = measurement[:stats]
+    attributes = PdfExtractionMeasurement.attributes_from_service_stats(stats).merge(
+      measurement.slice(:mode, :page_count, :ocr_page_count)
+    )
+    attributes[:extractor] = "MupdfExtractor"
+    attributes[:pdf_path] = @pdf_path
+    attributes[:outcome] = PdfExtractionMeasurement.outcome_for(error: error, stats: stats)
+    attributes[:wall_ms] = elapsed_ms.negative? ? 0 : elapsed_ms
+    attributes[:text_chars] = text&.length
+    attributes[:truncated] = measurement[:truncated] == true
+    attributes[:error] = error&.message
+    PdfExtractionMeasurement.record(**attributes)
   end
 
   # @lat: [[mupdf-ocr-workspace-error-handling#Why the message names the workspace, not a binary]]

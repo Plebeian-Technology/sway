@@ -161,6 +161,7 @@ describe("NAVIGATION_EXCLUDED_ROUTE_PREFIXES and isNavigationExcludedRoute", () 
             expect(isNavigationExcludedRoute("/admin/categories")).toBe(false);
             expect(isNavigationExcludedRoute("/admin/llm_settings")).toBe(false);
             expect(isNavigationExcludedRoute("/admin/bill_summary_reports")).toBe(false);
+            expect(isNavigationExcludedRoute("/admin/pdf_extraction")).toBe(false);
             expect(isNavigationExcludedRoute("/admin/registration_funnel")).toBe(false);
         });
 

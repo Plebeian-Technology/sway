@@ -10,7 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "app/frontend/component
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "app/frontend/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "app/frontend/components/ui/tooltip";
 import { relativeTime } from "app/frontend/sway_utils/datetimes";
-import type { PipelineRunSummary } from "app/frontend/types/pipelineRuns";
+import { formatEta } from "app/frontend/sway_utils/format_eta";
+import type { PipelineRunStageDuration, PipelineRunSummary } from "app/frontend/types/pipelineRuns";
 
 interface IProps {
     runs: PipelineRunSummary[];
@@ -34,6 +35,11 @@ const STATUS_TONE: Record<string, "info" | "warning" | "danger" | "success" | "n
     partial: "warning",
     cancelled: "warning",
     failed: "danger",
+};
+
+const formatStageDuration = (stage: PipelineRunStageDuration): string => {
+    const duration = stage.duration_seconds === null ? "—" : formatEta(stage.duration_seconds);
+    return `${stage.stage_name} ${duration}`;
 };
 
 const PipelineRunsIndex: React.FC<IProps> = ({ runs }) => {
@@ -83,6 +89,7 @@ const PipelineRunsIndex: React.FC<IProps> = ({ runs }) => {
                                             <TableHead className="w-36">Completed</TableHead>
                                             <TableHead className="w-28">Bills (✓/✗/tot)</TableHead>
                                             <TableHead>Failing stage</TableHead>
+                                            <TableHead>Stage durations</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -134,6 +141,11 @@ const PipelineRunsIndex: React.FC<IProps> = ({ runs }) => {
                                                     </TableCell>
                                                     <TableCell className="text-xs text-muted-foreground">
                                                         {run.failing_stage ?? "—"}
+                                                    </TableCell>
+                                                    <TableCell className="text-xs text-muted-foreground tabular-nums whitespace-normal">
+                                                        {run.stage_durations.length === 0
+                                                            ? "—"
+                                                            : run.stage_durations.map(formatStageDuration).join(" · ")}
                                                     </TableCell>
                                                 </TableRow>
                                             );

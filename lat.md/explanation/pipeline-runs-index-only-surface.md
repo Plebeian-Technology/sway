@@ -17,9 +17,11 @@ The admin-gated `PipelineRuns` surface: `GET /pipeline_runs` is read-only; the d
 
 `RunSummarySerializer` builds one small summary row per pipeline run rather than dumping every database column.
 
-`RunSummarySerializer` builds one small summary row per pipeline run rather than dumping every database column: each row leaves out database plumbing (foreign keys and serialized columns), precomputes `bills_total` / `bills_succeeded` / `bills_failed` so the React side does not have to walk associations, and includes `failing_stage` so a failed run shows where it broke at a glance.
+`RunSummarySerializer` builds one small summary row per pipeline run rather than dumping every database column: each row leaves out database plumbing (foreign keys and serialized columns), precomputes `bills_total` / `bills_succeeded` / `bills_failed` so the React side does not have to walk associations, includes `failing_stage` so a failed run shows where it broke at a glance, and includes `stage_durations` — one `{stage_name, status, duration_seconds}` entry per started `PipelineRunStage` row, ordered by [[legislation-pipeline-fail-fast-integrity-checks#LegislationPipelineRun::STAGE_STATUS_TO_DAG_NAME|STAGE_STATUS_TO_DAG_NAME]], with `duration_seconds` rounded from `finished_at - started_at` or `nil` while running.
 
 Bills and stages are loaded for the whole list in one query each, instead of one query per run — callers pass in a query that is already sorted and limited.
+
+Two timing caveats apply to `stage_durations`: `summarize` includes the wait for an Anthropic batch (up to 24 hours) because `awaiting_summary_batch` and `summarizing` both map to that stage, and on resume [[resume-stuck-stage-reset#Why normalize_for_resume resets a stuck stage|normalize_for_resume]] resets unfinished stage rows so a resumed stage shows only its last attempt.
 
 ### Why a run's kind reads off bill_id, not bill_external_id
 

@@ -78,10 +78,10 @@ RSpec.describe "ENV credential read coverage" do
       "config/deploy.yml names these under env.secret and .kamal/secrets-common " \
       "fetches none of them, so Kamal aborts the deploy: #{(delivered - provisioned).join(", ")}"
 
-    unlisted = provisioned - delivered - EnvCredentialScanner::NON_APP_CREDENTIALS.keys
+    unlisted = provisioned - delivered - EnvCredentialScanner::NON_APP_CREDENTIALS.keys - EnvCredentialScanner::UNDELIVERED_CREDENTIALS.keys
     expect(unlisted).to eq([]),
       "these are fetched from the vault and handed to nobody. Add each to " \
-      "env.secret in config/deploy.yml, or to NON_APP_CREDENTIALS with the " \
+      "env.secret in config/deploy.yml, or to NON_APP_CREDENTIALS / UNDELIVERED_CREDENTIALS with the " \
       "reason it is not the app's: #{unlisted.join(", ")}"
 
     expect(delivered).to include("ADMIN_PHONES", "API_USER_PHONES")

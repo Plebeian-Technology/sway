@@ -1,0 +1,18 @@
+# Spec-only declarations for spec/tasks/testimony_ocr_probe_spec.rb.
+module TestimonyOcrProbeSpecHelpers
+  extend EnvHelpers
+
+  NO_TEXT_LAYER_ERROR: String
+  EXTRACTOR_URL: String
+  EXTRACT_ENDPOINT: String
+
+  def self.with_probe_environment: (?pdf_extractor_url: String?) { (String root, SwayLocale locale) -> void } -> void
+
+  def self.write_pdf: (locale: SwayLocale, attachment_id: String) -> String
+
+  def self.failed_no_text_entry: (attachment_id: String, ?filename: String) -> Hash[String, untyped]
+
+  def self.create_provisioning: (locale: SwayLocale, entries: Array[Hash[String, untyped]], ?archived: bool) -> BillLlmProvisioning
+
+  def self.capture_task_output: (untyped rake_task) -> String
+end

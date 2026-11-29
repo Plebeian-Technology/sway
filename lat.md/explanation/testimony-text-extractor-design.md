@@ -30,3 +30,9 @@ Output size is capped as well as time (see [[docs/explanation/subprocess-output-
 `mutool` prints whatever the PDF's text decodes to, and a PDF submitted by the public with a broken or mislabelled encoding produces bytes that are not valid UTF-8 (see [[docs/explanation/utf8-scrub-rationale.md|Why Sway::Utf8.scrub exists]]).
 
 Nothing further down checked them, so they were written to a sidecar file, saved into `extracted_testimony`, and eventually handed to a regular expression in the positions prompt builder — which raised, outside the rescue guarding that call, and marked an already-finished summary as failed. Cleaning the bytes here, where they first enter the app, gives every later step the same guarantee.
+
+## Why each call records a measurement
+
+Every `#call` records one telemetry row with `outcome`, `wall_ms`, and `text_chars` (or `error`), plus remote `stats` or local `"native"` mode and form-feed `page_count`, while never storing or logging extracted text.
+
+Measuring inside [[app/services/testimony_text_extractor.rb#TestimonyTextExtractor#call]] rather than at its caller means a failed attachment retried once by [[app/services/fetch_hearings_service.rb#FetchHearingsService#attempt_extraction]] writes two rows into [[lat.md/explanation/pdf-extraction-mutool-ocr-fallback.md#Where extraction measurements are stored]], preserving the storage, path-normalization, and non-blocking guarantees documented there. Non-2xx remote errors drop any JSON `stats` key before building `ExtractionFailed` so measurement telemetry never reaches admin-visible attachment errors, and extracted testimony text is excluded from every row and log line because hearing PDFs carry constituent names and street addresses.

@@ -329,6 +329,7 @@ RSpec.describe "Sway::Deploy::Runner" do
       expect(accessory_lines.map { |line| line.split("|", 2).first }).to eq([
         "cmd:kamal accessory reboot cloudflare_tunnel --verbose",
         "cmd:kamal accessory reboot litestream --verbose",
+        "cmd:kamal accessory reboot rails_pulse --verbose",
         "cmd:kamal accessory reboot beszel --verbose",
         "cmd:kamal accessory reboot beszel_agent --verbose",
         "cmd:kamal accessory reboot auditd --verbose"
@@ -368,6 +369,7 @@ RSpec.describe "Sway::Deploy::Runner" do
         "cmd:kamal deploy --verbose",
         "cmd:kamal accessory boot cloudflare_tunnel --verbose",
         "cmd:kamal accessory boot litestream --verbose",
+        "cmd:kamal accessory boot rails_pulse --verbose",
         "cmd:kamal accessory boot beszel --verbose",
         "cmd:kamal accessory boot beszel_agent --verbose",
         "cmd:kamal accessory boot auditd --verbose",

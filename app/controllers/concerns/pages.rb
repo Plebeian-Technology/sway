@@ -8,6 +8,7 @@ module Pages
   ADMIN_LLM_SETTINGS = "admin/LlmSettings"
   ADMIN_LOCALES = "admin/Locales"
   ADMIN_PARTNER_REPORTS = "admin/PartnerReports/Index"
+  ADMIN_PDF_EXTRACTION = "admin/PdfExtraction/Index"
   ADMIN_PIPELINE_RUNS = "admin/PipelineRuns/Index"
   ADMIN_REGISTRATION_FUNNEL = "admin/RegistrationFunnel/Index"
   ADMIN_SHARED_ADDRESSES = "admin/SharedAddresses"

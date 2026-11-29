@@ -35,7 +35,7 @@ Of the four `NOT_RUN` causes, "the row was deleted" is the one that matters most
 
 Both specs stub at the gate boundary rather than destroying the row from the example: the actual window — the microseconds between one lock committing and the next one taking its own — cannot be timed into from a spec. The gate under test still runs for real; only the row's disappearance is simulated.
 
-The value is persisted so a reader of `pipeline_run_bills` can tell `"not_run"` from `"succeeded"`, and that is its whole reach. No screen renders it: `ResourceCachePanelSerializer` returns nil for every status but `"succeeded"`, and `RunSummarySerializer` publishes no per-stage data (see Reporting bills nothing ran for below, which makes the same point). A named cause here would be a specific wrong answer sitting in the database with nothing to correct it — the job's own log line names the real one.
+The value is persisted so a reader of `pipeline_run_bills` can tell `"not_run"` from `"succeeded"`, and that is its whole reach. No screen renders it: `ResourceCachePanelSerializer` returns nil for every status but `"succeeded"`, and `RunSummarySerializer` publishes only run-level `stage_durations` (`stage_name`, `status`, and `duration_seconds` from `pipeline_run_stages`), not per-bill `stage_results` (see Reporting bills nothing ran for below, which makes the same point). A named cause here would be a specific wrong answer sitting in the database with nothing to correct it — the job's own log line names the real one.
 
 ## The summarize dispatch path
 

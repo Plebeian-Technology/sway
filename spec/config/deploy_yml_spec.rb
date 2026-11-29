@@ -66,6 +66,21 @@ RSpec.describe "config/deploy.yml" do
           .to eq(["host.docker.internal:host-gateway"]), "expected the #{role} role to map host.docker.internal to the host gateway"
       end
     end
+
+    it "sets RAILS_PULSE_ENABLED from SwayDeployConfig and defaults to 'false' when blank" do
+      expect(deploy_config.dig("env", "clear", "RAILS_PULSE_ENABLED")).to eq("false")
+
+      allow(SwayDeployConfig).to receive(:[]).and_call_original
+      [nil, "", "   "].each do |blank_value|
+        allow(SwayDeployConfig).to receive(:[]).with("RAILS_PULSE_ENABLED").and_return(blank_value)
+        rendered = YAML.load(ERB.new(deploy_path.read).result, aliases: true)
+        expect(rendered.dig("env", "clear", "RAILS_PULSE_ENABLED")).to eq("false")
+      end
+
+      allow(SwayDeployConfig).to receive(:[]).with("RAILS_PULSE_ENABLED").and_return(" true ")
+      rendered = YAML.load(ERB.new(deploy_path.read).result, aliases: true)
+      expect(rendered.dig("env", "clear", "RAILS_PULSE_ENABLED")).to eq("true")
+    end
   end
 
   # @lat: [[well-known-controller-notes#Why the served hosts are configuration]]
@@ -290,6 +305,114 @@ RSpec.describe "config/deploy.yml" do
     end
   end
 
+  # @lat: [[deploy-configuration#Why the Rails Pulse dashboard runs as an accessory]]
+  describe "accessories.rails_pulse" do
+    it "runs the app image with rails_pulse_server, mounting only storage/rails_pulse" do
+      rails_pulse = deploy_config.dig("accessories", "rails_pulse")
+
+      expect(rails_pulse).to be_a(Hash)
+      expect(rails_pulse["image"]).to eq("#{SwayDeployConfig.fetch("SWAY_REGISTRY")}/sway:latest")
+      expect(rails_pulse["host"]).to eq(SwayDeployConfig.fetch("SWAY_HOST"))
+      expect(rails_pulse["cmd"]).to eq("bundle exec rails_pulse_server")
+      expect(rails_pulse["volumes"]).to eq([
+        "#{SwayDeployConfig.fetch("SWAY_STORAGE_DIR")}/rails_pulse:/rails/storage/rails_pulse"
+      ])
+      expect(rails_pulse).not_to have_key("port")
+      expect(rails_pulse).not_to have_key("proxy")
+    end
+
+    describe "where the rails_pulse dashboard is published" do
+      def rails_pulse_publish(host:, tailscale_ip:)
+        allow(SwayDeployConfig).to receive(:fetch).and_call_original
+        allow(SwayDeployConfig).to receive(:fetch).with("SWAY_HOST").and_return(host)
+        allow(SwayDeployConfig).to receive(:[]).and_call_original
+        allow(SwayDeployConfig).to receive(:[]).with("SWAY_TAILSCALE_IP").and_return(tailscale_ip)
+
+        YAML.load(ERB.new(deploy_path.read).result, aliases: true).dig("accessories", "rails_pulse", "options", "publish")
+      end
+
+      it "publishes on both addresses when SWAY_HOST is a LAN IP and SWAY_TAILSCALE_IP differs" do
+        expect(rails_pulse_publish(host: "192.0.2.10", tailscale_ip: "100.64.0.10"))
+          .to eq(["192.0.2.10:3001:3001", "100.64.0.10:3001:3001"])
+      end
+
+      it "publishes only on SWAY_HOST when SWAY_TAILSCALE_IP is omitted, blank, or the same address" do
+        [nil, "", "   ", "100.64.0.10"].each do |value|
+          expect(rails_pulse_publish(host: "100.64.0.10", tailscale_ip: value)).to eq(["100.64.0.10:3001:3001"])
+        end
+      end
+
+      it "publishes only on SWAY_TAILSCALE_IP when SWAY_HOST is a name" do
+        expect(rails_pulse_publish(host: "sway-pi", tailscale_ip: "100.64.0.10")).to eq(["100.64.0.10:3001:3001"])
+      end
+
+      it "publishes only on loopback when SWAY_HOST is a name and no SWAY_TAILSCALE_IP is set" do
+        expect(rails_pulse_publish(host: "sway-pi.local", tailscale_ip: nil)).to eq(["127.0.0.1:3001:3001"])
+      end
+    end
+
+    it "caps the rails_pulse dashboard's CPU, memory, and capabilities" do
+      options = deploy_config.dig("accessories", "rails_pulse", "options")
+
+      expect(options["cpus"]).to eq("0.25")
+      expect(options["memory"]).to eq("512m")
+      expect(options["cap-drop"]).to eq(["ALL"])
+      expect(options["security-opt"]).to eq(["no-new-privileges:true"])
+    end
+
+    it "shares the app boot keys through a top-level x- anchor and pins the exact env key set" do
+      shared_clear_keys = %w[
+        SWAY_GCP_PROJECT_ID
+        SWAY_GCS_BUCKET_DB
+        SWAY_GCS_BUCKET_ASSETS
+        SWAY_GCS_BUCKET_LEGISLATION
+        SWAY_LITESTREAM_PATH
+        RAILS_ALLOWED_HOSTS
+        WEBAUTHN_ALLOWED_ORIGINS
+        WEBAUTHN_RP_ID
+      ]
+      raw_yaml = ERB.new(deploy_path.read).result
+      extension_keys = deploy_config.keys.select { |key| key.to_s.start_with?("x-") }
+      expect(extension_keys).not_to be_empty
+      expect(raw_yaml).to match(/^\s*<<:\s*\*/)
+
+      rails_pulse_env = deploy_config.dig("accessories", "rails_pulse", "env")
+      expect(rails_pulse_env.keys).to contain_exactly("clear", "secret")
+
+      clear = rails_pulse_env.fetch("clear")
+      expected_clear_keys = shared_clear_keys + %w[
+        RAILS_PULSE_ENABLED
+        NEW_RELIC_AGENT_ENABLED
+        RAILS_PULSE_INSECURE_SESSION
+      ]
+      expect(clear.keys).to contain_exactly(*expected_clear_keys)
+
+      shared_clear_keys.each do |key|
+        expect(clear[key]).to eq(deploy_config.dig("env", "clear", key))
+      end
+
+      expect(clear["RAILS_PULSE_ENABLED"]).to eq("false")
+      expect(clear["NEW_RELIC_AGENT_ENABLED"]).to eq("false")
+      expect(clear["RAILS_PULSE_INSECURE_SESSION"]).to eq("1")
+
+      secrets = rails_pulse_env.fetch("secret")
+      expect(secrets).to contain_exactly(
+        "RAILS_MASTER_KEY",
+        "SECRET_KEY_BASE:RAILS_PULSE_SECRET_KEY_BASE",
+        "RAILS_PULSE_PASSWORD",
+        "RAILS_PULSE_API_TOKEN"
+      )
+      expect(deploy_config.dig("env", "secret")).not_to include("RAILS_PULSE_PASSWORD", "RAILS_PULSE_API_TOKEN")
+    end
+
+    it "gives the rails_pulse dashboard its own secret key base, never the app's" do
+      secrets = deploy_config.dig("accessories", "rails_pulse", "env", "secret")
+      secret_key_base_entries = secrets.select { |entry| entry.split(":").first == "SECRET_KEY_BASE" }
+
+      expect(secret_key_base_entries).to eq(["SECRET_KEY_BASE:RAILS_PULSE_SECRET_KEY_BASE"])
+    end
+  end
+
   # @lat: [[deploy-configuration#What the deploy file decides#Why application containers drop all capabilities]]
   describe "servers.web.options and servers.job.options" do
     it "configures web role with CPU cap, dropped capabilities, and no privilege escalation" do
@@ -378,6 +501,68 @@ RSpec.describe "config/deploy.yml" do
       expect(cmd).to include("sway_docker_sock_access")
       expect(cmd).to include("|| true); fi")
       expect(cmd).not_to match(/\)\s*&\s*fi\b/)
+    end
+
+    it "covers every production database in config/database.yml with an auditd never rule" do
+      database_env = {
+        "SWAY_DATABASE_NAME" => nil,
+        "SWAY_QUEUE_DATABASE_NAME" => nil,
+        "SWAY_CABLE_DATABASE_NAME" => nil,
+        "SWAY_CACHE_DATABASE_NAME" => nil,
+        "SWAY_RAILS_PULSE_DATABASE_NAME" => nil
+      } #: Hash[String, String?]
+      ENV.each_key do |key|
+        database_env[key] = nil if key.start_with?("SWAY_") && key.end_with?("_DATABASE_NAME")
+      end
+
+      database_config = with_env(database_env) do
+        YAML.safe_load(
+          ERB.new(Rails.root.join("config", "database.yml").read).result,
+          aliases: true
+        )
+      end
+
+      cmd = deploy_config.dig("accessories", "auditd", "cmd").to_s
+      storage_watch = '-w "$SWAY_AUDIT_STORAGE_DIR"'
+      expect(cmd).to include(storage_watch)
+      rules_before_watch = cmd.split(storage_watch, 2).first.to_s
+
+      exempt_files = rules_before_watch
+        .scan(/for db in ([^;]+); do for suffix in "" -wal -shm -journal; do auditctl -a never,exit -F path="\$SWAY_AUDIT_STORAGE_DIR\/\$db\.sqlite3\$suffix" -F uid=100 -k sway_storage_routine\b/)
+        .flatten
+        .filter_map { |list| list.split if list.is_a?(String) }
+        .flatten
+        .map { |db| "#{db}.sqlite3" }
+      exempt_files.concat(
+        rules_before_watch
+          .scan(/auditctl -a never,exit -F path="\$SWAY_AUDIT_STORAGE_DIR\/([^"$]+)" -F uid=100 -k sway_storage_routine\b/)
+          .flatten
+          .grep(String)
+      )
+      exempt_dirs = rules_before_watch
+        .scan(/auditctl -a never,exit -F dir="\$SWAY_AUDIT_STORAGE_DIR\/([^"$]+)" -F uid=100 -k sway_storage_routine\b/)
+        .flatten
+        .grep(String)
+
+      production_databases = database_config.fetch("production").filter_map do |name, entry|
+        next unless entry.is_a?(Hash)
+        db = entry["database"]
+        next unless db.is_a?(String)
+        [name.to_s, db]
+      end
+      expect(production_databases).not_to be_empty
+
+      uncovered = production_databases.reject do |_name, path|
+        relative_path = path.delete_prefix("storage/")
+        path.start_with?("storage/") && (
+          exempt_files.include?(relative_path) ||
+          exempt_dirs.any? { |dir| relative_path.start_with?("#{dir}/") }
+        )
+      end
+
+      expect(uncovered).to eq([]),
+        "production databases in config/database.yml without an auditd never rule before the storage watch: " \
+        "#{uncovered.map { |name, path| "#{name} (#{path})" }.join(", ")}"
     end
   end
 

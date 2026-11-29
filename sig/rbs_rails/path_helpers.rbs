@@ -91,6 +91,7 @@ interface ::_RbsRailsPathHelpers
   def admin_system_prompts_path: (*untyped) -> ::String
   def admin_bill_summary_reports_path: (*untyped) -> ::String
   def admin_bill_summary_report_path: (*untyped) -> ::String
+  def admin_pdf_extraction_path: (*untyped) -> ::String
   def admin_registration_funnel_path: (*untyped) -> ::String
   def admin_partner_reports_path: (*untyped) -> ::String
   def bill_summary_reports_path: (*untyped) -> ::String

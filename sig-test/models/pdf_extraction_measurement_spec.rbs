@@ -1,0 +1,7 @@
+module PdfExtractionMeasurementSpecHelpers
+  def self.valid_attributes: (**untyped overrides) -> Hash[Symbol, untyped]
+  def self.extraction_failed_with_cause: (
+    StandardError cause_error,
+    ?wrapper_class: singleton(StandardError)
+  ) -> StandardError
+end

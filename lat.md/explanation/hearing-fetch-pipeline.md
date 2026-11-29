@@ -72,6 +72,8 @@ Testimony text extraction goes through `TestimonyTextExtractor` and NEVER `Mupdf
 
 `TestimonyTextExtractor`'s own class docstring states this same constraint from the other side, so the rule is visible no matter which class a reader starts from.
 
+The manual [[measure-ocr-on-testimony-scans|testimony OCR probe]] is a measurement-only exception that exercises host OCR on scanned testimony PDFs and discards every character of text without feeding the pipeline.
+
 ## Why backfill locale-scopes its bill lookup
 
 `#call_backfill_missing` looks bills up scoped to `run_locale_id` because `external_id` is not unique on its own — the bills unique index is `(external_id, sway_locale_id)`.

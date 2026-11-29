@@ -69,6 +69,7 @@ function makeRun(overrides: Partial<PipelineRunSummary> = {}): PipelineRunSummar
         bills_succeeded: 189,
         bills_failed: 0,
         failing_stage: null,
+        stage_durations: [],
         ...overrides,
     };
 }
@@ -125,14 +126,38 @@ describe("PipelineRunsIndex", () => {
         expect(screen.getByText("99")).toBeDefined();
     });
 
-    it("falls back to '—' for nil started_at, completed_at, bill_external_id, and failing_stage", () => {
+    it("falls back to '—' for nil started_at, completed_at, bill_external_id, failing_stage, and empty stage_durations", () => {
         const runs = [
             makeRun({ id: 7, started_at: null, completed_at: null, bill_external_id: null, failing_stage: null }),
         ];
         render(<PipelineRunsIndex runs={runs} />);
-        // Four empty cells fall back to a placeholder
+        // Five empty cells fall back to a placeholder
         const dashes = screen.getAllByText("—");
-        expect(dashes.length).toBeGreaterThanOrEqual(3);
+        expect(dashes).toHaveLength(5);
+    });
+
+    it("renders each stage's formatted duration and a dash when duration_seconds is null", () => {
+        const runs = [
+            makeRun({
+                id: 11,
+                stage_durations: [
+                    { stage_name: "fetch_bills", status: "succeeded", duration_seconds: 12 },
+                    { stage_name: "extract_text", status: "succeeded", duration_seconds: 184 },
+                ],
+            }),
+            makeRun({
+                id: 12,
+                status: "extracting_text",
+                stage_durations: [
+                    { stage_name: "fetch_bills", status: "succeeded", duration_seconds: 12 },
+                    { stage_name: "extract_text", status: "running", duration_seconds: null },
+                ],
+            }),
+        ];
+        render(<PipelineRunsIndex runs={runs} />);
+
+        expect(screen.getByText("fetch_bills 12s · extract_text 3m 4s")).toBeDefined();
+        expect(screen.getByText("fetch_bills 12s · extract_text —")).toBeDefined();
     });
 
     // The list updates itself while a run in it is still in flight.

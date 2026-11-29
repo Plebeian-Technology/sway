@@ -1,0 +1,3 @@
+class Object
+  def measure_pipeline_runs_index_queries: () -> Integer
+end
