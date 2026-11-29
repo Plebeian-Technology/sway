@@ -27,7 +27,8 @@ vi.mock("app/frontend/hooks/usePipelineRunSubscription", () => ({
     usePipelineRunSubscription: () => ({ connected: true, downgraded: false, lastDisconnectedAt: null }),
 }));
 
-import BillCreatorPositions, { POSITIONS_ONLY_PROPS } from "app/frontend/components/admin/creator/BillCreatorPositions";
+import BillCreatorPositions from "app/frontend/components/admin/creator/BillCreatorPositions";
+import { POSITIONS_ONLY_PROPS } from "app/frontend/components/admin/creator/positionsOnlyProps";
 
 afterEach(() => {
     cleanup();

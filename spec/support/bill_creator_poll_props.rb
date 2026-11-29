@@ -4,8 +4,8 @@
 module BillCreatorPollProps
   SOURCES = {
     "PIPELINE_LLM_ONLY_PROPS" => "app/frontend/components/admin/creator/pipelineLlmOnlyProps.ts",
-    "SUMMARY_ONLY_PROPS" => "app/frontend/components/admin/creator/BillCreatorSummary.tsx",
-    "POSITIONS_ONLY_PROPS" => "app/frontend/components/admin/creator/BillCreatorPositions.tsx"
+    "SUMMARY_ONLY_PROPS" => "app/frontend/components/admin/creator/summaryOnlyProps.ts",
+    "POSITIONS_ONLY_PROPS" => "app/frontend/components/admin/creator/positionsOnlyProps.ts"
   }.freeze
 
   class << self

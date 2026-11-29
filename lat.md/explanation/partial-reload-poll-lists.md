@@ -32,8 +32,8 @@ The file carried a comment saying the lists had to be kept in sync, which is the
 form of enforcement that fails silently: the five testimony props added to the
 Pipeline tab were never covered by the contract that exists to cover them.
 
-Reading `pipelineLlmOnlyProps.ts`, `BillCreatorSummary.tsx` and
-`BillCreatorPositions.tsx` directly removes the second copy, and it is what
+Reading `pipelineLlmOnlyProps.ts`, `summaryOnlyProps.ts` and
+`positionsOnlyProps.ts` directly removes the second copy, and it is what
 carried the contract through [[bill-creator-positions-tab]] splitting one of
 those lists into two. [[spec/support/bill_creator_poll_props.rb#BillCreatorPollProps]]
 raises rather than answering nothing when the declaration cannot be found or

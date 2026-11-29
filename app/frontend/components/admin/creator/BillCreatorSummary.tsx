@@ -7,9 +7,7 @@ import BillCategoryOverride from "app/frontend/components/admin/creator/BillCate
 import BillCreatorLlmSummary from "app/frontend/components/admin/creator/BillCreatorLlmSummary";
 import BillCreatorNewsArticles from "app/frontend/components/admin/creator/BillCreatorNewsArticles";
 import FeatureInfo from "app/frontend/components/admin/creator/FeatureInfo";
-
-// @lat: [[bill-creator-positions-tab#Splitting the tab split the poll list]]
-const SUMMARY_ONLY_PROPS = ["bill", "active_legislation_pipeline_run", "summary_sources"] as const;
+import { SUMMARY_ONLY_PROPS } from "app/frontend/components/admin/creator/summaryOnlyProps";
 
 interface ILegislationPipelineRun {
     remote_run_id?: string | null;
@@ -129,4 +127,3 @@ const BillCreatorSummary: React.FC = () => {
 };
 
 export default BillCreatorSummary;
-export { SUMMARY_ONLY_PROPS };

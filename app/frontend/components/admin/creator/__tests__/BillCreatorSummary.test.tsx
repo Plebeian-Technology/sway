@@ -109,7 +109,8 @@ vi.mock("app/frontend/hooks/usePipelineRunSubscription", () => ({
 }));
 
 // Import only AFTER the fakes above are in place.
-import BillCreatorSummary, { SUMMARY_ONLY_PROPS } from "app/frontend/components/admin/creator/BillCreatorSummary";
+import BillCreatorSummary from "app/frontend/components/admin/creator/BillCreatorSummary";
+import { SUMMARY_ONLY_PROPS } from "app/frontend/components/admin/creator/summaryOnlyProps";
 
 afterEach(() => {
     cleanup();

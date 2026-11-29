@@ -10,20 +10,8 @@ import { usePipelineRunSubscription } from "app/frontend/hooks/usePipelineRunSub
 import BillCreatorOrganizations from "app/frontend/components/admin/creator/BillCreatorOrganizations";
 import BillCreatorOrganizationDraftCache from "app/frontend/components/admin/creator/context/BillCreatorOrganizationDraftCache";
 import BillCreatorTestimonyPositions from "app/frontend/components/admin/creator/BillCreatorTestimonyPositions";
+import { POSITIONS_ONLY_PROPS } from "app/frontend/components/admin/creator/positionsOnlyProps";
 import { organizationsFormKey } from "app/frontend/components/admin/creator/organizations/organizationsFormKey";
-
-// @lat: [[bill-creator-positions-tab#Splitting the tab split the poll list]]
-const POSITIONS_ONLY_PROPS = [
-    "bill",
-    "organizations",
-    "active_legislation_pipeline_run",
-    "testimony_coverage",
-    "testimony_campaign_drafts",
-    "testimony_claimed_affiliations",
-    "campaigns",
-    "campaign_organization_candidates",
-    "public_testimony_counts",
-] as const;
 
 interface ILegislationPipelineRun {
     remote_run_id?: string | null;
@@ -108,4 +96,3 @@ const BillCreatorPositions: React.FC<IProps> = ({ setCreatorDirty }) => {
 };
 
 export default BillCreatorPositions;
-export { POSITIONS_ONLY_PROPS };
