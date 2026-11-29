@@ -34,7 +34,7 @@ module Sway
 
       private
 
-      def valid_timeout?: (top value) -> bool
+      def valid_timeout?: (Numeric value) -> bool
       def report_failure: (String output) -> Integer
       def failure_lines: (String output) -> Array[String]
       def formatted_timeout: () -> String

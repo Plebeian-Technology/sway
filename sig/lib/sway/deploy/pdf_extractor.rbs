@@ -21,13 +21,13 @@ module Sway
       STATUS_COMMAND: String
 
       interface _OutputTarget
-        def write: (String) -> Integer
+        include Command::_EchoTarget
       end
 
       def self.run: (
         ?target: String?,
         ?poll_count: Integer,
-        ?poll_interval: Numeric,
+        ?poll_interval: Integer | Float,
         ?out: _OutputTarget,
         ?err: _OutputTarget,
         ?repo_root: String
@@ -35,7 +35,7 @@ module Sway
 
       @target: String?
       @poll_count: Integer
-      @poll_interval: Numeric
+      @poll_interval: Integer | Float
       @out: _OutputTarget
       @err: _OutputTarget
       @repo_root: String
@@ -43,7 +43,7 @@ module Sway
       def initialize: (
         ?target: String?,
         ?poll_count: Integer,
-        ?poll_interval: Numeric,
+        ?poll_interval: Integer | Float,
         ?out: _OutputTarget,
         ?err: _OutputTarget,
         ?repo_root: String
@@ -54,7 +54,7 @@ module Sway
       private
 
       def skip?: () -> bool
-      def valid_non_negative_numeric?: (top value) -> bool
+      def valid_non_negative_numeric?: (Numeric value) -> bool
       def resolve_deploy_user: () -> String
       def resolve_admin_host: (String host) -> String
       def build_deploy_ssh_opts: () -> Array[String]

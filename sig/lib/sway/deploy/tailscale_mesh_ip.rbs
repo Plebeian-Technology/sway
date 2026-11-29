@@ -44,7 +44,7 @@ module Sway
 
       private
 
-      def valid_timeout?: (top value) -> bool
+      def valid_timeout?: (Numeric value) -> bool
       def present?: (String? value) -> bool
       def resolve_deploy_user: () -> String
       def probe_remote_tailscale_ip: (host: String?, deploy_user: String, ssh_key: String?) -> String?

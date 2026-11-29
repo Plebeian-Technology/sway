@@ -93,7 +93,8 @@ module Sway
       private
 
       def skip?
-        @initial_deploy || (!@target.nil? && !@target.strip.empty?)
+        target = @target
+        @initial_deploy || (!target.nil? && !target.strip.empty?)
       end
 
       def build_ssh_argv(deploy_user:, storage_dir:, registry:, host:, ssh_key:)
@@ -147,7 +148,7 @@ module Sway
       end
 
       def timeout_label
-        whole = @timeout.to_i
+        whole = @timeout.to_int
         (@timeout == whole) ? whole.to_s : @timeout.to_s
       end
     end

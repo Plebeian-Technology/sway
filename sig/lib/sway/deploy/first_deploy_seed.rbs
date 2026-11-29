@@ -5,7 +5,7 @@ module Sway
       COMMANDS: Array[Array[String]]
 
       interface _Output
-        def write: (String) -> Integer
+        include Command::_EchoTarget
       end
 
       def self.run: (?out: _Output, ?timeout: Numeric) -> Integer
@@ -18,7 +18,7 @@ module Sway
 
       private
 
-      def valid_timeout?: (top value) -> bool
+      def valid_timeout?: (Numeric value) -> bool
     end
   end
 end

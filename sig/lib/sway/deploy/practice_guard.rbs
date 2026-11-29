@@ -32,7 +32,7 @@ module Sway
 
       private
 
-      def valid_timeout?: (top value) -> bool
+      def valid_timeout?: (Numeric value) -> bool
       def run_kamal: (Array[String] argv) -> Command::Result
       def parse_config: (String text) -> Hash[top, top]
       def find_clash: (Hash[top, top] live, Hash[top, top] practice) -> String

@@ -8,7 +8,7 @@ module Sway
       SKIP_PREFLIGHT_LINE: String
 
       interface _OutputTarget
-        def write: (String) -> Integer
+        include Command::_EchoTarget
       end
 
       def self.run: (
@@ -20,7 +20,7 @@ module Sway
         ?digest_script: String?,
         ?litestream_script: String?,
         ?poll_count: Integer,
-        ?poll_interval: Numeric,
+        ?poll_interval: Integer | Float,
         ?macos_app_path: String?,
         ?secrets_helper_path: String?,
         ?now: Time?
@@ -34,7 +34,7 @@ module Sway
       @digest_script: String?
       @litestream_script: String?
       @poll_count: Integer
-      @poll_interval: Numeric
+      @poll_interval: Integer | Float
       @macos_app_path: String?
       @secrets_helper_path: String?
       @now: Time?
@@ -48,7 +48,7 @@ module Sway
         ?digest_script: String?,
         ?litestream_script: String?,
         ?poll_count: Integer,
-        ?poll_interval: Numeric,
+        ?poll_interval: Integer | Float,
         ?macos_app_path: String?,
         ?secrets_helper_path: String?,
         ?now: Time?

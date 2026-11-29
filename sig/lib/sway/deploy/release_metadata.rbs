@@ -66,7 +66,7 @@ module Sway
 
       private
 
-      def valid_timeout?: (top value) -> bool
+      def valid_timeout?: (Numeric value) -> bool
       def fetch_tags: () -> Command::Result?
       def run_command: (Array[String] argv, timeout: Numeric) -> Command::Result?
       def failure_result: (String context, Command::Result? command_result) -> Result

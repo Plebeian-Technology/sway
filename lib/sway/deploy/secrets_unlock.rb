@@ -81,7 +81,10 @@ module Sway
       private
 
       def valid_timeout?(value)
-        value.is_a?(Numeric) && !value.is_a?(Complex) && value >= 0 && Float(value).finite?
+        return false unless value.is_a?(Numeric) && !value.is_a?(Complex) && value >= 0
+
+        seconds = Float(value)
+        !seconds.nil? && seconds.finite?
       end
 
       def build_result(command_result, session_file)

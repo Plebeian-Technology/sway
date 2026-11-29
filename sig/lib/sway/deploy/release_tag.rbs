@@ -7,7 +7,7 @@ module Sway
       SKIP_BANNER: String
 
       interface _OutputTarget
-        def write: (String) -> Integer
+        include Command::_EchoTarget
       end
 
       def self.run: (

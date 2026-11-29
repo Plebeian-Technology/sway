@@ -13,6 +13,8 @@ module Sway
 
       interface _EchoTarget
         def write: (String) -> Integer
+        def is_a?: (Module) -> bool
+        def nil?: () -> bool
       end
 
       class Result

@@ -6,7 +6,7 @@ module Sway
       BANNER: String
 
       interface _OutputTarget
-        def write: (String) -> Integer
+        include Command::_EchoTarget
       end
 
       def self.run: (
@@ -36,7 +36,7 @@ module Sway
       private
 
       def skip?: () -> bool
-      def valid_timeout?: (top value) -> bool
+      def valid_timeout?: (Numeric value) -> bool
     end
   end
 end

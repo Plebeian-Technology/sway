@@ -59,7 +59,8 @@ module Sway
       end
 
       def run
-        resolved_registry = @registry.nil? ? SwayDeployConfig.fetch("SWAY_REGISTRY") : @registry
+        registry = @registry
+        resolved_registry = registry.nil? ? SwayDeployConfig.fetch("SWAY_REGISTRY") : registry
         host = resolved_registry.split(":", 2).first.to_s
         started_at = monotonic_now
         succeeded = resolve(host)
@@ -109,7 +110,7 @@ module Sway
       end
 
       def formatted_timeout
-        whole = @timeout.to_i
+        whole = @timeout.to_int
         (@timeout == whole) ? whole.to_s : @timeout.to_s
       end
 

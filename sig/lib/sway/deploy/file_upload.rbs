@@ -4,7 +4,7 @@ module Sway
       DEFAULT_TIMEOUT: Integer
 
       interface _OutputTarget
-        def write: (String) -> Integer
+        include Command::_EchoTarget
       end
 
       def self.run: (
@@ -30,7 +30,7 @@ module Sway
 
       private
 
-      def valid_timeout?: (top value) -> bool
+      def valid_timeout?: (Numeric value) -> bool
       def uploads: (String bucket, String root) -> Array[[String, String, String]]
       def banner: (String label) -> String
       def copy_to_gcs: (banner: String, source: String, destination: String) -> Integer
