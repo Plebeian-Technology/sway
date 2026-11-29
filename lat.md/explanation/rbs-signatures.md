@@ -25,6 +25,20 @@ Steep resolves a `describe` block's body against whatever `self` is declared to 
 
 It is also what makes it dangerous. A helper written for one spec is not scoped to that spec: it is a method on every object in the type universe, including the one the next spec's helper of the same name wants to be.
 
+## Why specs declare route helpers on Object by hand
+
+Controllers get route helpers from the generated `_RbsRailsPathHelpers` interface; specs, typed as `::Object`, get them from hand declarations such as [[sig-test/route_path_helpers.rbs]].
+
+The interface comes from `RbsRails::PathHelpers.generate`, which reads the routes the app actually draws and writes [[sig/rbs_rails/path_helpers.rbs]]. Editing that file by hand let it drift: routes added since were missing, and helpers for removed routes stayed. The project has no rake task for it; the regeneration is one runner call:
+
+```bash
+dip run bundle exec rails runner 'require "rbs_rails"; File.write("sig/rbs_rails/path_helpers.rbs", RbsRails::PathHelpers.generate)'
+```
+
+A helper the interface already provides cannot also be declared on `ActionController::Base`, because RBS merges an included interface's methods into the class itself, and the second declaration is a duplicate.
+
+The same rule is why `Object` does not include the interface. Dozens of route helpers are already declared on `Object` across `sig-test/`, and the include would turn each into a duplicate that `rbs validate` rejects, even though steep-rs accepts it. A spec that needs a helper not yet declared adds it to [[sig-test/route_path_helpers.rbs]] after searching `sig/` and `sig-test/` for the name.
+
 ## Why a repeated name stops the whole check
 
 Two declarations of one name with different types is a duplicate definition on `::Object`, and the two type gates disagree about how bad that is.

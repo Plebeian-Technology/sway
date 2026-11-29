@@ -1,0 +1,6 @@
+# @lat: [[rbs-signatures#RBS signatures#Why specs declare route helpers on Object by hand]]
+class Object
+  def edit_users_address_path: (*untyped) -> ::String
+  def profile_path: (*untyped) -> ::String
+  def users_passkey_path: (*untyped) -> ::String
+end
