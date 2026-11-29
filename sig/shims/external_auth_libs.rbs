@@ -145,7 +145,9 @@ class Jbuilder
     def method_missing: (Symbol name, *top args, **top kwargs) -> top
     def active: (*top args) -> Jbuilder
     def against: (*top args) -> Jbuilder
+    def against_percent: (*top args) -> Jbuilder
     def approved_by_id: (*top args) -> Jbuilder
+    def at_large: (*top args) -> Jbuilder
     def audio_bucket_path: (*top args) -> Jbuilder
     def audio_by_line: (*top args) -> Jbuilder
     def beszel_url: (*top args) -> Jbuilder
@@ -155,6 +157,7 @@ class Jbuilder
     def category: (*top args) -> Jbuilder
     def chamber: (*top args) -> Jbuilder
     def citations_valid: (*top args) -> Jbuilder
+    def comparison_suppressed: (*top args) -> Jbuilder
     def count_agreed: (*top args) -> Jbuilder
     def count_bills_voted_on: (*top args) -> Jbuilder
     def count_disagreed: (*top args) -> Jbuilder
@@ -173,6 +176,7 @@ class Jbuilder
     def fax: (*top args) -> Jbuilder
     def first_name: (*top args) -> Jbuilder
     def for: (*top args) -> Jbuilder
+    def for_percent: (*top args) -> Jbuilder
     def full_name: (*top args) -> Jbuilder
     def generation_error: (*top args) -> Jbuilder
     def generation_status: (*top args) -> Jbuilder
@@ -192,6 +196,7 @@ class Jbuilder
     def is_registered_to_vote: (*top args) -> Jbuilder
     def is_registration_complete: (*top args) -> Jbuilder
     def last_name: (*top args) -> Jbuilder
+    def last_used_on_utc: (*top args) -> Jbuilder
     def legislator_district_score: (*top args) -> Jbuilder
     def legislator_id: (*top args) -> Jbuilder
     def legislator_locale_score: (*top args) -> Jbuilder
