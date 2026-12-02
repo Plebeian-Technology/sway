@@ -24,12 +24,12 @@
         "copy-to-clipboard": "^4.0.2",
         "diff": "^8.0.4",
         "lodash": "^4.18.1",
-        "lucide-react": "^1.83.0",
+        "lucide-react": "^1.85.0",
         "radix-ui": "^1.8.1",
         "react-hot-toast": "^2.6.1",
         "react-markdown": "^10.1.0",
         "remark-gfm": "^4.0.1",
-        "tailwind-merge": "^3.7.1"
+        "tailwind-merge": "^3.7.2"
     },
     "devDependencies": {
         "@google-cloud/gcloud-mcp": "^0.5.3",
@@ -52,7 +52,7 @@
         "husky": "^9.1.7",
         "jsdom": "29.1.1",
         "oxfmt": "^0.57.0",
-        "oxlint": "^1.95.0",
+        "oxlint": "^1.96.0",
         "oxlint-tsgolint": "^7.0.2009",
         "promptfoo": "0.122.0",
         "rails-vite-plugin": "^0.2.5",
