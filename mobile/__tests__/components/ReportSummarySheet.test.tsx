@@ -63,6 +63,7 @@ describe("ReportSummarySheet", () => {
     describe("the form", () => {
         test("shows the title and description from the shared copy", () => {
             renderSheet();
+            expect(screen.getByTestId("report-summary-scroll")).toBeTruthy();
             expect(screen.getByText(PARITY_COPY.bill.reportDialogTitle)).toBeTruthy();
             expect(screen.getByText(PARITY_COPY.bill.reportDialogDescription)).toBeTruthy();
         });

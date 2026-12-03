@@ -96,7 +96,11 @@ function ReportSummaryModal({ billId, onClose }: ReportSummarySheetProps) {
         >
             <SafeAreaView className="flex-1 bg-dominant-light dark:bg-dominant-dark">
                 <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-                    <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="p-4 gap-4 pb-8">
+                    <ScrollView
+                        testID="report-summary-scroll"
+                        keyboardShouldPersistTaps="handled"
+                        contentContainerClassName="p-4 gap-4 pb-8"
+                    >
                         {confirmed ? (
                             <View testID="report-summary-confirmation" className="items-center gap-3 py-6">
                                 <CircleCheck size={40} color={t.success} />

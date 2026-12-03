@@ -37,21 +37,14 @@ final class BillOfTheMonthAndVoteUITests: SwayUITestCase {
         waitForElement("vote-panel-caption")
 
         scrollToElement("btn-report-inaccurate-summary", in: "botm-scroll").tap()
-        let reportSheet = waitForElement("report-summary-sheet")
+        waitForElement("report-summary-scroll")
 
         waitForHittable("report-summary-reason-factual_inaccuracy").tap()
         let detailsInput = waitForHittable("report-summary-details")
         detailsInput.tap()
         detailsInput.typeText("Summary misstates the housing preservation fund cap in section 2.")
 
-        let sheetScroll = reportSheet.scrollViews.firstMatch
-        let submitButton = element("report-summary-submit")
-        if sheetScroll.exists {
-            XCTAssertTrue(scrollToElement(submitButton, in: sheetScroll))
-        } else {
-            waitForHittable("report-summary-submit")
-        }
-        submitButton.tap()
+        scrollToElement("report-summary-submit", in: "report-summary-scroll").tap()
 
         let reportReq = server.waitForRequest(method: "POST", path: "/bills/42/summary_reports", timeout: 10)
         XCTAssertNotNil(reportReq, "Expected POST /bills/42/summary_reports to be sent")
