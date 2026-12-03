@@ -215,19 +215,23 @@ class RunLegislationPipelineJob < ApplicationJob
     return if run.stages.map(&:to_s).include?("fetch-bills")
     return if run.pipeline_run_bills.exists?
 
-    seeded = FetchBillsService.new(run: run).seed_from_disk
+    seeded = FetchBillsService.new(run: run).seed_from_disk(include_locale_bills: true)
     if run.effective_sway_locale
-      next_sort_order = (PipelineRunBill.where(legislation_pipeline_run_id: run.id).maximum(:sort_order) || -1) + 1
-      existing_bills = Bill.where(sway_locale: run.effective_sway_locale).order(:id)
-      existing_bills.each do |bill|
-        PipelineRunBill.find_or_create_by!(
-          legislation_pipeline_run_id: run.id,
-          bill_external_id: bill.external_id
-        ) do |prb|
-          prb.sort_order = next_sort_order
-          next_sort_order += 1
-          prb.status = "pending"
-          prb.stage_results = {}
+      already_seeded_ids = PipelineRunBill.where(legislation_pipeline_run_id: run.id).select(:bill_external_id)
+      missing_scope = Bill.where(sway_locale: run.effective_sway_locale).where.not(external_id: already_seeded_ids)
+      missing_bills = Legislation::BillOrdering.sort_bills_newest_first(missing_scope)
+      if missing_bills.any?
+        next_sort_order = (PipelineRunBill.where(legislation_pipeline_run_id: run.id).maximum(:sort_order) || -1) + 1
+        missing_bills.each do |bill|
+          PipelineRunBill.find_or_create_by!(
+            legislation_pipeline_run_id: run.id,
+            bill_external_id: bill.external_id
+          ) do |prb|
+            prb.sort_order = next_sort_order
+            next_sort_order += 1
+            prb.status = "pending"
+            prb.stage_results = {}
+          end
         end
       end
     end

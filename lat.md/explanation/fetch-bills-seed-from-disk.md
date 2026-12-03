@@ -17,7 +17,7 @@ The SQLite database lives in the `sway_storage` Docker volume, but `legislation/
 
 `#read_disk_metadatas` reads every `legislation/bills/raw/<sway_locale>/<external_id>/metadata.json` back into the symbol-keyed `metadata` shape `#seed_ar_rows` expects — the reverse of `#persist`.
 
-Each field is copied across one at a time, rather than renaming every key in bulk, so a hand-edited or half-written `metadata.json` cannot sneak unexpected keys or types into the seeding path: a row with a blank `external_id` or a `matter_id` that is not an `Integer` is skipped, and corrupt JSON is skipped instead of killing the whole rebuild. Rows are sorted by `external_id` so `#seed_ar_rows` hands out the same `sort_order` every run.
+Each field is copied across one at a time, rather than renaming every key in bulk, so a hand-edited or half-written `metadata.json` cannot sneak unexpected keys or types into the seeding path: a row with a blank `external_id` or a `matter_id` that is not an `Integer` is skipped, and corrupt JSON is skipped instead of killing the whole rebuild. Rows are sorted newest-first via [[app/services/legislation/bill_ordering.rb#Legislation#BillOrdering]] so `#seed_ar_rows` hands out deterministic newest-first `sort_order` values every run.
 
 The malformed-JSON rescue and the file-read rescue are kept as separate `rescue` clauses so the logged warning says which half broke: `JSON::ParserError` covers a file that parses to garbage, while `SystemCallError`/`IOError` covers a file that cannot be READ at all (permission denied, an I/O error, too many open files, or one deleted after the glob listed it). Without the second rescue, one unreadable file would kill the rebuild for EVERY bill before any stage ran.
 

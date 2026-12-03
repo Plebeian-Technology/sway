@@ -41,12 +41,17 @@ class FetchBillsService
   end
 
   # @lat: [[fetch-bills-seed-from-disk#Why the disk sweep is scoped to this service's own jurisdiction]]
-  def seed_from_disk
-    metadatas = scope_to_run_bill(read_disk_metadatas)
-    return 0 if metadatas.empty?
+  def seed_from_disk(include_locale_bills: false)
+    disk_metadatas = scope_to_run_bill(read_disk_metadatas)
+    sway_locale = resolve_sway_locale
+    unless include_locale_bills
+      return 0 if disk_metadatas.empty?
 
-    seed_ar_rows(metadatas, resolve_sway_locale)
-    metadatas.length
+      seed_ar_rows(disk_metadatas, sway_locale)
+      return disk_metadatas.length
+    end
+
+    seed_disk_and_locale_bills(disk_metadatas, sway_locale)
   end
 
   private
@@ -76,6 +81,11 @@ class FetchBillsService
     if metadatas.empty?
       raise EmptyStageError, "fetch_bills: no bills were discovered for #{sway_locale.name}"
     end
+    # @lat: [[legislation-pipeline#The legislation pipeline#Newest bills are fetched first]]
+    metadatas = Legislation::BillOrdering.sort_metadatas_newest_first(
+      metadatas,
+      prefer_matter_id: legistar_retrieval?(sway_locale, adapter)
+    )
     # @lat: [[legislation-pipeline#Upstream jurisdiction adapters]]
     seed_ar_rows(metadatas, sway_locale)
     persist_within_budget(metadatas)
@@ -171,9 +181,11 @@ class FetchBillsService
 
   # @lat: [[fetch-bills-seed-from-disk#Why the disk sweep is scoped to this service's own jurisdiction]]
   def read_disk_metadatas
+    sway_locale = resolve_sway_locale
     paths = Pathname.glob(
-      artifact_root.join(sway_locale_name, "*", "metadata.json").to_s
+      artifact_root.join(sway_locale.name, "*", "metadata.json").to_s
     )
+    adapter = nil #: Legislation::Adapters::GenericLegislationAdapter?
     rows = paths.filter_map do |path|
       raw = JSON.parse(path.read)
       next unless raw.is_a?(Hash)
@@ -190,9 +202,10 @@ class FetchBillsService
       end
       next unless matter_id.is_a?(Integer)
 
+      adapter ||= adapter_for(sway_locale)
       intro = raw["introduction_date"]
       raw_status = raw["status"]
-      status = adapter_for(resolve_sway_locale).map_status(raw_status)
+      status = adapter.map_status(raw_status)
       raw_link = raw["link"]
       link = if raw_link.is_a?(String) && !raw_link.include?("LegislationSearch.aspx")
         raw_link.presence
@@ -222,7 +235,12 @@ class FetchBillsService
       )
       next
     end
-    rows.sort_by { |m| m[:external_id] }
+    return [] if rows.empty?
+
+    Legislation::BillOrdering.sort_metadatas_newest_first(
+      rows,
+      prefer_matter_id: legistar_retrieval?(sway_locale, adapter)
+    )
   end
 
   # @lat: [[legislation-fetch-time-budgets#The two unbounded loops]]
@@ -350,26 +368,92 @@ class FetchBillsService
     ingestion = LegislationIngestionService.new(run: @run)
     ::ActiveRecord::Base.transaction do
       metadatas.each_with_index do |metadata, idx|
-        if Legislation::Paths.external_id_segment(metadata[:external_id]).nil?
-          SwayLogging.warn(
-            "[FetchBillsService] skipping bill seed: unusable external_id #{metadata[:external_id].inspect}"
-          )
-          next
-        end
+        bill = upsert_metadata_bill(ingestion, metadata, sway_locale)
+        next unless bill
 
-        bill_payload = bill_data_from_metadata(metadata, sway_locale)
-        next unless ingestion.upsert_bill_payload(bill_payload)
-
-        # @lat: [[legislation-pipeline#Runs, resume and restart#One walk decides the per-bill order]]
-        PipelineRunBill.find_or_create_by!(
-          legislation_pipeline_run: @run,
-          bill_external_id: metadata[:external_id].to_s
-        ) do |prb|
-          prb.sort_order = idx
-          prb.status = "pending"
-        end
+        create_pipeline_run_bill(metadata[:external_id].to_s, idx)
       end
     end
+  end
+
+  def seed_disk_and_locale_bills(disk_metadatas, sway_locale)
+    ingestion = LegislationIngestionService.new(run: @run)
+    unified_by_external_id = {} #: Hash[String, metadata | Bill]
+
+    ::ActiveRecord::Base.transaction do
+      disk_metadatas.each do |metadata|
+        bill = upsert_metadata_bill(ingestion, metadata, sway_locale)
+        next unless bill
+
+        unified_by_external_id[bill.external_id] = metadata
+      end
+
+      live_bills_for_run(sway_locale).find_each do |bill|
+        next if unified_by_external_id.key?(bill.external_id)
+
+        unified_by_external_id[bill.external_id] = bill
+      end
+
+      if unified_by_external_id.empty?
+        0
+      else
+        ordered_items = Legislation::BillOrdering.sort_metadatas_newest_first(
+          unified_by_external_id.values,
+          prefer_matter_id: legistar_retrieval?(sway_locale)
+        )
+        ordered_items.each_with_index do |item, idx|
+          external_id = item.is_a?(Bill) ? item.external_id : item[:external_id].to_s
+          create_pipeline_run_bill(external_id, idx)
+        end
+        ordered_items.length
+      end
+    end
+  end
+
+  def upsert_metadata_bill(ingestion, metadata, sway_locale)
+    if Legislation::Paths.external_id_segment(metadata[:external_id]).nil?
+      SwayLogging.warn(
+        "[FetchBillsService] skipping bill seed: unusable external_id #{metadata[:external_id].inspect}"
+      )
+      return nil
+    end
+
+    bill_payload = bill_data_from_metadata(metadata, sway_locale)
+    ingestion.upsert_bill_payload(bill_payload)
+  end
+
+  def create_pipeline_run_bill(external_id, sort_order)
+    # @lat: [[legislation-pipeline#Runs, resume and restart#One walk decides the per-bill order]]
+    PipelineRunBill.find_or_create_by!(
+      legislation_pipeline_run: @run,
+      bill_external_id: external_id
+    ) do |prb|
+      prb.sort_order = sort_order
+      prb.status = "pending"
+    end
+  end
+
+  def live_bills_for_run(sway_locale)
+    scope = Bill.where(sway_locale: sway_locale)
+    target = @run.bill&.external_id.to_s.strip
+    target.empty? ? scope : scope.where(external_id: target)
+  end
+
+  def legistar_retrieval?(sway_locale, adapter = nil)
+    return adapter.retrieval == :legistar if adapter&.respond_to?(:retrieval)
+    return false if sway_locale.nil?
+
+    rules = if sway_locale.respond_to?(:declared_jurisdiction_rules)
+      sway_locale.declared_jurisdiction_rules
+    else
+      sway_locale.jurisdiction_rules
+    end
+    return false if rules.nil?
+
+    leg_rules = rules.legislation_rules
+    Legislation::Adapters::GenericLegislationAdapter.new(leg_rules || rules || {}).retrieval == :legistar
+  rescue SwayLocale::JurisdictionRules::Undeclared
+    false
   end
 
   # @lat: [[legislation-ingestion#Published sponsor metadata]]

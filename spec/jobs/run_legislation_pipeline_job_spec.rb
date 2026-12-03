@@ -155,6 +155,51 @@ RSpec.describe RunLegislationPipelineJob do
       expect(hydrated_ids).not_to include("BALT-DB-ONLY")
       expect(md_run.pipeline_run_bills.order(:sort_order).pluck(:sort_order)).to eq([0, 1])
     end
+
+    it "orders database-only hydrated bills newest-first" do
+      congress_loc = create(:sway_locale, :congress)
+      create(:bill, external_id: "119-hr-1", sway_locale: congress_loc, introduced_date_time_utc: Time.zone.parse("2025-01-03"))
+      create(:bill, external_id: "119-hr-99", sway_locale: congress_loc, introduced_date_time_utc: Time.zone.parse("2026-11-30"))
+      create(:bill, external_id: "119-hr-100", sway_locale: congress_loc, introduced_date_time_utc: Time.zone.parse("2026-11-30"))
+
+      congress_run = create(:legislation_pipeline_run, bill: nil, sway_locale: congress_loc, stages: ["extract-text"])
+      seeder = instance_double(FetchBillsService, seed_from_disk: 0)
+      allow(FetchBillsService).to receive(:new).with(run: congress_run).and_return(seeder)
+
+      job.send(:hydrate_pipeline_run_bills_from_disk!, congress_run)
+
+      ordered = congress_run.pipeline_run_bills.reload.order(:sort_order).pluck(:bill_external_id)
+      expect(ordered).to eq(%w[119-hr-100 119-hr-99 119-hr-1])
+    end
+
+    it "orders a newer DB-only bill ahead of an older disk-seeded bill during real hydration" do
+      congress_loc = create(:sway_locale, :congress)
+      sponsor = create(:legislator, sway_locale: congress_loc, external_id: "H000001")
+      create(:bill, external_id: "119-hr-900", sway_locale: congress_loc,
+        introduced_date_time_utc: Time.zone.parse("2026-11-30"), legislator: sponsor, chamber: "house")
+
+      congress_run = create(:legislation_pipeline_run, bill: nil, sway_locale: congress_loc, stages: ["extract-text"])
+
+      with_tmp_legislation_roots("hydrate-unified-order") do |raw_root, _text_root|
+        disk_dir = File.join(raw_root, congress_loc.name, "119-hr-100")
+        FileUtils.mkdir_p(disk_dir)
+        File.write(File.join(disk_dir, "metadata.json"), {
+          external_id: "119-hr-100",
+          matter_id: 100,
+          title: "Older Disk Bill",
+          introduction_date: "2025-01-10",
+          bill_number: "HR 100",
+          matter_type: "Bill",
+          legislator_external_id: sponsor.external_id,
+          chamber: "house"
+        }.to_json)
+
+        job.send(:hydrate_pipeline_run_bills_from_disk!, congress_run)
+      end
+
+      ordered = congress_run.pipeline_run_bills.reload.order(:sort_order).pluck(:bill_external_id, :sort_order)
+      expect(ordered).to eq([["119-hr-900", 0], ["119-hr-100", 1]])
+    end
   end
 
   describe "ORIGIN_VALUES allowlist (CR-02)" do

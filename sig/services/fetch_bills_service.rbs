@@ -39,7 +39,7 @@ class FetchBillsService
   def initialize: (run: LegislationPipelineRun, ?bill_run: PipelineRunBill?, ?mode: Symbol, ?faraday_conn: Faraday::Connection?, ?detail_url_resolver: untyped) -> void
 
   def call: () -> Array[metadata]?
-  def seed_from_disk: () -> Integer
+  def seed_from_disk: (?include_locale_bills: bool) -> Integer
 
   private
 
@@ -77,6 +77,11 @@ class FetchBillsService
   def sway_locale_name: () -> String
 
   def seed_ar_rows: (Array[metadata] metadatas, SwayLocale sway_locale) -> void
+  def seed_disk_and_locale_bills: (Array[metadata] disk_metadatas, SwayLocale sway_locale) -> Integer
+  def upsert_metadata_bill: (LegislationIngestionService ingestion, metadata metadata, SwayLocale sway_locale) -> Bill?
+  def create_pipeline_run_bill: (String external_id, Integer sort_order) -> PipelineRunBill
+  def live_bills_for_run: (SwayLocale sway_locale) -> Bill::ActiveRecord_Relation
+  def legistar_retrieval?: (SwayLocale? sway_locale, ?Legislation::Adapters::GenericLegislationAdapter? adapter) -> bool
 
   def bill_data_from_metadata: (metadata metadata, SwayLocale sway_locale) -> Hash[String, String | nil]
 

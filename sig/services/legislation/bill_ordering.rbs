@@ -1,0 +1,23 @@
+module Legislation
+  module BillOrdering
+    type metadata_key = [Float?, Array[Integer], String, Integer, Integer]
+    type legistar_key = [Float?, Integer, Array[Integer], String]
+    type congress_key = [Float?, Integer, Integer, Integer]
+
+    def self.sort_metadatas_newest_first: [T] (Array[T] metadatas, ?prefer_matter_id: bool) -> Array[T]
+    def self.sort_legistar_matters_newest_first: (Array[Hash[String, untyped]] matters) -> Array[Hash[String, untyped]]
+    def self.sort_congress_entries_newest_first: (Array[untyped] entries) -> Array[untyped]
+    def self.sort_bills_newest_first: (Enumerable[Bill] bills) -> Array[Bill]
+
+    private def self.metadata_key: (untyped metadata) -> metadata_key
+    private def self.legistar_matter_key: (untyped matter) -> legistar_key
+    private def self.congress_entry_key: (untyped entry, Integer index) -> congress_key
+    private def self.bill_key: (Bill bill) -> metadata_key
+    private def self.parse_timestamp: (untyped raw) -> Float?
+    private def self.numeric_segments: (String external_id) -> Array[Integer]
+    private def self.compare_timestamps_desc: (Float? ts_a, Float? ts_b) -> Integer
+    private def self.compare_metadata_keys_desc: (metadata_key key_a, metadata_key key_b, ?prefer_matter_id: bool) -> Integer
+    private def self.compare_legistar_keys_desc: (legistar_key key_a, legistar_key key_b) -> Integer
+    private def self.compare_congress_keys_desc: (congress_key key_a, congress_key key_b) -> Integer
+  end
+end

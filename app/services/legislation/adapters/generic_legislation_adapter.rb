@@ -543,11 +543,13 @@ module Legislation
           end
         end
 
-        results
+        Legislation::BillOrdering.sort_metadatas_newest_first(results)
       end
 
       def discover_legistar(conn, sway_locale, start_time: nil, budget_seconds: nil, run_bill: nil, svc: nil)
-        matters = fetch_all_legistar_matters(conn, sway_locale)
+        matters = Legislation::BillOrdering.sort_legistar_matters_newest_first(
+          fetch_all_legistar_matters(conn, sway_locale)
+        )
         metadatas = build_legistar_metadatas_within_budget(matters, sway_locale, conn, start_time, budget_seconds)
         if svc.respond_to?(:scope_to_run_bill, true)
           svc.send(:scope_to_run_bill, metadatas)
@@ -580,12 +582,13 @@ module Legislation
                      " and #{type_filter}"
 
         matters = []
-        last_id = 0
+        last_id = nil #: Integer?
         loop do
+          page_filter = last_id ? "MatterId lt #{last_id} and #{filter_str}" : filter_str
           page = legistar_client(sway_locale).get(
             "Matters",
-            filter: "MatterId gt #{last_id} and #{filter_str}",
-            orderby: "MatterId asc",
+            filter: page_filter,
+            orderby: "MatterId desc",
             top: PAGE_SIZE
           )
           break unless page.is_a?(Array)
@@ -594,9 +597,9 @@ module Legislation
           rows = page.select { |row| row.is_a?(Hash) }
           matters.concat(rows)
           last_id_value = rows.last&.[]("MatterId")
-          unless last_id_value.is_a?(Integer) && last_id_value > last_id
-            break
-          end
+          break unless last_id_value.is_a?(Integer) && last_id_value.positive?
+          break if last_id && last_id_value >= last_id
+
           last_id = last_id_value
           break if page.size < PAGE_SIZE
         end
@@ -713,13 +716,13 @@ module Legislation
         return [] if table.nil?
 
         metadatas = []
-        table.css("tbody tr").each do |row|
+        table.css("tbody tr").reverse_each do |row|
           break if budget_exceeded?(start_time, budget_seconds)
 
           meta = parse_html_index_row(row, session)
           metadatas << meta if meta
         end
-        metadatas
+        Legislation::BillOrdering.sort_metadatas_newest_first(metadatas)
       end
 
       def parse_html_index_row(row, session)
@@ -808,24 +811,27 @@ module Legislation
           meta ? [meta] : []
         else
           congress_num = current_congress(sway_locale)
-          response = conn.get("bill/#{congress_num}", api_params.merge(limit: 250))
+          response = conn.get(
+            "bill/#{congress_num}",
+            api_params.merge(limit: 250, sort: "introducedDate desc")
+          )
           unless response.status.between?(200, 299)
             raise StageError, "fetch_bills: Congress.gov HTTP #{response.status}"
           end
 
           data = JSON.parse(response.body)
-          bills = data["bills"] || []
+          bills = Legislation::BillOrdering.sort_congress_entries_newest_first(data["bills"] || [])
           metadatas = []
 
           bills.each do |b|
             break if budget_exceeded?(start_time, budget_seconds)
-            next unless b["congress"] && b["type"] && b["number"]
+            next unless b.is_a?(Hash) && b["congress"] && b["type"] && b["number"]
 
             detail = fetch_congress_bill_detail(conn, b["congress"].to_s, b["type"].to_s.downcase, b["number"].to_s)
             meta = normalize_congress_bill_data(b.merge(detail))
             metadatas << meta if meta
           end
-          metadatas
+          Legislation::BillOrdering.sort_metadatas_newest_first(metadatas)
         end
       end
 

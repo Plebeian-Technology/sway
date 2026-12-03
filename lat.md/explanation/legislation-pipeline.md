@@ -332,7 +332,7 @@ full sweep.
 
 Downstream-only runs without discovery hydrate pipeline membership from both disk metadata and persisted database bills.
 
-When a run skips the `fetch-bills` discovery stage, it hydrates its `PipelineRunBill` membership from available on-disk metadata and unions those records with all persisted `Bill` rows belonging to the run's effective locale. This guarantees that bills present only in the database are not omitted from downstream stages, while preventing duplicate entries across the union.
+When a run skips the `fetch-bills` discovery stage, it hydrates its `PipelineRunBill` membership from available on-disk metadata and unions those records with all persisted `Bill` rows belonging to the run's effective locale, sorting the full union newest-first before assigning `sort_order`. This guarantees that newer bills present only in the database precede older disk-seeded bills while preventing duplicate entries across the union.
 
 
 ### A stage that produced nothing is not a success
@@ -708,6 +708,16 @@ retain their separate empty-result behavior.
 Tests exercise a synthetic provider symbol and locale through the shared
 dispatcher, including a positive result, without depending on the built-in
 jurisdiction branches.
+
+## Newest bills are fetched first
+
+Every all-bills pipeline run fetches, seeds, downloads, and hydrates legislation newest-first across all retrieval providers so time budgets and early operator review always cover current bills first.
+
+[[app/services/legislation/bill_ordering.rb#Legislation#BillOrdering]] defines the shared newest-first ordering: dated bills precede undated bills by introduction date descending, ties break by natural numeric bill-identifier segments descending (so `119-hr-8500` precedes `119-hr-99` and `HB1500` precedes `HB0001`), and remaining ties break deterministically by `external_id`, `matter_id`, and database `id`. For Legistar locales (`prefer_matter_id: true`), `matter_id` descending breaks ties before natural numeric segments so newer matters such as `O-2-26` precede older matters such as `O-10-25` when introduction dates match or are absent.
+
+Upstream discovery enforces this order before per-bill network loops consume `DISCOVERY_BUDGET_SECONDS`. Congress discovery requests `sort=introducedDate+desc` on `bill/{congress}` and sorts list entries by `introducedDate` descending, preserving the upstream server order when list entries omit `introducedDate` instead of resorting by action dates or cross-chamber numbers. Legistar discovery pages `Matters` with `MatterId desc` and sorts collected matters by `MatterIntroDate` descending and `MatterId` descending before per-bill attachment requests. HTML index discovery walks rows in reverse and sorts results newest-first, and generic REST discovery sorts collected pages newest-first.
+
+[[app/services/fetch_bills_service.rb#FetchBillsService]] applies the same ordering after adapter discovery (before seeding `PipelineRunBill` sort order and before PDF downloads under `DOWNLOAD_BUDGET_SECONDS`), in disk hydration via `read_disk_metadatas`, and across the deduplicated union of disk-seeded and live database bills in `seed_from_disk(include_locale_bills: true)` when [[app/jobs/run_legislation_pipeline_job.rb#RunLegislationPipelineJob]] hydrates non-discovery runs.
 
 ## Law artifact readiness
 

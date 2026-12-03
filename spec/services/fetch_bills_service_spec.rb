@@ -494,10 +494,48 @@ RSpec.describe FetchBillsService do
         .to include(*external_ids)
     end
 
-    it "assigns monotonically increasing sort_order to PipelineRunBill rows" do
+    it "assigns monotonically increasing sort_order newest-first to PipelineRunBill rows" do
       described_class.new(run: run).call
-      sort_orders = run.reload.pipeline_run_bills.order(:sort_order).pluck(:sort_order)
-      expect(sort_orders).to eq([0, 1])
+      ordered = run.reload.pipeline_run_bills.order(:sort_order).pluck(:bill_external_id, :sort_order)
+      expect(ordered).to eq([["CCB-25-0002", 0], ["CCB-25-0001", 1]])
+    end
+
+    it "downloads PDFs newest-first regardless of adapter return order" do
+      service = described_class.new(run: run)
+      adapter = instance_double(Legislation::Adapters::GenericLegislationAdapter, retrieval: :legistar)
+      allow(service).to receive(:adapter_for).and_return(adapter)
+      allow(adapter).to receive(:discover).and_return([
+        {external_id: "OLD-1", matter_id: 1, title: "Older", introduction_date: "2025-01-10",
+         bill_number: "OLD-1", matter_type: "Ordinance", pdf_url: "https://example.test/old.pdf", pdf_filename: "old.pdf"},
+        {external_id: "NEW-1", matter_id: 2, title: "Newer", introduction_date: "2026-11-30",
+         bill_number: "NEW-1", matter_type: "Ordinance", pdf_url: "https://example.test/new.pdf", pdf_filename: "new.pdf"}
+      ])
+      download_order = []
+      allow(adapter).to receive(:download_pdf) do |_dir, url, _filename, **_kwargs|
+        download_order << url
+      end
+
+      service.call
+
+      expect(download_order).to eq(["https://example.test/new.pdf", "https://example.test/old.pdf"])
+      expect(run.reload.pipeline_run_bills.order(:sort_order).pluck(:bill_external_id)).to eq(%w[NEW-1 OLD-1])
+    end
+
+    it "orders Legistar discovered bills by matter_id descending when introduction_date ties" do
+      service = described_class.new(run: run)
+      adapter = instance_double(Legislation::Adapters::GenericLegislationAdapter, retrieval: :legistar)
+      allow(service).to receive(:adapter_for).and_return(adapter)
+      allow(adapter).to receive(:discover).and_return([
+        {external_id: "O-10-25", matter_id: 1000, title: "Older Matter", introduction_date: "2026-01-01",
+         bill_number: "O-10-25", matter_type: "Ordinance", pdf_url: nil, pdf_filename: nil},
+        {external_id: "O-2-26", matter_id: 1200, title: "Newer Matter", introduction_date: "2026-01-01",
+         bill_number: "O-2-26", matter_type: "Ordinance", pdf_url: nil, pdf_filename: nil}
+      ])
+
+      results = service.call
+
+      expect(results.pluck(:external_id)).to eq(%w[O-2-26 O-10-25])
+      expect(run.reload.pipeline_run_bills.order(:sort_order).pluck(:bill_external_id)).to eq(%w[O-2-26 O-10-25])
     end
 
     it "is idempotent — re-running for the same run does not duplicate rows" do
@@ -596,14 +634,71 @@ RSpec.describe FetchBillsService do
       expect(Bill.exists?(external_id: "HB1234")).to be(false)
     end
 
-    it "assigns deterministic sort_order ordered by external_id" do
-      write_metadata("CCB-25-0002", matter_id: 102)
-      write_metadata("CCB-25-0001", matter_id: 101)
+    it "assigns deterministic newest-first sort_order" do
+      write_metadata("CCB-25-0001", matter_id: 101, intro: "2025-01-15T00:00:00")
+      write_metadata("CCB-25-0002", matter_id: 102, intro: "2025-01-15T00:00:00")
+      write_metadata("CCB-26-0001", matter_id: 103, intro: "2026-02-01T00:00:00")
 
       described_class.new(run: run).seed_from_disk
 
       ordered = run.reload.pipeline_run_bills.order(:sort_order).pluck(:bill_external_id)
-      expect(ordered).to eq(["CCB-25-0001", "CCB-25-0002"])
+      expect(ordered).to eq(["CCB-26-0001", "CCB-25-0002", "CCB-25-0001"])
+    end
+
+    it "orders Legistar disk bills by matter_id descending when introduction_date ties or is missing" do
+      write_metadata("O-10-25", matter_id: 1000, intro: "2026-01-01")
+      write_metadata("O-2-26", matter_id: 1200, intro: "2026-01-01")
+      [
+        ["O-11-25", 900],
+        ["O-3-26", 1100]
+      ].each do |pair|
+        ext_id = pair[0].to_s
+        matter_id = pair[1]
+        dir = File.join(FetchBillsServiceSpecHelpers::ARTIFACT_ROOT, FetchBillsServiceSpecHelpers::SWAY_LOCALE, ext_id)
+        FileUtils.mkdir_p(dir)
+        File.write(File.join(dir, "metadata.json"), {
+          external_id: ext_id,
+          matter_id: matter_id,
+          title: "An Ordinance for #{ext_id}",
+          introduction_date: nil,
+          bill_number: ext_id,
+          matter_type: "Ordinance"
+        }.to_json)
+      end
+
+      described_class.new(run: run).seed_from_disk
+
+      ordered = run.reload.pipeline_run_bills.order(:sort_order).pluck(:bill_external_id)
+      expect(ordered).to eq(%w[O-2-26 O-10-25 O-3-26 O-11-25])
+    end
+
+    it "orders non-Legistar disk bills by numeric external_id descending when introduction_date ties" do
+      maryland_locale = create(:sway_locale, :maryland)
+      md_legislator = create(:legislator, sway_locale: maryland_locale, external_id: "md-rep-1")
+      md_run = create(:legislation_pipeline_run, sway_locale: maryland_locale)
+
+      {
+        "SB1050" => 201_050,
+        "HB1500" => 101_500
+      }.each do |ext_id, matter_id|
+        dir = File.join(FetchBillsServiceSpecHelpers::ARTIFACT_ROOT, maryland_locale.name, ext_id)
+        FileUtils.mkdir_p(dir)
+        File.write(File.join(dir, "metadata.json"), {
+          external_id: ext_id,
+          matter_id: matter_id,
+          title: "Maryland #{ext_id}",
+          introduction_date: "2026-01-14",
+          bill_number: ext_id,
+          matter_type: "Bill",
+          legislator_external_id: md_legislator.external_id,
+          chamber: "house"
+        }.to_json)
+      end
+
+      described_class.new(run: md_run).seed_from_disk
+
+      ordered = md_run.reload.pipeline_run_bills.order(:sort_order).pluck(:bill_external_id)
+      expect(ordered).to eq(%w[HB1500 SB1050])
     end
 
     it "returns 0 and seeds nothing when the disk cache is empty" do
@@ -645,6 +740,24 @@ RSpec.describe FetchBillsService do
 
       described_class.new(run: run).seed_from_disk
       expect(run.reload.pipeline_run_bills.count).to eq(prbs_before)
+    end
+
+    it "does not raise JurisdictionRules::Undeclared when include_locale_bills: true runs on an undeclared SwayLocale with DB bills" do
+      undeclared_locale = create(:sway_locale, city: "austin", state: "texas", country: "united_states")
+      create(:bill, sway_locale: undeclared_locale, external_id: "AUS-01",
+        introduced_date_time_utc: Time.zone.parse("2026-01-01"))
+      create(:bill, sway_locale: undeclared_locale, external_id: "AUS-02",
+        introduced_date_time_utc: Time.zone.parse("2026-02-01"))
+      undeclared_run = create(:legislation_pipeline_run, sway_locale: undeclared_locale)
+
+      seeded_count = nil #: Integer?
+      expect {
+        seeded_count = described_class.new(run: undeclared_run).seed_from_disk(include_locale_bills: true)
+      }.not_to raise_error
+
+      expect(seeded_count).to eq(2)
+      expect(undeclared_run.reload.pipeline_run_bills.order(:sort_order).pluck(:bill_external_id))
+        .to eq(%w[AUS-02 AUS-01])
     end
   end
 
@@ -1196,7 +1309,7 @@ RSpec.describe FetchBillsService do
       end
 
       expect { service.call }.not_to raise_error
-      expect(File.exist?(File.join(FetchBillsServiceSpecHelpers::ARTIFACT_ROOT, FetchBillsServiceSpecHelpers::SWAY_LOCALE, "25-0202", "metadata.json"))).to be(true)
+      expect(File.exist?(File.join(FetchBillsServiceSpecHelpers::ARTIFACT_ROOT, FetchBillsServiceSpecHelpers::SWAY_LOCALE, "25-0201", "metadata.json"))).to be(true)
     end
   end
 
@@ -1509,7 +1622,11 @@ RSpec.describe FetchBillsService do
         )
         future_locale = instance_double(SwayLocale, name: "future-region-country", jurisdiction_rules: future_rules)
         allow(run).to receive(:effective_sway_locale).and_return(future_locale)
-        future_adapter = instance_double(Legislation::Adapters::GenericLegislationAdapter, discover: discovered)
+        future_adapter = instance_double(
+          Legislation::Adapters::GenericLegislationAdapter,
+          discover: discovered,
+          retrieval: :generic_rest
+        )
         allow(Legislation::Adapters::GenericLegislationAdapter).to receive(:new).and_return(future_adapter)
         service = described_class.new(run: run, faraday_conn: Faraday.new)
 
@@ -2050,7 +2167,7 @@ RSpec.describe FetchBillsService do
     let(:service) { described_class.new(run: run) }
 
     it "delegates discovery to GenericLegislationAdapter#discover" do
-      adapter_double = instance_double(Legislation::Adapters::GenericLegislationAdapter)
+      adapter_double = instance_double(Legislation::Adapters::GenericLegislationAdapter, retrieval: :legistar)
       allow(service).to receive(:adapter_for).and_return(adapter_double)
 
       expect(adapter_double).to receive(:discover).with(

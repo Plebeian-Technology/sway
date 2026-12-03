@@ -217,7 +217,7 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
 
       results = adapter.discover(sway_locale: maryland)
       expect(results.size).to eq(2)
-      expect(results.pluck(:external_id)).to eq(["HB101", "HB102"])
+      expect(results.pluck(:external_id)).to eq(["HB102", "HB101"])
     end
 
     it "returns empty array on empty REST response {}" do
@@ -475,10 +475,11 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
 
       results = adapter.discover(sway_locale: maryland)
       expect(results.size).to eq(2)
-      expect(results.first[:external_id]).to eq("HB0001")
-      expect(results.first[:title]).to eq("An Act concerning Public Health")
-      expect(results.first[:matter_id]).to eq(100_001)
-      expect(results.first[:pdf_url]).to include("/#{current_session_name}/bills/hb/hb0001f.pdf")
+      expect(results.pluck(:external_id)).to eq(["SB0002", "HB0001"])
+      hb = results.find { |r| r[:external_id] == "HB0001" }
+      expect(hb[:title]).to eq("An Act concerning Public Health")
+      expect(hb[:matter_id]).to eq(100_001)
+      expect(hb[:pdf_url]).to include("/#{current_session_name}/bills/hb/hb0001f.pdf")
     end
 
     it "discovers single bill when run_bill is provided" do
@@ -567,7 +568,30 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
       }, connection: conn)
 
       results = adapter.discover(sway_locale: maryland)
-      expect(results.pluck(:external_id)).to eq(["HB101", "HB102"])
+      expect(results.pluck(:external_id)).to eq(["HB102", "HB101"])
+    end
+
+    it "orders discovered generic_rest bills newest-first by introduction_date then bill number" do
+      stubs = Faraday::Adapter::Test::Stubs.new
+      payload = {
+        bills: [
+          {number: "HB10", title: "Older", introDate: "2026-01-10"},
+          {number: "HB99", title: "Newer Low", introDate: "2026-11-20"},
+          {number: "HB100", title: "Newer High", introDate: "2026-11-20"}
+        ]
+      }.to_json
+      stubs.get("/bills") { [200, {"content-type" => "application/json"}, payload] }
+
+      conn = Faraday.new("https://api.example.gov") { |f| f.adapter :test, stubs }
+      adapter = described_class.new({
+        engine: "generic_rest",
+        base_url: "https://api.example.gov",
+        endpoints: {bills: "/bills"},
+        metadata_mapping: {external_id: "$.number", title: "$.title", introduction_date: "$.introDate"}
+      }, connection: conn)
+
+      results = adapter.discover(sway_locale: maryland)
+      expect(results.pluck(:external_id)).to eq(["HB100", "HB99", "HB10"])
     end
 
     it "stops pagination early when budget_seconds is exceeded during multi-page fetching" do
@@ -722,10 +746,65 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
       travel_to(Time.zone.local(2027, 2, 1)) do
         expect(legistar_mock).to receive(:get).with(
           "Matters",
-          hash_including(filter: a_string_including("MatterIntroDate ge datetime'2026-01-01T00:00:00' and MatterIntroDate lt datetime'2028-01-01T00:00:00'"))
+          hash_including(
+            filter: a_string_including("MatterIntroDate ge datetime'2026-01-01T00:00:00' and MatterIntroDate lt datetime'2028-01-01T00:00:00'"),
+            orderby: "MatterId desc"
+          )
         ).and_return([])
         adapter.send(:fetch_all_legistar_matters, nil, custom_locale)
       end
+    end
+
+    it "pages Legistar matters downward with MatterId lt and fetches attachments newest-first" do
+      custom_rules = instance_double(
+        SwayLocale::JurisdictionRules,
+        legislation_rules: {retrieval: "legistar", parsing: "legistar", client: "baltimore", accepted_matter_types: %w[Ordinance]},
+        accepted_matter_types: %w[Ordinance]
+      )
+      custom_locale = instance_double(SwayLocale, name: "baltimore-maryland-united_states", jurisdiction_rules: custom_rules)
+      adapter = described_class.new(custom_rules)
+      legistar_mock = instance_double(Legistar::Client)
+      allow(Legistar::Client).to receive(:new).and_return(legistar_mock)
+      allow(adapter).to receive(:resolve_detail_url).and_return(nil)
+
+      stub_const("#{described_class}::PAGE_SIZE", 1)
+      expect(legistar_mock).to receive(:get).with(
+        "Matters",
+        hash_including(orderby: "MatterId desc", top: 1)
+      ).ordered.and_return([
+        {"MatterId" => 500, "MatterFile" => "25-0500", "MatterTypeName" => "Ordinance",
+         "MatterTitle" => "Older Date Higher Id", "MatterIntroDate" => "2025-02-01T00:00:00"}
+      ])
+      expect(legistar_mock).to receive(:get).with(
+        "Matters",
+        hash_including(
+          filter: a_string_matching(/\AMatterId lt 500 and /),
+          orderby: "MatterId desc",
+          top: 1
+        )
+      ).ordered.and_return([
+        {"MatterId" => 400, "MatterFile" => "26-0400", "MatterTypeName" => "Ordinance",
+         "MatterTitle" => "Newer Date", "MatterIntroDate" => "2026-11-15T00:00:00"}
+      ])
+      expect(legistar_mock).to receive(:get).with(
+        "Matters",
+        hash_including(
+          filter: a_string_matching(/\AMatterId lt 400 and /),
+          orderby: "MatterId desc",
+          top: 1
+        )
+      ).ordered.and_return([])
+
+      attachment_order = []
+      allow(legistar_mock).to receive(:matter_attachments) do |matter_id|
+        attachment_order << matter_id
+        []
+      end
+
+      results = adapter.discover(sway_locale: custom_locale)
+
+      expect(attachment_order).to eq([400, 500])
+      expect(results.pluck(:external_id)).to eq(%w[26-0400 25-0500])
     end
   end
 
@@ -784,6 +863,157 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
         adapter.discover(sway_locale: congress_locale)
         expect(adapter).to have_received(:discover_rest_bills)
         expect(adapter).not_to have_received(:discover_congress_bills)
+      end
+
+      it "requests Congress bills sorted by introducedDate desc and fetches details newest-first" do
+        travel_to(Time.zone.local(2026, 6, 1)) do
+          requested_list_params = nil
+          detail_fetch_order = []
+          stubs = Faraday::Adapter::Test::Stubs.new
+          stubs.get("/v3/bill/119") do |env|
+            requested_list_params = env.params
+            body = {
+              "bills" => [
+                {"congress" => 119, "type" => "HR", "number" => "1", "introducedDate" => "2025-01-03"},
+                {"congress" => 119, "type" => "HR", "number" => "9000", "introducedDate" => "2026-05-30"}
+              ]
+            }
+            [200, {"content-type" => "application/json"}, body.to_json]
+          end
+          stubs.get("/v3/bill/119/hr/9000") do
+            detail_fetch_order << "119-hr-9000"
+            body = {
+              "bill" => {
+                "congress" => 119, "type" => "HR", "number" => "9000",
+                "title" => "Newest Bill", "originChamber" => "House",
+                "introducedDate" => "2026-05-30",
+                "sponsors" => [{"bioguideId" => "H000001"}]
+              }
+            }
+            [200, {"content-type" => "application/json"}, body.to_json]
+          end
+          stubs.get("/v3/bill/119/hr/1") do
+            detail_fetch_order << "119-hr-1"
+            body = {
+              "bill" => {
+                "congress" => 119, "type" => "HR", "number" => "1",
+                "title" => "Oldest Bill", "originChamber" => "House",
+                "introducedDate" => "2025-01-03",
+                "sponsors" => [{"bioguideId" => "H000001"}]
+              }
+            }
+            [200, {"content-type" => "application/json"}, body.to_json]
+          end
+
+          conn = Faraday.new(url: "https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+          adapter = described_class.new({
+            retrieval: "congress_dot_gov",
+            parsing: "congress_dot_gov",
+            base_url: "https://api.congress.gov/v3"
+          }, connection: conn)
+
+          results = adapter.discover(sway_locale: create(:sway_locale, :congress))
+
+          expect(requested_list_params).to include("limit" => "250", "sort" => "introducedDate desc")
+          expect(detail_fetch_order).to eq(%w[119-hr-9000 119-hr-1])
+          expect(results.pluck(:external_id)).to eq(%w[119-hr-9000 119-hr-1])
+        end
+      end
+
+      it "fetches only the newest Congress bill detail when the discovery budget expires after one bill" do
+        travel_to(Time.zone.local(2026, 6, 1)) do
+          stubs = Faraday::Adapter::Test::Stubs.new
+          stubs.get("/v3/bill/119") do
+            body = {
+              "bills" => [
+                {"congress" => 119, "type" => "HR", "number" => "1", "introducedDate" => "2025-01-03"},
+                {"congress" => 119, "type" => "S", "number" => "4200", "introducedDate" => "2026-05-30"}
+              ]
+            }
+            [200, {"content-type" => "application/json"}, body.to_json]
+          end
+          stubs.get("/v3/bill/119/s/4200") do
+            body = {
+              "bill" => {
+                "congress" => 119, "type" => "S", "number" => "4200",
+                "title" => "Newest Senate Bill", "originChamber" => "Senate",
+                "introducedDate" => "2026-05-30",
+                "sponsors" => [{"bioguideId" => "S000001"}]
+              }
+            }
+            [200, {"content-type" => "application/json"}, body.to_json]
+          end
+
+          conn = Faraday.new(url: "https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+          adapter = described_class.new({
+            retrieval: "congress_dot_gov",
+            parsing: "congress_dot_gov",
+            base_url: "https://api.congress.gov/v3"
+          }, connection: conn)
+          allow(adapter).to receive(:budget_exceeded?).and_return(false, false, true)
+
+          results = adapter.discover(
+            sway_locale: create(:sway_locale, :congress),
+            start_time: Time.current.to_f,
+            budget_seconds: 5
+          )
+
+          expect(results.pluck(:external_id)).to eq(%w[119-s-4200])
+          stubs.verify_stubbed_calls
+        end
+      end
+
+      it "keeps server order when Congress list entries omit introducedDate" do
+        travel_to(Time.zone.local(2026, 6, 1)) do
+          detail_fetch_order = []
+          stubs = Faraday::Adapter::Test::Stubs.new
+          stubs.get("/v3/bill/119") do
+            body = {
+              "bills" => [
+                {"congress" => 119, "type" => "S", "number" => "3500", "updateDate" => "2026-01-05"},
+                {"congress" => 119, "type" => "HR", "number" => "5000", "latestAction" => {"actionDate" => "2026-11-15"}}
+              ]
+            }
+            [200, {"content-type" => "application/json"}, body.to_json]
+          end
+          stubs.get("/v3/bill/119/s/3500") do
+            detail_fetch_order << "119-s-3500"
+            body = {
+              "bill" => {
+                "congress" => 119, "type" => "S", "number" => "3500",
+                "title" => "Newer Senate Bill", "originChamber" => "Senate",
+                "introducedDate" => "2026-05-30",
+                "sponsors" => [{"bioguideId" => "S000001"}]
+              }
+            }
+            [200, {"content-type" => "application/json"}, body.to_json]
+          end
+          stubs.get("/v3/bill/119/hr/5000") do
+            detail_fetch_order << "119-hr-5000"
+            body = {
+              "bill" => {
+                "congress" => 119, "type" => "HR", "number" => "5000",
+                "title" => "Older House Bill", "originChamber" => "House",
+                "introducedDate" => "2025-03-01",
+                "sponsors" => [{"bioguideId" => "H000001"}]
+              }
+            }
+            [200, {"content-type" => "application/json"}, body.to_json]
+          end
+
+          conn = Faraday.new(url: "https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+          adapter = described_class.new({
+            retrieval: "congress_dot_gov",
+            parsing: "congress_dot_gov",
+            base_url: "https://api.congress.gov/v3"
+          }, connection: conn)
+
+          results = adapter.discover(sway_locale: create(:sway_locale, :congress))
+
+          expect(detail_fetch_order).to eq(%w[119-s-3500 119-hr-5000])
+          expect(results.pluck(:external_id)).to eq(%w[119-s-3500 119-hr-5000])
+          stubs.verify_stubbed_calls
+        end
       end
     end
   end
