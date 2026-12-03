@@ -44,6 +44,7 @@ final class BillOfTheMonthAndVoteUITests: SwayUITestCase {
         detailsInput.tap()
         detailsInput.typeText("Summary misstates the housing preservation fund cap in section 2.")
 
+        dismissKeyboardByTapping("report-summary-details-count")
         scrollToElement("report-summary-submit", in: "report-summary-scroll").tap()
 
         let reportReq = server.waitForRequest(method: "POST", path: "/bills/42/summary_reports", timeout: 10)

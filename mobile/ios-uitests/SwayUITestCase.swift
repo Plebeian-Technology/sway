@@ -257,6 +257,28 @@ class SwayUITestCase: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
     }
 
+    func dismissKeyboardByTapping(_ nonInteractiveElementID: String, timeout: TimeInterval = 3) {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.exists else { return }
+
+        func waitUntilKeyboardHidden(for duration: TimeInterval) {
+            let deadline = Date().addingTimeInterval(duration)
+            while keyboard.exists && Date() < deadline {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+            }
+        }
+
+        if let target = hittableElement(nonInteractiveElementID) {
+            target.tap()
+            waitUntilKeyboardHidden(for: timeout)
+        }
+
+        if keyboard.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.16)).tap()
+            waitUntilKeyboardHidden(for: min(timeout, 1.5))
+        }
+    }
+
     func dismissSpringboardAlertIfNeeded() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let alert = springboard.alerts.firstMatch
@@ -278,7 +300,7 @@ class SwayUITestCase: XCTestCase {
         guard container.frame.contains(center) else { return false }
 
         let keyboard = app.keyboards.firstMatch
-        if keyboard.exists && !keyboard.frame.isEmpty && keyboard.frame.contains(center) {
+        if keyboard.exists && !keyboard.frame.isEmpty && frame.maxY >= keyboard.frame.minY - 72 {
             return false
         }
         return true
