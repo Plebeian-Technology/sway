@@ -6,6 +6,7 @@ import { ConfigPlugin, withGradleProperties, withPodfile, AndroidConfig } from "
 
 // @lat: [[mobile-app-config-ts-import-extension#Why the list is not simply copied into the config]]
 import { DEEP_LINK_PATTERNS, androidPathData } from "./src/navigation/deepLinkPatterns.ts";
+import { withIosUITests } from "./plugins/withIosUITests.ts";
 
 // Plugin to set kotlin.jvm.target.validation.mode=warning in android/gradle.properties
 // Prevents Gradle failure when libraries (like react-native-passkey) declare Java 1.8 compatibility
@@ -238,4 +239,5 @@ const resolveConfig = ({ config }: ConfigContext): ExpoConfig => {
     });
 };
 
-export default (context: ConfigContext): ExpoConfig => withPodDeploymentTargetFloor(resolveConfig(context));
+export default (context: ConfigContext): ExpoConfig =>
+    withIosUITests(withPodDeploymentTargetFloor(resolveConfig(context)));
