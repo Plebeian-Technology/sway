@@ -1,14 +1,14 @@
 // @lat: [[websocket-token-log-scrubbing#consumer.ts's single shared consumer]]
 import { createConsumer, Consumer } from "@rails/actioncable";
 
-import { API_BASE_URL } from "../constants/api";
+import { getApiBaseUrl } from "../constants/api";
 
 let _consumer: Consumer | null = null;
 let _consumerToken: string | null = null;
 
 // @lat: [[websocket-token-log-scrubbing#Why consumer.ts puts the token on the query string instead of a header]]
 function buildCableUrl(token: string | null): string {
-    const wsBase = API_BASE_URL.replace(/^http/, "ws");
+    const wsBase = getApiBaseUrl().replace(/^http/, "ws");
     if (!token) return `${wsBase}/cable`;
     return `${wsBase}/cable?token=${encodeURIComponent(token)}`;
 }

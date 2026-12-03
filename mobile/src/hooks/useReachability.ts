@@ -1,7 +1,7 @@
 // @lat: [[mobile-sync-hooks#useReachability]]
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addEventListener as addNetInfoListener } from "@react-native-community/netinfo";
-import { API_BASE_URL } from "../constants/api";
+import { getApiBaseUrl } from "../constants/api";
 import { Routes } from "../api/routes";
 
 const TIMEOUT_MS = 10_000;
@@ -25,7 +25,7 @@ export const useReachability = (): ReachabilityState => {
         const controller = new AbortController();
         const id = setTimeout(() => controller.abort(), TIMEOUT_MS);
         try {
-            const resp = await fetch(`${API_BASE_URL}${Routes.up()}`, {
+            const resp = await fetch(`${getApiBaseUrl()}${Routes.up()}`, {
                 method: "HEAD",
                 signal: controller.signal,
             });

@@ -4,7 +4,7 @@ import { Share } from "react-native";
 import { apiClient } from "../api/client";
 import { Routes } from "../api/routes";
 import { tokenStore } from "../auth/tokenStore";
-import { API_BASE_URL } from "../constants/api";
+import { getApiBaseUrl } from "../constants/api";
 
 export interface ShareBillTarget {
     id?: number;
@@ -23,7 +23,7 @@ export function useShareBill(): UseShareBillResult {
         inFlightRef.current = true;
 
         try {
-            const defaultUrl = `${API_BASE_URL}/bills/${bill.id}`;
+            const defaultUrl = `${getApiBaseUrl()}/bills/${bill.id}`;
             let shareUrl = defaultUrl;
 
             try {
@@ -33,7 +33,7 @@ export function useShareBill(): UseShareBillResult {
                         bill_id: bill.id,
                     });
                     if (res?.share_path) {
-                        shareUrl = `${API_BASE_URL}${res.share_path}`;
+                        shareUrl = `${getApiBaseUrl()}${res.share_path}`;
                     }
                 }
             } catch {

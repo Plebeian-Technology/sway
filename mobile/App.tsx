@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { NavigationContainer, NavigationContainerRef } from "@react-navigation/native";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
@@ -15,6 +15,12 @@ import { DeviceRegistrationProvider } from "./src/state/DeviceRegistrationContex
 import { usePushToken } from "./src/hooks/usePushToken";
 import { useDeepLinkRouter } from "./src/hooks/useDeepLinkRouter";
 import { UpdateBanner } from "./src/components/UpdateBanner";
+import {
+    applySyncUITestConfig,
+    hasUITestLaunchConfig,
+    prepareUITestLaunch,
+    type SwayUITestLaunchProps,
+} from "./src/utils/uiTestLaunch";
 import "./global.css";
 import { Platform } from "react-native";
 
@@ -43,7 +49,14 @@ function useGooglePlacesInit(): void {
     }, []);
 }
 
-export default function App() {
+export default function App(props?: { swayUITest?: SwayUITestLaunchProps }) {
+    const [initialUITestConfig] = useState<SwayUITestLaunchProps | undefined>(() => props?.swayUITest);
+    const needsLaunchPrep = hasUITestLaunchConfig(initialUITestConfig);
+    const [launchReady, setLaunchReady] = useState<boolean>(() => {
+        if (!needsLaunchPrep) return true;
+        applySyncUITestConfig(initialUITestConfig);
+        return false;
+    });
     const [fontsLoaded, fontsError] = useFonts({
         "OpenSans-Light": require("./assets/fonts/OpenSans-Light.ttf"),
         "OpenSans-Regular": require("./assets/fonts/OpenSans-Regular.ttf"),
@@ -53,9 +66,21 @@ export default function App() {
     useGooglePlacesInit();
     const fontsSettled = fontsLoaded || fontsError != null;
     useEffect(() => {
-        if (fontsSettled) SplashScreen.hideAsync();
-    }, [fontsSettled]);
-    if (!fontsSettled) return null;
+        if (!needsLaunchPrep) return;
+        let cancelled = false;
+        prepareUITestLaunch(initialUITestConfig)
+            .catch(() => undefined)
+            .finally(() => {
+                if (!cancelled) setLaunchReady(true);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [needsLaunchPrep, initialUITestConfig]);
+    useEffect(() => {
+        if (fontsSettled && launchReady) SplashScreen.hideAsync();
+    }, [fontsSettled, launchReady]);
+    if (!fontsSettled || !launchReady) return null;
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>
             <SafeAreaProvider>

@@ -1,6 +1,6 @@
 // @lat: [[lazy-inertia-props#Mobile JSON omission is an explicit request]]
 // @lat: [[identity-and-access#Identity and access#Sessions, cookies and bearer tokens]]
-import { API_BASE_URL } from "../constants/api";
+import { API_BASE_URL, getApiBaseUrl } from "../constants/api";
 import { tokenStore } from "../auth/tokenStore";
 import { sessionStore } from "../auth/sessionStore";
 import { ApiRequestError, UnauthorizedError, RateLimitedError, NetworkError, GENERIC_ERROR_MESSAGE } from "./errors";
@@ -96,7 +96,7 @@ function envelopeFrom(parsed: unknown, fallbackStatus: number): D29Error {
 }
 
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-    const url = withLocaleOverride(path.startsWith("http") ? path : `${API_BASE_URL}${path}`);
+    const url = withLocaleOverride(path.startsWith("http") ? path : `${getApiBaseUrl()}${path}`);
     const token = await tokenStore.get();
 
     const headers: Record<string, string> = {

@@ -9,6 +9,18 @@ const extra = (Constants.expoConfig?.extra ?? {}) as ExtraConfig;
 
 export const API_BASE_URL: string = extra.apiBaseUrl ?? "https://app.sway.vote";
 
+let apiBaseUrlOverride: string | null = null;
+
+export function getApiBaseUrl(): string {
+    return apiBaseUrlOverride ?? API_BASE_URL;
+}
+
+export function setApiBaseUrlOverride(url: string | null): void {
+    if (!__DEV__) return;
+    const normalized = url ? url.replace(/\/+$/, "") : null;
+    apiBaseUrlOverride = normalized || null;
+}
+
 // @lat: [[mobile-secure-store-key-separation#tokenStore: only the bearer token, on purpose]]
 export const BEARER_TOKEN_KEY = "sway_bearer_token";
 
