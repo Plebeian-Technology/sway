@@ -1,5 +1,5 @@
 import React from "react";
-import { Text } from "react-native";
+import { Pressable as RNPressable, Text } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { ThemeProvider } from "../../../src/theme/ThemeProvider";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "../../../src/components/ui/Card";
@@ -28,6 +28,26 @@ describe("Card (PARITY-03)", () => {
         const node = screen.getByTestId("card");
         expect(node.props.accessibilityRole).toBe("button");
         expect(node.props.accessibilityLabel).toBe("Open card");
+    });
+
+    test("interactive Card sets accessible={false} so nested controls remain reachable on iOS", () => {
+        wrap(
+            <Card testID="card" onPress={() => {}} accessibilityLabel="Open card">
+                <RNPressable testID="nested-btn" accessibilityRole="button" accessibilityLabel="Nested button">
+                    <Text>Nested</Text>
+                </RNPressable>
+            </Card>,
+        );
+        const card = screen.getByTestId("card");
+        expect(card.props.accessible).toBe(false);
+
+        let ancestor = screen.getByTestId("nested-btn").parent;
+        while (ancestor) {
+            if (ancestor.props?.testID !== "nested-btn") {
+                expect(ancestor.props?.accessible).not.toBe(true);
+            }
+            ancestor = ancestor.parent;
+        }
     });
 
     test("fires onPress exactly once when tapped", () => {

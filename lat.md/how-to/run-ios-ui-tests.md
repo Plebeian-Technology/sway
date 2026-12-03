@@ -24,3 +24,5 @@ Run the native iOS UI tests in [[mobile/ios-uitests]] against an iOS simulator u
    ```zsh
    pnpm --dir mobile run test:ios-ui --prebuild
    ```
+
+Because Expo 55 does not yet adopt `UIScene` (which iOS 27 requires at launch), [[mobile/scripts/test-ios-ui.sh]] prefers an available non-Duo iPhone simulator below iOS 27 when `IOS_SIMULATOR_DESTINATION` is unset; it also unsets `SENTRY_DSN_MOBILE` and `SENTRY_AUTH_TOKEN` so the non-dev UI-test bundle never reports errors to Sentry.

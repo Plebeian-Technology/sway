@@ -93,6 +93,7 @@ export function OrgPreferenceSheet({
             testID={testID}
         >
             <RNPressable
+                accessible={false}
                 accessibilityRole="button"
                 accessibilityLabel="Dismiss notification preferences"
                 onPress={onClose}
@@ -104,6 +105,7 @@ export function OrgPreferenceSheet({
             >
                 {/* @lat: [[mobile-chrome-sheets-design#Sheet backdrop: tap-through guard]] */}
                 <RNPressable
+                    accessible={false}
                     accessibilityRole="none"
                     onPress={() => {}}
                     className="bg-secondary-light dark:bg-secondary-dark rounded-t-2xl border border-border-light dark:border-border-dark"

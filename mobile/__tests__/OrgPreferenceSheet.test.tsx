@@ -170,6 +170,45 @@ describe("OrgPreferenceSheet", () => {
         expect(screen.getByTestId("org-pref-sheet-error")).toBeTruthy();
         expect(screen.getByText("Couldn't save preferences. Try again.")).toBeTruthy();
     });
+
+    test("sets accessible={false} on both wrapper RNPressables so nested controls stay reachable on iOS", () => {
+        wrap(
+            <OrgPreferenceSheet
+                visible={true}
+                orgName="Civic Alliance"
+                isFirstFollow={true}
+                onSave={jest.fn()}
+                onClose={jest.fn()}
+            />,
+        );
+
+        const scrim = screen.getByLabelText("Dismiss notification preferences");
+        expect(scrim.props.accessible).toBe(false);
+
+        const guards = screen.UNSAFE_root.findAll(
+            (n: { type: unknown; props: Record<string, unknown> }) =>
+                typeof n.type === "string" &&
+                n.props.accessibilityRole === "none" &&
+                typeof n.props.onResponderRelease === "function",
+        );
+        expect(guards).toHaveLength(1);
+        expect(guards[0].props.accessible).toBe(false);
+
+        for (const id of [
+            "pref-switch-notify_on_new_position",
+            "cadence-every_change",
+            "org-pref-sheet-save",
+            "org-pref-sheet-skip",
+        ]) {
+            let ancestor = screen.getByTestId(id).parent;
+            while (ancestor) {
+                if (ancestor.props?.testID !== id) {
+                    expect(ancestor.props?.accessible).not.toBe(true);
+                }
+                ancestor = ancestor.parent;
+            }
+        }
+    });
 });
 
 describe("OrgCard follow control", () => {

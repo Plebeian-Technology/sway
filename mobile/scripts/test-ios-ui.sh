@@ -5,6 +5,8 @@ set -euo pipefail
 
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 
+unset SENTRY_DSN_MOBILE SENTRY_AUTH_TOKEN
+
 force_prebuild=0
 if [ "${1:-}" = "--prebuild" ]; then
     force_prebuild=1
@@ -25,14 +27,38 @@ if [ -z "$destination" ]; then
             const { execFileSync } = require("child_process");
             const raw = execFileSync("xcrun", ["simctl", "list", "devices", "available", "-j"], { encoding: "utf8" });
             const data = JSON.parse(raw);
-            const devices = Object.entries(data.devices || {})
-                .filter(([runtime]) => runtime.includes("iOS"))
-                .sort(([a], [b]) => b.localeCompare(a))
-                .flatMap(([, list]) => list)
-                .filter((d) => d.isAvailable && /iPhone/.test(d.name));
-            const booted = devices.find((d) => d.state === "Booted");
-            const picked = booted || devices[0];
-            if (picked) process.stdout.write(picked.udid);
+            const parseIosVersion = (runtime) => {
+                const match = /(?:^|\.)iOS-(\d+)(?:-(\d+))?(?:-(\d+))?/.exec(runtime);
+                if (!match) return null;
+                return {
+                    major: Number(match[1]),
+                    minor: Number(match[2] ?? 0),
+                    patch: Number(match[3] ?? 0),
+                };
+            };
+            const candidates = Object.entries(data.devices || {}).flatMap(([runtime, list]) => {
+                const version = parseIosVersion(runtime);
+                if (!version || !Array.isArray(list)) return [];
+                return list
+                    .filter((d) => d.isAvailable && /iPhone/.test(d.name))
+                    .map((device) => ({
+                        device,
+                        version,
+                        isDuo: /iPhone Duo/i.test(device.name),
+                    }));
+            });
+            const nonDuo = candidates.filter((c) => !c.isDuo);
+            const pool = nonDuo.length > 0 ? nonDuo : candidates;
+            const under27 = pool.filter((c) => c.version.major < 27);
+            const tier = (under27.length > 0 ? under27 : pool).sort(
+                (a, b) =>
+                    b.version.major - a.version.major ||
+                    b.version.minor - a.version.minor ||
+                    b.version.patch - a.version.patch,
+            );
+            const booted = tier.find((c) => c.device.state === "Booted");
+            const picked = booted || tier[0];
+            if (picked) process.stdout.write(picked.device.udid);
         '
     )"
     if [ -z "$udid" ]; then

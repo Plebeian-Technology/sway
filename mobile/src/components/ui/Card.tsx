@@ -32,6 +32,7 @@ export function Card({ children, onPress, testID, accessibilityLabel, className,
         return (
             <RNPressable
                 testID={testID}
+                accessible={false}
                 accessibilityRole="button"
                 accessibilityLabel={accessibilityLabel}
                 onPress={onPress}

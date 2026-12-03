@@ -21,7 +21,7 @@ exports[`OrgCard (Phase 35 D-09 Card-primitive refactor + Phase 61 follow restor
       "text": undefined,
     }
   }
-  accessible={true}
+  accessible={false}
   className="bg-card-light dark:bg-card-dark border border-border-soft-light dark:border-border-soft-dark rounded-card px-4 py-4 gap-3 mb-3"
   collapsable={false}
   focusable={true}
