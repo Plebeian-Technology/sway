@@ -1,3 +1,4 @@
+// @lat: [[mobile-expo-config#Why SwayUITests lives in an Expo config plugin]]
 import * as fs from "fs";
 import * as path from "path";
 

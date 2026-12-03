@@ -26,6 +26,7 @@
     "asc": "scripts/with-vault-env.sh APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_ISSUER_ID -- scripts/asc.rb",
     "test": "TZ=UTC jest",
     "test:ci": "TZ=UTC jest --ci --forceExit",
+    "test:ios-ui": "scripts/test-ios-ui.sh",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "typecheck": "tsc --noEmit",

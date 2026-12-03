@@ -33,6 +33,7 @@ EXPO_PUBLIC_API_URL=https://your-host pnpm --dir mobile start
 
 ```zsh
 pnpm --dir mobile test           # Jest (TZ=UTC)
+pnpm --dir mobile run test:ios-ui # XCUITest suite on an iOS simulator (macOS + Xcode)
 pnpm --dir mobile run typecheck  # tsc --noEmit
 pnpm lint:mobile                 # oxlint — mobile has its own .oxlintrc.json
 ```
