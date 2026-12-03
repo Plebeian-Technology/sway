@@ -33,6 +33,7 @@ import { localeOverride } from "../src/state/localeOverride";
 import {
     applySyncUITestConfig,
     hasUITestLaunchConfig,
+    isUITestLaunchAllowed,
     prepareUITestLaunch,
     type SwayUITestLaunchProps,
 } from "../src/utils/uiTestLaunch";
@@ -112,10 +113,43 @@ describe("uiTestLaunch", () => {
             expect(getApiBaseUrl()).toBe(API_BASE_URL);
         });
 
-        it("is a no-op when __DEV__ is false", () => {
+        it("is a no-op when __DEV__ is false and allowEmbeddedDebug is not true", () => {
             withDev(false, () => {
                 setApiBaseUrlOverride("http://127.0.0.1:4567");
                 expect(getApiBaseUrl()).toBe(API_BASE_URL);
+
+                setApiBaseUrlOverride("http://127.0.0.1:4567", { allowEmbeddedDebug: false });
+                expect(getApiBaseUrl()).toBe(API_BASE_URL);
+            });
+        });
+
+        it("allows setting and clearing the override when __DEV__ is false and allowEmbeddedDebug is true", () => {
+            withDev(false, () => {
+                setApiBaseUrlOverride("http://127.0.0.1:4567///", { allowEmbeddedDebug: true });
+                expect(getApiBaseUrl()).toBe("http://127.0.0.1:4567");
+
+                setApiBaseUrlOverride(null, { allowEmbeddedDebug: true });
+                expect(getApiBaseUrl()).toBe(API_BASE_URL);
+            });
+        });
+    });
+
+    describe("isUITestLaunchAllowed", () => {
+        it("returns true in __DEV__ regardless of config", () => {
+            expect(isUITestLaunchAllowed(undefined)).toBe(true);
+            expect(isUITestLaunchAllowed(null)).toBe(true);
+            expect(isUITestLaunchAllowed({})).toBe(true);
+        });
+
+        it("returns false when __DEV__ is false unless SWAY_UITEST_NATIVE_DEBUG is '1'", () => {
+            withDev(false, () => {
+                expect(isUITestLaunchAllowed(undefined)).toBe(false);
+                expect(isUITestLaunchAllowed(null)).toBe(false);
+                expect(isUITestLaunchAllowed({})).toBe(false);
+                expect(isUITestLaunchAllowed({ SWAY_UITEST_NATIVE_DEBUG: "0" })).toBe(false);
+                expect(isUITestLaunchAllowed({ SWAY_UITEST_NATIVE_DEBUG: "true" })).toBe(false);
+                expect(isUITestLaunchAllowed({ SWAY_UITEST_NATIVE_DEBUG: "" })).toBe(false);
+                expect(isUITestLaunchAllowed({ SWAY_UITEST_NATIVE_DEBUG: "1" })).toBe(true);
             });
         });
     });
@@ -136,6 +170,7 @@ describe("uiTestLaunch", () => {
                 hasUITestLaunchConfig({
                     SWAY_UITEST_USER_ID: "42",
                     SWAY_UITEST_EMBEDDED_BUNDLE: "1",
+                    SWAY_UITEST_NATIVE_DEBUG: "1",
                 }),
             ).toBe(false);
         });
@@ -146,13 +181,54 @@ describe("uiTestLaunch", () => {
             expect(hasUITestLaunchConfig({ SWAY_UITEST_BEARER_TOKEN: "tok" })).toBe(true);
         });
 
-        it("returns false when __DEV__ is false", () => {
+        it("returns false when __DEV__ is false and SWAY_UITEST_NATIVE_DEBUG is absent or not '1'", () => {
             withDev(false, () => {
                 expect(
                     hasUITestLaunchConfig({
                         SWAY_UITEST_API_URL: "http://127.0.0.1:4567",
                         SWAY_UITEST_RESET: "1",
                         SWAY_UITEST_BEARER_TOKEN: "tok",
+                    }),
+                ).toBe(false);
+                expect(
+                    hasUITestLaunchConfig({
+                        SWAY_UITEST_API_URL: "http://127.0.0.1:4567",
+                        SWAY_UITEST_NATIVE_DEBUG: "0",
+                    }),
+                ).toBe(false);
+                expect(
+                    hasUITestLaunchConfig({
+                        SWAY_UITEST_API_URL: "http://127.0.0.1:4567",
+                        SWAY_UITEST_NATIVE_DEBUG: "true",
+                    }),
+                ).toBe(false);
+            });
+        });
+
+        it("returns true when __DEV__ is false and SWAY_UITEST_NATIVE_DEBUG is '1' with handled keys", () => {
+            withDev(false, () => {
+                expect(
+                    hasUITestLaunchConfig({
+                        SWAY_UITEST_API_URL: "http://127.0.0.1:4567",
+                        SWAY_UITEST_NATIVE_DEBUG: "1",
+                    }),
+                ).toBe(true);
+                expect(
+                    hasUITestLaunchConfig({
+                        SWAY_UITEST_RESET: "1",
+                        SWAY_UITEST_NATIVE_DEBUG: "1",
+                    }),
+                ).toBe(true);
+                expect(
+                    hasUITestLaunchConfig({
+                        SWAY_UITEST_BEARER_TOKEN: "tok",
+                        SWAY_UITEST_NATIVE_DEBUG: "1",
+                    }),
+                ).toBe(true);
+                expect(
+                    hasUITestLaunchConfig({
+                        SWAY_UITEST_EMBEDDED_BUNDLE: "1",
+                        SWAY_UITEST_NATIVE_DEBUG: "1",
                     }),
                 ).toBe(false);
             });
@@ -167,7 +243,7 @@ describe("uiTestLaunch", () => {
             expect(ignoreAllLogsSpy).toHaveBeenCalledWith(true);
         });
 
-        it("is a no-op when __DEV__ is false or config has no handled flags", () => {
+        it("is a no-op when __DEV__ is false without SWAY_UITEST_NATIVE_DEBUG='1' or config has no handled flags", () => {
             applySyncUITestConfig(undefined);
             applySyncUITestConfig({});
             expect(getApiBaseUrl()).toBe(API_BASE_URL);
@@ -175,9 +251,24 @@ describe("uiTestLaunch", () => {
 
             withDev(false, () => {
                 applySyncUITestConfig({ SWAY_UITEST_API_URL: "http://127.0.0.1:4567" });
+                applySyncUITestConfig({
+                    SWAY_UITEST_API_URL: "http://127.0.0.1:4567",
+                    SWAY_UITEST_NATIVE_DEBUG: "0",
+                });
             });
             expect(getApiBaseUrl()).toBe(API_BASE_URL);
             expect(ignoreAllLogsSpy).not.toHaveBeenCalled();
+        });
+
+        it("sets API base URL override and disables LogBox when __DEV__ is false and SWAY_UITEST_NATIVE_DEBUG is '1'", () => {
+            withDev(false, () => {
+                applySyncUITestConfig({
+                    SWAY_UITEST_API_URL: "http://127.0.0.1:4567/",
+                    SWAY_UITEST_NATIVE_DEBUG: "1",
+                });
+                expect(getApiBaseUrl()).toBe("http://127.0.0.1:4567");
+                expect(ignoreAllLogsSpy).toHaveBeenCalledWith(true);
+            });
         });
 
         it("does not throw if LogBox.ignoreAllLogs is missing", () => {
@@ -193,7 +284,7 @@ describe("uiTestLaunch", () => {
     });
 
     describe("prepareUITestLaunch", () => {
-        it("does nothing when __DEV__ is false", async () => {
+        it("does nothing when __DEV__ is false and SWAY_UITEST_NATIVE_DEBUG is absent or not '1'", async () => {
             const tokenClearSpy = jest.spyOn(tokenStore, "clear");
             const tokenSetSpy = jest.spyOn(tokenStore, "set");
             const sessionClearSpy = jest.spyOn(sessionStore, "clear");
@@ -207,6 +298,13 @@ describe("uiTestLaunch", () => {
                     SWAY_UITEST_BEARER_TOKEN: "tok",
                     SWAY_UITEST_USER_ID: "7",
                 });
+                await prepareUITestLaunch({
+                    SWAY_UITEST_API_URL: "http://127.0.0.1:4567",
+                    SWAY_UITEST_RESET: "1",
+                    SWAY_UITEST_BEARER_TOKEN: "tok",
+                    SWAY_UITEST_USER_ID: "7",
+                    SWAY_UITEST_NATIVE_DEBUG: "0",
+                });
             });
 
             expect(getApiBaseUrl()).toBe(API_BASE_URL);
@@ -216,6 +314,35 @@ describe("uiTestLaunch", () => {
             expect(sessionClearSpy).not.toHaveBeenCalled();
             expect(sessionSetSpy).not.toHaveBeenCalled();
             expect(purgeAllSpy).not.toHaveBeenCalled();
+        });
+
+        it("runs reset, URL override, and session seeding when __DEV__ is false and SWAY_UITEST_NATIVE_DEBUG is '1'", async () => {
+            const bootstrapPurgeSpy = jest.spyOn(bootstrapCache, "purge").mockResolvedValue();
+            const purgeAllSpy = jest.spyOn(cacheDb, "purgeAll").mockResolvedValue();
+            const prefsDeleteSpy = jest.spyOn(prefsCache, "delete").mockResolvedValue();
+
+            await withDev(false, async () => {
+                await prepareUITestLaunch({
+                    SWAY_UITEST_API_URL: "http://127.0.0.1:4567/",
+                    SWAY_UITEST_RESET: "1",
+                    SWAY_UITEST_BEARER_TOKEN: "embedded-token",
+                    SWAY_UITEST_USER_ID: "19",
+                    SWAY_UITEST_NATIVE_DEBUG: "1",
+                });
+                expect(getApiBaseUrl()).toBe("http://127.0.0.1:4567");
+            });
+
+            expect(ignoreAllLogsSpy).toHaveBeenCalledWith(true);
+            expect(bootstrapPurgeSpy).toHaveBeenCalledTimes(1);
+            expect(purgeAllSpy).toHaveBeenCalledTimes(1);
+            expect(prefsDeleteSpy).toHaveBeenCalledWith(PREFS_KEYS.selectedSwayLocaleId);
+            expect(await tokenStore.get()).toBe("embedded-token");
+            expect(await sessionStore.get()).toEqual({
+                bearer_token: "embedded-token",
+                device_id: 1,
+                user_id: 19,
+                expires_at: "2099-01-01T00:00:00Z",
+            });
         });
 
         it("resets all stores and caches when SWAY_UITEST_RESET is '1'", async () => {
@@ -465,6 +592,75 @@ describe("uiTestLaunch", () => {
             expect(url).toBe("http://127.0.0.1:4567/api/v1/bootstrap");
             expect(init.headers["Authorization"]).toBe("Bearer seeded-ui-token");
             view.unmount();
+        });
+
+        it("ignores swayUITest and renders immediately when __DEV__ is false without SWAY_UITEST_NATIVE_DEBUG", async () => {
+            await withDev(false, async () => {
+                const swayUITest: SwayUITestLaunchProps = {
+                    SWAY_UITEST_API_URL: "http://127.0.0.1:4567/",
+                    SWAY_UITEST_RESET: "1",
+                    SWAY_UITEST_BEARER_TOKEN: "seeded-ui-token",
+                    SWAY_UITEST_USER_ID: "77",
+                };
+
+                const view = render(React.createElement<{ swayUITest?: SwayUITestLaunchProps }>(App, { swayUITest }));
+
+                expect(getApiBaseUrl()).toBe(API_BASE_URL);
+                expect(ignoreAllLogsSpy).not.toHaveBeenCalled();
+                expect(view.toJSON()).not.toBeNull();
+                await waitFor(() => expect(screen.getByTestId("root-navigator")).toBeTruthy());
+                await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+                const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
+                expect(url).toBe(`${API_BASE_URL}/api/v1/bootstrap`);
+                expect(init.headers["Authorization"]).toBeUndefined();
+                view.unmount();
+            });
+        });
+
+        it("holds child rendering and applies overrides when __DEV__ is false with SWAY_UITEST_NATIVE_DEBUG='1'", async () => {
+            let resolvePurge: (() => void) | undefined;
+            jest.spyOn(cacheDb, "purgeAll").mockImplementation(
+                () =>
+                    new Promise<void>((resolve) => {
+                        resolvePurge = resolve;
+                    }),
+            );
+            jest.spyOn(bootstrapCache, "purge").mockResolvedValue();
+            jest.spyOn(prefsCache, "delete").mockResolvedValue();
+
+            await withDev(false, async () => {
+                const swayUITest: SwayUITestLaunchProps = {
+                    SWAY_UITEST_API_URL: "http://127.0.0.1:4567/",
+                    SWAY_UITEST_RESET: "1",
+                    SWAY_UITEST_BEARER_TOKEN: "embedded-ui-token",
+                    SWAY_UITEST_USER_ID: "88",
+                    SWAY_UITEST_EMBEDDED_BUNDLE: "1",
+                    SWAY_UITEST_NATIVE_DEBUG: "1",
+                };
+
+                const view = render(React.createElement<{ swayUITest?: SwayUITestLaunchProps }>(App, { swayUITest }));
+
+                expect(getApiBaseUrl()).toBe("http://127.0.0.1:4567");
+                expect(ignoreAllLogsSpy).toHaveBeenCalledWith(true);
+                expect(view.toJSON()).toBeNull();
+                expect(screen.queryByTestId("root-navigator")).toBeNull();
+                expect(global.fetch).not.toHaveBeenCalled();
+
+                await waitFor(() => expect(resolvePurge).toBeDefined());
+                expect(view.toJSON()).toBeNull();
+                expect(global.fetch).not.toHaveBeenCalled();
+
+                await act(async () => {
+                    resolvePurge?.();
+                });
+
+                await waitFor(() => expect(screen.getByTestId("root-navigator")).toBeTruthy());
+                await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+                const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
+                expect(url).toBe("http://127.0.0.1:4567/api/v1/bootstrap");
+                expect(init.headers["Authorization"]).toBe("Bearer embedded-ui-token");
+                view.unmount();
+            });
         });
     });
 });

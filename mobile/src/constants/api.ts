@@ -15,8 +15,9 @@ export function getApiBaseUrl(): string {
     return apiBaseUrlOverride ?? API_BASE_URL;
 }
 
-export function setApiBaseUrlOverride(url: string | null): void {
-    if (!__DEV__) return;
+export function setApiBaseUrlOverride(url: string | null, options?: { allowEmbeddedDebug?: boolean }): void {
+    const allowed = (typeof __DEV__ !== "undefined" && __DEV__) || options?.allowEmbeddedDebug === true;
+    if (!allowed) return;
     const normalized = url ? url.replace(/\/+$/, "") : null;
     apiBaseUrlOverride = normalized || null;
 }

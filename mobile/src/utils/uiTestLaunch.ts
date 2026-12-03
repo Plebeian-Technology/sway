@@ -16,6 +16,15 @@ export interface SwayUITestLaunchProps {
     SWAY_UITEST_BEARER_TOKEN?: string;
     SWAY_UITEST_USER_ID?: string;
     SWAY_UITEST_EMBEDDED_BUNDLE?: string;
+    SWAY_UITEST_NATIVE_DEBUG?: string;
+}
+
+function isDevRuntime(): boolean {
+    return typeof __DEV__ !== "undefined" && __DEV__;
+}
+
+export function isUITestLaunchAllowed(config?: SwayUITestLaunchProps | null): boolean {
+    return isDevRuntime() || config?.SWAY_UITEST_NATIVE_DEBUG === "1";
 }
 
 function hasValue(value: string | undefined): boolean {
@@ -29,7 +38,7 @@ async function runSafely(step: () => unknown): Promise<void> {
 }
 
 export function hasUITestLaunchConfig(config?: SwayUITestLaunchProps | null): boolean {
-    if (!__DEV__ || !config) return false;
+    if (!config || !isUITestLaunchAllowed(config)) return false;
     return (
         hasValue(config.SWAY_UITEST_API_URL) ||
         hasValue(config.SWAY_UITEST_RESET) ||
@@ -38,10 +47,10 @@ export function hasUITestLaunchConfig(config?: SwayUITestLaunchProps | null): bo
 }
 
 export function applySyncUITestConfig(config?: SwayUITestLaunchProps | null): void {
-    if (!config || !hasUITestLaunchConfig(config)) return;
+    if (!config || !isUITestLaunchAllowed(config) || !hasUITestLaunchConfig(config)) return;
     const apiUrl = config.SWAY_UITEST_API_URL?.trim();
     if (apiUrl) {
-        setApiBaseUrlOverride(apiUrl);
+        setApiBaseUrlOverride(apiUrl, { allowEmbeddedDebug: config.SWAY_UITEST_NATIVE_DEBUG === "1" });
     }
     if (typeof LogBox?.ignoreAllLogs === "function") {
         LogBox.ignoreAllLogs(true);
@@ -49,7 +58,7 @@ export function applySyncUITestConfig(config?: SwayUITestLaunchProps | null): vo
 }
 
 export async function prepareUITestLaunch(config?: SwayUITestLaunchProps | null): Promise<void> {
-    if (!config || !hasUITestLaunchConfig(config)) return;
+    if (!config || !isUITestLaunchAllowed(config) || !hasUITestLaunchConfig(config)) return;
 
     applySyncUITestConfig(config);
 

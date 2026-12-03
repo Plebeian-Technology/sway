@@ -45,8 +45,11 @@ export const patchAppDelegate = (contents: string): string => {
     const launchBridge = [
         `${startIndent}${APP_DELEGATE_MARKER}`,
         "#if DEBUG",
-        `${startIndent}let uitestEnv: [String: String] = ProcessInfo.processInfo.environment.filter {`,
+        `${startIndent}var uitestEnv: [String: String] = ProcessInfo.processInfo.environment.filter {`,
         `${startIndent}  $0.key.hasPrefix("SWAY_UITEST_")`,
+        `${startIndent}}`,
+        `${startIndent}if !uitestEnv.isEmpty {`,
+        `${startIndent}  uitestEnv["SWAY_UITEST_NATIVE_DEBUG"] = "1"`,
         `${startIndent}}`,
         `${startIndent}factory.startReactNative(`,
         `${startIndent}  withModuleName: "main",`,
@@ -101,7 +104,7 @@ export const patchBundleScriptForUITest = (shellScript: string): string => {
         BUNDLE_SCRIPT_MARKER,
         `if [[ ${quote}\${SWAY_UITEST_EMBEDDED_BUNDLE:-}${quote} = ${quote}1${quote} ]]; then`,
         "  unset SKIP_BUNDLING",
-        "  export FORCE_BUNDLING=1",
+        "  export CONFIGURATION=Release",
         "fi",
     ].join(nl);
 

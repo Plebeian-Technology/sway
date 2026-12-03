@@ -384,8 +384,10 @@ describe("withIosUITests", () => {
             const patched = patchAppDelegate(APP_DELEGATE_FIXTURE);
 
             expect(patched).toContain("// sway: uitest launch bridge");
-            expect(patched).toContain("ProcessInfo.processInfo.environment.filter");
+            expect(patched).toContain("var uitestEnv: [String: String] = ProcessInfo.processInfo.environment.filter");
             expect(patched).toContain('hasPrefix("SWAY_UITEST_")');
+            expect(patched).toContain("if !uitestEnv.isEmpty {");
+            expect(patched).toContain('uitestEnv["SWAY_UITEST_NATIVE_DEBUG"] = "1"');
             expect(patched).toContain('initialProperties: uitestEnv.isEmpty ? nil : ["swayUITest": uitestEnv]');
             expect(patched).toContain(
                 'ProcessInfo.processInfo.environment["SWAY_UITEST_EMBEDDED_BUNDLE"] == "1" || ProcessInfo.processInfo.environment["SWAY_UITEST_API_URL"] != nil',
@@ -401,14 +403,28 @@ describe("withIosUITests", () => {
             expect(startCallIdx).toBeGreaterThan(-1);
             expect(launchOptsIdx).toBeGreaterThan(startCallIdx);
 
-            // #else block stays isolated from SWAY_UITEST_
+            // #else block stays isolated from SWAY_UITEST_ and SWAY_UITEST_NATIVE_DEBUG lives only inside #if DEBUG
             const launchSection = patched.slice(
                 patched.indexOf("// sway: uitest launch bridge"),
                 patched.indexOf("return super.application"),
             );
+            const debugIdx = launchSection.indexOf("#if DEBUG");
             const elseIdx = launchSection.indexOf("#else");
-            expect(elseIdx).toBeGreaterThan(-1);
-            expect(launchSection.slice(elseIdx)).not.toContain("SWAY_UITEST_");
+            const endifIdx = launchSection.indexOf("#endif");
+            expect(debugIdx).toBeGreaterThan(-1);
+            expect(elseIdx).toBeGreaterThan(debugIdx);
+            expect(endifIdx).toBeGreaterThan(elseIdx);
+
+            const debugBlock = launchSection.slice(debugIdx, elseIdx);
+            const releaseBlock = launchSection.slice(elseIdx, endifIdx);
+            expect(debugBlock).toMatch(
+                /if !uitestEnv\.isEmpty \{\s*uitestEnv\["SWAY_UITEST_NATIVE_DEBUG"\] = "1"\s*\}/,
+            );
+            expect(debugBlock.indexOf('uitestEnv["SWAY_UITEST_NATIVE_DEBUG"] = "1"')).toBeLessThan(
+                debugBlock.indexOf("factory.startReactNative("),
+            );
+            expect(releaseBlock).not.toContain("SWAY_UITEST_");
+            expect(releaseBlock).toContain("initialProperties: nil,");
         });
 
         it("is idempotent on re-run", () => {
@@ -438,7 +454,8 @@ describe("withIosUITests", () => {
             expect(patched).toContain("# sway: uitest embed bundle");
             expect(patched).toContain('if [[ "${SWAY_UITEST_EMBEDDED_BUNDLE:-}" = "1" ]]; then');
             expect(patched).toContain("  unset SKIP_BUNDLING");
-            expect(patched).toContain("  export FORCE_BUNDLING=1");
+            expect(patched).toContain("  export CONFIGURATION=Release");
+            expect(patched).not.toContain("FORCE_BUNDLING=1");
             expect(patched.indexOf("# sway: uitest embed bundle")).toBeGreaterThan(
                 patched.indexOf("export SKIP_BUNDLING=1\nfi"),
             );
@@ -452,6 +469,8 @@ describe("withIosUITests", () => {
             expect(patched.endsWith('"')).toBe(true);
             expect(patched).toContain("# sway: uitest embed bundle");
             expect(patched).toContain('\\"\\${SWAY_UITEST_EMBEDDED_BUNDLE:-}\\"'.replace("\\$", "$"));
+            expect(patched).toContain("unset SKIP_BUNDLING\\n  export CONFIGURATION=Release\\nfi");
+            expect(patched).not.toContain("FORCE_BUNDLING=1");
             expect(patched).toContain("export SKIP_BUNDLING=1\\nfi\\n# sway: uitest embed bundle");
             expect(patched).not.toContain("\n");
             expect(patchBundleScriptForUITest(patched)).toBe(patched);
