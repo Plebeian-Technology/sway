@@ -35,3 +35,9 @@ Restoring legacy revisions lacking immutable evidence snapshots creates review d
 Restoring a legacy revision redirects to the Bill Creator with the draft revision identifier so the editor loads the draft text.
 
 The editor presents an explicit review draft notice and populates its editable draft text while keeping the live public summary untouched. Administrators can declare news usage and save or publish explicitly, or review existing draft revisions directly from revision history without initiating duplicate restoration cycles.
+
+## Operator force-save override
+
+When publication validation rejects an edit, the error banner offers a Force save action so an admin can publish the summary as written.
+
+Publication checks can block a legitimate edit when an article URL lacks an approved text snapshot or when claim grounding fails. [[app/frontend/components/admin/creator/llm-summary/LlmSummaryEditableSummary.tsx#LlmSummaryEditableSummary]] keeps normal saves gated and surfaces the Force save button only inside the publication validation error banner, where it submits `force_publish: true` to [[app/controllers/bills_controller.rb#BillsController#update]]. [[app/services/manual_news_summary_publication_service.rb#ManualNewsSummaryPublicationService#force_publish!]] bypasses news validation and grounding checks under the bill row lock, preserves baseline revision history, records a published revision without a news source snapshot, and logs a warning event. Both [[app/controllers/bills_controller.rb#BillsController#update]] and [[app/services/manual_news_summary_publication_service.rb#ManualNewsSummaryPublicationService#publish!]] reject blank summaries even when forced.

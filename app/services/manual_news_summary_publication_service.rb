@@ -53,7 +53,8 @@ class ManualNewsSummaryPublicationService
     snapshot_id: nil,
     restored_from: nil,
     review_state: nil,
-    dry_run: false
+    dry_run: false,
+    force: false
   )
     new(
       bill: bill,
@@ -66,7 +67,8 @@ class ManualNewsSummaryPublicationService
       snapshot_id: snapshot_id,
       restored_from: restored_from,
       review_state: review_state,
-      dry_run: dry_run
+      dry_run: dry_run,
+      force: force
     ).publish!
   end
 
@@ -85,7 +87,8 @@ class ManualNewsSummaryPublicationService
     snapshot_id: nil,
     restored_from: nil,
     review_state: nil,
-    dry_run: false
+    dry_run: false,
+    force: false
   )
     @bill = bill
     @summary_markdown = summary_markdown.to_s
@@ -98,29 +101,50 @@ class ManualNewsSummaryPublicationService
     @restored_from = restored_from
     @review_state = review_state
     @dry_run = dry_run
+    @force = force == true
   end
 
   def publish!
-    if @dry_run
-      if @origin == "restoration"
-        publish_restoration!
-      else
-        publish_manual_edit!
-      end
-    else
-      @bill.with_lock do
-        ensure_baseline!
+    if @force
+      return Result.new(status: :invalid_summary, errors: ["Summary can't be blank"]) if @summary_markdown.blank?
+      return Result.new(status: :published) if @dry_run
 
-        if @origin == "restoration"
-          publish_restoration!
-        else
-          publish_manual_edit!
-        end
+      return @bill.with_lock do
+        ensure_baseline!
+        force_publish!
       end
+    end
+
+    return publish_by_origin! if @dry_run
+
+    @bill.with_lock do
+      ensure_baseline!
+      publish_by_origin!
     end
   end
 
   private
+
+  def publish_by_origin!
+    if @origin == "restoration"
+      publish_restoration!
+    else
+      publish_manual_edit!
+    end
+  end
+
+  # @lat: [[news-manual-evidence-ui#Operator force-save override]]
+  def force_publish!
+    SwayLogging.warn(
+      "bills.summary_force_published",
+      bill_id: @bill.id,
+      external_id: @bill.external_id,
+      actor_id: @actor&.id,
+      origin: @origin,
+      news_usage: @news_usage
+    )
+    commit_published!(nil)
+  end
 
   def ensure_baseline!
     return if @dry_run

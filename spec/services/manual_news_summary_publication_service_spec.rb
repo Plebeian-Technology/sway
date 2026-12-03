@@ -909,5 +909,74 @@ RSpec.describe ManualNewsSummaryPublicationService do
         expect(revisions.second.summary_markdown).to eq("Malformed update without declaration")
       end
     end
+
+    context "when force: true" do
+      it "publishes despite news publication validation errors, preserves baseline history, and logs a warning" do
+        fresh_bill = create(:bill, sway_locale: sway_locale, summary: "Pristine starting summary")
+        expect(NewsClaimGroundingService).not_to receive(:call)
+        expect(SwayLogging).to receive(:warn).with(
+          "bills.summary_force_published",
+          hash_including(bill_id: fresh_bill.id, actor_id: admin.id, origin: "operator_edit")
+        )
+
+        result = described_class.publish!(
+          bill: fresh_bill,
+          summary_markdown: "Forced summary citing [Banner](https://unapproved.example.com/story).",
+          actor: admin,
+          news_usage: "none",
+          force: true
+        )
+
+        expect(result.published?).to be(true)
+        expect(result.status).to eq(:published)
+        expect(fresh_bill.reload.summary).to eq("Forced summary citing [Banner](https://unapproved.example.com/story).")
+        expect(result.revision.publication_role).to eq("published")
+        expect(result.revision.news_source_snapshot_id).to be_nil
+
+        revisions = fresh_bill.bill_summary_revisions.order(:id)
+        expect(revisions.first.origin).to eq("initial_baseline")
+        expect(revisions.first.summary_markdown).to eq("Pristine starting summary")
+        expect(revisions.last.publication_role).to eq("published")
+      end
+
+      it "succeeds in dry_run without mutating the bill or creating revisions" do
+        expect(NewsClaimGroundingService).not_to receive(:call)
+
+        result = described_class.publish!(
+          bill: bill,
+          summary_markdown: "Dry run forced summary citing [Banner](https://unapproved.example.com/story).",
+          actor: admin,
+          news_usage: nil,
+          dry_run: true,
+          force: true
+        )
+
+        expect(result.published?).to be(true)
+        expect(bill.reload.summary).to eq("Pristine starting summary")
+        expect(bill.bill_summary_revisions.count).to eq(0)
+      end
+
+      [true, false].each do |dry_run_flag|
+        it "rejects blank summary_markdown when dry_run is #{dry_run_flag} without mutating, logging, or creating revisions" do
+          fresh_bill = create(:bill, sway_locale: sway_locale, summary: "Pristine starting summary")
+          expect(SwayLogging).not_to receive(:warn).with("bills.summary_force_published", any_args)
+
+          result = described_class.publish!(
+            bill: fresh_bill,
+            summary_markdown: "   ",
+            actor: admin,
+            news_usage: "none",
+            dry_run: dry_run_flag,
+            force: true
+          )
+
+          expect(result.published?).to be(false)
+          expect(result.status).to eq(:invalid_summary)
+          expect(result.errors).to eq(["Summary can't be blank"])
+          expect(fresh_bill.reload.summary).to eq("Pristine starting summary")
+          expect(fresh_bill.bill_summary_revisions.count).to eq(0)
+        end
+      end
+    end
   end
 end

@@ -216,7 +216,7 @@ The regeneration audit entry is written only after the queue write succeeds, so 
 
 When saving fails, the Summary tab shows the server's Inertia validation errors below the public summary field and keeps the entered text available for correction.
 
-[[app/controllers/bills_controller.rb#BillsController#update]] returns model validation errors through the Inertia errors prop, and its `RecordInvalid` rescue returns the exception message as a base error. [[app/frontend/components/admin/creator/llm-summary/LlmSummaryEditableSummary.tsx#LlmSummaryEditableSummary]] reads that shared page prop and renders each field and message beside the editor; its failure toast directs the operator to those details.
+[[app/controllers/bills_controller.rb#BillsController#update]] returns model and publication validation errors through the Inertia errors prop, and its `RecordInvalid` rescue returns the exception message as a base error. [[app/frontend/components/admin/creator/llm-summary/LlmSummaryEditableSummary.tsx#LlmSummaryEditableSummary]] reads that shared page prop and renders each field and message beside the editor; its failure toast directs the operator to those details. When `summary` or `news_usage` publication validation errors appear, the banner also exposes the [[news-manual-evidence-ui#Operator force-save override|Force save override]] so an admin can publish non-blank prose as written.
 
 ### The click event is not a model or instruction
 

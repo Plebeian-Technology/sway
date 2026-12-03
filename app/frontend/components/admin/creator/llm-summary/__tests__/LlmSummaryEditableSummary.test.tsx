@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockPatch = vi.fn<(url: string, data?: unknown, options?: unknown) => void>();
@@ -13,6 +13,7 @@ vi.mock("app/frontend/sway_utils", () => ({ notify: vi.fn<(...args: unknown[]) =
 
 import LlmSummaryEditableSummary from "app/frontend/components/admin/creator/llm-summary/LlmSummaryEditableSummary";
 import { markRegenerateRequested } from "app/frontend/components/admin/creator/llm-summary/summaryRunTabMemory";
+import { notify } from "app/frontend/sway_utils";
 
 const box = () => screen.getByTestId("textarea-llm-summary") as HTMLTextAreaElement;
 
@@ -375,5 +376,160 @@ describe("LlmSummaryEditableSummary — manual news evidence controls", () => {
 
         fireEvent.click(screen.getByRole("button", { name: /Reset to published summary/i }));
         expect(box().value).toBe("Current public summary.");
+    });
+
+    it("hides the force-save button when there are no publication validation errors", () => {
+        render(
+            <LlmSummaryEditableSummary
+                billId={1}
+                publishedSummary="Published summary."
+                llmDraft={null}
+                llmProvider="claude"
+                llmGeneratedAt={null}
+            />,
+        );
+
+        expect(screen.queryByTestId("btn-force-save-summary")).not.toBeInTheDocument();
+    });
+
+    it("offers a force-save button on publication validation errors that sends force_publish: true", () => {
+        mockPageProps = {
+            errors: {
+                summary: "Declared no-news usage but prose cites news reporting: https://example.com/news",
+                news_usage: "Declared no-news usage but prose cites news reporting: https://example.com/news",
+            },
+        };
+        vi.mocked(notify).mockClear();
+
+        render(
+            <LlmSummaryEditableSummary
+                billId={7}
+                publishedSummary="Summary citing [Example](https://example.com/news)."
+                llmDraft={null}
+                llmProvider="claude"
+                llmGeneratedAt={null}
+            />,
+        );
+
+        const banner = within(screen.getByTestId("summary-publication-error-banner"));
+        const forceBtn = banner.getByTestId("btn-force-save-summary");
+        expect(forceBtn).toBeEnabled();
+
+        fireEvent.click(forceBtn);
+
+        expect(mockPatch).toHaveBeenCalledWith(
+            "/bills/7",
+            {
+                summary: "Summary citing [Example](https://example.com/news).",
+                return_tab: "summary",
+                news_usage: "none",
+                source_uses: [],
+                force_publish: true,
+            },
+            expect.objectContaining({
+                preserveScroll: true,
+                preserveState: true,
+            }),
+        );
+
+        const [, , options] = mockPatch.mock.calls[0] as [string, unknown, { onSuccess?: (page: unknown) => void }];
+        options.onSuccess?.({ url: "/admin/bill_creator/7/summary", props: { flash: {} } });
+
+        expect(notify).toHaveBeenCalledWith({
+            level: "success",
+            title: "Summary force-saved.",
+        });
+    });
+
+    it("disables the force-save button when the summary text is blank", () => {
+        mockPageProps = {
+            errors: {
+                summary: "Summary can't be blank",
+                news_usage: "Summary can't be blank",
+            },
+        };
+
+        render(
+            <LlmSummaryEditableSummary
+                billId={7}
+                publishedSummary="   "
+                llmDraft={null}
+                llmProvider="claude"
+                llmGeneratedAt={null}
+            />,
+        );
+
+        expect(screen.getByTestId("btn-force-save-summary")).toBeDisabled();
+    });
+
+    it("disables save and force-save buttons while a save is in flight and re-enables them onFinish", () => {
+        mockPageProps = {
+            errors: {
+                summary: "Declared no-news usage but prose cites news reporting: https://example.com/news",
+            },
+        };
+
+        render(
+            <LlmSummaryEditableSummary
+                billId={7}
+                publishedSummary="Summary citing [Example](https://example.com/news)."
+                llmDraft={null}
+                llmProvider="claude"
+                llmGeneratedAt={null}
+            />,
+        );
+
+        const saveBtn = screen.getByTestId("btn-save-summary");
+        const forceBtn = screen.getByTestId("btn-force-save-summary");
+        expect(saveBtn).toBeEnabled();
+        expect(forceBtn).toBeEnabled();
+
+        fireEvent.click(saveBtn);
+        expect(mockPatch).toHaveBeenCalledTimes(1);
+
+        const [, , saveOptions] = mockPatch.mock.calls[0] as [
+            string,
+            unknown,
+            { onStart?: () => void; onFinish?: () => void },
+        ];
+        act(() => {
+            saveOptions.onStart?.();
+        });
+
+        expect(saveBtn).toBeDisabled();
+        expect(forceBtn).toBeDisabled();
+
+        fireEvent.click(saveBtn);
+        fireEvent.click(forceBtn);
+        expect(mockPatch).toHaveBeenCalledTimes(1);
+
+        act(() => {
+            saveOptions.onFinish?.();
+        });
+
+        expect(saveBtn).toBeEnabled();
+        expect(forceBtn).toBeEnabled();
+
+        fireEvent.click(forceBtn);
+        expect(mockPatch).toHaveBeenCalledTimes(2);
+
+        const [, , forceOptions] = mockPatch.mock.calls[1] as [
+            string,
+            unknown,
+            { onStart?: () => void; onFinish?: () => void },
+        ];
+        act(() => {
+            forceOptions.onStart?.();
+        });
+
+        expect(saveBtn).toBeDisabled();
+        expect(forceBtn).toBeDisabled();
+
+        act(() => {
+            forceOptions.onFinish?.();
+        });
+
+        expect(saveBtn).toBeEnabled();
+        expect(forceBtn).toBeEnabled();
     });
 });

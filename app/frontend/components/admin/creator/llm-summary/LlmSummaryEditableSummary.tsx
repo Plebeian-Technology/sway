@@ -63,6 +63,7 @@ const LlmSummaryEditableSummary: React.FC<IProps> = ({
     const [newsUsage, setNewsUsage] = useState<NewsUsage>("none");
     const [sourceUses, setSourceUses] = useState<ISourceUseInput[]>([]);
     const [dismissedReviewDraftId, setDismissedReviewDraftId] = useState<number | null>(null);
+    const [isSaving, setIsSaving] = useState<boolean>(false);
 
     const [lastLlmDraft, setLastLlmDraft] = useState<string | null>(llmDraft);
     const [lastReviewDraftId, setLastReviewDraftId] = useState<number | null>(effectiveReviewDraft?.id ?? null);
@@ -85,46 +86,59 @@ const LlmSummaryEditableSummary: React.FC<IProps> = ({
         if (llmDraft && untouched) setEditableSummary(llmDraft);
     }
 
-    const handleSaveSummary = useCallback(() => {
-        router.patch(
-            `/bills/${billId}`,
-            // @lat: [[bill-save-return-tab-routing#Why a bill save carries its own return tab]]
-            {
-                summary: editableSummary,
-                return_tab: "summary",
-                news_usage: newsUsage,
-                source_uses: (newsUsage === "cited" ? sourceUses : []) as never,
-            },
-            {
-                preserveScroll: true,
-                preserveState: true,
-                // @lat: [[bill-creator-landed-write-detection#One reachable case, not two#LlmSummaryEditableSummary's defensive non-bill-landing test]]
-                onSuccess: (page: any) => {
-                    // @lat: [[page-expired-flash-flag-and-c21-01#LlmSummaryEditableSummary's page-expired test note]]
-                    if (pageExpired(page)) {
-                        notify({
-                            level: "error",
-                            title: "The page expired, so the summary was not saved. Your text is still here — save again.",
-                        });
-                        return;
-                    }
-                    if (!landedOnBillCreator(page.url, billId)) {
-                        notify({
-                            level: "error",
-                            title: "The summary was not saved to this bill. Sign in as an admin and try again.",
-                        });
-                        return;
-                    }
-                    notify({ level: "success", title: "Summary saved." });
+    const submitSummary = useCallback(
+        (forcePublish: boolean) => {
+            if (isSaving) return;
+            router.patch(
+                `/bills/${billId}`,
+                // @lat: [[bill-save-return-tab-routing#Why a bill save carries its own return tab]]
+                {
+                    summary: editableSummary,
+                    return_tab: "summary",
+                    news_usage: newsUsage,
+                    source_uses: (newsUsage === "cited" ? sourceUses : []) as never,
+                    ...(forcePublish ? { force_publish: true } : {}),
                 },
-                onError: () =>
-                    notify({
-                        level: "error",
-                        title: "Summary could not be saved. See the errors below.",
-                    }),
-            },
-        );
-    }, [billId, editableSummary, newsUsage, sourceUses]);
+                {
+                    preserveScroll: true,
+                    preserveState: true,
+                    onStart: () => setIsSaving(true),
+                    onFinish: () => setIsSaving(false),
+                    // @lat: [[bill-creator-landed-write-detection#One reachable case, not two#LlmSummaryEditableSummary's defensive non-bill-landing test]]
+                    onSuccess: (page: any) => {
+                        // @lat: [[page-expired-flash-flag-and-c21-01#LlmSummaryEditableSummary's page-expired test note]]
+                        if (pageExpired(page)) {
+                            notify({
+                                level: "error",
+                                title: "The page expired, so the summary was not saved. Your text is still here — save again.",
+                            });
+                            return;
+                        }
+                        if (!landedOnBillCreator(page.url, billId)) {
+                            notify({
+                                level: "error",
+                                title: "The summary was not saved to this bill. Sign in as an admin and try again.",
+                            });
+                            return;
+                        }
+                        notify({
+                            level: "success",
+                            title: forcePublish ? "Summary force-saved." : "Summary saved.",
+                        });
+                    },
+                    onError: () =>
+                        notify({
+                            level: "error",
+                            title: "Summary could not be saved. See the errors below.",
+                        }),
+                },
+            );
+        },
+        [billId, editableSummary, isSaving, newsUsage, sourceUses],
+    );
+
+    const handleSaveSummary = useCallback(() => submitSummary(false), [submitSummary]);
+    const handleForceSaveSummary = useCallback(() => submitSummary(true), [submitSummary]);
 
     return (
         <div className="flex flex-col gap-3">
@@ -214,13 +228,31 @@ const LlmSummaryEditableSummary: React.FC<IProps> = ({
             {(pageErrors.summary || pageErrors.news_usage) && (
                 <div
                     data-testid="summary-publication-error-banner"
-                    className="rounded-xl border-neo border-destructive bg-destructive/12 p-3 text-xs text-destructive flex flex-col gap-1"
+                    className="rounded-xl border-neo border-destructive bg-destructive/12 p-3 text-xs text-destructive flex flex-col gap-2"
                 >
-                    <span className="font-semibold">Publication validation error:</span>
-                    {pageErrors.summary && <span>{pageErrors.summary}</span>}
-                    {pageErrors.news_usage && pageErrors.news_usage !== pageErrors.summary && (
-                        <span>{pageErrors.news_usage}</span>
-                    )}
+                    <div className="flex flex-col gap-1">
+                        <span className="font-semibold">Publication validation error:</span>
+                        {pageErrors.summary && <span>{pageErrors.summary}</span>}
+                        {pageErrors.news_usage && pageErrors.news_usage !== pageErrors.summary && (
+                            <span>{pageErrors.news_usage}</span>
+                        )}
+                    </div>
+                    {/* @lat: [[news-manual-evidence-ui#Operator force-save override]] */}
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="destructive"
+                            disabled={isSaving || editableSummary.trim().length === 0}
+                            onClick={handleForceSaveSummary}
+                            data-testid="btn-force-save-summary"
+                        >
+                            Force save
+                        </Button>
+                        <span className="text-foreground">
+                            Overrides publication validation and publishes the summary above as written.
+                        </span>
+                    </div>
                 </div>
             )}
 
@@ -231,6 +263,7 @@ const LlmSummaryEditableSummary: React.FC<IProps> = ({
                         type="button"
                         size="sm"
                         variant="default"
+                        disabled={isSaving}
                         onClick={handleSaveSummary}
                         data-testid="btn-save-summary"
                         className="flex-1 sm:flex-none"

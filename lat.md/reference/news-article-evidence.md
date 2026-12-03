@@ -84,6 +84,7 @@ Manual publication validates the proposed text before changing the current summa
 | Legacy restore without snapshot | Creates a recoverable review draft. Publication requires an administrator to supply cited evidence or explicitly declare no news use; existing historical public content remains untouched meanwhile. |
 | Failure | Leaves the last valid published content unchanged and retains the attempted draft for correction. |
 | Service coordination | [[app/services/manual_news_summary_publication_service.rb#ManualNewsSummaryPublicationService]] executes pre-write validation under row lock, quarantines ungrounded edits and snapshotless legacy restorations as draft revisions, and commits valid publications. |
+| Force override | With `force: true` via [[news-manual-evidence-ui#Operator force-save override]], non-blank summaries bypass news validation and grounding checks under row lock, publish without a snapshot, preserve baseline revisions, and log `bills.summary_force_published`; blank summaries return `:invalid_summary` without logging or creating revisions. |
 
 ## Changes after publication
 

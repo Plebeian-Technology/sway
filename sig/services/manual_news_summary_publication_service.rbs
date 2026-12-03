@@ -36,7 +36,8 @@ class ManualNewsSummaryPublicationService
     ?snapshot_id: (Integer | String)?,
     ?restored_from: BillSummaryRevision?,
     ?review_state: String?,
-    ?dry_run: bool
+    ?dry_run: bool,
+    ?force: bool
   ) -> Result
 
   def self.call: (
@@ -51,7 +52,8 @@ class ManualNewsSummaryPublicationService
     ?snapshot_id: (Integer | String)?,
     ?restored_from: BillSummaryRevision?,
     ?review_state: String?,
-    ?dry_run: bool
+    ?dry_run: bool,
+    ?force: bool
   ) -> Result
 
   @bill: Bill
@@ -65,6 +67,7 @@ class ManualNewsSummaryPublicationService
   @restored_from: BillSummaryRevision?
   @review_state: String?
   @dry_run: bool
+  @force: bool
 
   def initialize: (
     bill: Bill,
@@ -77,12 +80,16 @@ class ManualNewsSummaryPublicationService
     ?snapshot_id: (Integer | String)?,
     ?restored_from: BillSummaryRevision?,
     ?review_state: String?,
-    ?dry_run: bool
+    ?dry_run: bool,
+    ?force: bool
   ) -> void
 
   def publish!: () -> Result
 
   private
+
+  def publish_by_origin!: () -> Result
+  def force_publish!: () -> Result
 
   def ensure_baseline!: () -> void
   def publish_restoration!: () -> Result

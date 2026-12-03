@@ -288,6 +288,7 @@ class BillsController < ApplicationController
 
     summary_param = bill_params[:summary]
     summary_changed = bill_params.key?(:summary) && summary_param != @bill.summary
+    force_publish = ActiveModel::Type::Boolean.new.cast(summary_publication_params[:force_publish]) == true
 
     if summary_changed && summary_param.blank?
       @bill.errors.add(:summary, "can't be blank")
@@ -308,7 +309,8 @@ class BillsController < ApplicationController
         news_usage: summary_publication_params[:news_usage],
         source_uses: summary_publication_params[:source_uses],
         snapshot_id: summary_publication_params[:news_source_snapshot_id],
-        dry_run: true
+        dry_run: true,
+        force: force_publish
       )
 
       unless pre_validation.published?
@@ -353,7 +355,8 @@ class BillsController < ApplicationController
           news_usage: summary_publication_params[:news_usage],
           source_uses: summary_publication_params[:source_uses],
           snapshot_id: summary_publication_params[:news_source_snapshot_id],
-          dry_run: false
+          dry_run: false,
+          force: force_publish
         )
         summary_pub_result = pub_result
 
@@ -1600,6 +1603,7 @@ class BillsController < ApplicationController
     params.permit(
       :news_usage,
       :news_source_snapshot_id,
+      :force_publish,
       source_uses: [
         :bill_news_article_id,
         :text_version_id,

@@ -2313,6 +2313,63 @@ RSpec.describe "BillsController", type: :request do
         expect(draft_rev.publication_role).to eq("draft")
         expect(draft_rev.summary_markdown).to eq(valid_summary)
       end
+
+      it "overrides publication validation errors and publishes when force_publish is true" do
+        sway_locale, _user = setup
+        bill, _params = build_bill_params.call(sway_locale)
+        bill.summary = "Original public summary"
+        bill.save!
+
+        forced_summary = "City policy updated as reported by [Banner](https://unapproved.example.com/story)."
+
+        expect(NewsClaimGroundingService).not_to receive(:call)
+
+        patch "/bills/#{bill.id}", params: {
+          summary: forced_summary,
+          return_tab: "summary",
+          news_usage: "none",
+          force_publish: true
+        }
+
+        expect(response).to redirect_to(summary_bill_creator_path(bill.id))
+        expect(bill.reload.summary).to eq(forced_summary)
+        latest_rev = bill.bill_summary_revisions.order(:id).last
+        expect(latest_rev.publication_role).to eq("published")
+        expect(latest_rev.summary_markdown).to eq(forced_summary)
+      end
+
+      it "still rejects a blank summary when force_publish is true" do
+        sway_locale, _user = setup
+        bill, _params = build_bill_params.call(sway_locale)
+        bill.summary = "Original public summary"
+        bill.save!
+
+        patch "/bills/#{bill.id}", params: {
+          summary: "   ",
+          return_tab: "summary",
+          news_usage: "none",
+          force_publish: true
+        }
+
+        expect(bill.reload.summary).to eq("Original public summary")
+      end
+
+      it "still enforces publication validation when force_publish is false" do
+        sway_locale, _user = setup
+        bill, _params = build_bill_params.call(sway_locale)
+        bill.summary = "Original public summary"
+        bill.save!
+
+        patch "/bills/#{bill.id}", params: {
+          summary: "City policy updated as reported by [Banner](https://unapproved.example.com/story).",
+          return_tab: "summary",
+          news_usage: "none",
+          force_publish: "false"
+        }
+
+        expect(bill.reload.summary).to eq("Original public summary")
+        expect(bill.bill_summary_revisions.order(:id).last.publication_role).to eq("draft")
+      end
     end
   end
 
