@@ -72,10 +72,11 @@ xcrun altool --upload-package "$ipa" --type ios \
     --apple-id "$apple_id" --bundle-id "$bundle_id" \
     --bundle-version "$bundle_version" --bundle-short-version-string "$short_version" \
     --apiKey "$key_id" --apiIssuer "$issuer_id" 2>&1 | tee "$log"
+altool_status="${PIPESTATUS[0]}"
 set -e
 
 # @lat: [[local-store-uploads#Why the iOS upload reads altool's output rather than its exit code]]
-if grep -qE '^[^ ]* ERROR:|"product-errors"' "$log"; then
+if [ "$altool_status" -ne 0 ] || grep -qE '(^|[[:space:]])ERROR:|"product-errors"|UPLOAD FAILED|Failed to upload package\.' "$log"; then
     if grep -q "Cannot determine the Apple ID from Bundle ID" "$log"; then
         cat >&2 <<MSG
 
@@ -89,6 +90,10 @@ under the team named by APPLE_TEAM_ID. Then, under Users and Access ->
 Integrations, confirm this key's app access covers it.
 MSG
     fi
-    echo "upload-ios.sh: altool reported an error above; nothing was uploaded" >&2
+    if [ "$altool_status" -ne 0 ]; then
+        echo "upload-ios.sh: altool exited with status $altool_status; upload did not complete" >&2
+    else
+        echo "upload-ios.sh: altool reported an error above; nothing was uploaded" >&2
+    fi
     exit 1
 fi

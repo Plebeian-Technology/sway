@@ -251,7 +251,7 @@ in the Sway theme by construction.
 
 ## Why the iOS upload reads altool's output rather than its exit code
 
-`altool` prints a line beginning `ERROR:` and exits 0, so a shell that trusts the exit status reports a successful release over a build that never left the machine.
+`altool` sometimes prints an `ERROR:` line and still exits 0, so a shell that trusts exit status alone reports a successful release over a build that never left the machine.
 
 That is the failure this project keeps meeting from a different direction:
 `ApnsClient` and `FcmClient` returning early on absent configuration, a
@@ -259,8 +259,12 @@ malformed Base64 credential decoding to nil, and now an upload. Each one is
 silent in the same way, and each one is caught by looking at what the step
 actually said rather than at whether it finished.
 
-`mobile/scripts/upload-ios.sh` therefore captures the output, prints it, and
-fails on an `ERROR:` line or a `product-errors` key.
+`altool` also prefixes log lines with a two-token timestamp
+(`YYYY-MM-DD HH:MM:SS.mmm ERROR:`) and exits non-zero on transport failures
+such as `ExitFailure (31)`. `mobile/scripts/upload-ios.sh` therefore captures
+both `PIPESTATUS[0]` and the output, prints the log, and fails on a non-zero
+exit status, any `ERROR:` token (with or without a timestamp prefix), a
+`product-errors` key, or an upload-failure banner.
 
 ## Why the App Store Connect client mints its own token
 
