@@ -670,27 +670,17 @@ An API-provided text-version PDF URL still takes precedence during backfill.
 
 ## Published bill text repairs missing PDFs
 
-A valid edition code does not guarantee that a bill was published in that edition. Congress acquisition repairs failed guessed or cached PDF URLs using the bill’s published text versions.
+A valid edition code does not guarantee publication. Congress acquisition skips unpublished bills in multi-bill discovery, repairs failed PDF URLs from published text versions, and isolates per-bill download errors.
 
-The Congress download adapter first verifies the supplied download by status
-and PDF magic bytes. If it fails, the adapter tries the official text endpoint’s
-PDF candidates in order, followed by the introduced URL when distinct. An
-available PDF replaces the cached URL atomically while preserving sponsor,
-chamber and other metadata. Discovery and backfill share this path; an existing
-metadata file cannot prevent a missing PDF from being repaired. Explicit
-fetches continue to refresh files rather than trusting a local cache.
+In multi-bill Congress discovery, [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#discover_congress_bills|GenericLegislationAdapter#discover_congress_bills]] skips entries whose bill detail response reports `textVersions.count` as zero, because newly introduced bills sometimes appear in the index before GovInfo publishes their PDF. Single-bill runs and payloads that omit `textVersions` still proceed through ingestion.
 
-For example, a Senate resolution may have only an Agreed to Senate (`ats`)
-PDF, while a House resolution may have only an Engrossed in House (`eh`) PDF.
-No resolution-specific guessed mapping replaces the published versions list.
-If no candidate provides PDF bytes, acquisition fails with a bill identifier
-and status-only diagnostic. It cannot silently claim a successful download and
-leave extraction without text. The parser continues to reject missing input.
+For bills that reach download, [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#download_pdf|GenericLegislationAdapter#download_pdf]] verifies the supplied download by status and PDF magic bytes. If it fails, the adapter tries the official text endpoint’s PDF candidates in order, followed by the introduced URL when distinct. An available PDF replaces the cached URL atomically while preserving sponsor, chamber and other metadata. Discovery and backfill share this path; an existing metadata file cannot prevent a missing PDF from being repaired. Explicit fetches continue to refresh files rather than trusting a local cache.
 
-Regression coverage verifies failed cached URLs, unavailable candidates,
-metadata preservation and fresh discovery through extraction and parsing.
-Other providers retain their own acquisition adapters; this repair adds no
-jurisdiction branches to shared parsing or pipeline stage handling.
+For example, a Senate resolution may have only an Agreed to Senate (`ats`) PDF, while a House resolution may have only an Engrossed in House (`eh`) PDF. No resolution-specific guessed mapping replaces the published versions list. When no candidate provides PDF bytes, `download_pdf` still raises `BillProcessingError` with a bill identifier and status-only diagnostic so direct callers cannot silently treat a failed download as success.
+
+At the batch boundaries, [[app/services/fetch_bills_service.rb#FetchBillsService#persist]] and [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#backfill_bill|GenericLegislationAdapter#backfill_bill]] rescue per-bill `BillProcessingError`, log a warning, and report the exception to Sentry so one bill’s unavailable PDF never aborts the rest of the pipeline run. `FetchBillsService#persist` keeps the bill backfillable and returns `nil` so remaining bills still download; `backfill_bill` falls through to append the bill to `undiscovered`.
+
+Regression coverage verifies failed cached URLs, zero-text-version skipping, per-bill error isolation to Sentry, unavailable candidates, metadata preservation and fresh discovery through extraction and parsing. Other providers retain their own acquisition adapters; this repair adds no jurisdiction branches to shared parsing or pipeline stage handling.
 
 ## Empty discovery is a stage failure
 

@@ -283,7 +283,23 @@ module Legislation
         pdf_url = metadata[:pdf_url].to_s
         pdf_filename = metadata[:pdf_filename].presence || "#{bill.external_id.downcase}.pdf"
 
-        download_pdf(dir, pdf_url, pdf_filename, connection: conn)
+        begin
+          download_pdf(dir, pdf_url, pdf_filename, connection: conn)
+        rescue BillProcessingError => e
+          SwayLogging.warn(
+            "fetch_bills.backfill_bill_processing_error",
+            bill_external_id: bill.external_id,
+            sway_locale: locale_name,
+            error: "#{e.class.name}: #{e.message.to_s[0, 200]}"
+          )
+          Sentry.capture_exception(
+            e,
+            extra: {
+              bill_external_id: bill.external_id,
+              sway_locale: locale_name
+            }
+          )
+        end
 
         sanitized_filename = Legislation::Paths.upstream_file_name(pdf_filename)
         pdf_path = sanitized_filename ? dir.join(sanitized_filename) : nil
@@ -828,6 +844,15 @@ module Legislation
             next unless b.is_a?(Hash) && b["congress"] && b["type"] && b["number"]
 
             detail = fetch_congress_bill_detail(conn, b["congress"].to_s, b["type"].to_s.downcase, b["number"].to_s)
+            if detail.is_a?(Hash) && detail["textVersions"].is_a?(Hash) && detail.dig("textVersions", "count") == 0
+              SwayLogging.info(
+                "fetch_bills.congress_skip_unpublished_text",
+                external_id: "#{b["congress"]}-#{b["type"].to_s.downcase}-#{b["number"]}",
+                sway_locale: sway_locale.name
+              )
+              next
+            end
+
             meta = normalize_congress_bill_data(b.merge(detail))
             metadatas << meta if meta
           end

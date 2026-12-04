@@ -299,6 +299,25 @@ class FetchBillsService
     FileUtils.mkdir_p(dir)
     File.write(dir.join("metadata.json"), JSON.pretty_generate(metadata))
     download_pdf(dir, metadata[:pdf_url], metadata[:pdf_filename]) if download
+  rescue BillProcessingError => e
+    SwayLogging.warn(
+      "fetch_bills.persist_bill_processing_error",
+      run_id: @run&.id,
+      bill_external_id: metadata[:external_id],
+      sway_locale: sway_locale_name,
+      backfillable: true,
+      note: "bill is backfillable; remaining bills continue",
+      error: "#{e.class.name}: #{e.message.to_s[0, 200]}"
+    )
+    Sentry.capture_exception(
+      e,
+      extra: {
+        run_id: @run&.id,
+        bill_external_id: metadata[:external_id],
+        sway_locale: sway_locale_name
+      }
+    )
+    nil
   rescue Faraday::Error, SystemCallError, IOError, Legislation::Paths::UnsafeExternalIdError => e
     SwayLogging.warn(
       "[FetchBillsService] persist failed for bill #{metadata[:external_id]} " \

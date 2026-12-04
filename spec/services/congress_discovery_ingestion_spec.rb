@@ -82,4 +82,153 @@ RSpec.describe FetchBillsService, "published Congress sponsor ingestion" do
       stubs.verify_stubbed_calls
     end
   end
+
+  it "isolates a per-bill PDF error, reports it to Sentry, and still downloads remaining bills" do
+    travel_to(Time.zone.local(2026, 6, 1)) do
+      locale = create(:sway_locale, :congress)
+      sponsor = create(:legislator, sway_locale: locale, external_id: "H000001")
+      run = create(:legislation_pipeline_run, sway_locale: locale, stages: ["fetch-bills"])
+      entries = [
+        {"congress" => 119, "type" => "HR", "number" => "11234", "originChamber" => "House"},
+        {"congress" => 119, "type" => "HR", "number" => "11235", "originChamber" => "House"}
+      ]
+
+      stubs = Faraday::Adapter::Test::Stubs.new
+      stubs.get("/v3/bill/119") { [200, {}, JSON.generate("bills" => entries)] }
+
+      detail_11234 = entries[0].merge(
+        "title" => "Bill without PDF",
+        "introducedDate" => "2025-02-01",
+        "sponsors" => [{"bioguideId" => sponsor.external_id}]
+      )
+      stubs.get("/v3/bill/119/hr/11234") { [200, {}, JSON.generate("bill" => detail_11234)] }
+      stubs.get("/content/pkg/BILLS-119hr11234ih/pdf/BILLS-119hr11234ih.pdf") do
+        [302, {"location" => "https://www.congress.gov/"}, ""]
+      end
+      stubs.get("/v3/bill/119/hr/11234/text") { [200, {}, JSON.generate("textVersions" => [])] }
+
+      detail_11235 = entries[1].merge(
+        "title" => "Bill with PDF",
+        "introducedDate" => "2025-01-31",
+        "sponsors" => [{"bioguideId" => sponsor.external_id}]
+      )
+      stubs.get("/v3/bill/119/hr/11235") { [200, {}, JSON.generate("bill" => detail_11235)] }
+      stubs.get("/content/pkg/BILLS-119hr11235ih/pdf/BILLS-119hr11235ih.pdf") do
+        [200, {"content-type" => "application/pdf"}, "%PDF-1.7\nsecond bill"]
+      end
+
+      conn = Faraday.new(url: "https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+      allow(Sentry).to receive(:capture_exception)
+      allow(SwayLogging).to receive(:warn)
+
+      Dir.mktmpdir("congress-ingestion-isolation") do |tmp|
+        with_app_config(:legislation, legislation_bills_raw_root: tmp, legislation_bills_text_root: File.join(tmp, "text")) do
+          results = described_class.new(run: run, faraday_conn: conn).call
+          expect(results.size).to eq(2)
+
+          expect(Sentry).to have_received(:capture_exception).with(
+            an_instance_of(BillProcessingError),
+            extra: {
+              run_id: run.id,
+              bill_external_id: "119-hr-11234",
+              sway_locale: locale.name
+            }
+          )
+          expect(SwayLogging).to have_received(:warn).with(
+            "fetch_bills.persist_bill_processing_error",
+            hash_including(
+              run_id: run.id,
+              bill_external_id: "119-hr-11234",
+              sway_locale: locale.name,
+              backfillable: true
+            )
+          )
+
+          missing_dir = Pathname.new(tmp).join(locale.name, "119-hr-11234")
+          expect(missing_dir.join("metadata.json")).to exist
+          expect(missing_dir.join("119-hr-11234.pdf")).not_to exist
+
+          ok_pdf = Pathname.new(tmp).join(locale.name, "119-hr-11235", "119-hr-11235.pdf")
+          expect(ok_pdf).to exist
+          expect(ok_pdf.binread).to start_with("%PDF-")
+        end
+      end
+      stubs.verify_stubbed_calls
+    end
+  end
+
+  it "skips newly introduced bills with zero textVersions in multi-bill discovery while ingesting published or omitted ones" do
+    travel_to(Time.zone.local(2026, 6, 1)) do
+      locale = create(:sway_locale, :congress)
+      sponsor = create(:legislator, sway_locale: locale, external_id: "H000001")
+      run = create(:legislation_pipeline_run, sway_locale: locale, stages: ["fetch-bills"])
+      entries = [
+        {"congress" => 119, "type" => "HR", "number" => "11234", "originChamber" => "House"},
+        {"congress" => 119, "type" => "HR", "number" => "11235", "originChamber" => "House"},
+        {"congress" => 119, "type" => "HR", "number" => "11236", "originChamber" => "House"}
+      ]
+
+      stubs = Faraday::Adapter::Test::Stubs.new
+      stubs.get("/v3/bill/119") { [200, {}, JSON.generate("bills" => entries)] }
+
+      stubs.get("/v3/bill/119/hr/11234") do
+        detail = entries[0].merge(
+          "title" => "Unpublished bill",
+          "introducedDate" => "2025-02-02",
+          "sponsors" => [{"bioguideId" => sponsor.external_id}],
+          "textVersions" => {"count" => 0}
+        )
+        [200, {}, JSON.generate("bill" => detail)]
+      end
+
+      stubs.get("/v3/bill/119/hr/11235") do
+        detail = entries[1].merge(
+          "title" => "Published bill",
+          "introducedDate" => "2025-02-01",
+          "sponsors" => [{"bioguideId" => sponsor.external_id}],
+          "textVersions" => {"count" => 1}
+        )
+        [200, {}, JSON.generate("bill" => detail)]
+      end
+      stubs.get("/content/pkg/BILLS-119hr11235ih/pdf/BILLS-119hr11235ih.pdf") do
+        [200, {"content-type" => "application/pdf"}, "%PDF-1.7\npublished"]
+      end
+
+      stubs.get("/v3/bill/119/hr/11236") do
+        detail = entries[2].merge(
+          "title" => "Fixture without textVersions",
+          "introducedDate" => "2025-01-31",
+          "sponsors" => [{"bioguideId" => sponsor.external_id}]
+        )
+        [200, {}, JSON.generate("bill" => detail)]
+      end
+      stubs.get("/content/pkg/BILLS-119hr11236ih/pdf/BILLS-119hr11236ih.pdf") do
+        [200, {"content-type" => "application/pdf"}, "%PDF-1.7\nomitted"]
+      end
+
+      conn = Faraday.new(url: "https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+      allow(SwayLogging).to receive(:info)
+
+      Dir.mktmpdir("congress-ingestion-skip-unpublished") do |tmp|
+        with_app_config(:legislation, legislation_bills_raw_root: tmp, legislation_bills_text_root: File.join(tmp, "text")) do
+          results = described_class.new(run: run, faraday_conn: conn).call
+          expect(results.pluck(:external_id)).to eq(["119-hr-11235", "119-hr-11236"])
+
+          expect(Bill.find_by(sway_locale: locale, external_id: "119-hr-11234")).to be_nil
+          expect(run.pipeline_run_bills.find_by(bill_external_id: "119-hr-11234")).to be_nil
+
+          expect(Bill.find_by(sway_locale: locale, external_id: "119-hr-11235")).to be_present
+          expect(Bill.find_by(sway_locale: locale, external_id: "119-hr-11236")).to be_present
+          expect(run.pipeline_run_bills.pluck(:bill_external_id)).to contain_exactly("119-hr-11235", "119-hr-11236")
+
+          expect(SwayLogging).to have_received(:info).with(
+            "fetch_bills.congress_skip_unpublished_text",
+            external_id: "119-hr-11234",
+            sway_locale: locale.name
+          )
+        end
+      end
+      stubs.verify_stubbed_calls
+    end
+  end
 end

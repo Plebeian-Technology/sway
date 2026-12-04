@@ -372,6 +372,88 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
 
       expect(undiscovered).to eq([["HB101", maryland.name]])
     end
+
+    it "isolates BillProcessingError from download_pdf, reports to Sentry, and appends to undiscovered" do
+      congress_locale = create(:sway_locale, :congress)
+      missing_bill = create(:bill, external_id: "119-hr-11234", sway_locale: congress_locale, title: "Missing Congress Bill")
+      ok_bill = create(:bill, external_id: "119-hr-11235", sway_locale: congress_locale, title: "Available Congress Bill")
+
+      stubs = Faraday::Adapter::Test::Stubs.new
+      stubs.get("/content/pkg/BILLS-119hr11234ih/pdf/BILLS-119hr11234ih.pdf") do
+        [302, {"location" => "https://www.congress.gov/"}, ""]
+      end
+      stubs.get("/v3/bill/119/hr/11234/text") { [200, {}, JSON.generate("textVersions" => [])] }
+      stubs.get("/content/pkg/BILLS-119hr11235ih/pdf/BILLS-119hr11235ih.pdf") do
+        [200, {"content-type" => "application/pdf"}, pdf_fixture]
+      end
+
+      conn = Faraday.new("https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+      adapter = described_class.new(congress_locale, connection: conn)
+
+      [missing_bill, ok_bill].each do |b|
+        dir = Legislation::Paths.bill_artifact_dir(b.external_id, sway_locale: congress_locale.name)
+        FileUtils.mkdir_p(dir)
+        File.write(dir.join("metadata.json"), {
+          external_id: b.external_id,
+          title: b.title,
+          pdf_url: "https://www.govinfo.gov/content/pkg/BILLS-#{b.external_id.delete("-")}ih/pdf/BILLS-#{b.external_id.delete("-")}ih.pdf",
+          pdf_filename: "#{b.external_id}.pdf"
+        }.to_json)
+      end
+
+      allow(Sentry).to receive(:capture_exception)
+      allow(SwayLogging).to receive(:warn)
+
+      ready = []
+      undiscovered = []
+
+      expect {
+        adapter.backfill_bill(missing_bill, ready: ready, undiscovered: undiscovered)
+        adapter.backfill_bill(ok_bill, ready: ready, undiscovered: undiscovered)
+      }.not_to raise_error
+
+      expect(Sentry).to have_received(:capture_exception).with(
+        an_instance_of(BillProcessingError),
+        extra: {
+          bill_external_id: "119-hr-11234",
+          sway_locale: congress_locale.name
+        }
+      )
+      expect(SwayLogging).to have_received(:warn).with(
+        "fetch_bills.backfill_bill_processing_error",
+        hash_including(
+          bill_external_id: "119-hr-11234",
+          sway_locale: congress_locale.name
+        )
+      )
+      expect(undiscovered).to eq([["119-hr-11234", congress_locale.name]])
+      expect(ready.map(&:first)).to eq(["119-hr-11235"])
+      stubs.verify_stubbed_calls
+    end
+  end
+
+  describe "#download_pdf" do
+    it "raises BillProcessingError with status diagnostic when no Congress PDF candidate succeeds" do
+      congress_locale = create(:sway_locale, :congress)
+      stubs = Faraday::Adapter::Test::Stubs.new
+      stubs.get("/content/pkg/BILLS-119hr11234ih/pdf/BILLS-119hr11234ih.pdf") do
+        [302, {"location" => "https://www.congress.gov/"}, ""]
+      end
+      stubs.get("/v3/bill/119/hr/11234/text") { [200, {}, JSON.generate("textVersions" => [])] }
+
+      conn = Faraday.new("https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+      adapter = described_class.new(congress_locale, connection: conn)
+      dir = Legislation::Paths.bill_artifact_dir("119-hr-11234", sway_locale: congress_locale.name)
+
+      expect {
+        adapter.download_pdf(
+          dir,
+          "https://www.govinfo.gov/content/pkg/BILLS-119hr11234ih/pdf/BILLS-119hr11234ih.pdf",
+          "119-hr-11234.pdf",
+          connection: conn
+        )
+      }.to raise_error(BillProcessingError, "fetch_bills: no usable Congress PDF for 119-hr-11234 (HTTP 302 without usable PDF bytes)")
+    end
   end
 
   describe "#discover with generic_html engine" do
@@ -1354,6 +1436,38 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
       urls = adapter.published_pdf_urls(conn, "119", "hr", "1")
       expect(urls).to eq([])
       expect(EnvSecret).not_to have_received(:read)
+    end
+  end
+
+  describe "#discover with congress_dot_gov" do
+    it "retains a bill with textVersions count 0 when run_bill is explicitly specified" do
+      travel_to(Time.zone.local(2026, 6, 1)) do
+        congress_locale = create(:sway_locale, :congress)
+        sponsor = create(:legislator, sway_locale: congress_locale, external_id: "H000001")
+        stubs = Faraday::Adapter::Test::Stubs.new
+        stubs.get("/v3/bill/119/hr/11234") do
+          detail = {
+            "congress" => 119,
+            "type" => "HR",
+            "number" => "11234",
+            "originChamber" => "House",
+            "title" => "Single-bill run",
+            "introducedDate" => "2025-02-01",
+            "sponsors" => [{"bioguideId" => sponsor.external_id}],
+            "textVersions" => {"count" => 0}
+          }
+          [200, {}, JSON.generate("bill" => detail)]
+        end
+
+        conn = Faraday.new("https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+        adapter = described_class.new(congress_locale, connection: conn)
+        run_bill = double("PipelineRunBill", bill_external_id: "119-hr-11234")
+
+        results = adapter.discover(sway_locale: congress_locale, run_bill: run_bill)
+        expect(results.size).to eq(1)
+        expect(results.first[:external_id]).to eq("119-hr-11234")
+        stubs.verify_stubbed_calls
+      end
     end
   end
 
