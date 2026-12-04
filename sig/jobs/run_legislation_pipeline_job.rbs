@@ -29,7 +29,7 @@ class RunLegislationPipelineJob < ApplicationJob
   DAG_ORDER: Array[Symbol]
   CONSECUTIVE_FAILURE_BUDGET: Integer
 
-  @origin: String
+  @origin: String?
 
   # What #run_bill_level_stage answers when the summarize stage
   # submitted batches instead of walking bills, so #perform transitions the run
@@ -60,6 +60,7 @@ class RunLegislationPipelineJob < ApplicationJob
   # via Pipeline::StageDeps.transitive_closure. See the method body for the
   # full contract.
   def stages_to_run: (LegislationPipelineRun run, String origin) -> Array[Symbol]
+  def candidate_stage_set: (LegislationPipelineRun run) -> Set[Symbol]
 
   # @lat: [[legislation-pipeline#Runs, resume and restart]]
   def succeeded_stage_names_before: (LegislationPipelineRun run) -> Set[String]
@@ -88,6 +89,8 @@ class RunLegislationPipelineJob < ApplicationJob
   # nil signals "no skip, treat as success"; :skipped_no_pdf signals
   # the no-PDF skip path. Other return values are ignored by callers.
   def execute_bill_level_service: (LegislationPipelineRun run, Symbol stage, PipelineRunBill bill_run) -> Symbol?
+  def propagate_no_pdf_skip?: (LegislationPipelineRun run, Symbol stage, Bill bill, PipelineRunBill bill_run) -> bool
+  def extract_text_result_for: (LegislationPipelineRun run, PipelineRunBill bill_run) -> Hash[String, untyped]?
   def execute_extract_text: (PipelineRunBill bill_run) -> Symbol?
   def execute_pipeline_run: (LegislationPipelineRun run, String origin) -> void
   def resolve_bill: (PipelineRunBill bill_run) -> Bill?

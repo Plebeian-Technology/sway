@@ -844,7 +844,8 @@ module Legislation
             next unless b.is_a?(Hash) && b["congress"] && b["type"] && b["number"]
 
             detail = fetch_congress_bill_detail(conn, b["congress"].to_s, b["type"].to_s.downcase, b["number"].to_s)
-            if detail.is_a?(Hash) && detail["textVersions"].is_a?(Hash) && detail.dig("textVersions", "count") == 0
+            text_versions = detail.is_a?(Hash) ? detail["textVersions"] : nil
+            unless text_versions.is_a?(Hash) && text_versions["count"].to_i.positive?
               SwayLogging.info(
                 "fetch_bills.congress_skip_unpublished_text",
                 external_id: "#{b["congress"]}-#{b["type"].to_s.downcase}-#{b["number"]}",

@@ -149,7 +149,7 @@ back to `DEFAULT_LOCALE_NAME` when absent.
 
 A skipped extraction does not establish usable text for parsing. Diagnosing a production failure requires the stored per-bill error plus artifact evidence from that run.
 
-execute_extract_text supplies usable text when pre-existing on the bill or on disk, writing the text artifact and succeeding without requiring a local PDF. It returns skipped_no_pdf only when neither PDF nor text exists, leaving ParseSectionsService to reject blank text with a diagnostic error.
+execute_extract_text supplies usable text when pre-existing on the bill or on disk, writing the text artifact and succeeding without requiring a local PDF. It returns `:skipped_no_pdf` only when neither PDF nor text exists. Within the same pipeline run, and across a resumed run whose ancestor already satisfied `extract_text`, [[app/jobs/run_legislation_pipeline_job.rb#RunLegislationPipelineJob#propagate_no_pdf_skip?|propagate_no_pdf_skip?]] carries that `no_pdf_uploaded` skip through `parse_sections` and `generate_diffs` while `extracted_text` remains blank, so missing PDFs neither trip `CONSECUTIVE_FAILURE_BUDGET` nor persist empty-text diff sentinels. Direct calls to [[app/services/parse_sections_service.rb#ParseSectionsService#call|ParseSectionsService#call]], standalone `parse-sections` runs, and `"restart"` runs without `extract_text` still reject blank text with `BillProcessingError`.
 
 The planned production diagnosis correlates the failed bill's stage results with its text sources. Synthetic coverage of text recovery establishes current behavior, but does not establish which prerequisite was absent in a historical run. Missing retained evidence leaves that cause unresolved.
 
@@ -672,7 +672,7 @@ An API-provided text-version PDF URL still takes precedence during backfill.
 
 A valid edition code does not guarantee publication. Congress acquisition skips unpublished bills in multi-bill discovery, repairs failed PDF URLs from published text versions, and isolates per-bill download errors.
 
-In multi-bill Congress discovery, [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#discover_congress_bills|GenericLegislationAdapter#discover_congress_bills]] skips entries whose bill detail response reports `textVersions.count` as zero, because newly introduced bills sometimes appear in the index before GovInfo publishes their PDF. Single-bill runs and payloads that omit `textVersions` still proceed through ingestion.
+In multi-bill Congress discovery, [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#discover_congress_bills|GenericLegislationAdapter#discover_congress_bills]] requires a positive `textVersions.count` on the bill detail payload. The live Congress.gov v3 API omits `textVersions` altogether until bill text is published, so entries whose detail response omits `textVersions` or reports a zero count are skipped with `fetch_bills.congress_skip_unpublished_text`. Single-bill runs (`run_bill` present) still proceed through ingestion so operators can force-fetch a specific bill.
 
 For bills that reach download, [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#download_pdf|GenericLegislationAdapter#download_pdf]] verifies the supplied download by status and PDF magic bytes. If it fails, the adapter tries the official text endpoint’s PDF candidates in order, followed by the introduced URL when distinct. An available PDF replaces the cached URL atomically while preserving sponsor, chamber and other metadata. Discovery and backfill share this path; an existing metadata file cannot prevent a missing PDF from being repaired. Explicit fetches continue to refresh files rather than trusting a local cache.
 
@@ -680,7 +680,7 @@ For example, a Senate resolution may have only an Agreed to Senate (`ats`) PDF, 
 
 At the batch boundaries, [[app/services/fetch_bills_service.rb#FetchBillsService#persist]] and [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#backfill_bill|GenericLegislationAdapter#backfill_bill]] rescue per-bill `BillProcessingError`, log a warning, and report the exception to Sentry so one bill’s unavailable PDF never aborts the rest of the pipeline run. `FetchBillsService#persist` keeps the bill backfillable and returns `nil` so remaining bills still download; `backfill_bill` falls through to append the bill to `undiscovered`.
 
-Regression coverage verifies failed cached URLs, zero-text-version skipping, per-bill error isolation to Sentry, unavailable candidates, metadata preservation and fresh discovery through extraction and parsing. Other providers retain their own acquisition adapters; this repair adds no jurisdiction branches to shared parsing or pipeline stage handling.
+Regression coverage verifies failed cached URLs, omitted- and zero-text-version skipping, per-bill error isolation to Sentry, unavailable candidates, metadata preservation and fresh discovery through extraction and parsing. Other providers retain their own acquisition adapters; this repair adds no jurisdiction branches to shared parsing or pipeline stage handling.
 
 ## Empty discovery is a stage failure
 

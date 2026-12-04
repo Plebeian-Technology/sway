@@ -44,7 +44,7 @@ An unknown `stage_key` raises `ArgumentError` rather than returning `false`: fai
 
 Both `#present?("parse-sections", ...)` and `batch_for` check whether the stage concluded for the bill, not only whether section references were written.
 
-`#present?("parse-sections", ...)` and `batch_for`'s parse-sections check both ask "did this stage conclude for this bill?", not "does an artifact exist?" A non-amending bill's legitimate outcome is zero `BillSectionReference` rows; an artifact-only check flagged those as "missing" forever. `stage_results` (on `PipelineRunBill`) is consulted as a secondary signal: `succeeded` or `skipped` both count as not-applicable, but a `failed` status still returns false, since an operator alert remains appropriate for a real failure.
+`#present?("parse-sections", ...)` and `batch_for`'s parse-sections check both ask whether this stage concluded for the bill, not only whether an artifact row exists. A non-amending bill's legitimate outcome is zero `BillSectionReference` rows; an artifact-only check flagged those as missing forever. `stage_results` on `PipelineRunBill` serves as a secondary signal: `succeeded` and `skipped` both count as concluded except when `parse_sections.error` is `"no_pdf_uploaded"`, and `failed` always returns false. Excluding `no_pdf_uploaded` skips ensures a bill skipped before its PDF was published or uploaded still reports `parse-sections` as missing once text becomes available.
 
 ## Cleaned-testimony freshness and letter offsets
 

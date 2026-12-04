@@ -127,21 +127,24 @@ class RunLegislationPipelineJob < ApplicationJob
   # @lat: [[stages-to-run-algorithm#What it does]]
   # @lat: [[stages-to-run-history#Why stages_to_run reads run.stages]]
   def stages_to_run(run, origin)
-    selected_symbols = run.stages.map { |k| Pipeline::StageKeys.to_symbol(k) }
-
-    candidate_set =
-      if run.download_missing_assets
-        closure_keys = Pipeline::StageDeps.transitive_closure(run.stages.map(&:to_s))
-        closure_keys.map { |k| Pipeline::StageKeys.to_symbol(k) }.to_set | selected_symbols.to_set
-      else
-        selected_symbols.to_set
-      end
+    candidate_set = candidate_stage_set(run)
 
     ordered = DAG_ORDER.select { |sym| candidate_set.include?(sym) }
     return ordered if origin != "resume"
 
     completed = succeeded_stage_names_before(run)
     ordered.reject { |s| completed.include?(s.to_s) }
+  end
+
+  def candidate_stage_set(run)
+    selected_symbols = run.stages.map { |k| Pipeline::StageKeys.to_symbol(k) }
+
+    if run.download_missing_assets
+      closure_keys = Pipeline::StageDeps.transitive_closure(run.stages.map(&:to_s))
+      closure_keys.map { |k| Pipeline::StageKeys.to_symbol(k) }.to_set | selected_symbols.to_set
+    else
+      selected_symbols.to_set
+    end
   end
 
   # @lat: [[resume-stage-history-walk#Why the "filters out stages the resumed run already finished" fixture puts the succeeded row on the PARENT run]]
@@ -546,8 +549,12 @@ class RunLegislationPipelineJob < ApplicationJob
       klass = STAGE_SERVICES[stage]
       raise StageError, "unknown bill-level stage #{stage}" unless klass
 
+      bill = resolve_bill!(bill_run)
+      # @lat: [[pipeline-bill-stage-status-model#skipped: a bill with no PDF attached]]
+      return :skipped_no_pdf if propagate_no_pdf_skip?(run, stage, bill, bill_run)
+
       service_class = klass #: String
-      service_class.constantize.new(bill: resolve_bill!(bill_run), bill_run: bill_run, run: run).call
+      service_class.constantize.new(bill: bill, bill_run: bill_run, run: run).call
     end
   # @lat: [[run-legislation-pipeline-job-internals#Inside execute_bill_level_service and execute_extract_text#Why only ExtractionFailed is a per-bill failure]]
   rescue MupdfExtractor::ExtractionFailed => e
@@ -558,6 +565,47 @@ class RunLegislationPipelineJob < ApplicationJob
   rescue Legislation::Paths::UnsafeExternalIdError => e
     # @lat: [[pipeline-unsafe-external-id-rescue#This one rescue covers every reachable raise]]
     raise BillProcessingError, "#{stage}: #{e.message.to_s[0, 500]}"
+  end
+
+  # @lat: [[pipeline-bill-stage-status-model#skipped: a bill with no PDF attached]]
+  def propagate_no_pdf_skip?(run, stage, bill, bill_run)
+    return false unless stage == :parse_sections || stage == :generate_diffs
+    return false if bill.extracted_text.present?
+
+    extract_result = extract_text_result_for(run, bill_run)
+    extract_result.is_a?(Hash) &&
+      extract_result["status"] == "skipped" &&
+      extract_result["error"] == "no_pdf_uploaded"
+  end
+
+  # @lat: [[pipeline-bill-stage-status-model#skipped: a bill with no PDF attached]]
+  def extract_text_result_for(run, bill_run)
+    stage_results = bill_run.stage_results
+    if stage_results.is_a?(Hash)
+      local_result = stage_results["extract_text"]
+      return local_result if local_result.is_a?(Hash)
+    end
+
+    effective_origin = @origin.presence || run.origin
+    return nil unless effective_origin == "resume"
+    return nil unless candidate_stage_set(run).include?(:extract_text)
+
+    seen = Set.new([run.id]) #: Set[Integer]
+    # @type var current: LegislationPipelineRun?
+    current = run.parent_run
+
+    while current && !seen.include?(current.id)
+      seen << current.id
+      ancestor_bill_run = current.pipeline_run_bills.find_by(bill_external_id: bill_run.bill_external_id)
+      ancestor_results = ancestor_bill_run&.stage_results
+      if ancestor_results.is_a?(Hash)
+        extract_result = ancestor_results["extract_text"]
+        return extract_result if extract_result.is_a?(Hash)
+      end
+      current = current.parent_run
+    end
+
+    nil
   end
 
   # @lat: [[legislation-pipeline#A skipped extraction does not establish a text prerequisite]]

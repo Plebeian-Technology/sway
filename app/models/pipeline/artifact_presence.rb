@@ -117,8 +117,9 @@ module Pipeline
         ::PipelineRunBill
           .where(bill_external_id: eager_ext_ids)
           .where(
-            "json_extract(stage_results, '$.parse_sections.status') IN (?, ?)",
-            "succeeded", "skipped"
+            "json_extract(stage_results, '$.parse_sections.status') IN (?, ?) " \
+            "AND COALESCE(json_extract(stage_results, '$.parse_sections.error'), '') != ?",
+            "succeeded", "skipped", "no_pdf_uploaded"
           )
           .distinct
           .pluck(:bill_external_id)
@@ -179,8 +180,9 @@ module Pipeline
       ::PipelineRunBill
         .where(bill_external_id: bill.external_id)
         .where(
-          "json_extract(stage_results, '$.parse_sections.status') IN (?, ?)",
-          "succeeded", "skipped"
+          "json_extract(stage_results, '$.parse_sections.status') IN (?, ?) " \
+          "AND COALESCE(json_extract(stage_results, '$.parse_sections.error'), '') != ?",
+          "succeeded", "skipped", "no_pdf_uploaded"
         )
         .exists?
     end

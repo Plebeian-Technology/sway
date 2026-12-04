@@ -157,6 +157,27 @@ RSpec.describe Pipeline::ArtifactPresence, type: :model do
         expect(described_class.present?("parse-sections", bill: bill)).to eq(true)
       end
 
+      it "returns false when parse_sections was skipped due to no_pdf_uploaded" do
+        bill = create(:bill)
+        create(:pipeline_run_bill,
+          bill_external_id: bill.external_id,
+          stage_results: {"parse_sections" => {"status" => "skipped", "error" => "no_pdf_uploaded"}})
+
+        expect(described_class.present?("parse-sections", bill: bill)).to eq(false)
+      end
+
+      it "returns true when a later run succeeded parse_sections after an earlier no_pdf_uploaded skip" do
+        bill = create(:bill)
+        create(:pipeline_run_bill,
+          bill_external_id: bill.external_id,
+          stage_results: {"parse_sections" => {"status" => "skipped", "error" => "no_pdf_uploaded"}})
+        create(:pipeline_run_bill,
+          bill_external_id: bill.external_id,
+          stage_results: {"parse_sections" => {"status" => "succeeded", "at" => "2026-05-26T00:00:00Z"}})
+
+        expect(described_class.present?("parse-sections", bill: bill)).to eq(true)
+      end
+
       it "returns false when parse_sections.status is failed (real defect, not not-applicable)" do
         bill = create(:bill)
         create(:pipeline_run_bill,
@@ -368,6 +389,30 @@ RSpec.describe Pipeline::ArtifactPresence, type: :model do
         expect(result[bill.external_id][stage_key]).to eq(expected),
           "batch_for[#{stage_key}] (#{result[bill.external_id][stage_key].inspect}) does not match present?(#{stage_key}) (#{expected.inspect})"
       end
+    end
+
+    it "excludes parse_sections no_pdf_uploaded skips in batch_for while retaining artifact_present skips and successes" do
+      skipped_no_pdf = create(:bill)
+      skipped_artifact = create(:bill)
+      succeeded_bill = create(:bill)
+
+      create(:pipeline_run_bill,
+        bill_external_id: skipped_no_pdf.external_id,
+        stage_results: {"parse_sections" => {"status" => "skipped", "error" => "no_pdf_uploaded"}})
+      create(:pipeline_run_bill,
+        bill_external_id: skipped_artifact.external_id,
+        stage_results: {"parse_sections" => {"status" => "skipped", "reason" => "artifact_present"}})
+      create(:pipeline_run_bill,
+        bill_external_id: succeeded_bill.external_id,
+        stage_results: {"parse_sections" => {"status" => "succeeded", "at" => "2026-05-26T00:00:00Z"}})
+
+      result = described_class.batch_for(
+        bills: Bill.where(id: [skipped_no_pdf.id, skipped_artifact.id, succeeded_bill.id])
+      )
+
+      expect(result[skipped_no_pdf.external_id]["parse-sections"]).to eq(false)
+      expect(result[skipped_artifact.external_id]["parse-sections"]).to eq(true)
+      expect(result[succeeded_bill.external_id]["parse-sections"]).to eq(true)
     end
 
     # @lat: [[legislation-pipeline-external-id-ambiguity#The ambiguous-id set in batch_for]]

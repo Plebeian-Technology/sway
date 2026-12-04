@@ -21,7 +21,8 @@ RSpec.describe FetchBillsService, "published Congress sponsor ingestion" do
       entries.zip([house_sponsor, senate_sponsor]).each do |entry, sponsor|
         type = entry.fetch("type").to_s.downcase
         detail = entry.merge("title" => "Published #{type} bill", "introducedDate" => "2025-01-09",
-          "sponsors" => [{"bioguideId" => sponsor.external_id}])
+          "sponsors" => [{"bioguideId" => sponsor.external_id}],
+          "textVersions" => {"count" => 1})
         stubs.get("/v3/bill/119/#{type}/1") { [200, {}, JSON.generate("bill" => detail)] }
         version = (type == "hr") ? "ih" : "is"
         if type == "hr"
@@ -99,7 +100,8 @@ RSpec.describe FetchBillsService, "published Congress sponsor ingestion" do
       detail_11234 = entries[0].merge(
         "title" => "Bill without PDF",
         "introducedDate" => "2025-02-01",
-        "sponsors" => [{"bioguideId" => sponsor.external_id}]
+        "sponsors" => [{"bioguideId" => sponsor.external_id}],
+        "textVersions" => {"count" => 1}
       )
       stubs.get("/v3/bill/119/hr/11234") { [200, {}, JSON.generate("bill" => detail_11234)] }
       stubs.get("/content/pkg/BILLS-119hr11234ih/pdf/BILLS-119hr11234ih.pdf") do
@@ -110,7 +112,8 @@ RSpec.describe FetchBillsService, "published Congress sponsor ingestion" do
       detail_11235 = entries[1].merge(
         "title" => "Bill with PDF",
         "introducedDate" => "2025-01-31",
-        "sponsors" => [{"bioguideId" => sponsor.external_id}]
+        "sponsors" => [{"bioguideId" => sponsor.external_id}],
+        "textVersions" => {"count" => 1}
       )
       stubs.get("/v3/bill/119/hr/11235") { [200, {}, JSON.generate("bill" => detail_11235)] }
       stubs.get("/content/pkg/BILLS-119hr11235ih/pdf/BILLS-119hr11235ih.pdf") do
@@ -157,7 +160,7 @@ RSpec.describe FetchBillsService, "published Congress sponsor ingestion" do
     end
   end
 
-  it "skips newly introduced bills with zero textVersions in multi-bill discovery while ingesting published or omitted ones" do
+  it "skips newly introduced bills with zero or omitted textVersions in multi-bill discovery while ingesting published ones" do
     travel_to(Time.zone.local(2026, 6, 1)) do
       locale = create(:sway_locale, :congress)
       sponsor = create(:legislator, sway_locale: locale, external_id: "H000001")
@@ -173,7 +176,7 @@ RSpec.describe FetchBillsService, "published Congress sponsor ingestion" do
 
       stubs.get("/v3/bill/119/hr/11234") do
         detail = entries[0].merge(
-          "title" => "Unpublished bill",
+          "title" => "Unpublished bill with zero count",
           "introducedDate" => "2025-02-02",
           "sponsors" => [{"bioguideId" => sponsor.external_id}],
           "textVersions" => {"count" => 0}
@@ -196,14 +199,11 @@ RSpec.describe FetchBillsService, "published Congress sponsor ingestion" do
 
       stubs.get("/v3/bill/119/hr/11236") do
         detail = entries[2].merge(
-          "title" => "Fixture without textVersions",
+          "title" => "Unpublished bill without textVersions key",
           "introducedDate" => "2025-01-31",
           "sponsors" => [{"bioguideId" => sponsor.external_id}]
         )
         [200, {}, JSON.generate("bill" => detail)]
-      end
-      stubs.get("/content/pkg/BILLS-119hr11236ih/pdf/BILLS-119hr11236ih.pdf") do
-        [200, {"content-type" => "application/pdf"}, "%PDF-1.7\nomitted"]
       end
 
       conn = Faraday.new(url: "https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
@@ -212,18 +212,24 @@ RSpec.describe FetchBillsService, "published Congress sponsor ingestion" do
       Dir.mktmpdir("congress-ingestion-skip-unpublished") do |tmp|
         with_app_config(:legislation, legislation_bills_raw_root: tmp, legislation_bills_text_root: File.join(tmp, "text")) do
           results = described_class.new(run: run, faraday_conn: conn).call
-          expect(results.pluck(:external_id)).to eq(["119-hr-11235", "119-hr-11236"])
+          expect(results.pluck(:external_id)).to eq(["119-hr-11235"])
 
           expect(Bill.find_by(sway_locale: locale, external_id: "119-hr-11234")).to be_nil
           expect(run.pipeline_run_bills.find_by(bill_external_id: "119-hr-11234")).to be_nil
+          expect(Bill.find_by(sway_locale: locale, external_id: "119-hr-11236")).to be_nil
+          expect(run.pipeline_run_bills.find_by(bill_external_id: "119-hr-11236")).to be_nil
 
           expect(Bill.find_by(sway_locale: locale, external_id: "119-hr-11235")).to be_present
-          expect(Bill.find_by(sway_locale: locale, external_id: "119-hr-11236")).to be_present
-          expect(run.pipeline_run_bills.pluck(:bill_external_id)).to contain_exactly("119-hr-11235", "119-hr-11236")
+          expect(run.pipeline_run_bills.pluck(:bill_external_id)).to contain_exactly("119-hr-11235")
 
           expect(SwayLogging).to have_received(:info).with(
             "fetch_bills.congress_skip_unpublished_text",
             external_id: "119-hr-11234",
+            sway_locale: locale.name
+          )
+          expect(SwayLogging).to have_received(:info).with(
+            "fetch_bills.congress_skip_unpublished_text",
+            external_id: "119-hr-11236",
             sway_locale: locale.name
           )
         end

@@ -969,7 +969,8 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
                 "congress" => 119, "type" => "HR", "number" => "9000",
                 "title" => "Newest Bill", "originChamber" => "House",
                 "introducedDate" => "2026-05-30",
-                "sponsors" => [{"bioguideId" => "H000001"}]
+                "sponsors" => [{"bioguideId" => "H000001"}],
+                "textVersions" => {"count" => 1}
               }
             }
             [200, {"content-type" => "application/json"}, body.to_json]
@@ -981,7 +982,8 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
                 "congress" => 119, "type" => "HR", "number" => "1",
                 "title" => "Oldest Bill", "originChamber" => "House",
                 "introducedDate" => "2025-01-03",
-                "sponsors" => [{"bioguideId" => "H000001"}]
+                "sponsors" => [{"bioguideId" => "H000001"}],
+                "textVersions" => {"count" => 1}
               }
             }
             [200, {"content-type" => "application/json"}, body.to_json]
@@ -1020,7 +1022,8 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
                 "congress" => 119, "type" => "S", "number" => "4200",
                 "title" => "Newest Senate Bill", "originChamber" => "Senate",
                 "introducedDate" => "2026-05-30",
-                "sponsors" => [{"bioguideId" => "S000001"}]
+                "sponsors" => [{"bioguideId" => "S000001"}],
+                "textVersions" => {"count" => 1}
               }
             }
             [200, {"content-type" => "application/json"}, body.to_json]
@@ -1065,7 +1068,8 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
                 "congress" => 119, "type" => "S", "number" => "3500",
                 "title" => "Newer Senate Bill", "originChamber" => "Senate",
                 "introducedDate" => "2026-05-30",
-                "sponsors" => [{"bioguideId" => "S000001"}]
+                "sponsors" => [{"bioguideId" => "S000001"}],
+                "textVersions" => {"count" => 1}
               }
             }
             [200, {"content-type" => "application/json"}, body.to_json]
@@ -1077,7 +1081,8 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
                 "congress" => 119, "type" => "HR", "number" => "5000",
                 "title" => "Older House Bill", "originChamber" => "House",
                 "introducedDate" => "2025-03-01",
-                "sponsors" => [{"bioguideId" => "H000001"}]
+                "sponsors" => [{"bioguideId" => "H000001"}],
+                "textVersions" => {"count" => 1}
               }
             }
             [200, {"content-type" => "application/json"}, body.to_json]
@@ -1466,6 +1471,35 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
         results = adapter.discover(sway_locale: congress_locale, run_bill: run_bill)
         expect(results.size).to eq(1)
         expect(results.first[:external_id]).to eq("119-hr-11234")
+        stubs.verify_stubbed_calls
+      end
+    end
+
+    it "retains a bill when textVersions is omitted and run_bill is explicitly specified" do
+      travel_to(Time.zone.local(2026, 6, 1)) do
+        congress_locale = create(:sway_locale, :congress)
+        sponsor = create(:legislator, sway_locale: congress_locale, external_id: "H000001")
+        stubs = Faraday::Adapter::Test::Stubs.new
+        stubs.get("/v3/bill/119/hr/11235") do
+          detail = {
+            "congress" => 119,
+            "type" => "HR",
+            "number" => "11235",
+            "originChamber" => "House",
+            "title" => "Single-bill run without textVersions",
+            "introducedDate" => "2025-02-01",
+            "sponsors" => [{"bioguideId" => sponsor.external_id}]
+          }
+          [200, {}, JSON.generate("bill" => detail)]
+        end
+
+        conn = Faraday.new("https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+        adapter = described_class.new(congress_locale, connection: conn)
+        run_bill = double("PipelineRunBill", bill_external_id: "119-hr-11235")
+
+        results = adapter.discover(sway_locale: congress_locale, run_bill: run_bill)
+        expect(results.size).to eq(1)
+        expect(results.first[:external_id]).to eq("119-hr-11235")
         stubs.verify_stubbed_calls
       end
     end

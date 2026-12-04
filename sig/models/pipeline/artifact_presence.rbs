@@ -14,7 +14,7 @@ module Pipeline
     # Phase 55 UAT-2 (CR-04 Fix B) — secondary not-applicable signal for
     # parse-sections. Returns true when any prior pipeline_run_bill for
     # this bill recorded `parse_sections.status IN (succeeded, skipped)`
-    # in its stage_results JSON column.
+    # without `parse_sections.error == "no_pdf_uploaded"`.
     def self.parse_sections_completed_for?: (Bill? bill) -> bool
 
     # Phase 67 D-01/D-02: shared by #present? and #batch_for so the

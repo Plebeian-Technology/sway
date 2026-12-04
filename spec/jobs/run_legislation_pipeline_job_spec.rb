@@ -2543,4 +2543,246 @@ RSpec.describe RunLegislationPipelineJob do
         .to eq({run: run, mode: :discover})
     end
   end
+
+  describe "no_pdf_uploaded skip propagation across parse_sections and generate_diffs" do
+    before do
+      allow(MupdfExtractor).to receive(:preflight!)
+    end
+
+    it "propagates extract_text no_pdf_uploaded skips through parse_sections and generate_diffs without tripping failure budget or persisting diff sentinels" do
+      with_tmp_legislation_roots("no-pdf-propagation") do |_raw_root, _text_root|
+        locale = create(:sway_locale, :congress)
+        run = create(
+          :legislation_pipeline_run,
+          sway_locale: locale,
+          stages: %w[extract-text parse-sections generate-diffs],
+          download_missing_assets: false
+        )
+
+        no_pdf_bills = (1..6).map do |i|
+          bill = create(:bill, sway_locale: locale, external_id: "119-hr-#{9000 + i}", extracted_text: nil)
+          create(:pipeline_run_bill, legislation_pipeline_run: run, bill_external_id: bill.external_id, sort_order: i - 1)
+          bill
+        end
+
+        with_text_bill = create(
+          :bill,
+          sway_locale: locale,
+          external_id: "119-hr-9099",
+          extracted_text: "A resolution expressing appreciation."
+        )
+        create(:pipeline_run_bill, legislation_pipeline_run: run, bill_external_id: with_text_bill.external_id, sort_order: 6)
+
+        described_class.new.perform(run.id)
+
+        expect(run.reload.status).to eq("succeeded")
+
+        no_pdf_bills.each do |bill|
+          bill_run = run.pipeline_run_bills.find_by!(bill_external_id: bill.external_id)
+          %w[extract_text parse_sections generate_diffs].each do |stage_name|
+            expect(bill_run.stage_results.dig(stage_name, "status")).to eq("skipped")
+            expect(bill_run.stage_results.dig(stage_name, "error")).to eq("no_pdf_uploaded")
+          end
+          expect(bill.reload.bill_llm_provisioning&.diff_content).to be_nil
+        end
+
+        with_text_run = run.pipeline_run_bills.find_by!(bill_external_id: with_text_bill.external_id)
+        %w[extract_text parse_sections generate_diffs].each do |stage_name|
+          expect(with_text_run.stage_results.dig(stage_name, "status")).to eq("succeeded")
+        end
+        expect(with_text_bill.reload.bill_llm_provisioning&.diff_content).to be_present
+      end
+    end
+
+    it "still raises BillProcessingError in standalone parse-sections runs when extract_text did not record a no_pdf_uploaded skip" do
+      locale = create(:sway_locale, :congress)
+      bill = create(:bill, sway_locale: locale, external_id: "119-hr-9100", extracted_text: nil)
+      run = create(
+        :legislation_pipeline_run,
+        sway_locale: locale,
+        stages: %w[parse-sections],
+        download_missing_assets: false
+      )
+      bill_run = create(:pipeline_run_bill, legislation_pipeline_run: run, bill_external_id: bill.external_id)
+
+      expect { described_class.new.perform(run.id) }
+        .to raise_error(StageError, /all bills failed in stage parse_sections/)
+
+      expect(bill_run.reload.stage_results.dig("parse_sections", "status")).to eq("failed")
+      expect(bill_run.stage_results.dig("parse_sections", "error")).to include("has no extracted_text")
+    end
+
+    it "runs ParseSectionsService when extract_text was skipped earlier but extracted_text is now present" do
+      locale = create(:sway_locale, :congress)
+      bill = create(:bill, sway_locale: locale, external_id: "119-hr-9101", extracted_text: "A resolution expressing appreciation.")
+      run = create(:legislation_pipeline_run, sway_locale: locale, stages: %w[parse-sections])
+      bill_run = create(
+        :pipeline_run_bill,
+        legislation_pipeline_run: run,
+        bill_external_id: bill.external_id,
+        stage_results: {"extract_text" => {"status" => "skipped", "error" => "no_pdf_uploaded"}}
+      )
+
+      result = described_class.new.send(:execute_bill_level_service, run, :parse_sections, bill_run)
+
+      expect(result).not_to eq(:skipped_no_pdf)
+      expect(bill.reload.parsed_at).to be_present
+    end
+
+    it "still refuses :parse_sections and :generate_diffs when no Bill row resolves" do
+      run = create(:legislation_pipeline_run)
+      bill_run = create(
+        :pipeline_run_bill,
+        legislation_pipeline_run: run,
+        bill_external_id: "GHOST-NO-PDF-1",
+        stage_results: {"extract_text" => {"status" => "skipped", "error" => "no_pdf_uploaded"}}
+      )
+
+      expect { described_class.new.send(:execute_bill_level_service, run, :parse_sections, bill_run) }
+        .to raise_error(BillProcessingError, /no Bill row for external_id GHOST-NO-PDF-1/)
+      expect { described_class.new.send(:execute_bill_level_service, run, :generate_diffs, bill_run) }
+        .to raise_error(BillProcessingError, /no Bill row for external_id GHOST-NO-PDF-1/)
+    end
+
+    it "does not propagate :skipped_no_pdf to :fetch_hearings" do
+      locale = create(:sway_locale, :congress)
+      bill = create(:bill, sway_locale: locale, external_id: "119-hr-9102", extracted_text: nil)
+      run = create(:legislation_pipeline_run, sway_locale: locale, stages: %w[fetch-hearings])
+      bill_run = create(
+        :pipeline_run_bill,
+        legislation_pipeline_run: run,
+        bill_external_id: bill.external_id,
+        stage_results: {"extract_text" => {"status" => "skipped", "error" => "no_pdf_uploaded"}}
+      )
+      hearings_service = instance_double(FetchHearingsService, call: nil)
+      allow(FetchHearingsService).to receive(:new).with(bill: bill, bill_run: bill_run, run: run).and_return(hearings_service)
+
+      result = described_class.new.send(:execute_bill_level_service, run, :fetch_hearings, bill_run)
+
+      expect(result).to be_nil
+      expect(hearings_service).to have_received(:call)
+    end
+
+    it "propagates an ancestor run's extract_text no_pdf_uploaded skip when resuming a failed single-bill run" do
+      locale = create(:sway_locale, :congress)
+      bill = create(:bill, sway_locale: locale, external_id: "119-hr-9103", extracted_text: nil)
+      parent_run = create(
+        :legislation_pipeline_run,
+        :failed,
+        bill: bill,
+        sway_locale: locale,
+        stages: %w[extract-text parse-sections generate-diffs],
+        download_missing_assets: false
+      )
+      create(
+        :pipeline_run_stage,
+        legislation_pipeline_run: parent_run,
+        stage_name: "extract_text",
+        status: "succeeded"
+      )
+      create(
+        :pipeline_run_bill,
+        legislation_pipeline_run: parent_run,
+        bill_external_id: bill.external_id,
+        stage_results: {"extract_text" => {"status" => "skipped", "error" => "no_pdf_uploaded"}}
+      )
+      child_run = LegislationPipelineRunService.new(
+        bill: bill,
+        sway_locale: locale,
+        stages: parent_run.stages,
+        download_missing_assets: false
+      ).resume(parent_run, skip_enqueue: true)
+
+      described_class.new.perform(child_run.id, origin: "resume")
+
+      expect(child_run.reload.status).to eq("succeeded")
+      child_bill_run = child_run.pipeline_run_bills.find_by!(bill_external_id: bill.external_id)
+      expect(child_bill_run.stage_results.dig("extract_text")).to be_nil
+      %w[parse_sections generate_diffs].each do |stage_name|
+        expect(child_bill_run.stage_results.dig(stage_name, "status")).to eq("skipped")
+        expect(child_bill_run.stage_results.dig(stage_name, "error")).to eq("no_pdf_uploaded")
+      end
+      expect(bill.reload.bill_llm_provisioning&.diff_content).to be_nil
+    end
+
+    it "does not inherit a parent run's extract_text skip during a restart standalone parse-sections run" do
+      locale = create(:sway_locale, :congress)
+      bill = create(:bill, sway_locale: locale, external_id: "119-hr-9104", extracted_text: nil)
+      parent_run = create(
+        :legislation_pipeline_run,
+        :failed,
+        bill: bill,
+        sway_locale: locale,
+        stages: %w[parse-sections],
+        download_missing_assets: false
+      )
+      create(
+        :pipeline_run_bill,
+        legislation_pipeline_run: parent_run,
+        bill_external_id: bill.external_id,
+        stage_results: {"extract_text" => {"status" => "skipped", "error" => "no_pdf_uploaded"}}
+      )
+      restart_run = LegislationPipelineRunService.new(
+        bill: bill,
+        sway_locale: locale,
+        stages: %w[parse-sections],
+        download_missing_assets: false
+      ).restart(parent_run, skip_enqueue: true)
+
+      expect { described_class.new.perform(restart_run.id, origin: "restart") }
+        .to raise_error(StageError, /all bills failed in stage parse_sections/)
+
+      restart_bill_run = restart_run.pipeline_run_bills.find_by!(bill_external_id: bill.external_id)
+      expect(restart_bill_run.stage_results.dig("parse_sections", "status")).to eq("failed")
+      expect(restart_bill_run.stage_results.dig("parse_sections", "error")).to include("has no extracted_text")
+    end
+
+    it "does not inherit an ancestor pre-restart extract_text skip when resuming a failed standalone restart run" do
+      locale = create(:sway_locale, :congress)
+      bill = create(:bill, sway_locale: locale, external_id: "119-hr-9105", extracted_text: nil)
+      ancestor_run = create(
+        :legislation_pipeline_run,
+        :completed,
+        bill: bill,
+        sway_locale: locale,
+        stages: %w[parse-sections],
+        download_missing_assets: true
+      )
+      create(
+        :pipeline_run_bill,
+        legislation_pipeline_run: ancestor_run,
+        bill_external_id: bill.external_id,
+        stage_results: {"extract_text" => {"status" => "skipped", "error" => "no_pdf_uploaded"}}
+      )
+      restart_run = create(
+        :legislation_pipeline_run,
+        :failed,
+        bill: bill,
+        sway_locale: locale,
+        parent_run_id: ancestor_run.id.to_s,
+        origin: "restart",
+        stages: %w[parse-sections],
+        download_missing_assets: false
+      )
+      create(
+        :pipeline_run_bill,
+        legislation_pipeline_run: restart_run,
+        bill_external_id: bill.external_id,
+        stage_results: {"parse_sections" => {"status" => "failed", "error" => "parse_sections: Bill #{bill.external_id} has no extracted_text"}}
+      )
+      resumed_run = LegislationPipelineRunService.new(
+        bill: bill,
+        sway_locale: locale,
+        stages: restart_run.stages,
+        download_missing_assets: false
+      ).resume(restart_run, skip_enqueue: true)
+
+      expect { described_class.new.perform(resumed_run.id, origin: "resume") }
+        .to raise_error(StageError, /all bills failed in stage parse_sections/)
+
+      resumed_bill_run = resumed_run.pipeline_run_bills.find_by!(bill_external_id: bill.external_id)
+      expect(resumed_bill_run.stage_results.dig("parse_sections", "status")).to eq("failed")
+      expect(resumed_bill_run.stage_results.dig("parse_sections", "error")).to include("has no extracted_text")
+    end
+  end
 end

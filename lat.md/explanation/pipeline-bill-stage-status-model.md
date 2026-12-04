@@ -9,9 +9,9 @@ lat:
 
 ## skipped: a bill with no PDF attached
 
-When `execute_extract_text` returns `:skipped_no_pdf` (a Legistar matter with no PDF attached), `RunLegislationPipelineJob` records the bill as `"skipped"` — not `"failed"`.
+When `execute_extract_text` returns `:skipped_no_pdf` (a matter with no PDF attached), `RunLegislationPipelineJob` records the bill as `"skipped"`, not `"failed"`.
 
-Skipped does not bump `consecutive_failures` (so a Legistar response with 5 or more no-PDF bills in a row no longer trips the failure budget) and counts as success for `#stage_already_succeeded?` on resume. The bill stays visible in the per-bill grid with a clear skip reason, so an operator can attach a PDF by hand and re-run if needed.
+Skipped does not bump `consecutive_failures`, so a run with 5 or more no-PDF bills in a row stays within the failure budget, and it counts as done for `#stage_already_succeeded?` on in-place retry. When the same run reaches `parse_sections` or `generate_diffs` with `bill.extracted_text` still blank and `stage_results["extract_text"]` marked `"skipped"` with error `"no_pdf_uploaded"`, or when a `"resume"` run skips `extract_text` because an ancestor run already recorded that skip, [[app/jobs/run_legislation_pipeline_job.rb#RunLegislationPipelineJob#propagate_no_pdf_skip?|propagate_no_pdf_skip?]] returns `:skipped_no_pdf` as well. That propagation keeps no-PDF bills from tripping `CONSECUTIVE_FAILURE_BUDGET` during `parse_sections` and prevents `GenerateDiffsService` from writing an empty-text diff sentinel to `bill_llm_provisioning.diff_content`. Direct `ParseSectionsService` calls, standalone `parse-sections` runs, and `"restart"` runs without `extract_text` still raise `BillProcessingError` when `extracted_text` is blank. The bill stays visible in the per-bill grid with a clear `no_pdf_uploaded` reason, so an operator can attach a PDF by hand and re-run once text is available.
 
 ## not_run: nothing was produced, but nothing failed
 
