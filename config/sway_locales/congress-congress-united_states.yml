@@ -71,10 +71,8 @@ source_rules:
             title: "$.title"
             chamber: "$.originChamber"
     hearings_rules:
-        retrieval: generic_rest
-        parsing: generic_rest
-        base_url: "https://api.congress.gov/v3"
-        api_key_secret: CONGRESS_GOV_API_KEY
+        retrieval: unavailable
+        parsing: unavailable
     vote_rules:
         retrieval: congress_dot_gov
         parsing: congress_dot_gov

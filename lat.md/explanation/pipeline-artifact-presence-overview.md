@@ -53,3 +53,9 @@ A cleaned testimony artifact is fresh only when `cleaned_testimony_at` is at or 
 `cleaned_testimony` describes `extracted_testimony` as it stood at `cleaned_testimony_at`, written by [[app/services/testimony/clean_and_group_service.rb#CleanAndGroupService]]. Once `testimony_fetched_at` moves past that timestamp, a later fetch run may have replaced the raw column with text the cleaning stage never saw, so readers such as [[app/services/bill_positions_prompt_builder.rb#BillPositionsPromptBuilder]] and [[app/models/pipeline/artifact_presence.rb#ArtifactPresence]] compare the two timestamps before trusting the artifact and treat an older `cleaned_testimony_at` as stale. A bill with no `testimony_fetched_at` yet reads a present `cleaned_testimony_at` as fresh because no later fetch has superseded it.
 
 Within a fresh artifact, `cleaned_testimony["letters"]` describes `cleaned_testimony["text"]` — the character-repaired, banner-stripped text. Each entry's `character_offset` is an offset into that cleaned string, never into `extracted_testimony`, because character repair and banner removal change the string length and would land a raw-column offset on the wrong letter.
+
+## Why unavailable hearings satisfy fetch-hearings
+
+Jurisdictions whose `hearings_rules` declare `retrieval` (or `retrieval_strategy` or `engine`) as `"unavailable"` never write a hearings JSON file on disk.
+
+Both `present?("fetch-hearings", bill:)` and `batch_for` treat `"unavailable"` locales as satisfied so prerequisite checks for downstream stages such as `summarize-bill` do not block on a file that the locale cannot produce.

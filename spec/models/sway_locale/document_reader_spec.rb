@@ -579,8 +579,8 @@ RSpec.describe SwayLocale::DocumentReader do
       expect(congress.legislation_rules&.[](:retrieval)).to eq("congress_dot_gov")
       expect(congress.legislation_rules&.[](:parsing)).to eq("congress_dot_gov")
       expect(congress.legislation_rules&.[](:engine)).to be_nil
-      expect(congress.hearings_rules&.[](:retrieval)).to eq("generic_rest")
-      expect(congress.hearings_rules&.[](:parsing)).to eq("generic_rest")
+      expect(congress.hearings_rules&.[](:retrieval)).to eq("unavailable")
+      expect(congress.hearings_rules&.[](:parsing)).to eq("unavailable")
       expect(congress.hearings_rules&.[](:engine)).to be_nil
       expect(congress.vote_rules&.[](:retrieval)).to eq("congress_dot_gov")
       expect(congress.vote_rules&.[](:parsing)).to eq("congress_dot_gov")

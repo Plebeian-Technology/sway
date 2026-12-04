@@ -23,5 +23,6 @@ module Pipeline
     private
 
     def self.clean_testimony_present?: (BillLlmProvisioning? provisioning) -> bool
+    def self.hearings_unavailable?: (SwayLocale? locale) -> bool
   end
 end

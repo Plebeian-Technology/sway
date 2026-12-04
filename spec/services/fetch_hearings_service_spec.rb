@@ -3569,9 +3569,19 @@ RSpec.describe FetchHearingsService do
       end
     end
 
-    describe "generic_rest engine (Congress)" do
+    describe "generic_rest engine" do
       it "discovers hearings via generic_rest engine, writes hearings artifact, and returns events" do
+        rest_rules = instance_double(
+          SwayLocale::JurisdictionRules,
+          hearings_rules: {
+            retrieval: "generic_rest",
+            parsing: "generic_rest",
+            base_url: "https://api.example.gov/v3"
+          }
+        )
+        allow(congress_locale).to receive(:jurisdiction_rules).and_return(rest_rules)
         cg_bill = create(:bill, external_id: "HR100", sway_locale: congress_locale)
+        allow(cg_bill.sway_locale).to receive(:jurisdiction_rules).and_return(rest_rules)
         json_response = {
           hearings: [
             {
@@ -3586,7 +3596,7 @@ RSpec.describe FetchHearingsService do
 
         stubs = Faraday::Adapter::Test::Stubs.new
         stubs.get("/hearings/HR100") { [200, {"content-type" => "application/json"}, json_response] }
-        conn = Faraday.new("https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+        conn = Faraday.new("https://api.example.gov/v3") { |f| f.adapter :test, stubs }
 
         service = described_class.new(bill: cg_bill, faraday_conn: conn)
         results = service.call
@@ -3841,6 +3851,18 @@ RSpec.describe FetchHearingsService do
 
       expect { described_class.new }
         .to raise_error(StageError, "fetch_hearings: no default SwayLocale found")
+    end
+  end
+
+  describe "Congress locale hearings unavailability" do
+    it "returns [] cleanly without making network calls for the real Congress locale" do
+      congress_locale = create(:sway_locale, :congress)
+      congress_bill = create(:bill, external_id: "119-hr-11212", sway_locale: congress_locale)
+
+      result = described_class.new(bill: congress_bill).call
+
+      expect(result).to eq([])
+      expect(a_request(:any, /.*/)).not_to have_been_made
     end
   end
 end

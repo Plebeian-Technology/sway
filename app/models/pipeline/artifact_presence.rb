@@ -40,6 +40,7 @@ module Pipeline
         bill.bill_llm_provisioning&.diff_content.present? || false
       when "fetch-hearings"
         return false if bill.nil?
+        return true if hearings_unavailable?(bill.sway_locale)
 
         # @lat: [[legislation-path-segment-safety#Segment validation]]
         segment = Legislation::Paths.external_id_segment(bill.external_id)
@@ -130,6 +131,7 @@ module Pipeline
       # @lat: [[legislation-pipeline-external-id-ambiguity#The ambiguous-id set in batch_for]]
       seen = Set.new #: Set[String]
       ambiguous = Set.new #: Set[String]
+      hearings_unavailable_by_locale = {} #: Hash[String?, bool]
 
       eager.each_with_object(acc_init) do |bill, acc|
         ext = bill.external_id
@@ -146,6 +148,10 @@ module Pipeline
         segment = Legislation::Paths.external_id_segment(ext)
         sway_locale_segment = Legislation::Paths.sway_locale_segment(bill.sway_locale&.name)
         key = (segment.nil? || sway_locale_segment.nil?) ? nil : [sway_locale_segment, segment]
+        locale = bill.sway_locale
+        hearings_unavailable = hearings_unavailable_by_locale.fetch(locale&.name) do
+          hearings_unavailable_by_locale[locale&.name] = hearings_unavailable?(locale)
+        end
         llm = bill.bill_llm_provisioning
         acc[ext] = {
           "fetch-bills" => !key.nil? && pdf_present_keys.include?(key) && bill.persisted?,
@@ -154,7 +160,7 @@ module Pipeline
             section_ref_bill_ids.include?(bill.id) ||
               parse_sections_completed_ext_ids.include?(ext),
           "generate-diffs" => llm&.diff_content.present? || false,
-          "fetch-hearings" => !key.nil? && hearings_present_keys.include?(key),
+          "fetch-hearings" => hearings_unavailable || (!key.nil? && hearings_present_keys.include?(key)),
           "clean-testimony" => clean_testimony_present?(llm),
           "summarize-bill" => llm&.llm_summary.present? || false
         }
@@ -172,6 +178,26 @@ module Pipeline
       fetched_at.nil? || cleaned_at >= fetched_at
     end
     private_class_method :clean_testimony_present?
+
+    def self.hearings_unavailable?(locale)
+      return false if locale.nil?
+
+      rules = if locale.respond_to?(:declared_jurisdiction_rules)
+        locale.declared_jurisdiction_rules
+      else
+        locale.jurisdiction_rules
+      end
+      hearings_rules = rules&.hearings_rules
+      return false if hearings_rules.nil?
+
+      retrieval = hearings_rules[:retrieval] || hearings_rules["retrieval"] ||
+        hearings_rules[:retrieval_strategy] || hearings_rules["retrieval_strategy"] ||
+        hearings_rules[:engine] || hearings_rules["engine"]
+      retrieval.to_s == "unavailable"
+    rescue SwayLocale::JurisdictionRules::Undeclared
+      false
+    end
+    private_class_method :hearings_unavailable?
 
     # @lat: [[pipeline-artifact-presence-overview#Why parse-sections has a secondary signal]]
     def self.parse_sections_completed_for?(bill)

@@ -227,7 +227,7 @@ RSpec.describe Pipeline::ArtifactPresence, type: :model do
   context "for fetch-hearings" do
     # @lat: [[legislation-path-segment-safety#Segment validation]]
     it "returns true when legislation/hearings/<sway_locale>/<external_id>.json exists" do
-      bill = create(:bill)
+      bill = create(:bill, sway_locale: create(:sway_locale, :baltimore))
       hearings_dir = tmp_root.join("legislation/hearings/#{bill.sway_locale.name}")
       hearings_dir.mkpath
       File.write(hearings_dir.join("#{bill.external_id}.json"), "[]")
@@ -235,7 +235,7 @@ RSpec.describe Pipeline::ArtifactPresence, type: :model do
     end
 
     it "returns false when the hearings JSON file is missing" do
-      bill = create(:bill)
+      bill = create(:bill, sway_locale: create(:sway_locale, :baltimore))
       expect(described_class.present?("fetch-hearings", bill: bill)).to eq(false)
     end
 
@@ -243,7 +243,7 @@ RSpec.describe Pipeline::ArtifactPresence, type: :model do
       # Here only the nested folder is filled in and the flat file is missing. If the
       # code ever went back to reading the nested folder, this would wrongly report
       # "present". Only the flat file counts.
-      bill = create(:bill)
+      bill = create(:bill, sway_locale: create(:sway_locale, :baltimore))
       nested = tmp_root.join("legislation/bills/hearings/#{bill.sway_locale.name}/#{bill.external_id}")
       nested.mkpath
       File.write(nested.join("hearings.json"), "[]")
@@ -252,6 +252,22 @@ RSpec.describe Pipeline::ArtifactPresence, type: :model do
 
     it "returns false when bill is nil" do
       expect(described_class.present?("fetch-hearings", bill: nil)).to eq(false)
+    end
+
+    it "returns true for a Congress bill with no hearings file on disk when hearings_rules is unavailable" do
+      congress = create(:sway_locale, :congress)
+      bill = create(:bill, sway_locale: congress)
+      expect(described_class.present?("fetch-hearings", bill: bill)).to eq(true)
+    end
+
+    it "returns false for Baltimore and Maryland bills without a hearings JSON file on disk" do
+      baltimore = create(:sway_locale, :baltimore)
+      maryland = create(:sway_locale, :maryland)
+      baltimore_bill = create(:bill, sway_locale: baltimore)
+      maryland_bill = create(:bill, sway_locale: maryland)
+
+      expect(described_class.present?("fetch-hearings", bill: baltimore_bill)).to eq(false)
+      expect(described_class.present?("fetch-hearings", bill: maryland_bill)).to eq(false)
     end
   end
 
@@ -413,6 +429,22 @@ RSpec.describe Pipeline::ArtifactPresence, type: :model do
       expect(result[skipped_no_pdf.external_id]["parse-sections"]).to eq(false)
       expect(result[skipped_artifact.external_id]["parse-sections"]).to eq(true)
       expect(result[succeeded_bill.external_id]["parse-sections"]).to eq(true)
+    end
+
+    it "treats fetch-hearings as satisfied for Congress bills and missing for Baltimore and Maryland bills without hearings files" do
+      congress = create(:sway_locale, :congress)
+      baltimore = create(:sway_locale, :baltimore)
+      maryland = create(:sway_locale, :maryland)
+
+      congress_bill = create(:bill, sway_locale: congress)
+      baltimore_bill = create(:bill, sway_locale: baltimore)
+      maryland_bill = create(:bill, sway_locale: maryland)
+
+      result = described_class.batch_for(bills: Bill.where(id: [congress_bill.id, baltimore_bill.id, maryland_bill.id]))
+
+      expect(result[congress_bill.external_id]["fetch-hearings"]).to eq(true)
+      expect(result[baltimore_bill.external_id]["fetch-hearings"]).to eq(false)
+      expect(result[maryland_bill.external_id]["fetch-hearings"]).to eq(false)
     end
 
     # @lat: [[legislation-pipeline-external-id-ambiguity#The ambiguous-id set in batch_for]]

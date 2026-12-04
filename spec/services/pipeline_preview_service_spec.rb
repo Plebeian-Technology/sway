@@ -227,6 +227,19 @@ RSpec.describe PipelinePreviewService do
       )
       expect(result["prereq_violations"]).to eq([])
     end
+
+    it "does not emit a fetch-hearings prerequisite violation when previewing summarize-bill on a Congress bill with dma=false" do
+      congress = create(:sway_locale, :congress)
+      congress_bill = create(:bill, sway_locale: congress)
+
+      result = described_class.fetch(
+        stages: ["summarize-bill"],
+        download_missing_assets: false,
+        bills: Bill.where(id: congress_bill.id)
+      )
+
+      expect(result["prereq_violations"].pluck("prerequisite")).not_to include("fetch-hearings")
+    end
   end
 
   # A speed rule: batch_for must be called AT MOST ONCE per fetch. With 166

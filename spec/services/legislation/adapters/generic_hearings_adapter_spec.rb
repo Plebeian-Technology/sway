@@ -199,6 +199,108 @@ RSpec.describe Legislation::Adapters::GenericHearingsAdapter do
       hearings = adapter.discover_hearings(bill: bill, sway_locale: maryland)
       expect(hearings).to eq([])
     end
+
+    it "sends api_key query param from EnvSecret.read when api_key_secret is configured" do
+      allow(EnvSecret).to receive(:read).with("TEST_HEARINGS_API_KEY").and_return("secret_token")
+
+      stubs = Faraday::Adapter::Test::Stubs.new
+      stubs.get("/hearings/SB0001") do |env|
+        expect(Faraday::Utils.parse_query(env.url.query)).to eq({"api_key" => "secret_token"})
+        [200, {"content-type" => "application/json"}, {hearings: []}.to_json]
+      end
+
+      conn = Faraday.new("https://api.example.gov") { |f| f.adapter :test, stubs }
+      adapter = described_class.new({
+        retrieval: "generic_rest",
+        parsing: "generic_rest",
+        base_url: "https://api.example.gov",
+        api_key_secret: "TEST_HEARINGS_API_KEY",
+        endpoints: {hearings: "/hearings/:external_id"}
+      }, connection: conn)
+
+      expect(adapter.discover_hearings(bill: bill, sway_locale: maryland)).to eq([])
+      stubs.verify_stubbed_calls
+    end
+
+    it "omits api_key query param when api_key_secret resolves to blank" do
+      allow(EnvSecret).to receive(:read).with("TEST_HEARINGS_API_KEY").and_return("   ")
+
+      stubs = Faraday::Adapter::Test::Stubs.new
+      stubs.get("/hearings/SB0001") do |env|
+        expect(env.url.query).to be_nil
+        [200, {"content-type" => "application/json"}, {hearings: []}.to_json]
+      end
+
+      conn = Faraday.new("https://api.example.gov") { |f| f.adapter :test, stubs }
+      adapter = described_class.new({
+        retrieval: "generic_rest",
+        parsing: "generic_rest",
+        base_url: "https://api.example.gov",
+        api_key_secret: "TEST_HEARINGS_API_KEY",
+        endpoints: {hearings: "/hearings/:external_id"}
+      }, connection: conn)
+
+      expect(adapter.discover_hearings(bill: bill, sway_locale: maryland)).to eq([])
+      stubs.verify_stubbed_calls
+    end
+
+    it "scrubs api_key query param and literal or URL-encoded secret from Faraday::Error messages" do
+      secret = "secret+token/123"
+      encoded_secret = URI.encode_www_form_component(secret)
+      allow(EnvSecret).to receive(:read).with("TEST_HEARINGS_API_KEY").and_return(secret)
+
+      conn = instance_double(Faraday::Connection)
+      allow(conn).to receive(:get).and_raise(
+        Faraday::ConnectionFailed.new(
+          "GET https://api.example.gov/hearings/SB0001?api_key=secret_token&alt=#{encoded_secret} failed with key #{secret}"
+        )
+      )
+
+      adapter = described_class.new({
+        retrieval: "generic_rest",
+        parsing: "generic_rest",
+        base_url: "https://api.example.gov",
+        api_key_secret: "TEST_HEARINGS_API_KEY",
+        endpoints: {hearings: "/hearings/:external_id"}
+      }, connection: conn)
+
+      expect {
+        adapter.discover_hearings(bill: bill, sway_locale: maryland)
+      }.to raise_error(BillProcessingError) { |error|
+        expect(error.message).not_to include("secret_token")
+        expect(error.message).not_to include(secret)
+        expect(error.message).not_to include(encoded_secret)
+        expect(error.message).to include("api_key=[FILTERED]")
+        expect(error.message).to include("[FILTERED]")
+      }
+    end
+
+    it "scrubs api_key from Faraday::Error caught by discover_hearings outer rescue" do
+      secret = "outer+secret/456"
+      encoded_secret = URI.encode_www_form_component(secret)
+      allow(EnvSecret).to receive(:read).with("TEST_HEARINGS_API_KEY").and_return(secret)
+
+      adapter = described_class.new({
+        retrieval: "generic_rest",
+        parsing: "generic_rest",
+        base_url: "https://api.example.gov",
+        api_key_secret: "TEST_HEARINGS_API_KEY",
+        endpoints: {hearings: "/hearings/:external_id"}
+      })
+      allow(adapter).to receive(:discover_rest_hearings).and_raise(
+        Faraday::TimeoutError.new(
+          "timeout for https://api.example.gov/hearings/SB0001?api_key=#{encoded_secret} literal=#{secret}"
+        )
+      )
+
+      expect {
+        adapter.discover_hearings(bill: bill, sway_locale: maryland)
+      }.to raise_error(BillProcessingError) { |error|
+        expect(error.message).not_to include(secret)
+        expect(error.message).not_to include(encoded_secret)
+        expect(error.message).to include("api_key=[FILTERED]")
+      }
+    end
   end
 
   describe "#discover_hearings with unavailable engine" do
@@ -206,6 +308,17 @@ RSpec.describe Legislation::Adapters::GenericHearingsAdapter do
       adapter = described_class.new({engine: "unavailable"})
       hearings = adapter.discover_hearings(bill: bill, sway_locale: maryland)
       expect(hearings).to eq([])
+    end
+
+    it "returns empty array with zero HTTP requests when retrieval is unavailable" do
+      conn = instance_double(Faraday::Connection)
+      allow(conn).to receive(:get)
+
+      adapter = described_class.new({retrieval: "unavailable", parsing: "unavailable"}, connection: conn)
+      hearings = adapter.discover_hearings(bill: bill, sway_locale: maryland)
+
+      expect(hearings).to eq([])
+      expect(conn).not_to have_received(:get)
     end
   end
 

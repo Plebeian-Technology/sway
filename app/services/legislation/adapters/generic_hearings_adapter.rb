@@ -3,6 +3,7 @@
 require "faraday"
 require "json"
 require "nokogiri"
+require "uri"
 
 # @lat: [[legislation-pipeline#Upstream jurisdiction adapters]]
 module Legislation
@@ -49,7 +50,7 @@ module Legislation
         update_bill_provisioning(bill)
         hearings
       rescue Legistar::Client::Error, Faraday::Error => e
-        raise BillProcessingError, "fetch_hearings: #{e.class.name}: #{e.message.to_s[0, 500]}"
+        raise BillProcessingError, "fetch_hearings: #{e.class.name}: #{scrub_secret_from_message(e.message, configured_api_key)[0, 500]}"
       end
 
       # @lat: [[legislation-pipeline#Upstream jurisdiction adapters]]
@@ -78,7 +79,7 @@ module Legislation
           rescue Legistar::Client::ParseError
             []
           rescue Legistar::Client::Error, Faraday::Error => e
-            raise BillProcessingError, "fetch_hearings: #{e.class.name}: #{e.message.to_s[0, 500]}"
+            raise BillProcessingError, "fetch_hearings: #{e.class.name}: #{scrub_secret_from_message(e.message, configured_api_key)[0, 500]}"
           end
 
         verify_matter_exists!(bill, matter_id_int) if event_ids.empty?
@@ -92,7 +93,7 @@ module Legislation
           rescue Legistar::Client::ParseError
             nil
           rescue Legistar::Client::Error, Faraday::Error => e
-            raise BillProcessingError, "fetch_hearings: #{e.class.name}: #{e.message.to_s[0, 500]}"
+            raise BillProcessingError, "fetch_hearings: #{e.class.name}: #{scrub_secret_from_message(e.message, configured_api_key)[0, 500]}"
           end
 
           next if event.nil?
@@ -101,7 +102,7 @@ module Legislation
           event_to_hearing_hash(event)
         end
       rescue Legistar::Client::Error, Faraday::Error => e
-        raise BillProcessingError, "fetch_hearings: #{e.class.name}: #{e.message.to_s[0, 500]}"
+        raise BillProcessingError, "fetch_hearings: #{e.class.name}: #{scrub_secret_from_message(e.message, configured_api_key)[0, 500]}"
       end
 
       def legistar_client(sway_locale = nil)
@@ -167,7 +168,7 @@ module Legislation
           "empty hearings collection apart from a stale matter_id, so nothing was recorded"
       rescue Legistar::Client::ParseError, Legistar::Client::Error, Faraday::Error => e
         raise BillProcessingError,
-          "fetch_hearings: #{e.class.name}: #{e.message.to_s[0, 300]} probing Matters/#{matter_id} — " \
+          "fetch_hearings: #{e.class.name}: #{scrub_secret_from_message(e.message, configured_api_key)[0, 300]} probing Matters/#{matter_id} — " \
           "cannot tell an empty hearings collection apart from a stale matter_id, so nothing was recorded"
       end
 
@@ -257,7 +258,7 @@ module Legislation
           begin
             conn.get(path)
           rescue Faraday::Error => e
-            raise BillProcessingError, "fetch_hearings: network error: #{e.message.to_s[0, 500]}"
+            raise BillProcessingError, "fetch_hearings: network error: #{scrub_secret_from_message(e.message, configured_api_key)[0, 500]}"
           end
 
         unless response.status.between?(200, 299)
@@ -317,11 +318,13 @@ module Legislation
         template = @endpoints[:hearings] || "/hearings/:external_id"
         path = template.gsub(":external_id", ext_id)
 
+        api_key = configured_api_key
+
         response =
           begin
-            conn.get(path)
+            api_key.present? ? conn.get(path, {api_key: api_key}) : conn.get(path)
           rescue Faraday::Error => e
-            raise BillProcessingError, "fetch_hearings: network error: #{e.message.to_s[0, 500]}"
+            raise BillProcessingError, "fetch_hearings: network error: #{scrub_secret_from_message(e.message, api_key)[0, 500]}"
           end
 
         unless response.status.between?(200, 299)
@@ -493,6 +496,22 @@ module Legislation
         end
 
         matter_id #: (Integer | String)
+      end
+
+      def configured_api_key
+        secret_name = @config[:api_key_secret] || @config["api_key_secret"]
+        secret_name.present? ? EnvSecret.read(secret_name.to_s) : nil
+      end
+
+      def scrub_secret_from_message(message, secret = nil)
+        scrubbed = message.to_s.gsub(Sway::FaradayStack::CongressGovErrorReporter::API_KEY_QUERY_REGEXP, '\1[FILTERED]')
+        if secret.present?
+          secret_str = secret.to_s
+          encoded_secret = URI.encode_www_form_component(secret_str)
+          scrubbed = scrubbed.gsub(encoded_secret, "[FILTERED]") if encoded_secret != secret_str
+          scrubbed = scrubbed.gsub(secret_str, "[FILTERED]")
+        end
+        scrubbed
       end
 
       def update_bill_provisioning(bill)
