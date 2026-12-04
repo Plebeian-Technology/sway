@@ -26,6 +26,58 @@
         }
     },
     {
+        "bioguideId": "B001328",
+        "depiction": {
+            "attribution": "Image courtesy of the Member",
+            "imageUrl": "https://www.congress.gov/img/member/6a9869d92a68122e10181e62_200.jpg"
+        },
+        "district": 13,
+        "name": "Blair, Everton",
+        "partyName": "Democratic",
+        "state": "Georgia",
+        "terms": {
+            "item": [
+                {
+                    "chamber": "House of Representatives",
+                    "startYear": 2026,
+                    "endYear": 2027,
+                    "beganOn": "2026-09-01",
+                    "endedOn": "2027-01-03",
+                    "stateCode": "GA",
+                    "district": 13
+                }
+            ]
+        },
+        "url": "https://api.congress.gov/v3/member/B001328?format=json",
+        "termsSource": "unitedstates/congress-legislators"
+    },
+    {
+        "bioguideId": "W000832",
+        "depiction": {
+            "attribution": "Image courtesy of the Member",
+            "imageUrl": "https://www.congress.gov/img/member/6a986b632a68122e10181e6b_200.jpg"
+        },
+        "district": 14,
+        "name": "Wahab, Aisha",
+        "partyName": "Democratic",
+        "state": "California",
+        "terms": {
+            "item": [
+                {
+                    "chamber": "House of Representatives",
+                    "startYear": 2026,
+                    "endYear": 2027,
+                    "beganOn": "2026-09-02",
+                    "endedOn": "2027-01-03",
+                    "stateCode": "CA",
+                    "district": 14
+                }
+            ]
+        },
+        "url": "https://api.congress.gov/v3/member/W000832?format=json",
+        "termsSource": "unitedstates/congress-legislators"
+    },
+    {
         "bioguideId": "G000607",
         "depiction": {
             "imageUrl": "https://www.congress.gov/img/member/6a29d4f81c6ce0de6fbae1f7_200.jpg"

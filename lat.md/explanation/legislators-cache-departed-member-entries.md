@@ -25,7 +25,7 @@ No term is written here. The caller (`BaseRefresh#departed_members`) hands these
 
 `#still_in_office` only returns Legislators whose stored term is still running today.
 
-Those are exactly the rows that are wrong. Once a person's terms are corrected by the `CongressTermHistory` merge, they stop reading as in office, so the next weekly refresh drops them from this list again — the roster does not grow without end. Anybody who leaves later is still in office at the moment they leave, so they get picked up in their own turn, the same way.
+Those are exactly the rows that are wrong. Once a person's terms are corrected by the `CongressTermHistory` merge, they stop reading as in office, so `DepartedMemberEntries` stops rebuilding them from the database; [[current-legislator-term#Departed members are put back before term history is asked]] explains why `BaseRefresh` carries committed `currentMember: false` entries forward across weekly refreshes. Anybody who leaves later is still in office at the moment they leave, so they get picked up in their own turn, the same way.
 
 `#still_in_office` is asked through `TermWindow`, the same choke point `Legislator#serving?` goes through, so this list can never drift from what a reader sees on the legislators page.
 

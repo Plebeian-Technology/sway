@@ -243,6 +243,8 @@ corrected, because nothing in the roster mentions them any more.
 people out of what Sway already holds, so the term-history step has somebody to
 ask about.
 
+Once a departure has been seeded into the database, `LegislatorsCache::DepartedMemberEntries` no longer sees a running term for that person. `LegislatorsCache::BaseRefresh` therefore also carries forward existing `currentMember: false` entries from the canonical seed file when they are absent from the live fetch and not already rebuilt from the database, so weekly refreshes do not drop them from the committed roster.
+
 ## Which cycle a backfilled term belongs to
 
 A term's cycle is read from the days the person's votes were cast, not from when their row was last written.
@@ -428,7 +430,7 @@ field aliases follow the spellings accepted by the seed preparer. Supplying any
 photo spelling removes stored photoURL, photo_url, and photoUrl before the new
 value is applied, so an older higher-priority alias cannot defeat a clear.
 The same rule covers the preparer's name, external ID, region, postal code,
-and term-year aliases. Congress updateDate remains excluded as volatile metadata.
+and term-year aliases. Congress excludes updateDate as volatile metadata and excludes currentMember so a former member returning to the live fetch does not inherit a stored `currentMember: false` flag.
 
 ### Baltimore source presence
 

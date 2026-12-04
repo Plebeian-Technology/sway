@@ -81,22 +81,42 @@ module LegislatorsCache
 
     # @lat: [[current-legislator-term#Departed members are put back before term history is asked]]
     def potus_entry
-      return nil unless File.exist?(canonical_seed_path)
+      stored_entries.find { |m| m.is_a?(Hash) && m["bioguideId"] == POTUS_BIOGUIDE_ID }
+    end
+
+    def stored_entries
+      return [] unless File.exist?(canonical_seed_path)
 
       entries = JSON.parse(File.read(canonical_seed_path))
-      return nil unless entries.is_a?(Array)
-
-      entries.find { |m| m.is_a?(Hash) && m["bioguideId"] == POTUS_BIOGUIDE_ID }
+      entries.is_a?(Array) ? entries : []
     rescue JSON::ParserError
-      nil
+      []
     end
 
     # @lat: [[current-legislator-term#Departed members are put back before term history is asked]]
     def departed_members(listed)
-      DepartedMemberEntries.for(
+      listed_ids = listed.filter_map { |member| member["bioguideId"] }.grep(String)
+      from_db = DepartedMemberEntries.for(
         sway_locale: sway_locale,
-        listed_bioguide_ids: listed.filter_map { |member| member["bioguideId"] }
+        listed_bioguide_ids: listed_ids
       )
+      seen_ids = (listed_ids + from_db.filter_map { |member| member["bioguideId"] }.grep(String)).to_set
+      carried_forward = stored_departed_entries(excluding_bioguide_ids: seen_ids)
+
+      (from_db + carried_forward).sort_by { |member| member.fetch("bioguideId") }
+    end
+
+    def stored_departed_entries(excluding_bioguide_ids:)
+      stored_entries.filter_map do |entry|
+        next unless entry.is_a?(Hash)
+        next unless entry["currentMember"] == false
+
+        bioguide_id = entry["bioguideId"]
+        next unless bioguide_id.is_a?(String) && bioguide_id.present?
+        next if bioguide_id == POTUS_BIOGUIDE_ID || excluding_bioguide_ids.include?(bioguide_id)
+
+        entry.except("updateDate")
+      end
     end
 
     # @lat: [[current-legislator-term#Why a Congress term is rebuilt from published history]]
@@ -185,7 +205,7 @@ module LegislatorsCache
 
     def stored_fields_for(previous, incoming)
       parsing = roster_parsing
-      return previous.except("updateDate") if parsing == :congress_dot_gov || parsing == :congress
+      return previous.except("updateDate", "currentMember") if parsing == :congress_dot_gov || parsing == :congress
       return previous unless [:curated, :generic_rest, :generic_json, :generic_graphql, :legistar].include?(parsing)
 
       aliases = [

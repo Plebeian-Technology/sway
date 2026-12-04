@@ -256,6 +256,107 @@ RSpec.describe LegislatorsCache::BaseRefresh do
         expect(first_entry["currentMember"]).not_to be(false)
         expect(first_entry).not_to have_key("termsSource")
       end
+
+      it "preserves a stored currentMember: false entry with refreshed term history even without a running DB term" do
+        stored_departed = {
+          "bioguideId" => "R000595",
+          "name" => "Rubio, Marco",
+          "currentMember" => false,
+          "updateDate" => "2025-01-20",
+          "terms" => {"item" => [{"chamber" => "Senate", "startYear" => 2023, "endYear" => 2029}]}
+        }
+        baseline_file.write(JSON.generate([potus_entry, {"bioguideId" => "A000001"}, stored_departed]))
+        baseline_file.flush
+
+        legislator = create(:legislator, sway_locale: sway_locale, external_id: "R000595", first_name: "Marco", last_name: "Rubio", party: "R")
+        district = District.find_or_create_by!(name: "FL0", sway_locale: sway_locale)
+        create(:legislator_term, legislator: legislator, district: district, term_start_year: Date.current.year - 4, term_end_year: Date.current.year - 2)
+
+        refreshed_terms = [{"chamber" => "Senate", "startYear" => 2023, "endYear" => 2029, "endedOn" => "2025-01-20", "stateCode" => "FL", "class" => 3}]
+        history = instance_double(LegislatorsCache::CongressTermHistory, missing: [])
+        allow(history).to receive(:terms_for).with("A000001").and_return(nil)
+        allow(history).to receive(:terms_for).with("R000595").and_return(refreshed_terms)
+        allow(LegislatorsCache::CongressTermHistory).to receive(:fetch).and_return(history)
+
+        allow(adapter).to receive(:fetch_roster).and_return([{"bioguideId" => "A000001", "name" => "Ada Member"}])
+
+        result = service.call
+        entries = JSON.parse(result.changed_files.fetch(path))
+        departed = entries.select { |m| m["bioguideId"] == "R000595" }
+
+        expect(departed.size).to eq(1)
+        expect(departed.first["currentMember"]).to be(false)
+        expect(departed.first).not_to have_key("updateDate")
+        expect(departed.first.dig("terms", "item")).to eq(refreshed_terms)
+        expect(departed.first["termsSource"]).to eq(LegislatorsCache::CongressTermHistory::SOURCE_NAME)
+      end
+
+      it "does not duplicate a stored currentMember: false entry when DepartedMemberEntries also returns it" do
+        stored_departed = {
+          "bioguideId" => "R000595",
+          "name" => "Rubio, Marco",
+          "currentMember" => false
+        }
+        baseline_file.write(JSON.generate([{"bioguideId" => "A000001"}, stored_departed]))
+        baseline_file.flush
+
+        legislator = create(:legislator, sway_locale: sway_locale, external_id: "R000595", first_name: "Marco", last_name: "Rubio", party: "R")
+        district = District.find_or_create_by!(name: "FL0", sway_locale: sway_locale)
+        create(:legislator_term, legislator: legislator, district: district, term_start_year: Date.current.year - 1, term_end_year: Date.current.year + 1)
+
+        allow(adapter).to receive(:fetch_roster).and_return([{"bioguideId" => "A000001", "name" => "Ada Member"}])
+
+        result = service.call
+        entries = JSON.parse(result.changed_files.fetch(path))
+        matches = entries.select { |m| m["bioguideId"] == "R000595" }
+
+        expect(matches.size).to eq(1)
+        expect(matches.first["currentMember"]).to be(false)
+      end
+
+      it "does not keep a stored currentMember: false entry as departed when it reappears in the live fetch" do
+        stored_departed = {
+          "bioguideId" => "R000595",
+          "name" => "Rubio, Marco",
+          "currentMember" => false
+        }
+        baseline_file.write(JSON.generate([{"bioguideId" => "A000001"}, stored_departed]))
+        baseline_file.flush
+
+        allow(adapter).to receive(:fetch_roster).and_return([
+          {"bioguideId" => "A000001", "name" => "Ada Member"},
+          {"bioguideId" => "R000595", "name" => "Rubio, Marco"}
+        ])
+
+        result = service.call
+        entries = JSON.parse(result.changed_files.fetch(path))
+        matches = entries.select { |m| m["bioguideId"] == "R000595" }
+
+        expect(matches.size).to eq(1)
+        expect(matches.first["currentMember"]).not_to be(false)
+      end
+
+      it "ignores a stored currentMember: false entry with a non-String bioguideId without raising" do
+        stored_departed = {
+          "bioguideId" => "R000595",
+          "name" => "Rubio, Marco",
+          "currentMember" => false
+        }
+        malformed_departed = {
+          "bioguideId" => 12345,
+          "name" => "Malformed, Entry",
+          "currentMember" => false
+        }
+        baseline_file.write(JSON.generate([{"bioguideId" => "A000001"}, stored_departed, malformed_departed]))
+        baseline_file.flush
+
+        allow(adapter).to receive(:fetch_roster).and_return([{"bioguideId" => "A000001", "name" => "Ada Member"}])
+
+        result = service.call
+        entries = JSON.parse(result.changed_files.fetch(path))
+
+        expect(entries.pluck("bioguideId")).to eq(%w[A000001 R000595])
+      end
     end
   end
 
