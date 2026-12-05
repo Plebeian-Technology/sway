@@ -1102,6 +1102,72 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
           stubs.verify_stubbed_calls
         end
       end
+
+      describe "a transport failure on one bill's detail" do
+        it "skips that bill, logs it, and keeps the bills whose details arrived" do
+          travel_to(Time.zone.local(2026, 6, 1)) do
+            allow(SwayLogging).to receive(:warn)
+            stubs = Faraday::Adapter::Test::Stubs.new
+            stubs.get("/v3/bill/119") do
+              bills = %w[3 2 1].map { |n| {"congress" => 119, "type" => "HR", "number" => n, "introducedDate" => "2026-05-0#{n}"} }
+              [200, {"content-type" => "application/json"}, {"bills" => bills}.to_json]
+            end
+            %w[3 1].each do |n|
+              stubs.get("/v3/bill/119/hr/#{n}") do
+                detail = {
+                  "congress" => 119, "type" => "HR", "number" => n,
+                  "title" => "Bill #{n}", "originChamber" => "House",
+                  "introducedDate" => "2026-05-0#{n}",
+                  "sponsors" => [{"bioguideId" => "H000001"}],
+                  "textVersions" => {"count" => 1}
+                }
+                [200, {"content-type" => "application/json"}, {"bill" => detail}.to_json]
+              end
+            end
+            stubs.get("/v3/bill/119/hr/2") { raise Faraday::TimeoutError, "Net::ReadTimeout with #<TCPSocket:(closed)>" }
+            conn = Faraday.new(url: "https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+            locale = create(:sway_locale, :congress)
+            adapter = described_class.new({
+              retrieval: "congress_dot_gov",
+              parsing: "congress_dot_gov",
+              base_url: "https://api.congress.gov/v3"
+            }, connection: conn)
+
+            results = adapter.discover(sway_locale: locale)
+
+            expect(results.pluck(:external_id)).to eq(%w[119-hr-3 119-hr-1])
+            expect(SwayLogging).to have_received(:warn).with(
+              "fetch_bills.congress_detail_transport_error",
+              external_id: "119-hr-2",
+              error_class: "Faraday::TimeoutError",
+              sway_locale: locale.name
+            )
+          end
+        end
+
+        it "raises the transport error when no bill detail arrived at all" do
+          travel_to(Time.zone.local(2026, 6, 1)) do
+            allow(SwayLogging).to receive(:warn)
+            stubs = Faraday::Adapter::Test::Stubs.new
+            stubs.get("/v3/bill/119") do
+              bills = %w[2 1].map { |n| {"congress" => 119, "type" => "HR", "number" => n, "introducedDate" => "2026-05-0#{n}"} }
+              [200, {"content-type" => "application/json"}, {"bills" => bills}.to_json]
+            end
+            stubs.get("/v3/bill/119/hr/2") { raise Faraday::ConnectionFailed, "connection refused" }
+            stubs.get("/v3/bill/119/hr/1") { raise Faraday::TimeoutError, "Net::ReadTimeout" }
+            conn = Faraday.new(url: "https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+            adapter = described_class.new({
+              retrieval: "congress_dot_gov",
+              parsing: "congress_dot_gov",
+              base_url: "https://api.congress.gov/v3"
+            }, connection: conn)
+
+            expect {
+              adapter.discover(sway_locale: create(:sway_locale, :congress))
+            }.to raise_error(Faraday::TimeoutError, "Net::ReadTimeout")
+          end
+        end
+      end
     end
   end
 

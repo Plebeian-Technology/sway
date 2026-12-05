@@ -642,7 +642,7 @@ Session resolution follows the configuration and active database boundary descri
 
 ## Congress API paths and discovery failures
 
-Congress API calls preserve the configured version path, and unsuccessful HTTP responses fail the fetch-bills stage before downstream work begins.
+Congress API calls preserve the configured version path; unsuccessful HTTP responses fail the fetch-bills stage, and a transport failure skips only its bill.
 
 The configured base URL contains `/v3`. Relative `bill` paths preserve that
 prefix for discovery, single-bill details, text versions and committees;
@@ -657,6 +657,18 @@ to adapters, bounding when another detail request may start.
 
 Congress discovery raises on non-success HTTP responses and reports the status
 without including response bodies or credentials.
+
+A transport failure on one bill's detail request is different: the bill is
+skipped and logged as `fetch_bills.congress_detail_transport_error`, and
+discovery continues. This applies to a timeout or a refused connection, after
+the connection's own retries. Congress.gov serves some detail requests from a
+cold cache, and one of those can take more than two minutes. A single slow
+bill must not discard the hundreds of others the same run fetched. A non-2xx
+status still fails the stage, because it signals a fault (a bad key, a moved
+path) that every request shares. The adapter re-raises the transport error
+only when no detail response arrived at all. In that case the API itself is
+unreachable, and the stage reports a network error rather than "no bills
+discovered". A skipped bill is picked up by the next run.
 
 ## Congress introduced text versions
 

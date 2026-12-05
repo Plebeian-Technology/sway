@@ -838,12 +838,27 @@ module Legislation
           data = JSON.parse(response.body)
           bills = Legislation::BillOrdering.sort_congress_entries_newest_first(data["bills"] || [])
           metadatas = []
+          transport_failure = nil #: Faraday::Error?
+          detail_arrived = false
 
           bills.each do |b|
             break if budget_exceeded?(start_time, budget_seconds)
             next unless b.is_a?(Hash) && b["congress"] && b["type"] && b["number"]
 
-            detail = fetch_congress_bill_detail(conn, b["congress"].to_s, b["type"].to_s.downcase, b["number"].to_s)
+            # @lat: [[legislation-pipeline#The legislation pipeline#Congress API paths and discovery failures]]
+            begin
+              detail = fetch_congress_bill_detail(conn, b["congress"].to_s, b["type"].to_s.downcase, b["number"].to_s)
+            rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
+              transport_failure = e
+              SwayLogging.warn(
+                "fetch_bills.congress_detail_transport_error",
+                external_id: "#{b["congress"]}-#{b["type"].to_s.downcase}-#{b["number"]}",
+                error_class: e.class.name,
+                sway_locale: sway_locale.name
+              )
+              next
+            end
+            detail_arrived = true
             text_versions = detail.is_a?(Hash) ? detail["textVersions"] : nil
             unless text_versions.is_a?(Hash) && text_versions["count"].to_i.positive?
               SwayLogging.info(
@@ -857,6 +872,7 @@ module Legislation
             meta = normalize_congress_bill_data(b.merge(detail))
             metadatas << meta if meta
           end
+          raise transport_failure if transport_failure && !detail_arrived
           Legislation::BillOrdering.sort_metadatas_newest_first(metadatas)
         end
       end
