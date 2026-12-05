@@ -9,7 +9,7 @@ module DefaultMetaTaggable
   end
 
   def meta_description
-    @meta_title || "Remember in November"
+    @meta_description || "Remember in November"
   end
 
   def meta_tags

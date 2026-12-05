@@ -3,6 +3,8 @@ module DefaultMetaTaggable
 
     @meta_title: String?
 
+    @meta_description: String?
+
     extend ActiveSupport::Concern
 
     def self.inertia_share:
