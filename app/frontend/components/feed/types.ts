@@ -12,6 +12,7 @@ export type TFeedAgreement = "agree" | "differ";
 export interface IFeedLocale {
     id: number;
     name: string;
+    slug: string;
 }
 
 export interface IFeedBill {

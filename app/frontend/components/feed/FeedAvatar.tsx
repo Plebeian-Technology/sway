@@ -6,14 +6,31 @@ import type { IFeedLegislator } from "app/frontend/components/feed/types";
 interface IProps {
     kind: "locale" | "legislator" | "organization";
     localeName?: string;
+    localeSlug?: string;
     legislator?: IFeedLegislator;
     organizationName?: string;
 }
 
-const FeedAvatar: React.FC<IProps> = ({ kind, localeName = "", legislator, organizationName = "" }) => {
+const FeedAvatar: React.FC<IProps> = ({ kind, localeName = "", localeSlug, legislator, organizationName = "" }) => {
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
     if (kind === "locale") {
+        const flagUrl = localeSlug ? `/images/flags/${localeSlug}.svg` : null;
+        if (flagUrl && failedUrl !== flagUrl) {
+            return (
+                <div
+                    aria-hidden="true"
+                    className="flex size-11 items-center justify-center overflow-hidden rounded-md bg-surface-3 p-1"
+                >
+                    <img
+                        src={flagUrl}
+                        alt=""
+                        onError={() => setFailedUrl(flagUrl)}
+                        className="size-full object-contain"
+                    />
+                </div>
+            );
+        }
         return (
             <div
                 aria-hidden="true"

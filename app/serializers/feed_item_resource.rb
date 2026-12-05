@@ -19,7 +19,8 @@ class FeedItemResource < ApplicationResource
 
     {
       id: locale.id,
-      name: locale.short_name
+      name: locale.short_name,
+      slug: locale.name
     }
   end
 

@@ -27,3 +27,9 @@ export const cleanFeedSummary = (summary: string | null | undefined): string | n
 
     return cleaned;
 };
+
+export const feedSummaryMarkdown = (summary: string): string =>
+    summary
+        .replace(/NEWLINE/g, "\n")
+        .replace(/ENDING/g, " ")
+        .trim();

@@ -17,7 +17,7 @@ const BillOfTheMonthReleasedItem: React.FC<IProps> = ({ item }) => {
     return (
         <FeedItemShell
             item={item}
-            avatar={<FeedAvatar kind="locale" localeName={localeName} />}
+            avatar={<FeedAvatar kind="locale" localeName={localeName} localeSlug={item.sway_locale?.slug} />}
             whoLine={
                 <>
                     <strong className="font-semibold">{localeName}</strong>{" "}

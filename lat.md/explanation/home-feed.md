@@ -40,7 +40,7 @@ Only `bill_of_the_month_released` items show a summary excerpt, so [[app/seriali
 
 ## Mobile summary excerpt
 
-The mobile feed renders a Bill of the Month summary as markdown cut to a few lines, while the web feed keeps a flat plain-text excerpt.
+The mobile feed renders a Bill of the Month summary as markdown cut to a few lines; the web feed renders it in full (see [[home-feed#Web summary and locale flag]]).
 
 [[mobile/src/components/feed/FeedBillBlock.tsx#FeedBillBlock]] draws the raw summary through [[mobile/src/components/Markdown.tsx#Markdown]] with a character budget rather than a line clamp, because the renderer already cuts on the parsed tree and never splits a link or list item. [[app/frontend/components/feed/feedSummary.ts#cleanFeedSummary]] stays only as the emptiness check, so an empty summary or the placeholder shows nothing on both surfaces. A "Show more" link appears only when [[mobile/src/components/Markdown.tsx#markdownExceedsLimit]] reports a cut, and it opens the bill like the card does.
 
@@ -49,6 +49,14 @@ The mobile feed renders a Bill of the Month summary as markdown cut to a few lin
 The mobile feed header shows a small muted icon beside the who-line that names what the item is about.
 
 [[mobile/src/components/feed/FeedItemShell.tsx#FeedItemShell]] takes an optional `subject` and draws a 14-point lucide icon for it: Landmark for a locale, User for a legislator, Building2 for an organization. The Bill of the Month and legislative term items are locale items, the legislator vote item is a legislator item, and the organization position item is an organization item. The user-joined and representatives-found items pass no subject and show no icon, because representatives-found already carries its own map pin. The web feed is unchanged.
+
+## Web summary and locale flag
+
+The web feed renders a Bill of the Month summary as formatted markdown and draws a locale item's avatar as the locale's flag.
+
+[[app/frontend/components/feed/FeedBillBlock.tsx#FeedBillBlock]] passes the summary to the same lazy renderer the bill page uses, so the feed loads no markdown code until a summary is on screen. The summary sits inside the card's link to the bill, and a link inside a link is invalid HTML, so the renderer's `inertLinks` option draws the summary's own links as plain text. [[app/frontend/components/feed/feedSummary.ts#cleanFeedSummary]] stays only as the emptiness check.
+
+[[app/frontend/components/feed/FeedAvatar.tsx#FeedAvatar]] loads `/images/flags/<slug>.svg` for a locale item, using the `slug` that [[app/serializers/feed_item_resource.rb#FeedItemResource]] adds beside the short display `name`. It falls back to the text abbreviation when a locale has no flag file, as [[locale-flag-not-seal-design#Where flag files live]] allows. The mobile feed still draws the abbreviation.
 
 ## Live feed updates
 

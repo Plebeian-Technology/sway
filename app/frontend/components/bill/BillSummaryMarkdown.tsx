@@ -14,6 +14,7 @@ export interface IProps {
     aiUnreviewed?: boolean;
     billId?: number;
     billLink?: string | null;
+    inertLinks?: boolean;
 }
 
 const hostOf = (href: string): string | null => {
@@ -39,6 +40,8 @@ const MarkdownLink = (props: React.AnchorHTMLAttributes<HTMLAnchorElement> & Ext
     );
 };
 
+const InertLink = (props: React.AnchorHTMLAttributes<HTMLAnchorElement> & ExtraProps) => <span>{props.children}</span>;
+
 // @lat: [[admin-chunks-are-not-precached#Why the bill layouts do not import the markdown renderer directly]]
 const BillSummaryMarkdown: React.FC<IProps> = ({
     handleClick: _handleClick,
@@ -46,6 +49,7 @@ const BillSummaryMarkdown: React.FC<IProps> = ({
     aiUnreviewed,
     billId,
     billLink,
+    inertLinks = false,
 }) => {
     return (
         <div className="bill-summary-markdown break-words">
@@ -58,7 +62,7 @@ const BillSummaryMarkdown: React.FC<IProps> = ({
                         disallowedElements={["img"]}
                         unwrapDisallowed
                         components={{
-                            a: MarkdownLink,
+                            a: inertLinks ? InertLink : MarkdownLink,
                         }}
                     >
                         {summary}

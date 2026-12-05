@@ -2108,7 +2108,7 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
           organization user_support legislator_support agreement
         ]
       )
-      expect(hash["sway_locale"].keys).to match_array(%i[id name])
+      expect(hash["sway_locale"].keys).to match_array(%i[id name slug])
       expect(hash["bill"].keys).to match_array(%i[id external_id title summary summary_ai_unreviewed view_count share_count])
       expect(hash["legislator"].keys).to match_array(%i[id full_name title district_name photo_url])
       expect(hash["legislators"].first.keys).to match_array(%i[id full_name title district_name photo_url])

@@ -78,9 +78,9 @@ RSpec.describe FeedItemResource, type: :model do
         FeedQuery::Item.new(kind: "legislative_term_began", key: "legislative_term_began:3", occurred_at:, sway_locale: congress_locale)
       ).serializable_hash.transform_keys(&:to_s)
 
-      expect(city_hash["sway_locale"]).to eq(id: city_locale.id, name: "Baltimore")
-      expect(state_hash["sway_locale"]).to eq(id: state_locale.id, name: "Maryland")
-      expect(congress_hash["sway_locale"]).to eq(id: congress_locale.id, name: "U.S. Congress")
+      expect(city_hash["sway_locale"]).to eq(id: city_locale.id, name: "Baltimore", slug: "baltimore-maryland-united_states")
+      expect(state_hash["sway_locale"]).to eq(id: state_locale.id, name: "Maryland", slug: "maryland-maryland-united_states")
+      expect(congress_hash["sway_locale"]).to eq(id: congress_locale.id, name: "U.S. Congress", slug: "congress-congress-united_states")
     end
 
     it "serializes bill_of_the_month_released items with bill summary and user_support" do

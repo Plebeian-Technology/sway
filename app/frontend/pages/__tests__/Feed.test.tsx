@@ -1,6 +1,6 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { PendingVisit } from "@inertiajs/core";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanFeedSummary } from "app/frontend/components/feed/feedSummary";
 import type { IFeedItem } from "app/frontend/components/feed/types";
@@ -113,6 +113,10 @@ afterEach(() => {
 });
 
 describe("Feed page", () => {
+    beforeAll(async () => {
+        await import("app/frontend/components/bill/BillSummaryMarkdown");
+    }, 20_000);
+
     it("renders the empty state when there are no items", () => {
         render(<Feed feed_match_count={0} items={[]} />);
 
@@ -143,13 +147,13 @@ describe("Feed page", () => {
         expect(infiniteScrollCalls[0]?.preserveUrl).toBe(true);
     });
 
-    it("renders all six item kinds with expected copy and BAL locale abbreviation", () => {
+    it("renders all six item kinds with expected copy and locale flag avatars", () => {
         const items: IFeedItem[] = [
             makeItem({
                 key: "botm:1",
                 kind: "bill_of_the_month_released",
                 occurred_at: "2026-11-01T00:00:00Z",
-                sway_locale: { id: 1, name: "Baltimore" },
+                sway_locale: { id: 1, name: "Baltimore", slug: "baltimore-maryland-united_states" },
                 bill: {
                     id: 101,
                     external_id: "Council Bill 26-0141",
@@ -164,7 +168,7 @@ describe("Feed page", () => {
                 key: "leg_vote:1",
                 kind: "legislator_voted",
                 occurred_at: "2026-11-12T15:00:00Z",
-                sway_locale: { id: 2, name: "Maryland" },
+                sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
                 bill: {
                     id: 102,
                     external_id: "SB 203",
@@ -188,7 +192,7 @@ describe("Feed page", () => {
                 key: "org_pos:1",
                 kind: "organization_position_taken",
                 occurred_at: "2026-11-11T16:15:00Z",
-                sway_locale: { id: 2, name: "Maryland" },
+                sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
                 bill: {
                     id: 103,
                     external_id: "SB 88",
@@ -227,13 +231,16 @@ describe("Feed page", () => {
                 key: "term:1",
                 kind: "legislative_term_began",
                 occurred_at: "2026-01-08T00:00:00Z",
-                sway_locale: { id: 3, name: "U.S. Congress" },
+                sway_locale: { id: 3, name: "U.S. Congress", slug: "congress-congress-united_states" },
             }),
         ];
 
-        render(<Feed feed_match_count={0} items={items} />);
+        const { container } = render(<Feed feed_match_count={0} items={items} />);
 
-        expect(screen.getByText("BAL")).toBeTruthy();
+        const flagSources = Array.from(container.querySelectorAll("img")).map((img) => img.getAttribute("src"));
+        expect(flagSources).toContain("/images/flags/baltimore-maryland-united_states.svg");
+        expect(flagSources).toContain("/images/flags/congress-congress-united_states.svg");
+        expect(screen.queryByText("BAL")).toBeNull();
         expect(screen.getByText(/released the November Bill of the Month/)).toBeTruthy();
         expect(
             screen.getByText(
@@ -249,13 +256,34 @@ describe("Feed page", () => {
         expect(screen.getByText("New legislative term for U.S. Congress!")).toBeTruthy();
     });
 
-    it("strips 'FOR the purpose of' clauses from bill titles and cleans or omits pending/Markdown summaries", () => {
+    it("falls back to the locale abbreviation when the flag image fails to load", () => {
+        const { container } = render(
+            <Feed
+                feed_match_count={0}
+                items={[
+                    makeItem({
+                        key: "term:nf",
+                        kind: "legislative_term_began",
+                        occurred_at: "2026-01-08T00:00:00Z",
+                        sway_locale: { id: 9, name: "Baltimore", slug: "missing-flag-locale" },
+                    }),
+                ]}
+            />,
+        );
+
+        const flag = container.querySelector('img[src="/images/flags/missing-flag-locale.svg"]');
+        expect(flag).not.toBeNull();
+        fireEvent.error(flag as Element);
+        expect(screen.getByText("BAL")).toBeTruthy();
+    });
+
+    it("strips 'FOR the purpose of' clauses from bill titles and renders Markdown summaries without nested links", async () => {
         const items: IFeedItem[] = [
             makeItem({
                 key: "botm:clean",
                 kind: "bill_of_the_month_released",
                 occurred_at: "2026-11-01T00:00:00Z",
-                sway_locale: { id: 1, name: "Baltimore" },
+                sway_locale: { id: 1, name: "Baltimore", slug: "baltimore-maryland-united_states" },
                 bill: {
                     id: 601,
                     external_id: "CB 26-0601",
@@ -271,7 +299,7 @@ describe("Feed page", () => {
                 key: "botm:pending",
                 kind: "bill_of_the_month_released",
                 occurred_at: "2026-11-01T00:00:00Z",
-                sway_locale: { id: 2, name: "Maryland" },
+                sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
                 bill: {
                     id: 602,
                     external_id: "HB 602",
@@ -288,20 +316,27 @@ describe("Feed page", () => {
 
         expect(screen.getByText("Urban Tree Canopy — Street Planting")).toBeTruthy();
         expect(screen.queryByText(/FOR the purpose of/i)).toBeNull();
-        expect(
-            screen.getByText("Overview Requires Baltimore to plant street trees on arterial corridors."),
-        ).toBeTruthy();
+        await act(async () => {
+            await vi.dynamicImportSettled();
+        });
+        const heading = screen.getByRole("heading", { name: "Overview" });
+        expect(heading.tagName).toBe("H2");
+        const summary = within(heading.closest(".bill-summary-markdown") as HTMLElement);
+        expect(summary.getByText("Baltimore").tagName).toBe("STRONG");
+        const treesLink = summary.getByText("street trees");
+        expect(treesLink.tagName).toBe("SPAN");
+        expect(treesLink.closest("a")?.querySelector("a")).toBeNull();
         expect(screen.queryByText(/NEWLINE|ENDING/)).toBeNull();
         expect(screen.queryByText("Summary pending")).toBeNull();
     });
 
-    it("shows the AI unreviewed notice under a Bill of the Month summary only when summary_ai_unreviewed is true", () => {
+    it("shows the AI unreviewed notice under a Bill of the Month summary only when summary_ai_unreviewed is true", async () => {
         const makeBotm = (id: number, unreviewed: boolean): IFeedItem =>
             makeItem({
                 key: `botm:${id}`,
                 kind: "bill_of_the_month_released",
                 occurred_at: "2026-11-01T00:00:00Z",
-                sway_locale: { id: 1, name: "Baltimore" },
+                sway_locale: { id: 1, name: "Baltimore", slug: "baltimore-maryland-united_states" },
                 bill: {
                     id,
                     external_id: `CB ${id}`,
@@ -315,6 +350,9 @@ describe("Feed page", () => {
 
         render(<Feed feed_match_count={0} items={[makeBotm(701, true), makeBotm(702, false)]} />);
 
+        await act(async () => {
+            await vi.dynamicImportSettled();
+        });
         expect(screen.getAllByText("Funds new bus shelters.")).toHaveLength(2);
         expect(screen.getAllByTestId("ai-unreviewed-notice")).toHaveLength(1);
         expect(screen.getByText(PARITY_COPY.bill.aiUnreviewedNotice)).toBeTruthy();
@@ -331,7 +369,7 @@ describe("Feed page", () => {
                 key: "yesterday:1",
                 kind: "organization_position_taken",
                 occurred_at: "2026-11-11T15:00:00Z",
-                sway_locale: { id: 2, name: "Maryland" },
+                sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
                 bill: {
                     id: 103,
                     external_id: "SB 88",
@@ -347,7 +385,7 @@ describe("Feed page", () => {
                 key: "earlier:1",
                 kind: "bill_of_the_month_released",
                 occurred_at: "2026-11-01T00:00:00Z",
-                sway_locale: { id: 1, name: "Baltimore" },
+                sway_locale: { id: 1, name: "Baltimore", slug: "baltimore-maryland-united_states" },
                 bill: {
                     id: 101,
                     external_id: "CB 1",
@@ -362,7 +400,7 @@ describe("Feed page", () => {
                 key: "older:1",
                 kind: "bill_of_the_month_released",
                 occurred_at: "2026-10-01T00:00:00Z",
-                sway_locale: { id: 2, name: "Maryland" },
+                sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
                 bill: {
                     id: 104,
                     external_id: "HB 1",
@@ -389,7 +427,7 @@ describe("Feed page", () => {
                 key: "agree:1",
                 kind: "legislator_voted",
                 occurred_at: "2026-11-12T14:00:00Z",
-                sway_locale: { id: 2, name: "Maryland" },
+                sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
                 bill: {
                     id: 201,
                     external_id: "HB 412",
@@ -414,7 +452,7 @@ describe("Feed page", () => {
                 key: "differ:1",
                 kind: "legislator_voted",
                 occurred_at: "2026-11-12T13:00:00Z",
-                sway_locale: { id: 3, name: "U.S. Congress" },
+                sway_locale: { id: 3, name: "U.S. Congress", slug: "congress-congress-united_states" },
                 bill: {
                     id: 202,
                     external_id: "S. 1820",
@@ -450,7 +488,7 @@ describe("Feed page", () => {
                 key: "unvoted:1",
                 kind: "bill_of_the_month_released",
                 occurred_at: "2026-11-01T00:00:00Z",
-                sway_locale: { id: 1, name: "Baltimore" },
+                sway_locale: { id: 1, name: "Baltimore", slug: "baltimore-maryland-united_states" },
                 bill: {
                     id: 301,
                     external_id: "CB 1",
@@ -466,7 +504,7 @@ describe("Feed page", () => {
                 key: "voted:1",
                 kind: "bill_of_the_month_released",
                 occurred_at: "2026-11-01T00:00:00Z",
-                sway_locale: { id: 2, name: "Maryland" },
+                sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
                 bill: {
                     id: 302,
                     external_id: "HB 2",
@@ -556,7 +594,7 @@ describe("Feed page", () => {
             key: "botm:housing",
             kind: "bill_of_the_month_released",
             occurred_at: "2026-11-01T00:00:00Z",
-            sway_locale: { id: 1, name: "Baltimore" },
+            sway_locale: { id: 1, name: "Baltimore", slug: "baltimore-maryland-united_states" },
             bill: {
                 id: 101,
                 external_id: "CB 101",
@@ -602,7 +640,7 @@ describe("Feed page", () => {
                         key: "botm:1",
                         kind: "bill_of_the_month_released",
                         occurred_at: "2026-11-01T00:00:00Z",
-                        sway_locale: { id: 1, name: "Baltimore" },
+                        sway_locale: { id: 1, name: "Baltimore", slug: "baltimore-maryland-united_states" },
                         bill: {
                             id: 101,
                             external_id: "CB 1",
@@ -617,7 +655,7 @@ describe("Feed page", () => {
                         key: "botm:2",
                         kind: "bill_of_the_month_released",
                         occurred_at: "2026-11-01T00:00:00Z",
-                        sway_locale: { id: 2, name: "Maryland" },
+                        sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
                         bill: {
                             id: 102,
                             external_id: "HB 2",
@@ -772,7 +810,7 @@ describe("Feed page", () => {
                         key: "botm:counts",
                         kind: "bill_of_the_month_released",
                         occurred_at: "2026-11-12T15:00:00Z",
-                        sway_locale: { id: 1, name: "Baltimore" },
+                        sway_locale: { id: 1, name: "Baltimore", slug: "baltimore-maryland-united_states" },
                         bill: {
                             id: 501,
                             external_id: "CB 501",

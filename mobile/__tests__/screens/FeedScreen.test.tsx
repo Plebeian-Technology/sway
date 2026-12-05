@@ -87,7 +87,7 @@ const ALL_KIND_ITEMS: IFeedItem[] = [
         key: "botm-1",
         kind: "bill_of_the_month_released",
         occurred_at: "2026-04-01T00:00:00Z",
-        sway_locale: { id: 1, name: "Baltimore" },
+        sway_locale: { id: 1, name: "Baltimore", slug: "baltimore-maryland-united_states" },
         bill: {
             id: 101,
             external_id: "CB-26-0101",
@@ -108,7 +108,7 @@ const ALL_KIND_ITEMS: IFeedItem[] = [
         key: "leg-vote-1",
         kind: "legislator_voted",
         occurred_at: TODAY_ISO,
-        sway_locale: { id: 2, name: "Maryland" },
+        sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
         bill: {
             id: 102,
             external_id: "HB-204",
@@ -135,7 +135,7 @@ const ALL_KIND_ITEMS: IFeedItem[] = [
         key: "leg-vote-2",
         kind: "legislator_voted",
         occurred_at: YESTERDAY_ISO,
-        sway_locale: { id: 2, name: "Maryland" },
+        sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
         bill: {
             id: 103,
             external_id: "SB-88",
@@ -162,7 +162,7 @@ const ALL_KIND_ITEMS: IFeedItem[] = [
         key: "org-pos-1",
         kind: "organization_position_taken",
         occurred_at: YESTERDAY_ISO,
-        sway_locale: { id: 2, name: "Maryland" },
+        sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
         bill: {
             id: 104,
             external_id: "HB-512",
@@ -187,7 +187,7 @@ const ALL_KIND_ITEMS: IFeedItem[] = [
         key: "term-1",
         kind: "legislative_term_began",
         occurred_at: "2026-01-14T00:00:00Z",
-        sway_locale: { id: 2, name: "Maryland" },
+        sway_locale: { id: 2, name: "Maryland", slug: "maryland-maryland-united_states" },
         bill: null,
         legislator: null,
         legislators: [],
