@@ -1,13 +1,13 @@
 import { Deferred } from "@inertiajs/react";
 
 import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
+import LazyBillSummaryMarkdown from "app/frontend/components/bill/layouts/LazyBillSummaryMarkdown";
 import { isArchivedHistoricalBill } from "app/frontend/components/bill/sway_utils/billArchiving";
 import {
     isVoteComparisonSuppressed,
     selectVoteTally,
     suppressedVoteComparisonLine,
 } from "app/frontend/components/bill/sway_utils/billPositions";
-import { briefSummary } from "app/frontend/components/bill/sway_utils/billTitle";
 import { formatCalendarDay } from "app/frontend/sway_utils/datetimes";
 import { sway } from "sway";
 
@@ -152,7 +152,6 @@ const BannerBillListLayout: React.FC<BillListLayoutProps> = ({
                 <ol className="bnl-grid">
                     {bills.map((bill) => {
                         const entry = bill as sway.IBill & { user_vote?: sway.IApiUserVote };
-                        const summary = briefSummary(entry.summary, 180);
                         const { forPercent, againstPercent } = selectVoteTally(entry.bill_score);
                         const releaseDate =
                             listMode === "past_bills_of_the_month"
@@ -179,7 +178,11 @@ const BannerBillListLayout: React.FC<BillListLayoutProps> = ({
                                 <BillRowLink billId={entry.id} className="bnl-headline">
                                     <BillEntryTitle title={entry.title} qualifierClassName="bnl-qualifier" />
                                 </BillRowLink>
-                                {summary && <p className="bnl-brief">{summary}</p>}
+                                {entry.summary && (
+                                    <div className="bnl-brief">
+                                        <LazyBillSummaryMarkdown summary={entry.summary} cutoff={180} />
+                                    </div>
+                                )}
                                 <div className="bnl-cardfoot">
                                     {!isVoteComparisonSuppressed(entry.bill_score) && (
                                         <span className="bnl-bar" aria-hidden="true">

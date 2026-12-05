@@ -1,5 +1,6 @@
 import { Deferred } from "@inertiajs/react";
 import React from "react";
+import LazyBillSummaryMarkdown from "app/frontend/components/bill/layouts/LazyBillSummaryMarkdown";
 import { sway } from "sway";
 
 import BillEditLink from "app/frontend/components/bill/BillEditLink";
@@ -16,7 +17,6 @@ import {
     selectVoteTally,
     suppressedVoteComparisonLine,
 } from "app/frontend/components/bill/sway_utils/billPositions";
-import { briefSummary } from "app/frontend/components/bill/sway_utils/billTitle";
 import { formatCalendarDay, formatDate } from "app/frontend/sway_utils/datetimes";
 import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 
@@ -165,7 +165,6 @@ const SwissGridBillListLayout: React.FC<BillListLayoutProps> = ({
                     <ol className="sgl-ledger">
                         {bills.map((bill) => {
                             const entry = bill as sway.IBill & { user_vote?: sway.IApiUserVote };
-                            const summary = briefSummary(entry.summary, 180);
                             const { forPercent, againstPercent } = selectVoteTally(entry.bill_score);
                             const introDate = entry.introduced_date_time_utc
                                 ? formatDate(entry.introduced_date_time_utc)
@@ -185,7 +184,11 @@ const SwissGridBillListLayout: React.FC<BillListLayoutProps> = ({
                                         <BillRowLink billId={entry.id} className="sgl-row__title">
                                             <BillEntryTitle title={entry.title} qualifierClassName="sgl-qualifier" />
                                         </BillRowLink>
-                                        {summary && <p className="sgl-brief">{summary}</p>}
+                                        {entry.summary && (
+                                            <div className="sgl-brief">
+                                                <LazyBillSummaryMarkdown summary={entry.summary} cutoff={180} />
+                                            </div>
+                                        )}
 
                                         <div className="sgl-foot">
                                             <span className="sgl-tally">

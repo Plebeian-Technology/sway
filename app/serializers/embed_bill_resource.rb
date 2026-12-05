@@ -8,10 +8,9 @@ class EmbedBillResource < ApplicationResource
     bill.external_id.presence || "Bill ##{bill.id}"
   end
 
+  # @lat: [[bill-summary-display#Every surface renders the Markdown]]
   attribute :brief_summary do |bill|
-    summary = bill.summary.to_s.strip
-    first_chunk = summary.split(/\n\s*\n/).first || ""
-    first_chunk.gsub(/\s+/, " ").strip.truncate(250)
+    bill.summary.to_s.strip
   end
 
   attribute :sway_locale do |bill|

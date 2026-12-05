@@ -7,6 +7,7 @@ import { readableForeground } from "./StampedBadge";
 import { useTheme } from "../theme/ThemeProvider";
 import { swayTokens } from "../theme/tokens";
 import { billHeadline } from "../utils/billTitle";
+import { Markdown } from "./Markdown";
 import { isVoteComparisonSuppressed } from "../utils/districtVotes";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
@@ -42,10 +43,7 @@ export function BillCard({ bill, onPress, testID }: BillCardProps) {
     const { colorScheme } = useTheme();
     const t = swayTokens[colorScheme];
     const headline = bill.headline ?? billHeadline(bill.title);
-    const summaryClean = (bill.summary ?? "").replace(/NEWLINE|ENDING/g, " ").trim();
-    const summaryExcerpt = summaryClean
-        ? summaryClean.slice(0, SUMMARY_EXCERPT_CHARS) + (summaryClean.length > SUMMARY_EXCERPT_CHARS ? "…" : "")
-        : "Open the bill to review the full summary, vote totals, and arguments.";
+    const hasSummary = Boolean(bill.summary?.replace(/NEWLINE|ENDING/g, " ").trim());
 
     // @lat: [[voter-privacy-threshold#The mobile bill screen hides what the web hides]]
     const comparisonSuppressed = isVoteComparisonSuppressed(bill.bill_score);
@@ -105,12 +103,18 @@ export function BillCard({ bill, onPress, testID }: BillCardProps) {
             >
                 {headline}
             </Text>
-            <Text
-                className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
-                numberOfLines={2}
-            >
-                {summaryExcerpt}
-            </Text>
+            {hasSummary ? (
+                <Markdown
+                    testID={`bill-card-${bill.id}-summary`}
+                    content={bill.summary}
+                    maxChars={SUMMARY_EXCERPT_CHARS}
+                    className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+                />
+            ) : (
+                <Text className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
+                    Open the bill to review the full summary, vote totals, and arguments.
+                </Text>
+            )}
 
             <View className="flex-row items-center gap-2">
                 {comparisonSuppressed ? (

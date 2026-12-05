@@ -116,3 +116,17 @@
 .bill-summary-markdown del {
     text-decoration: line-through;
 }
+
+.bill-summary-markdown--brief h1,
+.bill-summary-markdown--brief h2,
+.bill-summary-markdown--brief h3,
+.bill-summary-markdown--brief h4 {
+    margin-block: 0.5em 0.15em;
+    font-size: 1em;
+}
+
+.bill-summary-markdown--brief p,
+.bill-summary-markdown--brief ul,
+.bill-summary-markdown--brief ol {
+    margin-block: 0.35em;
+}

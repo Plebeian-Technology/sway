@@ -19,7 +19,6 @@ import {
     selectVoteTally,
 } from "app/frontend/components/bill/sway_utils/billPositions";
 import VoteComparisonPlaceholder from "app/frontend/components/bill/VoteComparisonPlaceholder";
-import { briefSummary } from "app/frontend/components/bill/sway_utils/billTitle";
 import { toFormattedLocaleName } from "app/frontend/sway_utils/locales";
 import { formatDate } from "app/frontend/sway_utils/datetimes";
 
@@ -44,7 +43,6 @@ const BannerBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organizati
     const swayLocaleSlug = useSwayLocaleSlug();
     const jurisdiction = swayLocaleSlug ? toFormattedLocaleName(swayLocaleSlug, false) : "Sway";
     const status = bill.vote_date_time_utc ? `Voted ${formatDate(bill.vote_date_time_utc)}` : "Awaiting a final vote";
-    const dek = briefSummary(bill.summary, 220);
 
     const { all: positions } = selectBillPositions(organizations, bill.id);
     const tally = selectVoteTally(bill_score);
@@ -98,7 +96,11 @@ const BannerBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organizati
                     <h1 className="bn-title" data-testid="bill-title">
                         <BillEntryTitle title={bill.title} qualifierClassName="bn-title__qualifier" />
                     </h1>
-                    {dek && <p className="bn-dek">{dek}</p>}
+                    {bill.summary && (
+                        <div className="bn-dek">
+                            <LazyBillSummaryMarkdown summary={bill.summary} cutoff={220} />
+                        </div>
+                    )}
                 </header>
 
                 <div className="bn-byline">

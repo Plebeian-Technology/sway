@@ -1,5 +1,6 @@
 import { Deferred } from "@inertiajs/react";
 
+import LazyBillSummaryMarkdown from "app/frontend/components/bill/layouts/LazyBillSummaryMarkdown";
 import BillEditLink from "app/frontend/components/bill/BillEditLink";
 import BillEntryTitle from "app/frontend/components/bill/list-layouts/BillEntryTitle";
 import BillRowLink from "app/frontend/components/bill/BillRowLink";
@@ -16,7 +17,6 @@ import {
     selectVoteTally,
     suppressedVoteComparisonLine,
 } from "app/frontend/components/bill/sway_utils/billPositions";
-import { briefSummary } from "app/frontend/components/bill/sway_utils/billTitle";
 import { formatCalendarDay } from "app/frontend/sway_utils/datetimes";
 import { sway } from "sway";
 
@@ -155,7 +155,6 @@ const BallotBillListLayout: React.FC<BillListLayoutProps> = ({
             <ol className="ball-contests">
                 {bills.map((bill) => {
                     const entry = bill as sway.IBill & { user_vote?: sway.IApiUserVote };
-                    const summary = briefSummary(entry.summary, 200);
                     const { forPercent, againstPercent } = selectVoteTally(entry.bill_score);
                     const releaseDate =
                         listMode === "past_bills_of_the_month"
@@ -176,7 +175,11 @@ const BallotBillListLayout: React.FC<BillListLayoutProps> = ({
                             <BillRowLink billId={entry.id} className="ball-contest__title">
                                 <BillEntryTitle title={entry.title} qualifierClassName="ball-contest__qualifier" />
                             </BillRowLink>
-                            {summary && <p className="ball-contest__brief">{summary}</p>}
+                            {entry.summary && (
+                                <div className="ball-contest__brief">
+                                    <LazyBillSummaryMarkdown summary={entry.summary} cutoff={200} />
+                                </div>
+                            )}
 
                             <div className="ball-contest__foot">
                                 <span className="ball-tally">

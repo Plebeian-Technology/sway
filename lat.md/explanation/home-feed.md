@@ -52,11 +52,11 @@ The mobile feed header shows a small muted icon beside the who-line that names w
 
 ## Web summary and locale flag
 
-The web feed renders a Bill of the Month summary as formatted markdown and draws a locale item's avatar as the locale's flag.
+The web feed renders a Bill of the Month summary as formatted markdown, and both feeds draw a locale item's avatar as the locale's flag.
 
-[[app/frontend/components/feed/FeedBillBlock.tsx#FeedBillBlock]] passes the summary to the same lazy renderer the bill page uses, so the feed loads no markdown code until a summary is on screen. The summary sits inside the card's link to the bill, and a link inside a link is invalid HTML, so the renderer's `inertLinks` option draws the summary's own links as plain text. [[app/frontend/components/feed/feedSummary.ts#cleanFeedSummary]] stays only as the emptiness check.
+[[app/frontend/components/feed/FeedBillBlock.tsx#FeedBillBlock]] renders the summary in full through the shared renderer ([[bill-summary-display#Every surface renders the Markdown]]). The summary sits inside the card's link to the bill, and a link inside a link is invalid HTML, so the renderer's `inertLinks` option draws the summary's own links as plain text. [[app/frontend/components/feed/feedSummary.ts#cleanFeedSummary]] stays only as the emptiness check.
 
-[[app/frontend/components/feed/FeedAvatar.tsx#FeedAvatar]] loads `/images/flags/<slug>.svg` for a locale item, using the `slug` that [[app/serializers/feed_item_resource.rb#FeedItemResource]] adds beside the short display `name`. It falls back to the text abbreviation when a locale has no flag file, as [[locale-flag-not-seal-design#Where flag files live]] allows. The mobile feed still draws the abbreviation.
+[[app/frontend/components/feed/FeedAvatar.tsx#FeedAvatar]] loads `/images/flags/<slug>.svg` for a locale item, using the `slug` that [[app/serializers/feed_item_resource.rb#FeedItemResource]] adds beside the short display `name`. That file is the locale's icon: each locale's `icon_url` points at it. The mobile [[mobile/src/components/feed/FeedAvatar.tsx#FeedAvatar]] fetches the same file from the API host with `SvgUri`, because React Native's image component cannot draw SVG. Both fall back to the text abbreviation when a locale has no flag file, as [[locale-flag-not-seal-design#Where flag files live]] allows.
 
 ## Live feed updates
 

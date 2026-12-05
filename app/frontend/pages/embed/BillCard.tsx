@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 
 import { ROUTES } from "app/frontend/sway_constants/routes";
 import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
+import LazyBillSummaryMarkdown from "app/frontend/components/bill/layouts/LazyBillSummaryMarkdown";
 
 export interface IEmbedBill {
     id: number;
@@ -164,12 +165,12 @@ const BillCard: React.FC<IProps> & { layout?: (page: React.ReactNode) => React.R
                     </h2>
 
                     {bill.brief_summary && (
-                        <p
+                        <div
                             data-testid="bill-summary"
-                            className="line-clamp-3 text-xs leading-relaxed text-muted-foreground sm:text-sm"
+                            className="text-xs leading-relaxed text-muted-foreground sm:text-sm"
                         >
-                            {bill.brief_summary}
-                        </p>
+                            <LazyBillSummaryMarkdown summary={bill.brief_summary} cutoff={250} />
+                        </div>
                     )}
                 </div>
             </div>

@@ -1,5 +1,6 @@
 import { Deferred } from "@inertiajs/react";
 
+import LazyBillSummaryMarkdown from "app/frontend/components/bill/layouts/LazyBillSummaryMarkdown";
 import BillEditLink from "app/frontend/components/bill/BillEditLink";
 import BillEntryTitle from "app/frontend/components/bill/list-layouts/BillEntryTitle";
 import BillRowLink from "app/frontend/components/bill/BillRowLink";
@@ -16,7 +17,6 @@ import {
     selectVoteTally,
     suppressedVoteComparisonLine,
 } from "app/frontend/components/bill/sway_utils/billPositions";
-import { briefSummary } from "app/frontend/components/bill/sway_utils/billTitle";
 import { formatCalendarDay } from "app/frontend/sway_utils/datetimes";
 import { sway } from "sway";
 
@@ -150,7 +150,6 @@ const CornerstoreBillListLayout: React.FC<BillListLayoutProps> = ({
             <ol className="csl-board">
                 {bills.map((bill) => {
                     const entry = bill as sway.IBill & { user_vote?: sway.IApiUserVote };
-                    const summary = briefSummary(entry.summary, 160);
                     const { forPercent, againstPercent } = selectVoteTally(entry.bill_score);
                     const releaseDate =
                         listMode === "past_bills_of_the_month"
@@ -169,7 +168,11 @@ const CornerstoreBillListLayout: React.FC<BillListLayoutProps> = ({
                             <BillRowLink billId={entry.id} className="csl-poster__title">
                                 <BillEntryTitle title={entry.title} qualifierClassName="csl-poster__qualifier" />
                             </BillRowLink>
-                            {summary && <p className="csl-poster__brief">{summary}</p>}
+                            {entry.summary && (
+                                <div className="csl-poster__brief">
+                                    <LazyBillSummaryMarkdown summary={entry.summary} cutoff={160} />
+                                </div>
+                            )}
 
                             <div className="csl-poster__foot">
                                 <span className="csl-tally">

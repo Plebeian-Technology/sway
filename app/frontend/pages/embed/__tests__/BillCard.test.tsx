@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import BillCard, { IEmbedBill } from "app/frontend/pages/embed/BillCard";
 
@@ -20,6 +20,10 @@ const mockBill: IEmbedBill = {
     cta_url: "/bills/42?partner=the-banner&ref=art-99",
 };
 
+beforeAll(async () => {
+    await import("app/frontend/components/bill/BillSummaryMarkdown");
+}, 20_000);
+
 describe("embed/BillCard", () => {
     afterEach(() => {
         cleanup();
@@ -33,11 +37,34 @@ describe("embed/BillCard", () => {
         expect(screen.getByTestId("bill-status").textContent).toBe("In Committee");
     });
 
-    it("renders the bill title and brief summary", () => {
+    it("renders the bill title and brief summary", async () => {
         render(<BillCard bill={mockBill} />);
 
         expect(screen.getByTestId("bill-title").textContent).toBe("Clean Water and Community Health Act");
+        await act(async () => {
+            await vi.dynamicImportSettled();
+        });
         expect(screen.getByTestId("bill-summary").textContent).toContain("protect municipal watersheds");
+    });
+
+    it("renders a Markdown summary as formatted, shortened blocks", async () => {
+        render(
+            <BillCard
+                bill={{
+                    ...mockBill,
+                    brief_summary: `### Purpose\nCreates the **Harford Road Overlay District**.\n\n- ${"Exempts parking. ".repeat(30)}`,
+                }}
+            />,
+        );
+        await act(async () => {
+            await vi.dynamicImportSettled();
+        });
+
+        const summary = screen.getByTestId("bill-summary");
+        expect(summary.querySelector("h3")?.textContent).toBe("Purpose");
+        expect(summary.querySelector("strong")?.textContent).toBe("Harford Road Overlay District");
+        expect(summary.textContent).not.toMatch(/###|\*\*/);
+        expect(summary.textContent?.trim().endsWith("…")).toBe(true);
     });
 
     it("renders the vote breakdown meter with support and oppose percentages when votes exist", () => {

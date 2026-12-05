@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 
 import AiUnreviewedNotice from "app/frontend/components/bill/AiUnreviewedNotice";
 import "app/frontend/components/bill/bill-summary-markdown.css";
+import remarkTruncate from "app/frontend/components/bill/remarkTruncate";
 import { isSafeExternalHref } from "app/frontend/sway_utils/safeHref";
 
 export interface IProps {
@@ -40,32 +41,39 @@ const MarkdownLink = (props: React.AnchorHTMLAttributes<HTMLAnchorElement> & Ext
     );
 };
 
+const normalizeSummaryMarkers = (summary: string): string =>
+    summary
+        .replace(/NEWLINE/g, "\n")
+        .replace(/ENDING/g, " ")
+        .trim();
+
 const InertLink = (props: React.AnchorHTMLAttributes<HTMLAnchorElement> & ExtraProps) => <span>{props.children}</span>;
 
 // @lat: [[admin-chunks-are-not-precached#Why the bill layouts do not import the markdown renderer directly]]
 const BillSummaryMarkdown: React.FC<IProps> = ({
     handleClick: _handleClick,
     summary,
+    cutoff,
     aiUnreviewed,
     billId,
     billLink,
     inertLinks = false,
 }) => {
     return (
-        <div className="bill-summary-markdown break-words">
+        <div className={`bill-summary-markdown break-words${cutoff ? " bill-summary-markdown--brief" : ""}`}>
             {!summary ? (
                 <div>&nbsp;</div>
             ) : (
                 <>
                     <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
+                        remarkPlugins={cutoff ? [remarkGfm, [remarkTruncate, { maxChars: cutoff }]] : [remarkGfm]}
                         disallowedElements={["img"]}
                         unwrapDisallowed
                         components={{
                             a: inertLinks ? InertLink : MarkdownLink,
                         }}
                     >
-                        {summary}
+                        {normalizeSummaryMarkers(summary)}
                     </ReactMarkdown>
                     <AiUnreviewedNotice unreviewed={aiUnreviewed} billId={billId} billLink={billLink} />
                 </>

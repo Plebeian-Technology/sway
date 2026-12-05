@@ -26,12 +26,3 @@ export const shortBillTitle = (title: string): string => {
     const { headline, deck } = splitBillTitle(title);
     return deck ? `${headline} — ${deck}` : headline;
 };
-
-export const briefSummary = (summary: string | undefined, maxLen: number): string =>
-    summary
-        ? summary
-              .replace(/NEWLINE|ENDING/g, " ")
-              .replace(/\s+/g, " ")
-              .trim()
-              .slice(0, maxLen)
-        : "";

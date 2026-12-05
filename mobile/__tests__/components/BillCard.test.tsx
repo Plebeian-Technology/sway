@@ -78,6 +78,18 @@ describe("BillCard (D-12 refactor)", () => {
         expect(rendered).toBeNull();
     });
 
+    test("renders a Markdown summary as headings and lists without raw syntax", () => {
+        const bill = {
+            ...baseBill,
+            summary: "### Purpose\nCreates the **Harford Road Overlay District**.\n\n- Exempts parking.",
+        };
+        wrap(<BillCard bill={bill} onPress={() => {}} />);
+        expect(screen.getByText("Purpose")).toBeTruthy();
+        expect(screen.getByText("Harford Road Overlay District")).toBeTruthy();
+        expect(screen.getByText("Exempts parking.")).toBeTruthy();
+        expect(screen.queryByText(/###|\*\*/)).toBeNull();
+    });
+
     test("renders fallback text when summary is undefined", () => {
         const bill = { ...baseBill, summary: undefined };
         wrap(<BillCard bill={bill} onPress={() => {}} />);

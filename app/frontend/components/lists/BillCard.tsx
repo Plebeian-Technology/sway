@@ -4,7 +4,7 @@ import {
     suppressedVoteComparisonLine,
 } from "app/frontend/components/bill/sway_utils/billPositions";
 import { isArchivedHistoricalBill } from "app/frontend/components/bill/sway_utils/billArchiving";
-import { briefSummary } from "app/frontend/components/bill/sway_utils/billTitle";
+import LazyBillSummaryMarkdown from "app/frontend/components/bill/layouts/LazyBillSummaryMarkdown";
 import BillCategoryTags from "app/frontend/components/bill/BillCategoryTags";
 import BillEditLink from "app/frontend/components/bill/BillEditLink";
 import BillEntryTitle from "app/frontend/components/bill/list-layouts/BillEntryTitle";
@@ -54,10 +54,15 @@ const BillCard: React.FC<IProps> = ({ bill, listMode }) => {
             </CardHeader>
 
             <CardContent className="space-y-4">
-                <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-                    {briefSummary(bill.summary, 180) ||
-                        "Open the bill to review the full summary, vote totals, and arguments."}
-                </p>
+                {bill.summary ? (
+                    <div className="max-w-2xl text-sm leading-6 text-muted-foreground">
+                        <LazyBillSummaryMarkdown summary={bill.summary} cutoff={180} />
+                    </div>
+                ) : (
+                    <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+                        Open the bill to review the full summary, vote totals, and arguments.
+                    </p>
+                )}
 
                 {isVoteComparisonSuppressed(bill.bill_score) ? (
                     <p className="text-sm font-semibold text-muted-foreground">{suppressedVoteComparisonLine()}</p>

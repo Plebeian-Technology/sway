@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-    briefSummary,
-    hasLegalClause,
-    shortBillTitle,
-    splitBillTitle,
-} from "app/frontend/components/bill/sway_utils/billTitle";
+import { hasLegalClause, shortBillTitle, splitBillTitle } from "app/frontend/components/bill/sway_utils/billTitle";
 
 describe("splitBillTitle", () => {
     it("splits a hyphen-separated title into headline and deck", () => {
@@ -69,28 +64,6 @@ describe("splitBillTitle", () => {
 
     it("returns an empty headline for an empty string", () => {
         expect(splitBillTitle("")).toEqual({ headline: "", deck: null });
-    });
-});
-
-describe("briefSummary", () => {
-    it("strips NEWLINE and ENDING pipeline markers", () => {
-        expect(briefSummary("First line.NEWLINESecond line.ENDING", 240)).toBe("First line. Second line.");
-    });
-
-    it("collapses runs of whitespace to a single space", () => {
-        expect(briefSummary("too      many\n\nspaces", 240)).toBe("too many spaces");
-    });
-
-    it("truncates to the requested maximum length", () => {
-        expect(briefSummary("abcdefghij", 4)).toBe("abcd");
-    });
-
-    it("returns an empty string for an undefined summary", () => {
-        expect(briefSummary(undefined, 240)).toBe("");
-    });
-
-    it("returns an empty string for an empty summary", () => {
-        expect(briefSummary("", 240)).toBe("");
     });
 });
 
