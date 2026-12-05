@@ -78,15 +78,16 @@ describe("BillCard (D-12 refactor)", () => {
         expect(rendered).toBeNull();
     });
 
-    test("renders a Markdown summary as headings and lists without raw syntax", () => {
+    test("renders a Markdown summary as a two-line snippet with inline formatting and no headings", () => {
         const bill = {
             ...baseBill,
             summary: "### Purpose\nCreates the **Harford Road Overlay District**.\n\n- Exempts parking.",
         };
         wrap(<BillCard bill={bill} onPress={() => {}} />);
-        expect(screen.getByText("Purpose")).toBeTruthy();
+        const snippet = screen.getByTestId(`bill-card-${baseBill.id}-summary`);
+        expect(snippet.props.numberOfLines).toBe(2);
         expect(screen.getByText("Harford Road Overlay District")).toBeTruthy();
-        expect(screen.getByText("Exempts parking.")).toBeTruthy();
+        expect(screen.queryByText("Purpose")).toBeNull();
         expect(screen.queryByText(/###|\*\*/)).toBeNull();
     });
 

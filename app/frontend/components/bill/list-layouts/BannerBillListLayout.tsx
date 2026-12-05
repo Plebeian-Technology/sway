@@ -180,7 +180,10 @@ const BannerBillListLayout: React.FC<BillListLayoutProps> = ({
                                 </BillRowLink>
                                 {entry.summary && (
                                     <div className="bnl-brief">
-                                        <LazyBillSummaryMarkdown summary={entry.summary} cutoff={180} />
+                                        <LazyBillSummaryMarkdown
+                                            summary={entry.summary}
+                                            snippet={{ maxChars: 180, lines: 3 }}
+                                        />
                                     </div>
                                 )}
                                 <div className="bnl-cardfoot">

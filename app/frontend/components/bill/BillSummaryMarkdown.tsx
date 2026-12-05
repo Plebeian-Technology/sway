@@ -4,12 +4,12 @@ import remarkGfm from "remark-gfm";
 
 import AiUnreviewedNotice from "app/frontend/components/bill/AiUnreviewedNotice";
 import "app/frontend/components/bill/bill-summary-markdown.css";
-import remarkTruncate from "app/frontend/components/bill/remarkTruncate";
+import remarkSnippet from "app/frontend/components/bill/remarkSnippet";
 import { isSafeExternalHref } from "app/frontend/sway_utils/safeHref";
 
 export interface IProps {
     summary: string | undefined;
-    cutoff?: number;
+    snippet?: { maxChars: number; lines: number };
     handleClick?: () => void;
     // @lat: [[ai-unreviewed-notice-component-design#Why BillSummaryMarkdown.tsx attaches the notice, not each bill layout]]
     aiUnreviewed?: boolean;
@@ -53,20 +53,25 @@ const InertLink = (props: React.AnchorHTMLAttributes<HTMLAnchorElement> & ExtraP
 const BillSummaryMarkdown: React.FC<IProps> = ({
     handleClick: _handleClick,
     summary,
-    cutoff,
+    snippet,
     aiUnreviewed,
     billId,
     billLink,
     inertLinks = false,
 }) => {
     return (
-        <div className={`bill-summary-markdown break-words${cutoff ? " bill-summary-markdown--brief" : ""}`}>
+        <div
+            className={`bill-summary-markdown break-words${snippet ? " bill-summary-markdown--snippet" : ""}`}
+            style={snippet ? ({ "--snippet-lines": snippet.lines } as React.CSSProperties) : undefined}
+        >
             {!summary ? (
                 <div>&nbsp;</div>
             ) : (
                 <>
                     <ReactMarkdown
-                        remarkPlugins={cutoff ? [remarkGfm, [remarkTruncate, { maxChars: cutoff }]] : [remarkGfm]}
+                        remarkPlugins={
+                            snippet ? [remarkGfm, [remarkSnippet, { maxChars: snippet.maxChars }]] : [remarkGfm]
+                        }
                         disallowedElements={["img"]}
                         unwrapDisallowed
                         components={{

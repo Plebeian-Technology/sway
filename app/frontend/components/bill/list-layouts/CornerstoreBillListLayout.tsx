@@ -170,7 +170,10 @@ const CornerstoreBillListLayout: React.FC<BillListLayoutProps> = ({
                             </BillRowLink>
                             {entry.summary && (
                                 <div className="csl-poster__brief">
-                                    <LazyBillSummaryMarkdown summary={entry.summary} cutoff={160} />
+                                    <LazyBillSummaryMarkdown
+                                        summary={entry.summary}
+                                        snippet={{ maxChars: 160, lines: 3 }}
+                                    />
                                 </div>
                             )}
 

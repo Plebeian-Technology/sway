@@ -169,7 +169,10 @@ const BillCard: React.FC<IProps> & { layout?: (page: React.ReactNode) => React.R
                             data-testid="bill-summary"
                             className="text-xs leading-relaxed text-muted-foreground sm:text-sm"
                         >
-                            <LazyBillSummaryMarkdown summary={bill.brief_summary} cutoff={250} />
+                            <LazyBillSummaryMarkdown
+                                summary={bill.brief_summary}
+                                snippet={{ maxChars: 250, lines: 3 }}
+                            />
                         </div>
                     )}
                 </div>

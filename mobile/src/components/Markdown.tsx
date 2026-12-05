@@ -3,7 +3,7 @@ import React, { useMemo } from "react";
 import { Linking, Platform, Text, View } from "react-native";
 import type { Definition, Nodes, PhrasingContent, Root, RootContent, Table } from "mdast";
 import { isSafeCitationUrl } from "../utils/safeUrl";
-import { parseMarkdown, truncateMarkdown, visibleText } from "../utils/markdownTree";
+import { parseMarkdown, snippetTree, truncateMarkdown, visibleText } from "../utils/markdownTree";
 
 export interface MarkdownProps {
     content?: string | null;
@@ -13,6 +13,7 @@ export interface MarkdownProps {
     className?: string;
     linkClassName?: string;
     selectable?: boolean;
+    snippetLines?: number;
     onOpenUrl?: (url: string) => void | Promise<void>;
 }
 
@@ -45,9 +46,15 @@ export function Markdown({
     className = "",
     linkClassName = DEFAULT_LINK_CLASS,
     selectable,
+    snippetLines,
     onOpenUrl,
 }: MarkdownProps) {
-    const parsed = useMemo(() => (content ? parseMarkdown(content) : null), [content]);
+    const isSnippet = typeof snippetLines === "number";
+    const parsed = useMemo(() => {
+        if (!content) return null;
+        const root = parseMarkdown(content);
+        return isSnippet ? snippetTree(root) : root;
+    }, [content, isSnippet]);
     const definitions = useMemo(() => (parsed ? collectDefinitions(parsed) : new Map<string, string>()), [parsed]);
     if (!parsed) return null;
 
@@ -232,6 +239,17 @@ export function Markdown({
                     return null;
             }
         });
+
+    if (isSnippet) {
+        const [paragraph] = blocks;
+        if (paragraph.type !== "paragraph") return null;
+        return (
+            <Text testID={testID} className={className} numberOfLines={snippetLines} selectable={selectable}>
+                {renderInline(paragraph.children)}
+                {isTruncated ? "…" : null}
+            </Text>
+        );
+    }
 
     return (
         <View testID={testID} className="gap-2">

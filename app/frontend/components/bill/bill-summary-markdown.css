@@ -117,16 +117,15 @@
     text-decoration: line-through;
 }
 
-.bill-summary-markdown--brief h1,
-.bill-summary-markdown--brief h2,
-.bill-summary-markdown--brief h3,
-.bill-summary-markdown--brief h4 {
-    margin-block: 0.5em 0.15em;
-    font-size: 1em;
+.bill-summary-markdown--snippet {
+    --snippet-lines: 3;
 }
 
-.bill-summary-markdown--brief p,
-.bill-summary-markdown--brief ul,
-.bill-summary-markdown--brief ol {
-    margin-block: 0.35em;
+.bill-summary-markdown--snippet > p {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--snippet-lines);
+    line-clamp: var(--snippet-lines);
 }

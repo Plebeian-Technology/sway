@@ -56,7 +56,7 @@ const BillCard: React.FC<IProps> = ({ bill, listMode }) => {
             <CardContent className="space-y-4">
                 {bill.summary ? (
                     <div className="max-w-2xl text-sm leading-6 text-muted-foreground">
-                        <LazyBillSummaryMarkdown summary={bill.summary} cutoff={180} />
+                        <LazyBillSummaryMarkdown summary={bill.summary} snippet={{ maxChars: 180, lines: 3 }} />
                     </div>
                 ) : (
                     <p className="max-w-2xl text-sm leading-6 text-muted-foreground">

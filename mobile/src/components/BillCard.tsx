@@ -108,6 +108,7 @@ export function BillCard({ bill, onPress, testID }: BillCardProps) {
                     testID={`bill-card-${bill.id}-summary`}
                     content={bill.summary}
                     maxChars={SUMMARY_EXCERPT_CHARS}
+                    snippetLines={2}
                     className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
                 />
             ) : (

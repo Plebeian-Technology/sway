@@ -1,4 +1,3 @@
-// @lat: [[bill-summary-display#A shortened summary is cut on the parsed tree]]
 export interface MdNode {
     type: string;
     value?: string;
@@ -86,6 +85,7 @@ const appendEllipsis = (node: MdNode): boolean => {
     return false;
 };
 
+// @lat: [[bill-summary-display#A snippet is cut on the parsed tree]]
 export const truncateMarkdownTree = (root: MdNode, maxChars: number): { tree: MdNode; isTruncated: boolean } => {
     const budget: Budget = { left: maxChars, cut: false };
     const tree = trim(root, budget) ?? { ...root, children: [] };
@@ -93,9 +93,26 @@ export const truncateMarkdownTree = (root: MdNode, maxChars: number): { tree: Md
     return { tree, isTruncated: budget.cut };
 };
 
-const remarkTruncate = (options: { maxChars: number }) => (root: MdNode) => {
-    const { tree } = truncateMarkdownTree(root, options.maxChars);
+// @lat: [[bill-summary-display#A snippet keeps inline formatting in one paragraph]]
+export const snippetTree = (root: MdNode): MdNode => {
+    const phrasing: MdNode[] = [];
+    const visit = (node: MdNode) => {
+        if (node.type === "paragraph") {
+            const children = node.children ?? [];
+            if (children.length === 0) return;
+            if (phrasing.length > 0) phrasing.push({ type: "text", value: " " });
+            phrasing.push(...children);
+        } else if (node.type === "list" || node.type === "listItem" || node.type === "blockquote") {
+            node.children?.forEach(visit);
+        }
+    };
+    root.children?.forEach(visit);
+    return { ...root, children: phrasing.length > 0 ? [{ type: "paragraph", children: phrasing }] : [] };
+};
+
+const remarkSnippet = (options: { maxChars: number }) => (root: MdNode) => {
+    const { tree } = truncateMarkdownTree(snippetTree(root), options.maxChars);
     root.children = tree.children ?? [];
 };
 
-export default remarkTruncate;
+export default remarkSnippet;

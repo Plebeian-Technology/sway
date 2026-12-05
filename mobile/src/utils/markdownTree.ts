@@ -1,5 +1,5 @@
 // @lat: [[mobile-markdown-rendering#Parsing and truncation]]
-import type { Nodes, Parents, Root } from "mdast";
+import type { Nodes, Parents, PhrasingContent, Root, RootContent } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
@@ -104,4 +104,20 @@ export function truncateMarkdown(root: Root, maxChars: number): { tree: Root; is
     const budget: Budget = { left: maxChars, cut: false };
     const tree = (trim(root, budget) as Root | null) ?? { ...root, children: [] };
     return { tree, isTruncated: budget.cut };
+}
+
+// @lat: [[bill-summary-display#A snippet keeps inline formatting in one paragraph]]
+export function snippetTree(root: Root): Root {
+    const phrasing: PhrasingContent[] = [];
+    const visit = (node: RootContent) => {
+        if (node.type === "paragraph") {
+            if (node.children.length === 0) return;
+            if (phrasing.length > 0) phrasing.push({ type: "text", value: " " });
+            phrasing.push(...node.children);
+        } else if (node.type === "list" || node.type === "listItem" || node.type === "blockquote") {
+            (node.children as RootContent[]).forEach(visit);
+        }
+    };
+    root.children.forEach(visit);
+    return { ...root, children: phrasing.length > 0 ? [{ type: "paragraph", children: phrasing }] : [] };
 }

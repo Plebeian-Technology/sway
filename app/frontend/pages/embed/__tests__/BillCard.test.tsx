@@ -47,7 +47,7 @@ describe("embed/BillCard", () => {
         expect(screen.getByTestId("bill-summary").textContent).toContain("protect municipal watersheds");
     });
 
-    it("renders a Markdown summary as formatted, shortened blocks", async () => {
+    it("renders a Markdown summary as a clamped snippet with inline formatting and no headings", async () => {
         render(
             <BillCard
                 bill={{
@@ -61,10 +61,14 @@ describe("embed/BillCard", () => {
         });
 
         const summary = screen.getByTestId("bill-summary");
-        expect(summary.querySelector("h3")?.textContent).toBe("Purpose");
+        expect(summary.querySelector("h3")).toBeNull();
+        expect(summary.querySelectorAll("p")).toHaveLength(1);
         expect(summary.querySelector("strong")?.textContent).toBe("Harford Road Overlay District");
-        expect(summary.textContent).not.toMatch(/###|\*\*/);
+        expect(summary.textContent).not.toMatch(/###|\*\*|Purpose/);
         expect(summary.textContent?.trim().endsWith("…")).toBe(true);
+        expect(
+            summary.querySelector<HTMLElement>(".bill-summary-markdown")?.style.getPropertyValue("--snippet-lines"),
+        ).toBe("3");
     });
 
     it("renders the vote breakdown meter with support and oppose percentages when votes exist", () => {

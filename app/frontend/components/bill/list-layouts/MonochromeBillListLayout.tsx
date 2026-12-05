@@ -176,7 +176,10 @@ const MonochromeBillListLayout: React.FC<BillListLayoutProps> = ({
                             </BillRowLink>
                             {entry.summary && (
                                 <div className="mcl-entry__brief">
-                                    <LazyBillSummaryMarkdown summary={entry.summary} cutoff={180} />
+                                    <LazyBillSummaryMarkdown
+                                        summary={entry.summary}
+                                        snippet={{ maxChars: 180, lines: 3 }}
+                                    />
                                 </div>
                             )}
 

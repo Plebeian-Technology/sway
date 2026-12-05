@@ -98,7 +98,7 @@ const BannerBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organizati
                     </h1>
                     {bill.summary && (
                         <div className="bn-dek">
-                            <LazyBillSummaryMarkdown summary={bill.summary} cutoff={220} />
+                            <LazyBillSummaryMarkdown summary={bill.summary} snippet={{ maxChars: 220, lines: 2 }} />
                         </div>
                     )}
                 </header>

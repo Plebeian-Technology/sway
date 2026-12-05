@@ -177,7 +177,10 @@ const BallotBillListLayout: React.FC<BillListLayoutProps> = ({
                             </BillRowLink>
                             {entry.summary && (
                                 <div className="ball-contest__brief">
-                                    <LazyBillSummaryMarkdown summary={entry.summary} cutoff={200} />
+                                    <LazyBillSummaryMarkdown
+                                        summary={entry.summary}
+                                        snippet={{ maxChars: 200, lines: 3 }}
+                                    />
                                 </div>
                             )}
 
