@@ -3,6 +3,20 @@ import { FlatList } from "react-native";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
 const mockApiGet = jest.fn();
+jest.mock("react-native-svg", () => {
+    /* oxlint-disable @typescript-eslint/no-require-imports */
+    const ReactMod = require("react");
+    const RNMod = require("react-native");
+    /* oxlint-enable @typescript-eslint/no-require-imports */
+    return {
+        ...jest.requireActual("react-native-svg"),
+        SvgUri: ({ uri, testID, fallback }: { uri: string; testID?: string; fallback?: React.ReactNode }) =>
+            uri.includes("missing-flag")
+                ? fallback
+                : ReactMod.createElement(RNMod.View, { testID, accessibilityLabel: uri }),
+    };
+});
+
 jest.mock("../../src/api/client", () => ({
     apiClient: {
         get: (...args: unknown[]) => mockApiGet(...args),
@@ -240,7 +254,7 @@ describe("FeedScreen", () => {
         mockFocusCallbacks = [];
     });
 
-    it("renders all 6 feed item kinds with parity copy, BAL tile, date headings, vote comparison, and counts", async () => {
+    it("renders all 6 feed item kinds with parity copy, locale flags, date headings, vote comparison, and counts", async () => {
         mockApiGet.mockResolvedValueOnce({
             items: ALL_KIND_ITEMS,
             feed_cursor: null,
@@ -254,7 +268,10 @@ describe("FeedScreen", () => {
         expect(screen.getByText(PARITY_COPY.feed.dateHeadings.today)).toBeTruthy();
         expect(screen.getByText(PARITY_COPY.feed.dateHeadings.yesterday)).toBeTruthy();
 
-        expect(screen.getByText("BAL")).toBeTruthy();
+        expect(screen.getAllByTestId("feed-locale-flag").map((flag) => flag.props.accessibilityLabel)).toContain(
+            "https://app.sway.vote/images/flags/baltimore-maryland-united_states.svg",
+        );
+        expect(screen.queryByText("BAL")).toBeNull();
         expect(screen.getByText(/Baltimore/)).toBeTruthy();
         expect(screen.getByText(/released the April Bill of the Month/)).toBeTruthy();
         expect(screen.getByText("CB-26-0101")).toBeTruthy();
@@ -302,6 +319,24 @@ describe("FeedScreen", () => {
             const expectedCount = testId === iconTestId ? 1 : 0;
             expect(within(row).queryAllByTestId(testId)).toHaveLength(expectedCount);
         });
+    });
+
+    it("falls back to the locale abbreviation when the flag cannot load", async () => {
+        mockApiGet.mockResolvedValueOnce({
+            items: [
+                {
+                    ...ALL_KIND_ITEMS.find((item) => item.kind === "legislative_term_began"),
+                    sway_locale: { id: 9, name: "Baltimore", slug: "missing-flag" },
+                },
+            ],
+            feed_cursor: null,
+            feed_search: null,
+        });
+
+        render(<FeedScreen navigation={makeNav()} />);
+
+        await waitFor(() => expect(screen.getByText("BAL")).toBeTruthy());
+        expect(screen.queryByTestId("feed-locale-flag")).toBeNull();
     });
 
     it("strips 'FOR the purpose of' clauses from bill titles and omits a pending summary", async () => {

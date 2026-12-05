@@ -23,7 +23,7 @@ const BillOfTheMonthReleasedItem: React.FC<IProps> = ({ item, onPressBill, onSha
         <FeedItemShell
             item={item}
             subject="locale"
-            avatar={<FeedAvatar kind="locale" localeName={localeName} />}
+            avatar={<FeedAvatar kind="locale" localeName={localeName} localeSlug={item.sway_locale?.slug} />}
             whoLine={
                 <>
                     <Text style={{ fontFamily: "OpenSans-SemiBold" }}>{localeName}</Text>{" "}

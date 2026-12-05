@@ -17,7 +17,7 @@ const LegislativeTermBeganItem: React.FC<IProps> = ({ item }) => {
         <FeedItemShell
             item={item}
             subject="locale"
-            avatar={<FeedAvatar kind="locale" localeName={localeName} />}
+            avatar={<FeedAvatar kind="locale" localeName={localeName} localeSlug={item.sway_locale?.slug} />}
             whoLine={
                 <Text style={{ fontFamily: "OpenSans-SemiBold" }}>
                     {PARITY_COPY.feed.legislativeTermBegan(localeName)}
