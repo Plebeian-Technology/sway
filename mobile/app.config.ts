@@ -2,7 +2,7 @@ import { ExpoConfig, ConfigContext } from "expo/config";
 import * as fs from "fs";
 import * as path from "path";
 
-import { ConfigPlugin, withGradleProperties, withPodfile, AndroidConfig } from "expo/config-plugins";
+import { ConfigPlugin, withGradleProperties, withPodfile, withStringsXml, AndroidConfig } from "expo/config-plugins";
 
 // @lat: [[mobile-app-config-ts-import-extension#Why the list is not simply copied into the config]]
 import { DEEP_LINK_PATTERNS, androidPathData } from "./src/navigation/deepLinkPatterns.ts";
@@ -21,6 +21,18 @@ const withKotlinTargetValidationWarning: ConfigPlugin = (config) => {
         return modConfig;
     });
 };
+
+// @lat: [[mobile-expo-config#The home-screen name is set apart from the Expo name]]
+export const APP_DISPLAY_NAME = "sway.vote";
+
+export const withAndroidDisplayName: ConfigPlugin = (config) =>
+    withStringsXml(config, (modConfig) => {
+        modConfig.modResults = AndroidConfig.Strings.setStringItem(
+            [AndroidConfig.Resources.buildResourceItem({ name: "app_name", value: APP_DISPLAY_NAME })],
+            modConfig.modResults,
+        );
+        return modConfig;
+    });
 
 const POD_TARGET_FLOOR_MARKER = "# sway: pod deployment target floor";
 const POST_INSTALL_HOOK = "post_install do |installer|\n";
@@ -132,6 +144,7 @@ const resolveConfig = ({ config }: ConfigContext): ExpoConfig => {
             // @lat: [[local-store-uploads#Why export compliance is declared in the config]]
             infoPlist: {
                 ITSAppUsesNonExemptEncryption: false,
+                CFBundleDisplayName: APP_DISPLAY_NAME,
             },
             // Phase 32 Plan 11 (H2 — optional): GoogleService-Info.plist registers
             // iOS through FCM's APNs-bridge if present. The default backend strategy
@@ -240,4 +253,4 @@ const resolveConfig = ({ config }: ConfigContext): ExpoConfig => {
 };
 
 export default (context: ConfigContext): ExpoConfig =>
-    withIosUITests(withPodDeploymentTargetFloor(resolveConfig(context)));
+    withIosUITests(withAndroidDisplayName(withPodDeploymentTargetFloor(resolveConfig(context))));

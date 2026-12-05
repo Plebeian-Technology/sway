@@ -3,8 +3,9 @@ module DefaultMetaTaggable
 
   included { inertia_share { meta_inertia_data } }
 
+  # @lat: [[app-name#Where the name appears]]
   def meta_title
-    @meta_title || "Sway"
+    @meta_title || "sway.vote"
   end
 
   def meta_description

@@ -151,6 +151,12 @@ With `EXPO_PUBLIC_DEV_TUNNEL_HOST` unset, the developer-mode associated domains 
 
 Apple and Google bind associated domains to an exact host, so a contributor's own tunnel must be claimed or passkeys and deep links fail silently there. A built-in fallback host would instead claim the maintainer's tunnel in every fork. The Rails side reads the same host as `DEV_TUNNEL_HOST` — [[well-known-controller-notes#Why the dev tunnel host is appended only in development]]. The development scripts build `EXPO_PUBLIC_API_URL` from it, so the app and its links point at one host.
 
+## The home-screen name is set apart from the Expo name
+
+The label under the app icon reads `sway.vote` on both platforms, while the Expo `name` stays `Sway`. [[mobile/app.config.ts#APP_DISPLAY_NAME]] holds the label.
+
+Expo derives the native project from `name`: `expo prebuild` names the Xcode project, the `Sway` scheme and the app target after it, and [[mobile/plugins/withIosUITests.ts#withIosUITests]] finds the target and `Sway.xcodeproj` by that name. A new `name` would rename all of them on the next clean prebuild and leave the UI-test target unwired. The label is therefore set on its own: `CFBundleDisplayName` in the iOS `infoPlist`, and the Android `app_name` string through [[mobile/app.config.ts#withAndroidDisplayName]]. Both are applied after Expo's own naming, so neither is overwritten. The store listing names live in App Store Connect and the Play Console, not in this config. Why the name is `sway.vote`: [[app-name#The app's name]].
+
 ## Why SwayUITests lives in an Expo config plugin
 
 [[mobile/plugins/withIosUITests.ts#withIosUITests]] generates the `SwayUITests` Xcode target on every `expo prebuild` and links the tracked Swift sources under [[mobile/ios-uitests]].

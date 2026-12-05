@@ -1,4 +1,10 @@
-import appConfig, { addPodDeploymentTargetFloor } from "../app.config";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+
+import { compileModsAsync } from "expo/config-plugins";
+
+import appConfig, { addPodDeploymentTargetFloor, APP_DISPLAY_NAME, withAndroidDisplayName } from "../app.config";
 import { DEEP_LINK_PATTERNS } from "../src/navigation/deepLinkPatterns.ts";
 
 const build = () => appConfig({ config: { name: "Sway", slug: "sway-mobile" } } as never);
@@ -94,6 +100,39 @@ describe("app.config.ts", () => {
         config.android?.intentFilters?.forEach((filter) => {
             expect(filter.data).toHaveLength(DEEP_LINK_PATTERNS.length);
         });
+    });
+
+    // @lat: [[mobile-expo-config#The home-screen name is set apart from the Expo name]]
+    it("shows sway.vote under the iOS icon while the Expo name stays Sway", () => {
+        const config = build();
+
+        expect(APP_DISPLAY_NAME).toBe("sway.vote");
+        expect(config.name).toBe("Sway");
+        expect(config.ios?.infoPlist?.CFBundleDisplayName).toBe(APP_DISPLAY_NAME);
+    });
+
+    it("shows sway.vote under the Android launcher icon", async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), "sway-android-name-"));
+        const valuesDir = path.join(root, "android", "app", "src", "main", "res", "values");
+        fs.mkdirSync(valuesDir, { recursive: true });
+        fs.writeFileSync(
+            path.join(valuesDir, "strings.xml"),
+            '<resources>\n  <string name="app_name">Sway</string>\n</resources>\n',
+            "utf8",
+        );
+
+        try {
+            const compiled = await compileModsAsync(withAndroidDisplayName({ name: "Sway", slug: "sway-mobile" }), {
+                projectRoot: root,
+                platforms: ["android"],
+                introspect: true,
+            });
+            const strings = compiled._internal?.modResults?.android?.strings;
+
+            expect(strings?.resources?.string).toContainEqual({ $: { name: "app_name" }, _: APP_DISPLAY_NAME });
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
     });
 
     // @lat: [[mobile-expo-config#Why every Pods target gets the iOS floor]]

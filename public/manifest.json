@@ -1,6 +1,6 @@
 {
-    "name": "Sway. Remember in November.",
-    "short_name": "Sway",
+    "name": "sway.vote",
+    "short_name": "sway.vote",
     "description": "Vote on the same legislation as your elected representatives.",
     "start_url": "/",
     "display": "standalone",
