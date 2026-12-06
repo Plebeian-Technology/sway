@@ -28,6 +28,10 @@ RSpec.describe FetchBillsService, ".import_bill" do
     Faraday.new(url: "https://mgaleg.maryland.gov") { |f| f.adapter :test, stubs }
   end
 
+  def import_legistar_connection
+    Faraday.new(url: "https://webapi.legistar.com/v1") { |f| f.adapter Faraday.default_adapter }
+  end
+
   def congress_bill_detail_payload(bioguide_id:, title: "Imported Senate Bill", origin_chamber: "Senate", text_count: 1)
     {
       "bill" => {
@@ -296,17 +300,127 @@ RSpec.describe FetchBillsService, ".import_bill" do
   end
 
   describe "Legistar" do
-    it "raises BillProcessingError with the not-supported message" do
-      conn = instance_double(Faraday::Connection)
-      expect(conn).not_to receive(:get)
+    let!(:import_baltimore_council_president) do
+      district = import_baltimore_locale.districts.find_or_create_by!(name: "at-large")
+      legislator = create(
+        :legislator,
+        district: district,
+        external_id: "baltimore-council-president-import-test"
+      )
+      create(:legislator_term, legislator: legislator, district: district, title: "Council President")
+      legislator
+    end
+
+    it "looks up one Baltimore matter by MatterFile, persists its Bill row, and makes no other Matters request" do
+      matters_stub = stub_request(:get, "https://webapi.legistar.com/v1/baltimore/Matters")
+        .with(query: {"$filter" => "MatterFile eq '26-0001'", "$top" => "1"})
+        .to_return(
+          status: 200,
+          headers: {"Content-Type" => "application/json"},
+          body: [
+            {
+              "MatterId" => 501,
+              "MatterFile" => "26-0001",
+              "MatterTitle" => "Baltimore Clean Streets Ordinance",
+              "MatterIntroDate" => "2026-03-10T00:00:00",
+              "MatterTypeName" => "Ordinance",
+              "MatterStatusName" => "In Committee"
+            }
+          ].to_json
+        )
+      attachments_stub = stub_request(:get, "https://webapi.legistar.com/v1/baltimore/Matters/501/Attachments")
+        .to_return(
+          status: 200,
+          headers: {"Content-Type" => "application/json"},
+          body: [
+            {
+              "MatterAttachmentName" => "26-0001 1st Reader",
+              "MatterAttachmentFileName" => "26-0001.pdf",
+              "MatterAttachmentHyperlink" => "https://legistar.blob.test/26-0001.pdf",
+              "MatterAttachmentLastModifiedUtc" => "2026-03-11T00:00:00"
+            }
+          ].to_json
+        )
+      resolver = instance_double(Legistar::DetailUrlResolver)
+      allow(Legistar::DetailUrlResolver).to receive(:new).and_return(resolver)
+      allow(resolver).to receive(:resolve).with(501).and_return(
+        "https://baltimore.legistar.com/LegislationDetail.aspx?ID=501&GUID=ABC-123"
+      )
+
+      Dir.mktmpdir("import-bill-legistar") do |tmp|
+        with_app_config(:legislation, legislation_bills_raw_root: tmp) do
+          bill = nil #: Bill?
+          expect {
+            bill = described_class.import_bill(
+              external_id: "26-0001",
+              sway_locale: import_baltimore_locale,
+              faraday_conn: import_legistar_connection
+            )
+          }.to change { Bill.where(sway_locale: import_baltimore_locale).count }.by(1)
+            .and change { LegislationPipelineRun.count }.by(0)
+            .and change { PipelineRunBill.count }.by(0)
+
+          expect(bill).to be_a(Bill)
+          expect(bill).to be_persisted
+          expect(bill).to have_attributes(
+            external_id: "26-0001",
+            sway_locale: import_baltimore_locale,
+            title: "Baltimore Clean Streets Ordinance",
+            status: Bill::Status::COMMITTEE,
+            link: "https://baltimore.legistar.com/LegislationDetail.aspx?ID=501&GUID=ABC-123",
+            legislator: import_baltimore_council_president
+          )
+          expect(Pathname.new(tmp).join(import_baltimore_locale.name, "26-0001").exist?).to be(false)
+        end
+      end
+
+      expect(matters_stub).to have_been_requested.once
+      expect(attachments_stub).to have_been_requested.once
+      expect(WebMock).to have_requested(:get, %r{\Ahttps://webapi\.legistar\.com/v1/baltimore/Matters(?:\?|\z)}).once
+    end
+
+    it "returns nil without creating a Bill when the filtered Matters request returns an empty list" do
+      matters_stub = stub_request(:get, "https://webapi.legistar.com/v1/baltimore/Matters")
+        .with(query: {"$filter" => "MatterFile eq '26-9999'", "$top" => "1"})
+        .to_return(status: 200, headers: {"Content-Type" => "application/json"}, body: "[]")
+
+      result = nil #: Bill?
+      expect {
+        result = described_class.import_bill(
+          external_id: "26-9999",
+          sway_locale: import_baltimore_locale,
+          faraday_conn: import_legistar_connection
+        )
+      }.not_to change { Bill.count }
+
+      expect(result).to be_nil
+      expect(matters_stub).to have_been_requested.once
+    end
+
+    it "wraps Legistar::Client::Error in BillProcessingError when the Matters request fails" do
+      stub_request(:get, "https://webapi.legistar.com/v1/baltimore/Matters")
+        .with(query: {"$filter" => "MatterFile eq '26-0001'", "$top" => "1"})
+        .to_return(status: 500, body: "upstream error")
 
       expect {
         described_class.import_bill(
           external_id: "26-0001",
           sway_locale: import_baltimore_locale,
-          faraday_conn: conn
+          faraday_conn: import_legistar_connection
         )
-      }.to raise_error(BillProcessingError, "import by external ID is not supported for Legistar yet")
+      }.to raise_error(BillProcessingError, /Legistar::Client::HttpError/)
+
+      stub_request(:get, "https://webapi.legistar.com/v1/baltimore/Matters")
+        .with(query: {"$filter" => "MatterFile eq '26-0002'", "$top" => "1"})
+        .to_raise(Faraday::ConnectionFailed.new("connection reset"))
+
+      expect {
+        described_class.import_bill(
+          external_id: "26-0002",
+          sway_locale: import_baltimore_locale,
+          faraday_conn: import_legistar_connection
+        )
+      }.to raise_error(BillProcessingError, /Legistar::Client::Error/)
     end
   end
 

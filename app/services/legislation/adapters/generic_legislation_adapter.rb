@@ -90,22 +90,30 @@ module Legislation
         end
       end
 
-      def repair_missing_metadata(external_id, sway_locale, connection = nil)
-        return false unless @retrieval == :legistar
+      # @lat: [[import-bill-by-external-id#Legistar one-matter lookup]]
+      def legistar_metadata_for(external_id, sway_locale:, connection: nil)
+        return nil unless @retrieval == :legistar
 
         segment = Legislation::Paths.external_id_segment(external_id)
-        return false if segment.nil?
+        return nil if segment.nil?
 
         conn = connection || @connection || default_connection
         rows = legistar_client(sway_locale).get("Matters", filter: "MatterFile eq '#{segment}'", top: 1)
-        return false unless rows.is_a?(Array)
+        return nil unless rows.is_a?(Array)
 
         matter = rows.find { |row| row.is_a?(::Hash) }
-        return false if matter.nil?
+        return nil if matter.nil?
 
-        metadata = build_legistar_metadata(matter, sway_locale, conn)
+        build_legistar_metadata(matter, sway_locale, conn)
+      end
+
+      def repair_missing_metadata(external_id, sway_locale, connection = nil)
+        return false unless @retrieval == :legistar
+
+        metadata = legistar_metadata_for(external_id, sway_locale: sway_locale, connection: connection)
         return false if metadata.nil?
 
+        conn = connection || @connection || default_connection
         dir = Legislation::Paths.bill_artifact_dir(external_id, sway_locale: sway_locale&.name)
         FileUtils.mkdir_p(dir)
         File.write(dir.join("metadata.json"), JSON.pretty_generate(metadata))

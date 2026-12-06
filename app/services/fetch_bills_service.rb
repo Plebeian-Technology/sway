@@ -35,15 +35,16 @@ class FetchBillsService
 
   def import_bill(external_id)
     sway_locale = resolve_sway_locale
-    adapter = adapter_for(sway_locale)
-    if legistar_retrieval?(sway_locale, adapter)
-      raise BillProcessingError, "import by external ID is not supported for Legistar yet"
-    end
-
     requested_id = external_id.to_s.strip
     return nil if Legislation::Paths.external_id_segment(requested_id).nil?
 
-    metadatas = adapter.discover(sway_locale: sway_locale, run_bill: requested_id)
+    adapter = adapter_for(sway_locale)
+    metadatas = if legistar_retrieval?(sway_locale, adapter)
+      looked_up = adapter.legistar_metadata_for(requested_id, sway_locale: sway_locale)
+      looked_up ? [looked_up] : []
+    else
+      adapter.discover(sway_locale: sway_locale, run_bill: requested_id)
+    end
     matched = metadatas.find { |m| m[:external_id].to_s.casecmp?(requested_id) } #: untyped
     return nil unless matched
 
@@ -52,6 +53,8 @@ class FetchBillsService
     upsert_metadata_bill(ingestion, metadata, sway_locale)
   rescue BillNotFoundError
     nil
+  rescue Legistar::Client::Error => e
+    raise BillProcessingError, "fetch_bills: #{e.class.name}: #{e.message.to_s[0, 500]}"
   end
 
   # @lat: [[fetch-bills-service-overview#Why call writes database rows as part of what looks like a file-fetch stage]]
