@@ -19,5 +19,23 @@ The parameters an operator can send when starting a pipeline run:
    server, not only in the browser.
 3. Seven stage names are accepted rather than five: `fetch-law` and
    `summarize-bill` joined the original list.
+4. An optional `bill_external_id` targets one bill by external identifier when `bill_id` is blank.
 
 - See [[docs/reference/stages-to-run-algorithm.md|Stages-to-run algorithm]] for what happens to these stage names once the job runs, and [[docs/explanation/legislation-pipeline-stage-list-naming-and-order.md|Why the pipeline stage list has this name and this order]] for the canonical stage list itself.
+
+## External bill ID
+
+[[app/controllers/bills_controller.rb#BillsController#run_pipeline|BillsController#run_pipeline]] strips `bill_external_id` and delegates lookup or import to [[app/controllers/bills_controller.rb#BillsController#resolve_or_import_external_bill|resolve_or_import_external_bill]] when `bill_id` is blank.
+
+| Condition | Outcome |
+| --- | --- |
+| `bill_id` present | Ignores `bill_external_id` and executes standard `bill_id` handling |
+| Blank after strip | Ignores `bill_external_id` and executes all-bills handling |
+| Missing `sway_locale_id` | Replies with `pipeline` error `"A SwayLocale is required to fetch a bill by external ID."` |
+| Unknown `sway_locale_id` | Replies with `pipeline` error `"Selected SwayLocale not found."` |
+| `Legislation::Paths.external_id_segment` returns `nil` | Replies with `pipeline` error naming the ID as unusable |
+| Empty filtered `stages` | Replies with `pipeline` error `"Select at least one stage."` |
+| Archived row in locale (`Bill.unscoped`, case-insensitive) | Replies with `pipeline` error naming the bill as archived |
+| Live `Bill` in locale (case-insensitive) | Sets `target_bill`, recomputes `back_path`, and starts a single-bill run |
+| Active run present (`LegislationPipelineRun.active_any`) | Replies via `render_pipeline_duplicate_run` |
+| Otherwise | Enqueues [[app/jobs/import_bill_and_run_pipeline_job.rb#ImportBillAndRunPipelineJob]] with `download_missing_assets` forced to `true` and `current_user.id` |

@@ -117,6 +117,8 @@ class BillsController < ApplicationController
 
     private
 
+    def resolve_or_import_external_bill: (String bill_external_id, SwayLocale? sway_locale, Array[String] stages, String back_path) -> Bill?
+
     # The operator's per-run model choice, narrowed to a String here and
     # checked against AdminSetting.offered_models in the service.
     def summarization_model_arg: () -> {summarization_model: String?}

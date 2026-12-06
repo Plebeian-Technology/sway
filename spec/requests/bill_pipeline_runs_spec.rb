@@ -428,6 +428,217 @@ RSpec.describe "Bill pipeline runs", type: :request do
     end
   end
 
+  describe "POST /bills/run_pipeline with bill_external_id" do
+    it "enqueues ImportBillAndRunPipelineJob with forced dma=true for an unknown external ID" do
+      congress_locale = create(:sway_locale, :congress)
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {
+            bill_external_id: " 119-hr-9999 ",
+            sway_locale_id: congress_locale.id,
+            stages: ["fetch-bills", "extract-text", "bogus-stage"],
+            download_missing_assets: "false"
+          }
+      }.to have_enqueued_job(ImportBillAndRunPipelineJob).with(
+        "119-hr-9999",
+        congress_locale.id,
+        ["fetch-bills", "extract-text"],
+        true,
+        admin.id
+      )
+
+      expect(LegislationPipelineRun.count).to eq(0)
+      expect(response).to have_http_status(:found)
+      expect(flash[:notice]).to eq(
+        "Fetching 119-hr-9999 from #{congress_locale.name}. " \
+        "Its pipeline run starts once the bill is found; check the activity log if no run appears."
+      )
+      expect(flash[:alert]).to be_nil
+    end
+
+    it "starts a single-bill LegislationPipelineRun when the external ID exists live in the locale" do
+      congress_locale = create(:sway_locale, :congress)
+      existing_bill = create(:bill, sway_locale: congress_locale, external_id: "119-s-5653")
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {
+            bill_external_id: "119-s-5653",
+            sway_locale_id: congress_locale.id,
+            stages: ["extract-text"],
+            download_missing_assets: "false"
+          }
+      }.to change(LegislationPipelineRun, :count).by(1)
+        .and have_enqueued_job(RunLegislationPipelineJob)
+
+      expect(ImportBillAndRunPipelineJob).not_to have_been_enqueued
+      run = LegislationPipelineRun.last!
+      expect(run.bill_id).to eq(existing_bill.id)
+      expect(run.sway_locale_id).to eq(congress_locale.id)
+      expect(run.stages).to eq(["extract-text"])
+      expect(run.download_missing_assets).to eq(false)
+      expect(response).to have_http_status(:found)
+      expect(URI.parse(response.location).path).to eq(pipeline_bill_creator_path(id: existing_bill.id))
+    end
+
+    it "matches a live bill case-insensitively on external ID" do
+      congress_locale = create(:sway_locale, :congress)
+      existing_bill = create(:bill, sway_locale: congress_locale, external_id: "119-s-5653")
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {
+            bill_external_id: "119-S-5653",
+            sway_locale_id: congress_locale.id,
+            stages: ["fetch-bills"]
+          }
+      }.to change(LegislationPipelineRun, :count).by(1)
+
+      expect(ImportBillAndRunPipelineJob).not_to have_been_enqueued
+      expect(LegislationPipelineRun.last!.bill_id).to eq(existing_bill.id)
+      expect(URI.parse(response.location).path).to eq(pipeline_bill_creator_path(id: existing_bill.id))
+    end
+
+    it "does not match a live bill from another locale" do
+      maryland_locale = create(:sway_locale, :maryland)
+      create(:bill, sway_locale: sway_locale, external_id: "HB1234")
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {
+            bill_external_id: "HB1234",
+            sway_locale_id: maryland_locale.id,
+            stages: ["fetch-bills"]
+          }
+      }.to have_enqueued_job(ImportBillAndRunPipelineJob).with(
+        "HB1234",
+        maryland_locale.id,
+        ["fetch-bills"],
+        true,
+        admin.id
+      )
+
+      expect(LegislationPipelineRun.count).to eq(0)
+    end
+
+    it "rejects bill_external_id when sway_locale_id is missing" do
+      expect {
+        post "/bills/run_pipeline", params: {bill_external_id: "119-hr-9999", stages: ["fetch-bills"]}
+      }.not_to have_enqueued_job
+
+      expect(LegislationPipelineRun.count).to eq(0)
+      expect(response).to have_http_status(:found)
+      expect(session[:inertia_errors].to_h.symbolize_keys).to eq(
+        pipeline: "A SwayLocale is required to fetch a bill by external ID."
+      )
+    end
+
+    it "rejects an unusable bill_external_id" do
+      expect {
+        post "/bills/run_pipeline",
+          params: {bill_external_id: "../etc", sway_locale_id: sway_locale.id, stages: ["fetch-bills"]}
+      }.not_to have_enqueued_job
+
+      expect(LegislationPipelineRun.count).to eq(0)
+      expect(response).to have_http_status(:found)
+      pipeline_error = session[:inertia_errors].to_h.symbolize_keys[:pipeline].to_s
+      expect(pipeline_error).to include("../etc")
+      expect(pipeline_error).to match(/unusable/i)
+    end
+
+    it "rejects bill_external_id when stages are empty" do
+      expect {
+        post "/bills/run_pipeline",
+          params: {bill_external_id: "119-hr-9999", sway_locale_id: sway_locale.id, stages: []}
+      }.not_to have_enqueued_job
+
+      expect(LegislationPipelineRun.count).to eq(0)
+      expect(response).to have_http_status(:found)
+      expect(session[:inertia_errors].to_h.symbolize_keys).to eq(pipeline: "Select at least one stage.")
+    end
+
+    it "rejects an archived bill with that external ID" do
+      congress_locale = create(:sway_locale, :congress)
+      create(:bill, sway_locale: congress_locale, external_id: "119-s-5653", archived_at: 1.day.ago)
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {
+            bill_external_id: "119-S-5653",
+            sway_locale_id: congress_locale.id,
+            stages: ["fetch-bills"]
+          }
+      }.not_to have_enqueued_job
+
+      expect(LegislationPipelineRun.count).to eq(0)
+      expect(response).to have_http_status(:found)
+      expect(session[:inertia_errors].to_h.symbolize_keys[:pipeline].to_s).to match(/archived/i)
+    end
+
+    it "refuses with duplicate_run when an active pipeline run exists" do
+      existing_run = LegislationPipelineRun.create!(stages: ["fetch-bills"], status: "running", sway_locale: sway_locale)
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {bill_external_id: "119-hr-9999", sway_locale_id: sway_locale.id, stages: ["fetch-bills"]}
+      }.not_to have_enqueued_job
+
+      expect(LegislationPipelineRun.count).to eq(1)
+      expect(response).to have_http_status(:found)
+      expect(flash[:alert].to_s).to match(/Pipeline already running.*##{existing_run.id}/)
+    end
+
+    it "returns 409 duplicate_run for a bearer request when an active run exists" do
+      existing_run = LegislationPipelineRun.create!(stages: ["fetch-bills"], status: "running", sway_locale: sway_locale)
+      headers = authenticate_as(admin).merge("Accept" => "application/json")
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {bill_external_id: "119-hr-9999", sway_locale_id: sway_locale.id, stages: ["fetch-bills"]},
+          headers: headers
+      }.not_to have_enqueued_job
+
+      expect(response).to have_http_status(:conflict)
+      expect(json_body.dig(:error, :code)).to eq("duplicate_run")
+      expect(json_body.dig(:error, :details, :existing_run_id)).to eq(existing_run.id)
+    end
+
+    it "ignores bill_external_id when bill_id is present" do
+      bill = create(:bill, sway_locale: sway_locale)
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {
+            bill_id: bill.id,
+            bill_external_id: "../etc",
+            stages: ["fetch-bills"]
+          }
+      }.to change(LegislationPipelineRun, :count).by(1)
+        .and have_enqueued_job(RunLegislationPipelineJob)
+
+      expect(ImportBillAndRunPipelineJob).not_to have_been_enqueued
+      expect(LegislationPipelineRun.last!.bill_id).to eq(bill.id)
+      expect(URI.parse(response.location).path).to eq(pipeline_bill_creator_path(id: bill.id))
+    end
+
+    it "ignores bill_external_id even when bill_id is present for a missing bill" do
+      expect {
+        post "/bills/run_pipeline",
+          params: {
+            bill_id: 999_999,
+            bill_external_id: "119-hr-9999",
+            sway_locale_id: sway_locale.id,
+            stages: ["fetch-bills"]
+          }
+      }.to change(LegislationPipelineRun, :count).by(1)
+        .and have_enqueued_job(RunLegislationPipelineJob)
+
+      expect(ImportBillAndRunPipelineJob).not_to have_been_enqueued
+      expect(LegislationPipelineRun.last!.bill_id).to be_nil
+    end
+  end
+
   describe "POST /bills/sweep_stale_pipeline_runs" do
     before do
       allow(LegislationPipelineRun).to receive(:solid_queue_job_exists_for?).and_return(false)
