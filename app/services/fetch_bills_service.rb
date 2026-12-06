@@ -18,13 +18,40 @@ class FetchBillsService
   DOWNLOAD_BUDGET_SECONDS = 30 * 60
   private_constant :DOWNLOAD_BUDGET_SECONDS
 
+  # @lat: [[import-bill-by-external-id#Import one bill without a pipeline run]]
+  def self.import_bill(external_id:, sway_locale:, faraday_conn: nil)
+    new(sway_locale: sway_locale, faraday_conn: faraday_conn).import_bill(external_id)
+  end
+
   # @lat: [[fetch-bills-service-overview#Why bill_run: stays on the constructor even though this stage never uses it]]
-  def initialize(run:, bill_run: nil, mode: :discover, faraday_conn: nil, detail_url_resolver: nil)
+  def initialize(run: nil, sway_locale: nil, bill_run: nil, mode: :discover, faraday_conn: nil, detail_url_resolver: nil)
     @run = run
+    @sway_locale = sway_locale
     @bill_run = bill_run
     @mode = mode
     @conn = faraday_conn
     @detail_url_resolver = detail_url_resolver
+  end
+
+  def import_bill(external_id)
+    sway_locale = resolve_sway_locale
+    adapter = adapter_for(sway_locale)
+    if legistar_retrieval?(sway_locale, adapter)
+      raise BillProcessingError, "import by external ID is not supported for Legistar yet"
+    end
+
+    requested_id = external_id.to_s.strip
+    return nil if Legislation::Paths.external_id_segment(requested_id).nil?
+
+    metadatas = adapter.discover(sway_locale: sway_locale, run_bill: requested_id)
+    matched = metadatas.find { |m| m[:external_id].to_s.casecmp?(requested_id) } #: untyped
+    return nil unless matched
+
+    metadata = matched #: metadata
+    ingestion = LegislationIngestionService.new(run: @run)
+    upsert_metadata_bill(ingestion, metadata, sway_locale)
+  rescue BillNotFoundError
+    nil
   end
 
   # @lat: [[fetch-bills-service-overview#Why call writes database rows as part of what looks like a file-fetch stage]]
@@ -101,11 +128,12 @@ class FetchBillsService
 
   # @lat: [[legislation-pipeline#Upstream jurisdiction adapters]]
   def call_backfill_missing
-    run_locale_id = @run&.effective_sway_locale&.id || @run.sway_locale_id || @run.bill&.sway_locale_id
+    run = @run #: LegislationPipelineRun
+    run_locale_id = run.effective_sway_locale&.id || run.sway_locale_id || run.bill&.sway_locale_id
     ready = [] #: Array[[String, String?, Integer | String]]
     undiscovered = [] #: Array[[String, String?]]
 
-    @run.each_pipeline_run_bill do |bill_run|
+    run.each_pipeline_run_bill do |bill_run|
       bill = Legislation::PipelineBillLookup.find(bill_run.bill_external_id, sway_locale_id: run_locale_id)
       next if bill.nil?
       next if Pipeline::ArtifactPresence.present?("fetch-bills", bill: bill)
@@ -173,7 +201,8 @@ class FetchBillsService
 
   # @lat: [[fetch-bills-service-overview#Why single-bill runs filter the fetched matter list down to one]]
   def scope_to_run_bill(metadatas)
-    target = @run.bill&.external_id.to_s.strip
+    run = @run #: LegislationPipelineRun
+    target = run.bill&.external_id.to_s.strip
     return metadatas if target.empty?
 
     metadatas.select { |m| m[:external_id].to_s == target }
@@ -454,7 +483,8 @@ class FetchBillsService
 
   def live_bills_for_run(sway_locale)
     scope = Bill.where(sway_locale: sway_locale)
-    target = @run.bill&.external_id.to_s.strip
+    run = @run #: LegislationPipelineRun
+    target = run.bill&.external_id.to_s.strip
     target.empty? ? scope : scope.where(external_id: target)
   end
 
