@@ -35,7 +35,7 @@ module Legislation
       def detail_url_resolver: () -> Legistar::DetailUrlResolver
       def resolve_detail_url: (Integer | String matter_id) -> String?
       def map_status: (String? raw_status) -> String?
-      def legistar_metadata_for: (String external_id, sway_locale: SwayLocale?, ?connection: Faraday::Connection?) -> Hash[Symbol, untyped]?
+      def legistar_metadata_for: (String external_id, sway_locale: SwayLocale?) -> Hash[Symbol, untyped]?
       def repair_missing_metadata: (String external_id, SwayLocale? sway_locale, ?Faraday::Connection? connection) -> bool
       def fetch_attachments: (Integer | String matter_id, ?SwayLocale? sway_locale) -> Array[Hash[String, untyped]]
       def fetch_attachments_safely: (Integer | String matter_id, String external_id, ?SwayLocale? sway_locale, Faraday::Connection conn) -> Array[Hash[String, untyped]]

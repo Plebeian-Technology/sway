@@ -91,13 +91,13 @@ module Legislation
       end
 
       # @lat: [[import-bill-by-external-id#Legistar one-matter lookup]]
-      def legistar_metadata_for(external_id, sway_locale:, connection: nil)
+      def legistar_metadata_for(external_id, sway_locale:)
         return nil unless @retrieval == :legistar
 
         segment = Legislation::Paths.external_id_segment(external_id)
         return nil if segment.nil?
 
-        conn = connection || @connection || default_connection
+        conn = @connection || default_connection
         rows = legistar_client(sway_locale).get("Matters", filter: "MatterFile eq '#{segment}'", top: 1)
         return nil unless rows.is_a?(Array)
 
@@ -110,7 +110,7 @@ module Legislation
       def repair_missing_metadata(external_id, sway_locale, connection = nil)
         return false unless @retrieval == :legistar
 
-        metadata = legistar_metadata_for(external_id, sway_locale: sway_locale, connection: connection)
+        metadata = legistar_metadata_for(external_id, sway_locale: sway_locale)
         return false if metadata.nil?
 
         conn = connection || @connection || default_connection
