@@ -106,6 +106,47 @@ describe("usePipelineRunActions", () => {
             const [, body] = routerPost.mock.calls[0] as [string, Record<string, unknown>];
             expect(body).toHaveProperty("sway_locale_id", 3);
         });
+
+        it("posts trimmed bill_external_id with bill_id null when no bill is picked", () => {
+            const { result } = renderActions({
+                selectedStages: ["fetch-bills"],
+                pickedBillId: "",
+                externalBillId: " 119-s-5653 ",
+                swayLocaleId: 3,
+            });
+            act(() => result.current.handleRun());
+
+            const [path, body] = routerPost.mock.calls[0] as [string, Record<string, unknown>];
+            expect(path).toBe("/bills/run_pipeline");
+            expect(body).toHaveProperty("bill_id", null);
+            expect(body).toHaveProperty("bill_external_id", "119-s-5653");
+        });
+
+        it("omits bill_external_id when a bill is picked even if an external ID is passed", () => {
+            const { result } = renderActions({
+                selectedStages: ["fetch-bills"],
+                pickedBillId: "7",
+                externalBillId: "119-s-5653",
+            });
+            act(() => result.current.handleRun());
+
+            const [, body] = routerPost.mock.calls[0] as [string, Record<string, unknown>];
+            expect(body).toHaveProperty("bill_id", "7");
+            expect(body).not.toHaveProperty("bill_external_id");
+        });
+
+        it("omits bill_external_id when no bill is picked and externalBillId is blank", () => {
+            const { result } = renderActions({
+                selectedStages: ["fetch-bills"],
+                pickedBillId: "",
+                externalBillId: "   ",
+            });
+            act(() => result.current.handleRun());
+
+            const [, body] = routerPost.mock.calls[0] as [string, Record<string, unknown>];
+            expect(body).toHaveProperty("bill_id", null);
+            expect(body).not.toHaveProperty("bill_external_id");
+        });
     });
 });
 

@@ -122,9 +122,17 @@ Checking only queued and running hid the Force-fail button mid-run.
 
 `ForceFailDialog` remains mounted on the page even when closed so it can animate shut when `forceFailOpen` transitions back to false.
 
-## Why the pipeline-conflict alert avoids saying "the panel above"
+## Why the pipeline error alert uses a neutral heading and renders errors.pipeline
 
-The conflict alert avoids saying "the panel above" because `PipelineProgress` can show a different, finished run when `surfaced_pipeline_run` prefers a pinned `?run_id=` over the in-flight run.
+`errors.pipeline` carries any server refusal from `POST /bills/run_pipeline`, so the alert displays the server message under a neutral heading.
+
+Earlier versions hard-coded an already-running conflict heading and body because duplicate runs were the primary refusal. [[app/controllers/bills_controller.rb#BillsController#run_pipeline]] now returns distinct `errors.pipeline` messages for missing locales, unusable external IDs, archived bills, and empty stage lists, while duplicate-run conflicts arrive as flash alerts. Rendering `errors.pipeline` inside [[app/frontend/components/admin/creator/BillCreatorPipelineControls.tsx#BillCreatorPipelineControls]] surfaces each refusal verbatim as escaped React text under the neutral `"Pipeline run not started"` title.
+
+## Why the external bill ID input stays in local state and hides on bill pages
+
+The external bill ID input appears only when no bill is loaded, keeping the typed ID in component state so a server refusal leaves it ready to edit.
+
+[[app/frontend/components/admin/creator/BillCreatorPipelineControls.tsx#BillCreatorPipelineControls]] renders the optional field only when `pickedBillId` is empty, because a page loaded with a bill already targets that record. Keeping the value in React state preserves the operator's text across Inertia POST round trips without polluting the page URL. The server enforces locale, syntax, and archive rules in [[app/controllers/bills_controller.rb#BillsController#resolve_or_import_external_bill]], so the input leaves validation to the backend. Passing the trimmed value to [[app/frontend/components/admin/creator/pipeline-controls/usePipelineRunActions.ts#usePipelineRunActions]] and [[app/frontend/components/admin/creator/pipeline-controls/PipelineActionButtons.tsx#PipelineActionButtons]] switches the Run button to the fetch-and-run wording while sending `bill_id: null` and `bill_external_id`.
 
 ## Why the cable-downgrade banner needs its own isRunning gate
 

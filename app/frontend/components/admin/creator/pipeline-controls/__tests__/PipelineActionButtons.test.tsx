@@ -85,4 +85,24 @@ describe("PipelineActionButtons", () => {
 
         expect(spinner()).toBeNull();
     });
+
+    it("labels the run button for fetching an external bill ID when no bill is picked", () => {
+        render(<PipelineActionButtons {...props} pickedBillId="" externalBillId=" 119-s-5653 " />);
+
+        expect(runButton()).toHaveTextContent("Fetch and run pipeline for 119-s-5653 in Baltimore");
+    });
+
+    it("keeps the all-bills label when no bill is picked and externalBillId is blank", () => {
+        render(<PipelineActionButtons {...props} pickedBillId="" externalBillId="   " />);
+
+        expect(runButton()).toHaveTextContent("Run pipeline for all bills in Baltimore");
+    });
+
+    it("keeps the picked-bill label when a bill is picked even if externalBillId is set", () => {
+        render(
+            <PipelineActionButtons {...props} pickedBillId="7" billExternalId="26-0142" externalBillId="119-s-5653" />,
+        );
+
+        expect(runButton()).toHaveTextContent("Run pipeline for bill 26-0142 in Baltimore");
+    });
 });

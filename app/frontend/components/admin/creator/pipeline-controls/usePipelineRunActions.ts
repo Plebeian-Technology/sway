@@ -8,6 +8,7 @@ interface IUsePipelineRunActions {
     run: ILegislationPipelineRun | null;
     selectedStages: string[];
     pickedBillId: string;
+    externalBillId?: string;
     swayLocaleId?: number | null;
     downloadMissingAssets: boolean;
     staleCount: number;
@@ -37,6 +38,7 @@ export const usePipelineRunActions = ({
     run,
     selectedStages,
     pickedBillId,
+    externalBillId,
     swayLocaleId,
     downloadMissingAssets,
     staleCount,
@@ -66,11 +68,13 @@ export const usePipelineRunActions = ({
     }, [run]);
 
     const handleRun = useCallback(() => {
+        const trimmedExternalBillId = !pickedBillId ? (externalBillId ?? "").trim() : "";
         router.post(
             "/bills/run_pipeline",
             {
                 stages: selectedStages,
                 bill_id: pickedBillId || null,
+                ...(trimmedExternalBillId ? { bill_external_id: trimmedExternalBillId } : {}),
                 sway_locale_id: swayLocaleId || null,
                 download_missing_assets: downloadMissingAssets,
             },
@@ -81,7 +85,7 @@ export const usePipelineRunActions = ({
                     notifyServerRefusal(errors, "pipeline", "Could not start the pipeline run."),
             },
         );
-    }, [selectedStages, pickedBillId, swayLocaleId, downloadMissingAssets]);
+    }, [selectedStages, pickedBillId, externalBillId, swayLocaleId, downloadMissingAssets]);
 
     // @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#Stuck runs require evidence of abandonment]]
     const handleSweepStale = useCallback(async () => {
