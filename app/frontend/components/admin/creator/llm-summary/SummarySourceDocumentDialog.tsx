@@ -1,3 +1,7 @@
+import { usePage } from "@inertiajs/react";
+import { useMemo, useState } from "react";
+import type { sway } from "sway";
+import LegislationDiffViewer from "app/frontend/components/bill/LegislationDiffViewer";
 import { Button } from "app/frontend/components/ui/button";
 import {
     Dialog,
@@ -9,6 +13,7 @@ import {
 } from "app/frontend/components/ui/dialog";
 import { ISummarySourceDocuments } from "app/frontend/components/admin/creator/llm-summary/types";
 import { formatDate } from "app/frontend/sway_utils/datetimes";
+import { parseMarkdownDiffDocument, resolveBillLocaleName } from "app/frontend/sway_utils/legislationDiff";
 
 export type TSummaryDocumentField = "bill_details" | "source_text" | "citations" | "news";
 
@@ -42,15 +47,61 @@ const SummarySourceDocumentDialog: React.FC<IProps> = ({
     loading,
 }) => {
     const text = documents === null ? null : documents[field];
+    const pageProps = usePage<sway.IPageProps & { bill?: { sway_locale_id?: number | null } }>()?.props;
+    const swayLocaleName = resolveBillLocaleName(
+        pageProps?.bill?.sway_locale_id,
+        pageProps?.sway_locales,
+        pageProps?.sway_locale,
+    );
+    const parsedDiff = useMemo(() => (field === "source_text" ? parseMarkdownDiffDocument(text) : null), [field, text]);
+    const [viewMode, setViewMode] = useState<"diff" | "raw">("diff");
+    const showFormattedDiff = parsedDiff !== null && viewMode === "diff";
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
-                className="max-h-[90vh] w-[calc(100vw-2rem)] overflow-y-auto p-4 sm:max-h-[85vh] sm:max-w-3xl sm:p-6"
+                className={`max-h-[90vh] w-[calc(100vw-2rem)] overflow-y-auto p-4 sm:max-h-[85vh] sm:p-6 ${
+                    showFormattedDiff ? "sm:max-w-5xl" : "sm:max-w-3xl"
+                }`}
                 data-testid={`summary-source-document-dialog-${rowKey}`}
             >
                 <DialogHeader>
-                    <DialogTitle>{name}</DialogTitle>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+                        <DialogTitle>{name}</DialogTitle>
+                        {!loading && parsedDiff !== null && (
+                            <fieldset
+                                aria-label="Document view mode"
+                                className="m-0 inline-flex items-center overflow-hidden rounded-md border border-border bg-surface-1 p-0"
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => setViewMode("diff")}
+                                    aria-pressed={viewMode === "diff"}
+                                    data-testid="summary-source-view-diff"
+                                    className={`cursor-pointer px-2.5 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                                        viewMode === "diff"
+                                            ? "bg-card text-foreground"
+                                            : "text-muted-foreground hover:text-foreground"
+                                    }`}
+                                >
+                                    Diff
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setViewMode("raw")}
+                                    aria-pressed={viewMode === "raw"}
+                                    data-testid="summary-source-view-raw"
+                                    className={`cursor-pointer border-l border-border px-2.5 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                                        viewMode === "raw"
+                                            ? "bg-card text-foreground"
+                                            : "text-muted-foreground hover:text-foreground"
+                                    }`}
+                                >
+                                    Raw
+                                </button>
+                            </fieldset>
+                        )}
+                    </div>
                     <DialogDescription data-testid="summary-source-document-origin">
                         {originSentence(documents, loading)}
                     </DialogDescription>
@@ -84,14 +135,25 @@ const SummarySourceDocumentDialog: React.FC<IProps> = ({
                         The prompt carried a {name.toLowerCase()} section with no text in it.
                     </p>
                 )}
-                {!loading && text !== null && text.trim().length > 0 && (
-                    <pre
-                        className="max-h-[60vh] overflow-auto rounded-lg bg-muted/30 p-3 font-mono text-xs wrap-break-word whitespace-pre-wrap select-text"
-                        data-testid="summary-source-document-text"
-                    >
-                        {text}
-                    </pre>
-                )}
+                {!loading &&
+                    text !== null &&
+                    text.trim().length > 0 &&
+                    (showFormattedDiff ? (
+                        <div className="max-h-[60vh] overflow-y-auto" data-testid="summary-source-document-diff">
+                            <LegislationDiffViewer
+                                diff={parsedDiff}
+                                swayLocaleName={swayLocaleName}
+                                showAdminStatuses
+                            />
+                        </div>
+                    ) : (
+                        <pre
+                            className="max-h-[60vh] overflow-auto rounded-lg bg-muted/30 p-3 font-mono text-xs wrap-break-word whitespace-pre-wrap select-text"
+                            data-testid="summary-source-document-text"
+                        >
+                            {text}
+                        </pre>
+                    ))}
                 <DialogFooter className="flex sm:justify-end">
                     <Button
                         type="button"

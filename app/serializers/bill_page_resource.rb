@@ -94,6 +94,22 @@ class BillPageResource < ApplicationResource
     }
   end
 
+  attribute :bill_diff_summary do |bill|
+    cache = bill_diff_cache
+    -> {
+      report = cache.fetch(bill.object_id) { cache[bill.object_id] = BillDiffReport.call(bill) }
+      report && BillDiffSummaryResource.new(report).serializable_hash
+    }
+  end
+
+  attribute :bill_diff do |bill|
+    cache = bill_diff_cache
+    InertiaRails.optional {
+      report = cache.fetch(bill.object_id) { cache[bill.object_id] = BillDiffReport.call(bill) }
+      report && BillDiffResource.new(report).serializable_hash
+    }
+  end
+
   def self.fetch_organization_positions(bill, cache)
     cache.fetch(bill.object_id) do
       cache[bill.object_id] =
@@ -111,5 +127,9 @@ class BillPageResource < ApplicationResource
 
   def browsable_letters_cache
     @browsable_letters_cache ||= {}
+  end
+
+  def bill_diff_cache
+    @bill_diff_cache ||= {}
   end
 end

@@ -699,5 +699,24 @@ describe("BillScreenTabs", () => {
                 expect(control()).toBeNull();
             });
         });
+
+        test("threads swayLocaleSlug into BillLegislationDiffSection", () => {
+            renderTabs({
+                swayLocaleSlug: "congress-congress-united_states",
+                billDiffSummary: {
+                    target: "code",
+                    generated_at: "2026-12-06",
+                    sections_modified: 2,
+                    sections_referenced: 0,
+                    sections_not_found: 0,
+                    sections_failed: 0,
+                    total_additions: 3,
+                    total_deletions: 1,
+                },
+            });
+
+            expect(screen.getByTestId("mobile-bill-legislation-diff-section")).toBeTruthy();
+            expect(screen.getByText("2 sections amended against the U.S. Code")).toBeTruthy();
+        });
     });
 });

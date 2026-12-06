@@ -78,6 +78,28 @@ export const PARITY_COPY = {
         shareBill: "Share bill",
         shareCopied: "Bill link copied to clipboard.",
         asIntroduced: "As introduced",
+        legislationDiff: {
+            heading: "Changes to existing law",
+            viewButton: "View changes to existing law",
+            adminViewButton: "View diff",
+            close: "Close",
+            sectionsAmended: (count: number) => (count === 1 ? "1 section amended" : `${count} sections amended`),
+            unified: "Unified",
+            split: "Split",
+            expandAll: "Expand all",
+            collapseAll: "Collapse all",
+            showUnchangedLines: (count: number) =>
+                count === 1 ? "Show 1 unchanged line" : `Show ${count} unchanged lines`,
+            loading: "Loading changes…",
+            loadError: "Could not load changes to existing law.",
+            retry: "Try again",
+            statusReferenced: "Referenced",
+            statusNotFound: "Not found",
+            statusFailed: "Could not apply",
+            referencedNote: "Referenced in the bill without detected amendments.",
+            notFoundNote: "Referenced in the bill, but not matched in the law corpus.",
+            failedNote: "Amendments could not be applied automatically. Showing existing text.",
+        },
         voteStatus: {
             notYetVoted:
                 "Legislators have not yet voted on a final version of this bill. Until they do, Sway records the sponsor and any co-sponsors as voting For.",

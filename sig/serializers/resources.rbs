@@ -208,6 +208,7 @@ end
 class BillPageResource < ApplicationResource
   @organization_positions_cache: Hash[Integer, Array[Alba::serialized]]?
   @browsable_letters_cache: Hash[Integer, Array[Testimony::BrowsableLetters::Entry]]?
+  @bill_diff_cache: Hash[Integer, BillDiffReport::Report?]?
 
   def self.fetch_organization_positions: (Bill bill, Hash[Integer, Array[Alba::serialized]] cache) -> Array[Alba::serialized]
 
@@ -217,6 +218,19 @@ class BillPageResource < ApplicationResource
 
   def organization_positions_cache: () -> Hash[Integer, Array[Alba::serialized]]
   def browsable_letters_cache: () -> Hash[Integer, Array[Testimony::BrowsableLetters::Entry]]
+  def bill_diff_cache: () -> Hash[Integer, BillDiffReport::Report?]
+end
+
+class BillDiffLineResource < ApplicationResource
+end
+
+class BillDiffSectionResource < ApplicationResource
+end
+
+class BillDiffResource < ApplicationResource
+end
+
+class BillDiffSummaryResource < ApplicationResource
 end
 
 class PublicTestimonyLetterResource < ApplicationResource

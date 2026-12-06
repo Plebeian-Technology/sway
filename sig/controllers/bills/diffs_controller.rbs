@@ -1,0 +1,5 @@
+module Bills
+  class DiffsController < ApplicationController
+    def show: () -> untyped
+  end
+end

@@ -28,7 +28,7 @@ interface IProps {
 }
 
 // @lat: [[client-caches-and-identity#Bill refresh feedback]]
-const POLLING_PROPS = ["bill", "sponsor", "organizations", "user_vote", "bill_score"];
+const POLLING_PROPS = ["bill", "sponsor", "organizations", "user_vote", "bill_score", "bill_diff_summary"];
 
 const BillOfTheMonth: React.FC<IProps> = ({ bill, sponsor, organizations, user_vote, bill_score }) => {
     const user = usePage<sway.IPageProps>().props?.user;

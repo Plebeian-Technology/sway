@@ -137,6 +137,7 @@ describe("BillCreatorSummary", () => {
         );
         expect(sections).toEqual([
             "section-BillCreatorLlmSummary",
+            "section-BillCreatorDiff",
             "section-BillCreatorNewsArticles",
             "section-BillCategoryOverride",
         ]);
@@ -332,7 +333,12 @@ describe("BillCreatorSummary", () => {
 
     // @lat: [[bill-creator-positions-tab#Splitting the tab split the poll list]]
     it("exports SUMMARY_ONLY_PROPS with the props the tab actually consumes", () => {
-        expect([...SUMMARY_ONLY_PROPS]).toEqual(["bill", "active_legislation_pipeline_run", "summary_sources"]);
+        expect([...SUMMARY_ONLY_PROPS]).toEqual([
+            "bill",
+            "active_legislation_pipeline_run",
+            "summary_sources",
+            "bill_diff_summary",
+        ]);
     });
 
     it("asks for no prop only the positions tab reads", () => {

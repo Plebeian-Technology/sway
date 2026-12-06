@@ -93,6 +93,7 @@ describe("BillOfTheMonth — poll + score-subscription refresh contract", () => 
             "organizations",
             "user_vote",
             "bill_score",
+            "bill_diff_summary",
         ]);
     });
 

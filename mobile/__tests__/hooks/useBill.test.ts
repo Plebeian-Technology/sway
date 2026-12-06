@@ -25,18 +25,23 @@ describe("useBill", () => {
         await waitFor(() => expect(result.current.loading).toBe(false));
         expect(result.current.data).toEqual(payload);
         expect(mockGet).toHaveBeenCalledWith("/bills/42?with=legislator", {
-            headers: { "X-Sway-Omit-Props": "legislators,legislator_votes,public_testimony_letters" },
+            headers: { "X-Sway-Omit-Props": "legislators,legislator_votes,public_testimony_letters,bill_diff" },
             signal: expect.any(AbortSignal),
         });
     });
 
-    test("asks the server to omit the legislators, their votes and the testimony letters, but not the reader's districts", async () => {
+    test("asks the server to omit the legislators, their votes, testimony letters and bill diff, but not the reader's districts", async () => {
         mockGet.mockResolvedValue({ bill: { id: 5, title: "x" } });
         renderHook(() => useBill(5));
         await waitFor(() => expect(mockGet).toHaveBeenCalled());
 
         const header = mockGet.mock.calls[0][1].headers["X-Sway-Omit-Props"] as string;
-        expect(header.split(",").sort()).toEqual(["legislator_votes", "legislators", "public_testimony_letters"]);
+        expect(header.split(",").sort()).toEqual([
+            "bill_diff",
+            "legislator_votes",
+            "legislators",
+            "public_testimony_letters",
+        ]);
     });
 
     test("surfaces errors from apiClient", async () => {
@@ -58,7 +63,7 @@ describe("useBill", () => {
             await result.current.refresh();
         });
         expect(mockGet).toHaveBeenCalledWith("/bills/1?with=legislator", {
-            headers: { "X-Sway-Omit-Props": "legislators,legislator_votes,public_testimony_letters" },
+            headers: { "X-Sway-Omit-Props": "legislators,legislator_votes,public_testimony_letters,bill_diff" },
             signal: expect.any(AbortSignal),
         });
         const signal = mockGet.mock.calls[0][1].signal as AbortSignal;

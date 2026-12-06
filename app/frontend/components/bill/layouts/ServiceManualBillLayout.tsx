@@ -12,6 +12,7 @@ import BillAffinityPanel from "app/frontend/components/bill/charts/BillAffinityP
 import BillChartsPanel from "app/frontend/components/bill/charts/BillChartsPanel";
 import NewsArticleTestimony from "app/frontend/components/bill/NewsArticleTestimony";
 import OrgPositionSummary from "app/frontend/components/bill/OrgPositionSummary";
+import BillLegislationDiffSection from "app/frontend/components/bill/BillLegislationDiffSection";
 import PublicTestimonySection from "app/frontend/components/bill/PublicTestimonySection";
 import RelatedNewsArticles from "app/frontend/components/bill/RelatedNewsArticles";
 import {
@@ -74,6 +75,8 @@ const ServiceManualBillLayout: React.FC<BillLayoutProps> = ({
                             billLink={bill.link}
                         />
                     </div>
+
+                    <BillLegislationDiffSection billId={bill.id} variant="service-manual" />
 
                     <RelatedNewsArticles articles={bill.related_articles} variant="service-manual" />
 

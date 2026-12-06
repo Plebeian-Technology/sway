@@ -36,7 +36,7 @@ export function useBill(id: number): UseBillResult {
         try {
             // @lat: [[lazy-inertia-props#Mobile JSON omission is an explicit request]]
             const res = await apiClient.get<BillData>(`${Routes.bill(id)}?with=legislator`, {
-                headers: { "X-Sway-Omit-Props": "legislators,legislator_votes,public_testimony_letters" },
+                headers: { "X-Sway-Omit-Props": "legislators,legislator_votes,public_testimony_letters,bill_diff" },
                 signal: ctrl.signal,
             });
             if (ctrl.signal.aborted) return;

@@ -70,6 +70,8 @@ declare module "sway" {
             pending_vote?: { bill_id: number; support: sway.TUserSupport } | null;
             public_testimony_counts?: sway.IPublicTestimonyCounts | null;
             public_testimony_letters?: sway.IPublicTestimonyLetter[] | null;
+            bill_diff_summary?: sway.IBillDiffSummary | null;
+            bill_diff?: sway.IBillDiff | null;
         }
 
         type TReassignmentType = "district_changed" | "successor_seeded" | "vacant_seat" | "vacancy_filled";
@@ -420,6 +422,42 @@ declare module "sway" {
             support: number;
             oppose: number;
             neutral: number;
+        }
+
+        type TBillDiffLineKind = "context" | "add" | "del";
+        type TBillDiffSectionStatus = "modified" | "referenced_only" | "section_not_found" | "operation_failed";
+
+        interface IBillDiffLine {
+            kind: TBillDiffLineKind;
+            old_line: number | null;
+            new_line: number | null;
+            text: string;
+        }
+
+        interface IBillDiffSection {
+            key: string;
+            article: string;
+            title: string;
+            status: TBillDiffSectionStatus;
+            additions: number;
+            deletions: number;
+            lines: IBillDiffLine[];
+            body: string | null;
+        }
+
+        interface IBillDiffSummary {
+            target: string | null;
+            generated_at: string | null;
+            sections_modified: number;
+            sections_referenced: number;
+            sections_not_found: number;
+            sections_failed: number;
+            total_additions: number;
+            total_deletions: number;
+        }
+
+        interface IBillDiff extends IBillDiffSummary {
+            sections: IBillDiffSection[];
         }
 
         interface IPublicTestimonyLetter {

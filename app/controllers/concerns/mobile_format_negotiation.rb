@@ -89,5 +89,5 @@ module MobileFormatNegotiation
     /\A(?:Bearer|Token)\s+\S/i.match?(request.headers["Authorization"].to_s)
   end
 
-  OMITTABLE_OPTIONAL_PROPS = %w[legislators legislator_votes districts public_testimony_letters].freeze
+  OMITTABLE_OPTIONAL_PROPS = %w[legislators legislator_votes districts public_testimony_letters bill_diff].freeze
 end

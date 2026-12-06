@@ -64,6 +64,7 @@ class BillsController < ApplicationController
       bill bill_id summary_model_options current_summarization_model current_summarization_reasoning_effort
       summary_sources active_categories max_active_categories_per_bill news_articles receipt_status
       review_draft_revision active_legislation_pipeline_run summary_prompt summary_revisions summary_source_documents
+      bill_diff_summary bill_diff
     ],
     "positions" => %i[
       bill bill_id tab_key organizations active_legislation_pipeline_run testimony_coverage testimony_campaign_drafts
@@ -1103,6 +1104,11 @@ class BillsController < ApplicationController
       # @lat: [[bill-creator-summary-tab#Why the panel lists what the model reads]]
       summary_sources: -> { SummarySourcesResource.new(SummarySourcesReport.call(bill: @bill)).serializable_hash },
       **summary_source_documents_prop,
+      bill_diff_summary: -> {
+        summary = BillDiffReport.summary(@bill, include_non_modified: true)
+        summary && BillDiffSummaryResource.new(summary).serializable_hash
+      },
+      **admin_bill_diff_prop,
       **summary_revisions_prop,
       # @lat: [[bills-controller-design#BillsController design#The Bill Creator separates category choices from override records]]
       active_categories: -> { Category.where(active: true).order(:name).map { |c| {id: c.id, name: c.name} } },
@@ -1212,6 +1218,21 @@ class BillsController < ApplicationController
 
   def summary_source_documents_json
     SummarySourceDocumentsResource.new(SummarySourceDocuments.call(bill: @bill)).serializable_hash
+  end
+
+  def admin_bill_diff_prop
+    if mobile_api_request?
+      return {} unless params[:bill_diff] == "1"
+
+      return {bill_diff: -> { admin_bill_diff_json }}
+    end
+
+    {bill_diff: InertiaRails.optional { admin_bill_diff_json }}
+  end
+
+  def admin_bill_diff_json
+    report = BillDiffReport.call(@bill, include_non_modified: true)
+    report && BillDiffResource.new(report).serializable_hash
   end
 
   # @lat: [[bill-creator-summary-tab#Planned recoverable summary history]]

@@ -481,4 +481,113 @@ describe("SummarySourcesLedger document modals", () => {
 
         expect(screen.getByTestId("summary-source-document-failed")).toHaveTextContent("Could not load the text.");
     });
+
+    it("renders a GitHub-style diff by default when source_text has fenced diff blocks, with a Raw toggle", () => {
+        const diffSourceText = [
+            "## Bill diff (bill vs. existing law)",
+            "",
+            "# Speed Limit Act",
+            "",
+            "- **Target:** code",
+            "- **Generated:** 2026-12-05",
+            "",
+            "---",
+            "",
+            "## Article 31",
+            "",
+            "### Section 6-101 Speed Limits",
+            "",
+            "```diff",
+            "-Limit is 25 mph.",
+            "",
+            "+Limit is 20 mph.",
+            "```",
+        ].join("\n");
+
+        renderWith(sources(), documents({ source_text: diffSourceText }));
+
+        fireEvent.click(screen.getByTestId("summary-source-text-view"));
+
+        expect(screen.getByTestId("summary-source-document-diff")).toBeInTheDocument();
+        expect(screen.getByTestId("legislation-diff-viewer")).toBeInTheDocument();
+        expect(screen.queryByTestId("summary-source-document-text")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId("summary-source-view-raw"));
+        expect(screen.getByTestId("summary-source-document-text")).toHaveTextContent("Limit is 25 mph.");
+    });
+
+    it("renders a formatted diff for BILL-CONTENT-BOUNDARY wrapped source_text with neutralized '''diff fences and mid-fence truncation", () => {
+        const truncatedDiffSourceText = [
+            "## Bill diff (bill vs. existing law)",
+            "",
+            "<BILL-CONTENT-BOUNDARY-0123456789abcdef>",
+            "# Speed Limit Act",
+            "",
+            "- **Target:** code",
+            "- **Generated:** 2026-12-06",
+            "",
+            "## Article 31",
+            "",
+            "### Section 6-101 Speed Limits",
+            "",
+            "'''diff",
+            "-Limit is 25 mph.",
+            "",
+            "+Limit is 20 mph.",
+            "",
+            "[... source text truncated to fit the model context window — the summary is based on the portion above ...]",
+            "</BILL-CONTENT-BOUNDARY-0123456789abcdef>",
+        ].join("\n");
+
+        renderWith(sources(), documents({ source_text: truncatedDiffSourceText }));
+
+        fireEvent.click(screen.getByTestId("summary-source-text-view"));
+
+        const diffContainer = screen.getByTestId("summary-source-document-diff");
+        expect(diffContainer).toBeInTheDocument();
+        expect(diffContainer).not.toHaveTextContent("source text truncated");
+        expect(diffContainer).toHaveTextContent("Limit is 25 mph.");
+        expect(diffContainer).toHaveTextContent("Limit is 20 mph.");
+    });
+
+    it("resolves bill.sway_locale_id against sway_locales in the formatted diff dialog instead of using active sway_locale", () => {
+        const diffSourceText = [
+            "## Bill diff (bill vs. existing law)",
+            "",
+            "# Highway Act",
+            "",
+            "- **Target:** code",
+            "- **Generated:** 2026-12-06",
+            "",
+            "## Transportation",
+            "",
+            "### Section 21-801",
+            "",
+            "```diff",
+            "-Limit is 55 mph.",
+            "",
+            "+Limit is 60 mph.",
+            "```",
+        ].join("\n");
+
+        usePageMock.mockReturnValue({
+            props: {
+                summary_sources: sources(),
+                summary_source_documents: documents({ source_text: diffSourceText }),
+                bill: { sway_locale_id: 2 },
+                sway_locale: { id: 1, name: "baltimore-maryland-united_states" },
+                sway_locales: [
+                    { id: 1, name: "baltimore-maryland-united_states" },
+                    { id: 2, name: "maryland-maryland-united_states" },
+                ],
+            },
+        });
+
+        render(<SummarySourcesLedger />);
+        fireEvent.click(screen.getByTestId("summary-source-text-view"));
+
+        expect(screen.getByTestId("legislation-diff-viewer")).toHaveTextContent(
+            "1 section amended against the Maryland Code",
+        );
+    });
 });

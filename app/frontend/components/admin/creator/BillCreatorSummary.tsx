@@ -4,6 +4,7 @@ import { isPipelineBusy, TBillPipelineStatus } from "app/frontend/components/adm
 import type { ISummarySources } from "app/frontend/components/admin/creator/llm-summary/types";
 import { usePipelineRunSubscription } from "app/frontend/hooks/usePipelineRunSubscription";
 import BillCategoryOverride from "app/frontend/components/admin/creator/BillCategoryOverride";
+import BillCreatorDiffSection from "app/frontend/components/admin/creator/BillCreatorDiffSection";
 import BillCreatorLlmSummary from "app/frontend/components/admin/creator/BillCreatorLlmSummary";
 import BillCreatorNewsArticles from "app/frontend/components/admin/creator/BillCreatorNewsArticles";
 import FeatureInfo from "app/frontend/components/admin/creator/FeatureInfo";
@@ -30,6 +31,7 @@ interface IPageProps {
 }
 
 const CATEGORIES_TITLE_ID = "bill-categories-title";
+const DIFF_TITLE_ID = "bill-diff-title";
 const NEWS_ARTICLES_TITLE_ID = "bill-news-articles-title";
 
 const POLL_INTERVAL_MS = 5000;
@@ -92,6 +94,19 @@ const BillCreatorSummary: React.FC = () => {
             <BillCreatorLlmSummary
                 key={`${bill?.id ?? "new"}:${bill?.bill_llm_provisioning?.llm_generated_at ?? "none"}`}
             />
+
+            <section
+                aria-labelledby={DIFF_TITLE_ID}
+                className="flex flex-col gap-4 border-t-neo border-border pt-6"
+                data-testid="section-BillCreatorDiff"
+            >
+                <div className="flex min-w-0 items-center gap-1.5">
+                    <h3 id={DIFF_TITLE_ID} className="text-lg font-semibold">
+                        Changes to existing law
+                    </h3>
+                </div>
+                <BillCreatorDiffSection billId={bill?.id} />
+            </section>
 
             {/* @lat: [[news-admin-ui#Integration into the Bill Creator summary tab]] */}
             <section

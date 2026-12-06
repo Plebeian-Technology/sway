@@ -177,6 +177,7 @@ Rails.application.routes.draw do
     resources :categories, only: %i[create destroy], module: "bills"
     # @lat: [[testimony-letters#Reading the letters inside a testimony bundle#Browsing constituent testimony in the modal]]
     resources :public_testimony_letters, only: %i[index], module: "bills"
+    resource :diff, only: %i[show], module: "bills"
     resources :summary_reports, only: [:create], controller: "bill_summary_reports"
     # @lat: [[bill-creator-positions-tab#The acknowledgement returns to the only tab that offers it]]
     resource :testimony_coverage_acknowledgement, only: [:create]

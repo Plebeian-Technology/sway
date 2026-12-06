@@ -18,6 +18,10 @@ jest.mock("../../../../src/hooks/useReachability", () => ({
     useReachability: () => ({ isOnline: true, isResolved: true }),
 }));
 
+jest.mock("../../../../src/state/BootstrapContext", () => ({
+    useBootstrap: () => ({ bootstrap: { locale: null, sway_locales: [] } }),
+}));
+
 import NewsArticlesSection from "../../../../src/components/admin/billCreator/NewsArticlesSection";
 import SummaryTab from "../../../../src/screens/admin/billCreator/tabs/SummaryTab";
 

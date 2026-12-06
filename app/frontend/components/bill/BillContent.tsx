@@ -20,6 +20,7 @@ import VoteComparisonPlaceholder from "app/frontend/components/bill/VoteComparis
 import { Card, CardContent, CardHeader, CardTitle } from "app/frontend/components/ui/card";
 import { sway } from "sway";
 import OrgPositionSummary from "app/frontend/components/bill/OrgPositionSummary";
+import BillLegislationDiffSection from "app/frontend/components/bill/BillLegislationDiffSection";
 import RelatedNewsArticles from "app/frontend/components/bill/RelatedNewsArticles";
 import NewsArticleTestimony from "app/frontend/components/bill/NewsArticleTestimony";
 import PublicTestimonySection from "app/frontend/components/bill/PublicTestimonySection";
@@ -111,6 +112,8 @@ const BillContent: React.FC<IProps> = ({
                     />
                 </CardContent>
             </Card>
+
+            <BillLegislationDiffSection billId={bill.id} variant="default" />
 
             <RelatedNewsArticles articles={bill.related_articles} variant="default" />
 

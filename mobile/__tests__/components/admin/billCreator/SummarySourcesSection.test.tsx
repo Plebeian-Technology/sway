@@ -6,6 +6,16 @@ jest.mock("../../../../src/api/client", () => ({
     apiClient: { get: (...args: unknown[]) => mockApiGet(...args) },
 }));
 
+const baltimore = { id: 7, name: "baltimore-maryland-united_states" };
+const maryland = { id: 8, name: "maryland-maryland-united_states" };
+let mockBootstrap: Record<string, unknown> | null = {
+    locale: baltimore,
+    sway_locales: [baltimore, maryland],
+};
+jest.mock("../../../../src/state/BootstrapContext", () => ({
+    useBootstrap: () => ({ bootstrap: mockBootstrap }),
+}));
+
 import SummarySourcesSection from "../../../../src/components/admin/billCreator/SummarySourcesSection";
 
 const record = (overrides: Record<string, unknown> = {}) => ({
@@ -58,13 +68,27 @@ const documents = (overrides: Record<string, unknown> = {}) => ({
     ...overrides,
 });
 
-const renderSection = (summarySources: unknown, billId: number | null = 42) =>
-    render(<SummarySourcesSection billId={billId} data={{ summary_sources: summarySources }} refresh={jest.fn()} />);
+const renderSection = (
+    summarySources: unknown,
+    billId: number | null = 42,
+    bill?: { id: number | null; external_id: string | null; title: string | null; sway_locale_id?: number | null },
+) =>
+    render(
+        <SummarySourcesSection
+            billId={billId}
+            data={{ ...(bill ? { bill } : {}), summary_sources: summarySources }}
+            refresh={jest.fn()}
+        />,
+    );
 
 // @lat: [[mobile-bill-creator#Sections#The summary sources section]]
 describe("SummarySourcesSection", () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockBootstrap = {
+            locale: baltimore,
+            sway_locales: [baltimore, maryland],
+        };
     });
 
     it("shows an empty state when the server sent no sources", () => {
@@ -301,6 +325,88 @@ describe("SummarySourcesSection", () => {
 
             fireEvent.press(screen.getByTestId("admin-summary-source-text-view"));
             await waitFor(() => expect(mockApiGet).toHaveBeenCalledTimes(2));
+        });
+
+        it("renders a formatted diff viewer by default for boundary-wrapped diff source text and toggles to raw text", async () => {
+            const wrappedDiffSourceText = [
+                "## Bill diff (bill vs. existing law)",
+                "",
+                "<BILL-CONTENT-BOUNDARY-a1b2c3d4>",
+                "# Zoning Reform Act",
+                "",
+                "- **Target:** code",
+                "- **Generated:** 2026-12-05",
+                "",
+                "## Article 32 - Zoning",
+                "",
+                "### Section 6-201 Permitted Uses",
+                "",
+                "'''diff",
+                " Line one unchanged.",
+                "-Maximum height is 35 feet.",
+                "+Maximum height is 45 feet.",
+                "'''",
+                "</BILL-CONTENT-BOUNDARY-a1b2c3d4>",
+            ].join("\n");
+
+            mockApiGet.mockResolvedValue({
+                summary_source_documents: documents({ source_text: wrappedDiffSourceText }),
+            });
+            renderSection(sources());
+
+            fireEvent.press(screen.getByTestId("admin-summary-source-text-view"));
+
+            expect(await screen.findByTestId("admin-summary-source-text-document-diff")).toBeTruthy();
+            expect(screen.getByTestId("mobile-legislation-diff-viewer")).toBeTruthy();
+            expect(screen.queryByTestId("admin-summary-source-text-document-text")).toBeNull();
+
+            fireEvent.press(screen.getByTestId("admin-summary-source-text-document-view-raw"));
+
+            expect(screen.getByTestId("admin-summary-source-text-document-text")).toBeTruthy();
+            expect(screen.getByText(/<BILL-CONTENT-BOUNDARY-a1b2c3d4>/)).toBeTruthy();
+            expect(screen.queryByTestId("admin-summary-source-text-document-diff")).toBeNull();
+
+            fireEvent.press(screen.getByTestId("admin-summary-source-text-document-view-diff"));
+
+            expect(screen.getByTestId("admin-summary-source-text-document-diff")).toBeTruthy();
+            expect(screen.getByTestId("mobile-legislation-diff-viewer")).toBeTruthy();
+        });
+
+        it("resolves bill.sway_locale_id against bootstrap.sway_locales when formatting the diff viewer target", async () => {
+            const wrappedDiffSourceText = [
+                "## Bill diff (bill vs. existing law)",
+                "",
+                "<BILL-CONTENT-BOUNDARY-a1b2c3d4>",
+                "# Highway Act",
+                "",
+                "- **Target:** code",
+                "- **Generated:** 2026-12-05",
+                "",
+                "## Transportation",
+                "",
+                "### Section 21-801",
+                "",
+                "'''diff",
+                "-Limit is 55 mph.",
+                "+Limit is 60 mph.",
+                "'''",
+                "</BILL-CONTENT-BOUNDARY-a1b2c3d4>",
+            ].join("\n");
+
+            mockApiGet.mockResolvedValue({
+                summary_source_documents: documents({ source_text: wrappedDiffSourceText }),
+            });
+            renderSection(sources(), 42, {
+                id: 42,
+                external_id: "HB1",
+                title: "Highway Act",
+                sway_locale_id: 8,
+            });
+
+            fireEvent.press(screen.getByTestId("admin-summary-source-text-view"));
+
+            expect(await screen.findByTestId("mobile-legislation-diff-viewer")).toBeTruthy();
+            expect(screen.getByText("1 section amended against the Maryland Code")).toBeTruthy();
         });
     });
 });

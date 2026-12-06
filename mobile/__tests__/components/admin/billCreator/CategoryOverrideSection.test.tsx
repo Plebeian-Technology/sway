@@ -17,6 +17,10 @@ jest.mock("../../../../src/hooks/useReachability", () => ({
     useReachability: () => ({ isOnline: true, isResolved: true }),
 }));
 
+jest.mock("../../../../src/state/BootstrapContext", () => ({
+    useBootstrap: () => ({ bootstrap: { locale: null, sway_locales: [] } }),
+}));
+
 import CategoryOverrideSection from "../../../../src/components/admin/billCreator/CategoryOverrideSection";
 import SummaryTab from "../../../../src/screens/admin/billCreator/tabs/SummaryTab";
 

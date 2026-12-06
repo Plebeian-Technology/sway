@@ -15,6 +15,10 @@ jest.mock("../../../../src/hooks/useReachability", () => ({
     useReachability: () => ({ isOnline: mockIsOnline, isResolved: true }),
 }));
 
+jest.mock("../../../../src/state/BootstrapContext", () => ({
+    useBootstrap: () => ({ bootstrap: { locale: null, sway_locales: [] } }),
+}));
+
 import PasteSummarySection from "../../../../src/components/admin/billCreator/PasteSummarySection";
 import SummaryTab from "../../../../src/screens/admin/billCreator/tabs/SummaryTab";
 

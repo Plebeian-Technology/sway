@@ -35,6 +35,13 @@ export interface PublicTestimonyLetter {
     body_text: string;
 }
 
+export type {
+    IBillDiff as BillDiff,
+    IBillDiffLine as BillDiffLine,
+    IBillDiffSection as BillDiffSection,
+    IBillDiffSummary as BillDiffSummary,
+} from "../../../app/frontend/sway_utils/legislationDiff";
+
 export type SummaryReportReason = "factual_inaccuracy" | "misleading_tone" | "missing_amendment" | "other";
 
 export interface Bill {

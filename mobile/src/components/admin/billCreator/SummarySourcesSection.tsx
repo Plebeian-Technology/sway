@@ -1,10 +1,18 @@
 // @lat: [[mobile-bill-creator#Sections#The summary sources section]]
-import React, { useRef, useState } from "react";
-import { Text, View } from "react-native";
+import React, { useMemo, useRef, useState } from "react";
+import { Platform, Pressable as RNPressable, Text, View } from "react-native";
 
+import {
+    parseMarkdownDiffDocument,
+    resolveBillLocaleName,
+} from "../../../../../app/frontend/sway_utils/legislationDiff";
 import { apiClient } from "../../../api/client";
 import { Routes } from "../../../api/routes";
 import type { BillCreatorTabProps } from "../../../hooks/admin/useBillCreator";
+import { useBootstrap } from "../../../hooks/useBootstrap";
+import { useTheme } from "../../../theme/ThemeProvider";
+import { swayTokens } from "../../../theme/tokens";
+import { LegislationDiffViewer } from "../../LegislationDiffViewer";
 import { Pressable } from "../../ui/Pressable";
 
 interface SourceRecord {
@@ -78,6 +86,7 @@ interface Row {
 type NewerStamp = (input: string | null, stamp: Stamp) => Stamp | undefined;
 
 const OPERATOR_PASTE_PROVIDER = "operator_paste";
+const MIN_TOUCH_HEIGHT = Platform.select({ ios: 44, android: 48 }) ?? 44;
 const NEWER_THAN_SUMMARY: Stamp = { label: "Newer than summary", tone: "warning" };
 const DIFF_RECORD_NEWER: Stamp = { label: "Diff record newer", tone: "warning" };
 
@@ -272,14 +281,72 @@ const DocumentPanel: React.FC<{
     row: Row;
     documents: SourceDocuments | null;
     loading: boolean;
-}> = ({ row, documents, loading }) => {
+    swayLocaleName: string | null;
+}> = ({ row, documents, loading, swayLocaleName }) => {
+    const { colorScheme } = useTheme();
+    const t = swayTokens[colorScheme];
     const testID = `admin-summary-source-${row.key}-document`;
     const text = documents === null ? null : documents[row.field];
     const sectionName = row.name.toLowerCase();
+    const parsedDiff = useMemo(
+        () => (row.field === "source_text" ? parseMarkdownDiffDocument(text) : null),
+        [row.field, text],
+    );
+    const [viewMode, setViewMode] = useState<"diff" | "raw">("diff");
+    const showFormattedDiff = parsedDiff !== null && viewMode === "diff";
 
     return (
         <View testID={testID} className={panelClass}>
-            <Text className={labelText}>{row.name}</Text>
+            <View className="flex-row items-center justify-between gap-2">
+                <Text className={labelText}>{row.name}</Text>
+                {!loading && parsedDiff !== null ? (
+                    <View
+                        className="flex-row overflow-hidden rounded-md border"
+                        style={{ borderColor: t.border, backgroundColor: t.surface1 }}
+                    >
+                        <RNPressable
+                            testID={`${testID}-view-diff`}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: viewMode === "diff" }}
+                            onPress={() => setViewMode("diff")}
+                            className="px-2.5 py-1"
+                            style={{
+                                minHeight: MIN_TOUCH_HEIGHT,
+                                justifyContent: "center",
+                                backgroundColor: viewMode === "diff" ? t.card : "transparent",
+                            }}
+                        >
+                            <Text
+                                className="text-xs font-open-sans-semibold"
+                                style={{ color: viewMode === "diff" ? t.foreground : t.mutedForeground }}
+                            >
+                                Diff
+                            </Text>
+                        </RNPressable>
+                        <RNPressable
+                            testID={`${testID}-view-raw`}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: viewMode === "raw" }}
+                            onPress={() => setViewMode("raw")}
+                            className="px-2.5 py-1"
+                            style={{
+                                minHeight: MIN_TOUCH_HEIGHT,
+                                justifyContent: "center",
+                                borderLeftWidth: 1,
+                                borderLeftColor: t.border,
+                                backgroundColor: viewMode === "raw" ? t.card : "transparent",
+                            }}
+                        >
+                            <Text
+                                className="text-xs font-open-sans-semibold"
+                                style={{ color: viewMode === "raw" ? t.foreground : t.mutedForeground }}
+                            >
+                                Raw
+                            </Text>
+                        </RNPressable>
+                    </View>
+                ) : null}
+            </View>
             <Text testID={`${testID}-origin`} className={mutedText}>
                 {originSentence(documents, loading)}
             </Text>
@@ -310,9 +377,15 @@ const DocumentPanel: React.FC<{
                 </Text>
             ) : null}
             {!loading && text !== null && text.trim().length > 0 ? (
-                <Text testID={`${testID}-text`} className={`font-mono ${mutedText}`} selectable>
-                    {text}
-                </Text>
+                showFormattedDiff ? (
+                    <View testID={`${testID}-diff`}>
+                        <LegislationDiffViewer diff={parsedDiff} swayLocaleName={swayLocaleName} showAdminStatuses />
+                    </View>
+                ) : (
+                    <Text testID={`${testID}-text`} className={`font-mono ${mutedText}`} selectable>
+                        {text}
+                    </Text>
+                )
             ) : null}
         </View>
     );
@@ -324,8 +397,9 @@ const SourceRow: React.FC<{
     open: boolean;
     documents: SourceDocuments | null;
     loading: boolean;
+    swayLocaleName: string | null;
     onView: () => void;
-}> = ({ row, changed, open, documents, loading, onView }) => (
+}> = ({ row, changed, open, documents, loading, swayLocaleName, onView }) => (
     <View
         testID={`admin-summary-source-${row.key}`}
         className="gap-1 border-t border-border-light dark:border-border-dark py-2"
@@ -366,12 +440,20 @@ const SourceRow: React.FC<{
                 <Text className={labelText}>{open ? "Hide" : "View"}</Text>
             </Pressable>
         </View>
-        {open ? <DocumentPanel row={row} documents={documents} loading={loading} /> : null}
+        {open ? (
+            <DocumentPanel row={row} documents={documents} loading={loading} swayLocaleName={swayLocaleName} />
+        ) : null}
     </View>
 );
 
 const SummarySourcesPanel: React.FC<BillCreatorTabProps & { billId: number }> = ({ billId, data }) => {
+    const { bootstrap } = useBootstrap();
     const sources = (data.summary_sources ?? null) as Sources | null;
+    const swayLocaleName = resolveBillLocaleName(
+        (data.bill as { sway_locale_id?: number | null } | undefined)?.sway_locale_id,
+        bootstrap?.sway_locales,
+        bootstrap?.locale,
+    );
     const [openRow, setOpenRow] = useState<RowKey | null>(null);
     const [documents, setDocuments] = useState<SourceDocuments | null>(null);
     const [loading, setLoading] = useState(false);
@@ -437,6 +519,7 @@ const SummarySourcesPanel: React.FC<BillCreatorTabProps & { billId: number }> = 
                     open={openRow === row.key}
                     documents={documents}
                     loading={loading}
+                    swayLocaleName={swayLocaleName}
                     onView={() => void viewRow(row.key)}
                 />
             ))}

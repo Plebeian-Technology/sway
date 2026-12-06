@@ -7,6 +7,7 @@ import { AuthPromptSheet } from "./AuthPromptSheet";
 import BillSectionTabs from "./BillSectionTabs";
 import { BillAsIntroduced } from "./BillAsIntroduced";
 import { BillHeader } from "./BillHeader";
+import { BillLegislationDiffSection } from "./BillLegislationDiffSection";
 import { BillScoreBar } from "./BillScoreBar";
 import { BillSummarySection } from "./BillSummarySection";
 import { BillVoteStatus } from "./BillVoteStatus";
@@ -31,7 +32,7 @@ import {
     type BillScoreDistrict,
     type DistrictRef,
 } from "../utils/districtVotes";
-import type { NewsArticleTestimony, PublicTestimonyCounts, RelatedNewsArticle } from "../types/bill";
+import type { BillDiffSummary, NewsArticleTestimony, PublicTestimonyCounts, RelatedNewsArticle } from "../types/bill";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { isArchivedHistoricalBill } from "../../../app/frontend/components/bill/sway_utils/billArchiving";
 
@@ -78,6 +79,7 @@ export interface BillScreenTabsProps {
     swayLocaleSlug: string;
     genericPortalUrls?: string[];
     publicTestimonyCounts?: PublicTestimonyCounts | null;
+    billDiffSummary?: BillDiffSummary | null;
     isSignedIn: boolean;
     detailLoaded: boolean;
     detailError: Error | null;
@@ -174,6 +176,7 @@ export function BillScreenTabs({
     swayLocaleSlug,
     genericPortalUrls,
     publicTestimonyCounts,
+    billDiffSummary,
     isSignedIn,
     detailLoaded,
     detailError,
@@ -230,6 +233,17 @@ export function BillScreenTabs({
                 />
                 {canReportSummary ? <ReportSummaryControl billId={bill.id} isSignedIn={isSignedIn} /> : null}
             </View>,
+        ),
+        section(
+            "legislation-diff",
+            billDiffSummary && billDiffSummary.sections_modified > 0 ? (
+                <BillLegislationDiffSection
+                    billId={bill.id}
+                    billTitle={billHeadline(bill.title)}
+                    summary={billDiffSummary}
+                    swayLocaleName={swayLocaleSlug}
+                />
+            ) : null,
         ),
         section("as-introduced", hasMoreThanHeadline(bill.title) ? <BillAsIntroduced title={bill.title} /> : null),
     ];

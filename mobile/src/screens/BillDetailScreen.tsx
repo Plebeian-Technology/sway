@@ -11,7 +11,7 @@ import { BillScreenTabs, type BillScreenTabsBill, type BillScreenTabsBillScore }
 import type { OrgPosition } from "../components/OrgPositionsSection";
 import { EmptyState } from "../components/ui/EmptyState";
 import { SkeletonCard } from "../components/SkeletonCard";
-import type { PublicTestimonyCounts } from "../types/bill";
+import type { BillDiffSummary, PublicTestimonyCounts } from "../types/bill";
 import type { DistrictRef } from "../utils/districtVotes";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
@@ -123,6 +123,8 @@ function BillDetailLoaded({ id }: BillDetailLoadedProps) {
     const organizations = ((bill.data as Record<string, unknown>).organizations ?? []) as OrgPosition[];
     const publicTestimonyCounts = ((bill.data as Record<string, unknown>).public_testimony_counts ??
         null) as PublicTestimonyCounts | null;
+    const billDiffSummary = ((bill.data as Record<string, unknown>).bill_diff_summary ??
+        null) as BillDiffSummary | null;
     const sponsorId = billPayload.legislator_id;
 
     // @lat: [[mobile-bill-detail-and-bill-of-the-month-screens#BillDetailScreen's data source quirks]]
@@ -155,6 +157,7 @@ function BillDetailLoaded({ id }: BillDetailLoadedProps) {
                 swayLocaleSlug={swayLocaleSlug}
                 genericPortalUrls={genericPortalUrls}
                 publicTestimonyCounts={publicTestimonyCounts}
+                billDiffSummary={billDiffSummary}
                 isSignedIn={isAuthenticated}
                 detailLoaded
                 detailError={bill.error}

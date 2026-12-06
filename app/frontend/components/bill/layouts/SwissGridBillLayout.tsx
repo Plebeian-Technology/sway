@@ -12,6 +12,7 @@ import BillAffinityPanel from "app/frontend/components/bill/charts/BillAffinityP
 import BillChartsPanel from "app/frontend/components/bill/charts/BillChartsPanel";
 import NewsArticleTestimony from "app/frontend/components/bill/NewsArticleTestimony";
 import OrgPositionSummary from "app/frontend/components/bill/OrgPositionSummary";
+import BillLegislationDiffSection from "app/frontend/components/bill/BillLegislationDiffSection";
 import PublicTestimonySection from "app/frontend/components/bill/PublicTestimonySection";
 import RelatedNewsArticles from "app/frontend/components/bill/RelatedNewsArticles";
 import {
@@ -136,6 +137,8 @@ const SwissGridBillLayout: React.FC<BillLayoutProps> = ({
                         />
                     </div>
                 </section>
+
+                <BillLegislationDiffSection billId={bill.id} variant="swiss-grid" />
 
                 <section className="sgb-row">
                     <h2 className="sgb-index">{PARITY_COPY.bill.content.voteBreakdown}</h2>

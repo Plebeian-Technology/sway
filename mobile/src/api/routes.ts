@@ -77,6 +77,7 @@ export const Routes = {
     adminBillCreatorSummaryRevisions: (billId: number) => `/admin/bill_creator/${billId}/summary?summary_revisions=1`,
     adminBillCreatorSummarySourceDocuments: (billId: number) =>
         `/admin/bill_creator/${billId}/summary?summary_source_documents=1`,
+    adminBillCreatorBillDiff: (billId: number) => `/admin/bill_creator/${billId}/summary?bill_diff=1`,
     adminBillCreatorSummaryPrompt: (billId: number) => `/admin/bill_creator/${billId}/summary?summary_prompt=1`,
     adminBillCreatorCampaignLetters: (billId: number) =>
         `/admin/bill_creator/${billId}/positions?testimony_campaign_letters=1`,
@@ -100,6 +101,7 @@ export const Routes = {
     pastBillsOfTheMonth: () => "/past_bills_of_the_month",
     bill: (id: number) => `/bills/${id}`,
     billPublicTestimonyLetters: (billId: number) => `/bills/${billId}/public_testimony_letters`,
+    billDiff: (billId: number) => `/bills/${billId}/diff`,
     billSummaryReports: (billId: number) => `/bills/${billId}/summary_reports`,
     billCategories: (billId: number) => `/bills/${billId}/categories`,
     billCategory: (billId: number, categoryId: number) => `/bills/${billId}/categories/${categoryId}`,

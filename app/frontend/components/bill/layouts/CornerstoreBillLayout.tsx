@@ -24,6 +24,7 @@ import { formatDate } from "app/frontend/sway_utils/datetimes";
 import "app/frontend/components/bill/layouts/cornerstore-bill-layout.css";
 import type { BillLayoutProps } from "app/frontend/components/bill/layouts/types";
 import OrgPositionSummary from "app/frontend/components/bill/OrgPositionSummary";
+import BillLegislationDiffSection from "app/frontend/components/bill/BillLegislationDiffSection";
 import PublicTestimonySection from "app/frontend/components/bill/PublicTestimonySection";
 import RelatedNewsArticles from "app/frontend/components/bill/RelatedNewsArticles";
 import NewsArticleTestimony from "app/frontend/components/bill/NewsArticleTestimony";
@@ -124,6 +125,8 @@ const CornerstoreBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organ
                     </div>
                 </div>
             </div>
+
+            <BillLegislationDiffSection billId={bill.id} variant="cornerstore" />
 
             <RelatedNewsArticles articles={bill.related_articles} variant="cornerstore" />
 

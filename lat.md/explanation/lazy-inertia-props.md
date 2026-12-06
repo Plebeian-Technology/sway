@@ -26,7 +26,7 @@ each computed and thrown away on every tick.
 The JSON resolver also evaluates callable props so legacy bearer and JSON
 clients receive the existing response. The eager bill prop `public_testimony_counts`
 supplies letter counts by stance as a callable, while the bill props
-`legislator_votes`, `districts`, and `public_testimony_letters` are optional on
+`legislator_votes`, `districts`, `public_testimony_letters`, and `bill_diff` are optional on
 initial Inertia responses; JSON clients retain them unless they explicitly
 request omission.
 
@@ -38,8 +38,8 @@ The header is a scalar CSV capability request, not an app-version signal or
 navigation parameter. Its parser trims each item, matches exact case-sensitive
 prop names, ignores blanks and unknown names, and treats duplicate names as one
 request. Non-string values are ignored. Only these top-level `OptionalProp`
-values may be omitted: `legislators`, `legislator_votes`, `districts`, and
-`public_testimony_letters`. All four are optional props defined on
+values may be omitted: `legislators`, `legislator_votes`, `districts`,
+`public_testimony_letters`, and `bill_diff`. All five are optional props defined on
 [[app/serializers/bill_page_resource.rb#BillPageResource]].
 [[app/controllers/concerns/mobile_format_negotiation.rb#MobileFormatNegotiation#requested_optional_prop_names]] parses the header, and [[app/controllers/concerns/mobile_format_negotiation.rb#MobileFormatNegotiation#resolve_inertia_props]] filters only matching top-level optional values before recursive resolution. Without the header, legacy JSON resolves every prop as before, so no version gate is needed. The one header-independent difference in a JSON bill body is an extra `legislator_names` key on each `bill_score.districts` entry, described in [[district-chart-tooltip#The mobile bill JSON carries the names, the web page does not]]. JSON `Vary` includes this header while preserving existing tokens, including when the header is absent; browser responses keep their current Inertia behavior.
 
@@ -53,7 +53,7 @@ separate wire keys in [[app/models/bill.rb#Bill#render]].
 Two mobile screens call [[mobile/src/hooks/useBill.ts#useBill]]: the bill detail
 screen and the Bill of the Month screen's keyed body. Their initial, poll and
 refresh requests all send the omission header, naming `legislators`,
-`legislator_votes` and `public_testimony_letters` and leaving `districts` out.
+`legislator_votes`, `public_testimony_letters`, and `bill_diff` and leaving `districts` out.
 [[mobile/src/hooks/usePublicTestimony.ts#usePublicTestimonyLetters]] sends no
 header and does not request the bill at all: it reads the letters from their own
 endpoint, described in
@@ -67,7 +67,7 @@ and is outside this response resolver.
 
 ## Current optional and deferred JSON props
 
-Six declarations currently reach the shared JSON resolver: the deferred bill list, four optional bill detail props, and optional legislator history.
+Seven declarations currently reach the shared JSON resolver: the deferred bill list, five optional bill detail props, and optional legislator history.
 
 | Prop | Current declaration and JSON path | Mobile use |
 | --- | --- | --- |
@@ -76,9 +76,10 @@ Six declarations currently reach the shared JSON resolver: the deferred bill lis
 | `legislator_votes` | [[app/serializers/bill_page_resource.rb#BillPageResource]] declares votes optional on the initial Inertia response; JSON still resolves them unless requested for omission. | No mobile hook reads this prop and each requests omission. |
 | `districts` | [[app/serializers/bill_page_resource.rb#BillPageResource]] declares the reader's districts optional on the initial Inertia response; JSON still resolves them unless requested for omission. | The detail hook reads it, matching the reader's districts against the per-district tallies in [[mobile/src/components/DistrictVotesPanel.tsx#DistrictVotesPanel]], and does not request omission. The letters hook does not read it. |
 | `public_testimony_letters` | [[app/serializers/bill_page_resource.rb#BillPageResource]] declares browsable public constituent letters optional on the initial Inertia response; JSON still resolves them unless requested for omission. | The detail hook requests omission, so the 15-second poll never downloads letters. [[mobile/src/hooks/usePublicTestimony.ts#usePublicTestimonyLetters]] reads them from the letters endpoint instead of the bill body, and [[mobile/src/components/BrowseTestimonySheet.tsx#BrowseTestimonySheet]] shows them. |
+| `bill_diff` | [[app/serializers/bill_page_resource.rb#BillPageResource]] declares parsed statutory diff sections optional on the initial Inertia response; JSON still resolves them unless requested for omission. | [[mobile/src/hooks/useBill.ts#useBill]] requests omission, so the 15-second poll never downloads full diff lines. [[mobile/src/components/LegislationDiffSheet.tsx#LegislationDiffSheet]] reads them on demand from [[app/controllers/bills/diffs_controller.rb#Bills#DiffsController]] ([[legislation-diff-viewer]]). |
 | `history` | [[app/controllers/legislators_controller.rb#LegislatorsController#history_prop]] makes only the default history value optional; an explicit history request supplies eager data. | [[mobile/src/hooks/useLegislators.ts#useLegislators]] reads the value for the history tab, so this contract leaves it untouched. |
 
-The notifications subscription is deferred only for the Inertia controller, and the five Bill Creator optional props (`summary_prompt`, `summary_source_documents`, `summary_revisions`, `testimony_campaign_letters`, and `public_testimony_letters`) are excluded from mobile builder output before JSON resolution, except a Summary tab request that asks for the prompt ([[bill-summary-prompt-prop-delivery#Why JSON callers get it only on request]]), the revision list or the source documents ([[mobile-bill-creator#Sections#The summary sources section]]), and a Positions tab request that asks for the campaign letter text ([[mobile-bill-creator#Sections#The campaign drafts section#Serving the letter text to the phone]]). Neither group is part of the mobile JSON inventory. The two bill keys remain `organizations` and `organization_bill_positions` as defined by [[app/serializers/bill_page_resource.rb#BillPageResource]]. The page composition is described in [[system-shape#System shape#One process, two languages#The bill page composes a page payload from several contracts]].
+The notifications subscription is deferred only for the Inertia controller, and the six Bill Creator optional props (`summary_prompt`, `summary_source_documents`, `summary_revisions`, `bill_diff`, `testimony_campaign_letters`, and `public_testimony_letters`) are excluded from mobile builder output before JSON resolution, except a Summary tab request that asks for the prompt ([[bill-summary-prompt-prop-delivery#Why JSON callers get it only on request]]), the revision list or the source documents ([[mobile-bill-creator#Sections#The summary sources section]]), or `bill_diff` via `?bill_diff=1` ([[legislation-diff-viewer]]), and a Positions tab request that asks for the campaign letter text ([[mobile-bill-creator#Sections#The campaign drafts section#Serving the letter text to the phone]]). Neither group is part of the mobile JSON inventory. The two bill keys remain `organizations` and `organization_bill_positions` as defined by [[app/serializers/bill_page_resource.rb#BillPageResource]]. The page composition is described in [[system-shape#System shape#One process, two languages#The bill page composes a page payload from several contracts]].
 
 ## Payload size matters on slow connections
 

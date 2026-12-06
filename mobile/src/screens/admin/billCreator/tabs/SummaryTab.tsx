@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#The tabs]]
 import React from "react";
 
+import BillDiffSection from "../../../../components/admin/billCreator/BillDiffSection";
 import CategoryOverrideSection from "../../../../components/admin/billCreator/CategoryOverrideSection";
 import NewsArticlesSection from "../../../../components/admin/billCreator/NewsArticlesSection";
 import PasteSummarySection from "../../../../components/admin/billCreator/PasteSummarySection";
@@ -19,6 +20,7 @@ export default function SummaryTab({ billId, data, refresh, onReviewDraft }: Bil
                 refresh={refresh}
             />
             <SummarySourcesSection key={`sources-${billId ?? "new"}`} billId={billId} data={data} refresh={refresh} />
+            <BillDiffSection key={`diff-${billId ?? "new"}`} billId={billId} data={data} refresh={refresh} />
             <PasteSummarySection key={`paste-${billId ?? "new"}`} billId={billId} refresh={refresh} />
             <SummaryRevisionsSection
                 key={`revisions-${billId ?? "new"}`}

@@ -155,6 +155,10 @@ class BillsController < ApplicationController
 
     def summary_source_documents_json: () -> untyped
 
+    def admin_bill_diff_prop: () -> Hash[Symbol, untyped]
+
+    def admin_bill_diff_json: () -> untyped
+
     def summary_revisions_prop: () -> Hash[Symbol, untyped]
 
     def summary_revisions_json: () -> untyped

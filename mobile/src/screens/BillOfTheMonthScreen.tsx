@@ -16,7 +16,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { SkeletonCard } from "../components/SkeletonCard";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
-import type { PublicTestimonyCounts } from "../types/bill";
+import type { BillDiffSummary, PublicTestimonyCounts } from "../types/bill";
 import type { DistrictRef } from "../utils/districtVotes";
 import { Locale } from "../utils/locale";
 
@@ -100,6 +100,7 @@ const BillOfTheMonthBody: React.FC<BodyProps> = ({
     const organizations = (detail?.organizations ?? []) as OrgPosition[];
     const readerDistricts = (detail?.districts ?? []) as DistrictRef[];
     const publicTestimonyCounts = (detail?.public_testimony_counts ?? null) as PublicTestimonyCounts | null;
+    const billDiffSummary = (detail?.bill_diff_summary ?? null) as BillDiffSummary | null;
     const sponsorId = billPayload.legislator_id;
 
     return (
@@ -126,6 +127,7 @@ const BillOfTheMonthBody: React.FC<BodyProps> = ({
                 swayLocaleSlug={swayLocaleSlug}
                 genericPortalUrls={genericPortalUrls}
                 publicTestimonyCounts={publicTestimonyCounts}
+                billDiffSummary={billDiffSummary}
                 isSignedIn={isAuthenticated}
                 detailLoaded={detail !== null}
                 detailError={bill.error}

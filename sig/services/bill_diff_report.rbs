@@ -1,0 +1,91 @@
+class BillDiffReport
+  class Line
+    attr_reader kind: String
+    attr_reader old_line: Integer?
+    attr_reader new_line: Integer?
+    attr_reader text: String
+
+    def initialize: (kind: String, old_line: Integer?, new_line: Integer?, text: String) -> void
+    def self.new: (kind: String, old_line: Integer?, new_line: Integer?, text: String) -> BillDiffReport::Line
+  end
+
+  class Section
+    attr_reader key: String
+    attr_reader article: String
+    attr_reader title: String
+    attr_reader status: String
+    attr_reader additions: Integer
+    attr_reader deletions: Integer
+    attr_reader lines: Array[BillDiffReport::Line]
+    attr_reader body: String?
+
+    def initialize: (
+      key: String, article: String, title: String, status: String,
+      additions: Integer, deletions: Integer, lines: Array[BillDiffReport::Line], body: String?
+    ) -> void
+
+    def self.new: (
+      key: String, article: String, title: String, status: String,
+      additions: Integer, deletions: Integer, lines: Array[BillDiffReport::Line], body: String?
+    ) -> BillDiffReport::Section
+  end
+
+  class Summary
+    attr_reader target: String?
+    attr_reader generated_at: String?
+    attr_reader sections_modified: Integer
+    attr_reader sections_referenced: Integer
+    attr_reader sections_not_found: Integer
+    attr_reader sections_failed: Integer
+    attr_reader total_additions: Integer
+    attr_reader total_deletions: Integer
+
+    def initialize: (
+      target: String?, generated_at: String?, sections_modified: Integer,
+      sections_referenced: Integer, sections_not_found: Integer, sections_failed: Integer,
+      total_additions: Integer, total_deletions: Integer
+    ) -> void
+
+    def self.new: (
+      target: String?, generated_at: String?, sections_modified: Integer,
+      sections_referenced: Integer, sections_not_found: Integer, sections_failed: Integer,
+      total_additions: Integer, total_deletions: Integer
+    ) -> BillDiffReport::Summary
+  end
+
+  class Report
+    attr_reader target: String?
+    attr_reader generated_at: String?
+    attr_reader sections_modified: Integer
+    attr_reader sections_referenced: Integer
+    attr_reader sections_not_found: Integer
+    attr_reader sections_failed: Integer
+    attr_reader total_additions: Integer
+    attr_reader total_deletions: Integer
+    attr_reader sections: Array[BillDiffReport::Section]
+
+    def initialize: (
+      target: String?, generated_at: String?, sections_modified: Integer,
+      sections_referenced: Integer, sections_not_found: Integer, sections_failed: Integer,
+      total_additions: Integer, total_deletions: Integer, sections: Array[BillDiffReport::Section]
+    ) -> void
+
+    def self.new: (
+      target: String?, generated_at: String?, sections_modified: Integer,
+      sections_referenced: Integer, sections_not_found: Integer, sections_failed: Integer,
+      total_additions: Integer, total_deletions: Integer, sections: Array[BillDiffReport::Section]
+    ) -> BillDiffReport::Report
+  end
+
+  HUNK_HEADER_PATTERN: Regexp
+  TARGET_HEADER_PATTERN: Regexp
+  GENERATED_HEADER_PATTERN: Regexp
+
+  def self.call: (Bill? bill, ?include_non_modified: bool) -> Report?
+  def self.summary: (Bill? bill, ?include_non_modified: bool) -> Summary?
+  def self.parse_markdown: (String markdown, ?fallback_target: String?, ?fallback_generated_at: String?) -> Report?
+  def self.read_diff_markdown: (Bill bill) -> String?
+  def self.build_section: (index: Integer, article: String, heading: String, raw_lines: Array[String]) -> Section
+  def self.extract_fenced_block: (Array[String] raw_lines, language: String?) -> Array[String]?
+  def self.parse_diff_lines: (Array[String] raw_diff_lines) -> [Array[Line], Integer, Integer]
+end

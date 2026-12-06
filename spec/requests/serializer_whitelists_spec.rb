@@ -1575,6 +1575,7 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
       page_keys = %w[
         bill organizations organization_bill_positions legislator_votes legislators sponsor
         user_vote bill_score districts public_testimony_counts public_testimony_letters
+        bill_diff_summary bill_diff
       ]
       bill_keys = %w[
         id external_id external_version title summary link chamber category status active
@@ -1716,6 +1717,7 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
       page_keys = %w[
         bill organizations organization_bill_positions legislator_votes legislators sponsor
         user_vote bill_score districts public_testimony_counts public_testimony_letters
+        bill_diff_summary bill_diff
       ]
       ["/bills/#{bill.id}", "/bill_of_the_month"].each do |path|
         get path, headers: {"Accept" => "application/json"}
@@ -2113,6 +2115,67 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
       expect(hash["legislator"].keys).to match_array(%i[id full_name title district_name photo_url])
       expect(hash["legislators"].first.keys).to match_array(%i[id full_name title district_name photo_url])
       expect(hash["organization"].keys).to match_array(%i[id name support])
+    end
+  end
+
+  describe "BillDiffSummaryResource and BillDiffResource" do
+    around do |example|
+      Dir.mktmpdir do |tmp|
+        with_app_config(:legislation, legislation_diffs_root: tmp) { example.run }
+      end
+    end
+
+    it "ships the exact key sets for summary, diff, section, and line resources" do
+      sway_locale, _user = setup
+      bill = create(:bill, sway_locale:, external_id: "26-0999")
+      path = Legislation::Paths.diff_markdown_file(bill.external_id, sway_locale: sway_locale.name)
+      path.dirname.mkpath
+      path.write(<<~MD)
+        # Whitelist Bill
+
+        - **Target:** code
+        - **Sections modified:** 1
+        - **Sections not found:** 0
+        - **Generated:** 2026-12-05
+
+        ---
+
+        ## Article 1
+
+        ### Section 1-1 Title
+
+        ```diff
+        -Old line.
+
+        +New line.
+        ```
+      MD
+
+      get "/bills/#{bill.id}",
+        headers: {
+          "X-Inertia" => "true",
+          "X-Inertia-Version" => InertiaRails.configuration.version.to_s
+        }
+      expect(response).to have_http_status(:ok)
+      summary = response.parsed_body.dig("props", "bill_diff_summary")
+      expect(summary.keys).to match_array(%w[
+        target generated_at sections_modified sections_referenced
+        sections_not_found sections_failed total_additions total_deletions
+      ])
+
+      get "/bills/#{bill.id}/diff", headers: {"Accept" => "application/json"}
+      expect(response).to have_http_status(:ok)
+      diff = response.parsed_body
+      expect(diff.keys).to match_array(%w[
+        target generated_at sections_modified sections_referenced
+        sections_not_found sections_failed total_additions total_deletions sections
+      ])
+      expect(diff["sections"].first.keys).to match_array(%w[
+        key article title status additions deletions body lines
+      ])
+      expect(diff["sections"].first["lines"].first.keys).to match_array(%w[
+        kind old_line new_line text
+      ])
     end
   end
 end
