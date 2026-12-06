@@ -1,0 +1,9 @@
+class ImportBillAndRunPipelineJob < ApplicationJob
+  def perform: (String external_id, Integer sway_locale_id, Array[String] stages, bool download_missing_assets, ?Integer? actor_id) -> void
+
+  private
+
+  def import_under_locale_lock: (String external_id, SwayLocale sway_locale, Integer? actor_id) -> Bill?
+  def admit_pipeline_run: (Bill bill, String external_id, SwayLocale sway_locale, Array[String] stages, bool download_missing_assets, Integer? actor_id) -> void
+  def log_ingestion_failure: (String external_id, String error_message, Integer? actor_id) -> PipelineActivityLogEntry
+end
