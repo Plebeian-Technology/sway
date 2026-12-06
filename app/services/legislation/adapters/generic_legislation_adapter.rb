@@ -771,10 +771,11 @@ module Legislation
       end
 
       def parse_html_details_page(doc, ext_id, session)
+        pdf_link = doc.at_css("a[href*='.pdf']")
+        return nil if pdf_link.nil? && doc.at_css(".bill-title").nil?
+
         title_el = doc.at_css(".bill-title, h1, h2")
         title = title_el&.text&.strip.presence || "Legislation #{ext_id}"
-
-        pdf_link = doc.at_css("a[href*='.pdf']")
         slug = ext_id.downcase
         chamber = slug[0..1]
         pdf_filename = "#{slug}f.pdf"
@@ -879,6 +880,9 @@ module Legislation
 
       def fetch_congress_bill_detail(conn, congress, type, number)
         response = conn.get("bill/#{congress}/#{type}/#{number}", api_params)
+        if response.status == 404 || response.status == 400
+          raise BillNotFoundError, "fetch_bills: Congress.gov HTTP #{response.status}"
+        end
         unless response.status.between?(200, 299)
           raise BillProcessingError, "fetch_bills: Congress.gov HTTP #{response.status}"
         end

@@ -1569,6 +1569,53 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
         stubs.verify_stubbed_calls
       end
     end
+
+    it "raises BillNotFoundError (subclass of BillProcessingError) from FetchBillsService when single-bill Congress detail returns 404" do
+      travel_to(Time.zone.local(2026, 6, 1)) do
+        congress_locale = create(:sway_locale, :congress)
+        sponsor = create(:legislator, sway_locale: congress_locale, external_id: "S000001")
+        bill = create(:bill, sway_locale: congress_locale, external_id: "119-s-5653", chamber: "senate", legislator: sponsor)
+        run = create(:legislation_pipeline_run, sway_locale: congress_locale, bill: bill, stages: ["fetch-bills"])
+        stubs = Faraday::Adapter::Test::Stubs.new
+        stubs.get("/v3/bill/119/s/5653") { [404, {}, JSON.generate("error" => "Not found")] }
+        conn = Faraday.new("https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+
+        expect {
+          FetchBillsService.new(run: run, faraday_conn: conn).call
+        }.to raise_error(BillProcessingError, /Congress\.gov HTTP 404/)
+
+        stubs.verify_stubbed_calls
+      end
+    end
+
+    it "raises BillNotFoundError on Congress detail HTTP 404 and HTTP 400 and plain BillProcessingError on HTTP 500" do
+      travel_to(Time.zone.local(2026, 6, 1)) do
+        congress_locale = create(:sway_locale, :congress)
+        stubs = Faraday::Adapter::Test::Stubs.new
+        stubs.get("/v3/bill/119/s/5653") { [404, {}, JSON.generate("error" => "Not found")] }
+        stubs.get("/v3/bill/119/sx/1") { [400, {}, JSON.generate("error" => "Bad bill type")] }
+        stubs.get("/v3/bill/119/s/9999") { [500, {}, "Internal Server Error"] }
+        conn = Faraday.new("https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+        adapter = described_class.new(congress_locale, connection: conn)
+
+        expect {
+          adapter.discover(sway_locale: congress_locale, run_bill: "119-s-5653")
+        }.to raise_error(BillNotFoundError, /Congress\.gov HTTP 404/)
+
+        expect {
+          adapter.discover(sway_locale: congress_locale, run_bill: "119-sx-1")
+        }.to raise_error(BillNotFoundError, /Congress\.gov HTTP 400/)
+
+        expect {
+          adapter.discover(sway_locale: congress_locale, run_bill: "119-s-9999")
+        }.to raise_error do |err|
+          expect(err.class).to eq(BillProcessingError)
+          expect(err.message).to match(/Congress\.gov HTTP 500/)
+        end
+
+        stubs.verify_stubbed_calls
+      end
+    end
   end
 
   describe "#discover retrieval handling" do
@@ -1630,6 +1677,29 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
       adapter = described_class.new({engine: "generic_html", base_url: "https://assembly.state.org"})
       meta = adapter.send(:parse_html_details_page, doc, "HB0088", "2026RS")
       expect(meta[:pdf_url]).to eq("https://assembly.state.org/2026RS/bills/hb/hb0088f.pdf")
+    end
+
+    it "returns nil when the page has neither a PDF link nor a .bill-title element" do
+      doc = Nokogiri::HTML("<html><body><h1>Maryland General Assembly</h1><p>Not found</p></body></html>")
+      adapter = described_class.new({engine: "generic_html", base_url: "https://assembly.state.org"})
+
+      expect(adapter.send(:parse_html_details_page, doc, "HB9999", "2026RS")).to be_nil
+    end
+
+    it "returns an empty array from single-bill HTML discovery when the detail page has neither a PDF link nor .bill-title" do
+      stubs = Faraday::Adapter::Test::Stubs.new
+      stubs.get("/mgawebsite/Legislation/Details/hb9999?ys=#{current_session_name}") do
+        [200, {"content-type" => "text/html"}, "<html><body><h1>Not found</h1></body></html>"]
+      end
+      conn = Faraday.new("https://mgaleg.maryland.gov") { |f| f.adapter :test, stubs }
+      adapter = described_class.new({
+        engine: "generic_html",
+        base_url: "https://mgaleg.maryland.gov",
+        endpoints: {details: "/mgawebsite/Legislation/Details/:external_id?ys=:session"}
+      }, connection: conn)
+
+      expect(adapter.discover(sway_locale: maryland, run_bill: "HB9999")).to eq([])
+      stubs.verify_stubbed_calls
     end
   end
 end
