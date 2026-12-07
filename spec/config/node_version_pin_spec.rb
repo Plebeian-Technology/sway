@@ -9,7 +9,8 @@ RSpec.describe "the Node version pins" do
     {
       "mise.toml" => Rails.root.join("mise.toml").read[/^node\s*=\s*"([^"]+)"/, 1],
       ".node-version" => Rails.root.join(".node-version").read.strip.delete_prefix("v"),
-      "mobile/.node-version" => Rails.root.join("mobile", ".node-version").read.strip.delete_prefix("v")
+      "mobile/.node-version" => Rails.root.join("mobile", ".node-version").read.strip.delete_prefix("v"),
+      "mobile/.nvmrc" => Rails.root.join("mobile", ".nvmrc").read.strip.delete_prefix("v")
     }
   end
 

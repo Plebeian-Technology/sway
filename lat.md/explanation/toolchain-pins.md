@@ -5,7 +5,7 @@ lat:
 
 # Toolchain pins
 
-Three files name the Node version this repo runs on, and different tools read different ones.
+Four files name the Node version this repo runs on, and different tools read different ones.
 
 They have to agree, and each has to name a version somebody chose. The failures that follow from disagreement read as application defects rather than as environment drift, which is what makes them expensive.
 
@@ -17,7 +17,7 @@ No single file is authoritative, which is the whole difficulty.
 
 When `mise.toml` says `"lts"` and `.node-version` says `v24.19.0`, the two name different interpreters, so a test can pass for one person and fail for another with nothing in the code different. `mise which node` can resolve to a different version than `.node-version` asked for, and a Vitest run goes through the first.
 
-`mobile/.node-version` is the third. A file nothing reads can drift from the root while the mobile CI lane runs a floating major — three interpreters for one repo, none of which the pin check could see — so the mobile workflow reads it.
+`mobile/.node-version` is the third, read by the mobile CI workflow, and `mobile/.nvmrc` is the fourth, read by `eas build --local` when `mobile/eas.json` leaves `node` unset. Both sit in the pin check alongside the root files so none can drift unnoticed.
 
 ## Why a moving alias is refused
 

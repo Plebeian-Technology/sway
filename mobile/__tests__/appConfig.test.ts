@@ -88,6 +88,29 @@ describe("app.config.ts", () => {
         expect(build().extra?.sentryDsn).toBeUndefined();
     });
 
+    it("passes trimmed SENTRY_ORG and SENTRY_PROJECT to the Sentry Expo plugin when SENTRY_AUTH_TOKEN is set", () => {
+        const saved = {
+            SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
+            SENTRY_ORG: process.env.SENTRY_ORG,
+            SENTRY_PROJECT: process.env.SENTRY_PROJECT,
+        };
+        try {
+            process.env.SENTRY_AUTH_TOKEN = "token-123";
+            process.env.SENTRY_ORG = " sway-org \n";
+            process.env.SENTRY_PROJECT = " sway-rn \n";
+
+            expect(build().plugins).toContainEqual([
+                "@sentry/react-native/expo",
+                { organization: "sway-org", project: "sway-rn" },
+            ]);
+        } finally {
+            Object.entries(saved).forEach(([name, value]) => {
+                if (value === undefined) delete process.env[name];
+                else process.env[name] = value;
+            });
+        }
+    });
+
     // @lat: [[mobile-expo-config#New Architecture is not a config key on Expo 55]]
     it("sets no newArchEnabled key", () => {
         expect(Object.keys(build())).not.toContain("newArchEnabled");

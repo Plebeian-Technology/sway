@@ -19,6 +19,7 @@ const readPins = (root: string): Record<string, string | null> => {
         ".node-version": read(".node-version", (body) => body.trim().replace(/^v/, "")),
         "mise.toml": read("mise.toml", (body) => /^node\s*=\s*"([^"]+)"/m.exec(body)?.[1]),
         "mobile/.node-version": read("mobile/.node-version", (body) => body.trim().replace(/^v/, "")),
+        "mobile/.nvmrc": read("mobile/.nvmrc", (body) => body.trim().replace(/^v/, "")),
     };
 };
 

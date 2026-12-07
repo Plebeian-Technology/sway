@@ -80,10 +80,6 @@ const resolveGoogleServicesFile = (envVar: string, defaultPath: string): string 
     return fs.existsSync(absolute) ? candidate : undefined;
 };
 
-// Sentry's Expo plugin injects a native build phase that runs `sentry-cli` to upload
-// source maps. That step requires SENTRY_AUTH_TOKEN and fails the build when absent.
-const enableSentry = Boolean(process.env.SENTRY_AUTH_TOKEN);
-
 // @lat: [[mobile-sentry-init-design#Why the DSN is trimmed at config time]]
 const resolveSentryDsn = (): string | undefined => process.env.SENTRY_DSN_MOBILE?.trim() || undefined;
 
@@ -117,6 +113,11 @@ const devTunnelDomains = (host: string | undefined): string[] =>
 const resolveConfig = ({ config }: ConfigContext): ExpoConfig => {
     const bundleId = requireBundleId();
     const devTunnelHost = process.env.EXPO_PUBLIC_DEV_TUNNEL_HOST || undefined;
+    // Sentry's Expo plugin injects a native build phase that runs `sentry-cli` to upload
+    // source maps. That step requires SENTRY_AUTH_TOKEN and fails the build when absent.
+    const enableSentry = Boolean(process.env.SENTRY_AUTH_TOKEN);
+    const sentryOrg = process.env.SENTRY_ORG?.trim() || undefined;
+    const sentryProject = process.env.SENTRY_PROJECT?.trim() || undefined;
 
     return withKotlinTargetValidationWarning({
         ...(config as ExpoConfig),
@@ -217,7 +218,17 @@ const resolveConfig = ({ config }: ConfigContext): ExpoConfig => {
                     },
                 },
             ],
-            ...(enableSentry ? ["@sentry/react-native/expo" as const] : []),
+            ...(enableSentry
+                ? [
+                      [
+                          "@sentry/react-native/expo",
+                          {
+                              ...(sentryOrg ? { organization: sentryOrg } : {}),
+                              ...(sentryProject ? { project: sentryProject } : {}),
+                          },
+                      ] as [string, { organization?: string; project?: string }],
+                  ]
+                : []),
             // iOS 15+ matches react-native-passkey's floor and silences the
             // Sentry deployment-target warning (Sentry SDK requires >= 12).
             // Android Credential Manager / native passkey requires API 28+

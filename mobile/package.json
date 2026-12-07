@@ -77,7 +77,7 @@
     "@babel/core": "^7.25.0",
     "@babel/plugin-transform-react-jsx": "^7.25.0",
     "@babel/runtime": "^7.25.0",
-    "@sentry/cli": "2.58.4",
+    "@sentry/cli": "3.8.0",
     "@testing-library/jest-native": "^5.4.0",
     "@testing-library/react-native": "^13.0.0",
     "@types/jest": "30.0.0",
