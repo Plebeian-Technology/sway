@@ -59,9 +59,9 @@ The example checks what is on the page before checking the URL: after the redire
 
 ## Frontend: useCastVote.ts
 
-Everything involved in casting a vote on a bill is pulled out of `VotePanel` into this hook, so each theme's vote control.
+Everything involved in casting a vote on a bill is pulled out of `VotePanel` into this hook, so each theme's vote control shares one submission, rollback, and notification flow.
 
-Everything involved in casting a vote on a bill is pulled out of `VotePanel` into this hook, so each theme's vote control — the ballot oval, the poster block — offers the same action without rebuilding the confirmation, the offline handling, the vote shown straight away and undone on failure, the cache clearing, or the notification. Casting a vote is the product's central action, so it gets exactly one implementation.
+Everything involved in casting a vote on a bill is pulled out of `VotePanel` into this hook, so each theme's vote control (the default panel and the corner-store poster block) offers the same action without rebuilding the confirmation, the offline handling, the vote shown straight away and undone on failure, the cache clearing, or the notification. Casting a vote is the product's central action, so it gets one implementation.
 
 Inertia's `useForm` copies its data into an internal ref from an effect, after the render is committed. So calling `setData` and then `post()` in one go would send the old value. `transform()` writes into a ref that is read as the request is built, so the right `support` value ends up in the body whatever the render timing.
 

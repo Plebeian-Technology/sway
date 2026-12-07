@@ -3,8 +3,6 @@
 // @lat: [[legislator-directory-layouts#Legislator directory layout props contract]]
 // @lat: [[legislator-directory-layouts#DefaultLegislatorsLayout.tsx]]
 // @lat: [[legislator-directory-layouts#MonochromeLegislatorsLayout.tsx]]
-// @lat: [[legislator-directory-layouts#ServiceManualLegislatorsLayout.tsx]]
-// @lat: [[legislator-directory-layouts#SwissGridLegislatorsLayout.tsx]]
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
@@ -17,8 +15,6 @@ import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 import type { ThemeId } from "app/frontend/styles/themes";
 import DefaultLegislatorsLayout from "app/frontend/components/legislators/layouts/DefaultLegislatorsLayout";
 import MonochromeLegislatorsLayout from "app/frontend/components/legislators/layouts/MonochromeLegislatorsLayout";
-import ServiceManualLegislatorsLayout from "app/frontend/components/legislators/layouts/ServiceManualLegislatorsLayout";
-import SwissGridLegislatorsLayout from "app/frontend/components/legislators/layouts/SwissGridLegislatorsLayout";
 import { legislatorsLayoutFor, type ILegislatorsLayoutProps } from "app/frontend/components/legislators/layouts";
 
 vi.mock("@inertiajs/react", () => ({
@@ -99,14 +95,11 @@ const createProps = (overrides: Partial<ILegislatorsLayoutProps> = {}): ILegisla
 describe("Challenge: Layout Registry & Complete Theme Mapping", () => {
     afterEach(cleanup);
 
-    it.each([["monochrome" as const], ["service-manual" as const], ["swiss-grid" as const]])(
-        "resolves readability theme %s to distinct component",
-        (themeId) => {
-            expect(legislatorsLayoutFor(themeId)).not.toBe(DefaultLegislatorsLayout);
-        },
-    );
+    it.each([["monochrome" as const]])("resolves readability theme %s to distinct component", (themeId) => {
+        expect(legislatorsLayoutFor(themeId)).not.toBe(DefaultLegislatorsLayout);
+    });
 
-    it.each([["sway" as const], ["banner" as const], ["ballot" as const], ["cornerstore" as const]])(
+    it.each([["sway" as const], ["banner" as const], ["cornerstore" as const]])(
         "resolves standard theme %s to DefaultLegislatorsLayout",
         (themeId) => {
             expect(legislatorsLayoutFor(themeId)).toBe(DefaultLegislatorsLayout);
@@ -128,14 +121,6 @@ describe("Challenge: CSS Scoping and Token Purity", () => {
         {
             file: "MonochromeLegislatorsLayout.css",
             scope: '[data-theme="monochrome"]',
-        },
-        {
-            file: "ServiceManualLegislatorsLayout.css",
-            scope: '[data-theme="service-manual"]',
-        },
-        {
-            file: "SwissGridLegislatorsLayout.css",
-            scope: '[data-theme="swiss-grid"]',
         },
     ];
 
@@ -168,12 +153,10 @@ describe("Challenge: CSS Scoping and Token Purity", () => {
     });
 });
 
-describe("Challenge: Stress-Testing Boundary States across all 4 layouts", () => {
+describe("Challenge: Stress-Testing Boundary States across layouts", () => {
     const LAYOUT_CASES = [
         { name: "Default", Component: DefaultLegislatorsLayout },
         { name: "Monochrome", Component: MonochromeLegislatorsLayout },
-        { name: "ServiceManual", Component: ServiceManualLegislatorsLayout },
-        { name: "SwissGrid", Component: SwissGridLegislatorsLayout },
     ];
 
     beforeEach(() => {

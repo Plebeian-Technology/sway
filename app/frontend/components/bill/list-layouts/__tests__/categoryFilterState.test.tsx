@@ -7,13 +7,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import BallotBillListLayout from "app/frontend/components/bill/list-layouts/BallotBillListLayout";
 import BannerBillListLayout from "app/frontend/components/bill/list-layouts/BannerBillListLayout";
 import CornerstoreBillListLayout from "app/frontend/components/bill/list-layouts/CornerstoreBillListLayout";
 import DefaultBillListLayout from "app/frontend/components/bill/list-layouts/DefaultBillListLayout";
 import MonochromeBillListLayout from "app/frontend/components/bill/list-layouts/MonochromeBillListLayout";
-import ServiceManualBillListLayout from "app/frontend/components/bill/list-layouts/ServiceManualBillListLayout";
-import SwissGridBillListLayout from "app/frontend/components/bill/list-layouts/SwissGridBillListLayout";
 import { DEFAULT_BILLS_SORT, type BillListLayoutProps } from "app/frontend/components/bill/list-layouts/types";
 
 vi.mock("@inertiajs/react", () => ({
@@ -31,11 +28,8 @@ vi.mock("@inertiajs/react", () => ({
 const LAYOUTS = [
     ["DefaultBillListLayout", DefaultBillListLayout],
     ["BannerBillListLayout", BannerBillListLayout],
-    ["BallotBillListLayout", BallotBillListLayout],
     ["CornerstoreBillListLayout", CornerstoreBillListLayout],
     ["MonochromeBillListLayout", MonochromeBillListLayout],
-    ["ServiceManualBillListLayout", ServiceManualBillListLayout],
-    ["SwissGridBillListLayout", SwissGridBillListLayout],
 ] as const;
 
 const CATEGORIES = ["Police", "Health"];

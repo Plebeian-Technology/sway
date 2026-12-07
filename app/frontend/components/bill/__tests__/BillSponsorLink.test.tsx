@@ -42,9 +42,9 @@ const BILL_DIR = resolve(__dirname, "..");
 
 const SPONSOR_LINK_CALL_SITES = [
     "BillHeader.tsx",
-    "layouts/BallotBillLayout.tsx",
     "layouts/BannerBillLayout.tsx",
     "layouts/CornerstoreBillLayout.tsx",
+    "layouts/MonochromeBillLayout.tsx",
 ];
 
 afterEach(() => {

@@ -54,21 +54,18 @@ describe.each(ALL_THEMES)("home layout for the %s theme", (themeId) => {
     });
 });
 
-describe.each(["sway", "monochrome", "service-manual", "swiss-grid"] as const)(
-    "home landing funnel tracking for %s",
-    (themeId) => {
-        afterEach(() => {
-            cleanup();
-            captureReferralAttributionMock.mockReset();
-            trackFunnelStepOnceMock.mockReset();
-        });
+describe.each(["sway", "monochrome"] as const)("home landing funnel tracking for %s", (themeId) => {
+    afterEach(() => {
+        cleanup();
+        captureReferralAttributionMock.mockReset();
+        trackFunnelStepOnceMock.mockReset();
+    });
 
-        it("records referral attribution and the landing funnel step on mount", () => {
-            const Layout = homeLayoutFor(themeId);
-            render(<Layout />);
+    it("records referral attribution and the landing funnel step on mount", () => {
+        const Layout = homeLayoutFor(themeId);
+        render(<Layout />);
 
-            expect(captureReferralAttributionMock).toHaveBeenCalledTimes(1);
-            expect(trackFunnelStepOnceMock).toHaveBeenCalledWith("landing");
-        });
-    },
-);
+        expect(captureReferralAttributionMock).toHaveBeenCalledTimes(1);
+        expect(trackFunnelStepOnceMock).toHaveBeenCalledWith("landing");
+    });
+});

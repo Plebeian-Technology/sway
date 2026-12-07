@@ -25,7 +25,7 @@ Hover on a list row was the earlier behaviour, and it asked for more than the or
 
 The sponsor of a bill is the natural next click from the busiest page on the site, and its destination — the legislator page — was already proven safe to warm by the legislator cards.
 
-That link is rendered from four places: `BillHeader` for the default theme, and the Ballot, Banner and Corner Store layouts. Three of them built the address by hand as a template string rather than through `ROUTES.legislator`, and none carried prefetch. A decision that has to land in four places lands in three.
+That link is rendered from four places: `BillHeader` for the default theme, and the Banner, Corner Store, and Monochrome layouts. Three of them built the address by hand as a template string rather than through `ROUTES.legislator`, and none carried prefetch. A decision that has to land in four places lands in three.
 
 `BillSponsorLink` holds the address, the prefetch moment, the cache window and the crossfade, and the four call sites pass only the legislator id, a class name and the link text. This is the same consolidation `BillRowLink` made for the bill rows, for the same reason: one edit rather than four when the decision changes. It warms on hover because a bill page carries one sponsor link, not one per row.
 

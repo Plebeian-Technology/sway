@@ -54,7 +54,6 @@ vi.mock("app/frontend/sway_utils", async (importOriginal) => ({
     notify: (opts: Record<string, unknown>) => notify(opts),
 }));
 
-import BallotVotePanel from "app/frontend/components/bill/BallotVotePanel";
 import CornerstoreVotePanel from "app/frontend/components/bill/CornerstoreVotePanel";
 
 const BILL = { id: 7, external_id: "HB0042", title: "A Bill" } as sway.IBill;
@@ -62,13 +61,7 @@ const BILL = { id: 7, external_id: "HB0042", title: "A Bill" } as sway.IBill;
 const forButton = () => screen.getByRole("button", { name: /Support this legislation/ });
 const againstButton = () => screen.getByRole("button", { name: /Oppose this legislation/ });
 
-// Both themed controls offer the SAME action in different clothing: a filled-in
-// ballot oval and a pressed poster block. What follows is what has to be true of
-// both of them, whatever they look like.
-const PANELS = [
-    { name: "BallotVotePanel", Panel: BallotVotePanel },
-    { name: "CornerstoreVotePanel", Panel: CornerstoreVotePanel },
-] as const;
+const PANELS = [{ name: "CornerstoreVotePanel", Panel: CornerstoreVotePanel }] as const;
 
 describe.each(PANELS)("$name", ({ Panel }) => {
     const renderPanel = (user_vote?: sway.IUserVote | null) => render(<Panel bill={BILL} user_vote={user_vote} />);

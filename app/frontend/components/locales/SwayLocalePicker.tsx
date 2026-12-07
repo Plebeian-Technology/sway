@@ -14,12 +14,9 @@ interface IProps {
 
 // @lat: [[theme-tokens#Theme tokens#Why native select chrome is defined once, globally]]
 const THEME_SELECT_CLASSES: Partial<Record<ThemeId, string>> = {
-    ballot: "ball-select",
     banner: "bnl-select",
     cornerstore: "csl-select",
     monochrome: "monochrome-select",
-    "service-manual": "service-manual-select",
-    "swiss-grid": "swiss-grid-select",
 };
 
 const SwayLocalePicker: React.FC<IProps> = ({ id, options, value, onChange, className }) => {

@@ -97,7 +97,7 @@ Tests specifically guard against naming collisions with organizational administr
 
 List layouts render bill rows through distinct components, requiring unified verification across all themes.
 
-`DefaultBillListLayout` renders rows using `BillCard`, whereas themed layouts (Banner, Ballot, Chamber, Cornerstore) construct row markup directly. Test suites run administrator and signed-out scenarios across all five themes to ensure consistent link presence.
+`DefaultBillListLayout` renders rows using `BillCard`, whereas themed layouts (Banner, Cornerstore, Monochrome) construct row markup directly. Test suites run administrator and signed-out scenarios across all list layouts to ensure consistent link presence.
 
 ## New and edit actions in Bill Creator
 

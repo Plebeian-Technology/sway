@@ -17,10 +17,10 @@ RSpec.describe "Theme picker control", type: :system, js: true do
       expect(page).to have_css("[aria-label='Theme']", wait: 20)
 
       initial_theme = rendered_theme_id
-      theme_id, theme_label = if initial_theme == "ballot"
+      theme_id, theme_label = if initial_theme == "monochrome"
         ["cornerstore", "Corner Store"]
       else
-        ["ballot", "Ballot"]
+        ["monochrome", "Monochrome"]
       end
       old_theme_cookie_value = page.driver.browser.manage.all_cookies
         .find { |cookie| cookie.fetch(:name) == "sway_theme_id" }

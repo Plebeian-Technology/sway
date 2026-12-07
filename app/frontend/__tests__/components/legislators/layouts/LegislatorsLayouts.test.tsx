@@ -99,30 +99,21 @@ describe("LegislatorsLayouts — layout registry & resolution", () => {
     it("resolves DefaultLegislatorsLayout for standard themes and unknown theme IDs", () => {
         expect(legislatorsLayoutFor("sway")).toBe(DefaultLegislatorsLayout);
         expect(legislatorsLayoutFor("banner")).toBe(DefaultLegislatorsLayout);
-        expect(legislatorsLayoutFor("ballot")).toBe(DefaultLegislatorsLayout);
         expect(legislatorsLayoutFor("cornerstore")).toBe(DefaultLegislatorsLayout);
         expect(legislatorsLayoutFor("" as ThemeId)).toBe(DefaultLegislatorsLayout);
         expect(legislatorsLayoutFor("unknown" as ThemeId)).toBe(DefaultLegislatorsLayout);
     });
 
-    it("resolves distinct components for readability themes", () => {
+    it("resolves a distinct component for the monochrome theme", () => {
         const mono = legislatorsLayoutFor("monochrome");
-        const service = legislatorsLayoutFor("service-manual");
-        const swiss = legislatorsLayoutFor("swiss-grid");
 
         expect(mono).not.toBe(DefaultLegislatorsLayout);
-        expect(service).not.toBe(DefaultLegislatorsLayout);
-        expect(swiss).not.toBe(DefaultLegislatorsLayout);
-        expect(mono).not.toBe(service);
-        expect(service).not.toBe(swiss);
     });
 });
 
 describe("LegislatorsLayouts — readability theme layout rendering", () => {
     const THEMES_TO_TEST: { themeId: ThemeId; rootClass: string }[] = [
         { themeId: "monochrome", rootClass: "monochrome-legislators" },
-        { themeId: "service-manual", rootClass: "service-manual-legislators" },
-        { themeId: "swiss-grid", rootClass: "swiss-grid-legislators" },
     ];
 
     beforeEach(() => {

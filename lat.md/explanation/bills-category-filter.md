@@ -68,7 +68,7 @@ loading fallback shows until there is a real answer to give.
 
 The fallback renders accessible loading copy alongside structured card skeleton
 blocks matching each theme's list geometry (`.placeholder-block` in
-`.bnl-grid > .bnl-card`, `.ball-contests > .ball-contest`,
+`.bnl-grid > .bnl-card`, `.mcl-entries > .mcl-entry`,
 `.csl-board > .csl-poster`, or `.space-y-4`). This preserves vertical layout
 space and prevents layout collapse and cumulative shift while the deferred prop
 resolves. Controls rendered outside the deferred boundary remain interactive

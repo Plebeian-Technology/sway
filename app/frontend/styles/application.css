@@ -40,8 +40,8 @@
     --color-chart-muted: var(--chart-muted);
     --color-muted-icon: var(--muted-icon);
     --color-scrim: var(--scrim);
-    /* Shape — radius-sm/-md are explicit theme tokens (ballot's radii are
-       non-proportional); lg is the base radius, xl derives from it. */
+    /* Shape — radius-sm/-md are explicit theme tokens; lg is the base radius,
+       xl derives from it. */
     --radius-sm: var(--radius-sm);
     --radius-md: var(--radius-md);
     --radius-lg: var(--radius);

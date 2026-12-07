@@ -35,11 +35,11 @@ The four icon-only sizes sit outside that token, hardcoded as fixed Tailwind `si
 
 ## Why the chart label gutter is a theme token
 
-The bill page's district charts set their row labels in uppercase at `--tracking-caps`, which runs from `0em` in `sway` to `0.16em` in `ballot`. The same label is a different width in every theme, so the column holding it cannot be one number.
+The bill page's district charts set their row labels in uppercase at `--tracking-caps`, which varies across themes. The same label is a different width in every theme, so the column holding it cannot be one number.
 
 Both charts previously hardcoded that column as a Tailwind arbitrary value, and the two disagreed: `6.5rem` in the votes chart against `5rem` in the affinity chart, for what a reader sees as the same column. `DistrictLabel` truncates unconditionally, so anything wider than the column became an ellipsis and neighbouring districts stopped being distinguishable.
 
-Both now read `--chart-label-gutter`. The values were measured in a browser with each theme's own display face at 12px and weight 900, which is how the label is actually set: the widest district label a chart can render, `DISTRICT 47`, comes to 71px in `sway`, 84px in `banner`, 86px in `ballot` and 89px in `cornerstore`. Each theme's gutter sits above its own figure with room to spare — `5.5rem`, `6rem`, `6rem` and `6.25rem`.
+Both now read `--chart-label-gutter`. The values were measured in a browser with each theme's own display face at 12px and weight 900, which is how the label is actually set: the widest district label a chart can render, `DISTRICT 47`, comes to 71px in `sway`, 79px in `monochrome`, 84px in `banner`, and 89px in `cornerstore`. Each theme's gutter sits above its own figure with room to spare.
 
 `chartLabelGutter.test.ts` holds those measurements and fails if a theme's declared gutter drops below the width its own label needs, or if either chart goes back to a rem literal. The measurement is recorded rather than re-taken because it needs a real browser with the webfonts loaded, which the unit suite has neither of.
 
@@ -49,7 +49,7 @@ The affinity chart's label also carries a running total in brackets, which can s
 
 The contract test proves every theme declares a token. It cannot prove anything reads one, and those are different properties.
 
-A token declared six times and read nowhere still costs what a live token costs: it is hand-maintained across six files and three blocks each, it appears in review, and it invites a reader to assume a decision was made about it.
+A token declared across every theme and read nowhere still costs what a live token costs: it is hand-maintained across four theme files and three blocks each, it appears in review, and it invites a reader to assume a decision was made about it.
 
 Three of them turned out to be read by [[theme-tokens#Why the mobile app generates its palette from sway.css|the mobile app]] rather than by anything on the web, which made them evidence of platform drift rather than dead weight — the web had three separate conventions for a dimmed affordance icon while mobile had been resolving `mutedIcon` all along. The other three expressed no decision at all: `--motion-scale` held `1` in every theme, and killing motion is handled by a `prefers-reduced-motion` block that ignores it.
 
@@ -164,15 +164,15 @@ Non-decreasing is not the same property as visibly distinct. The now-removed `ch
 
 `MIN_STEP_RATIO` in `type-scale.test.ts` is 1.125 — a Major Second (9:8) on the classic modular-scale ratio ladder (Minor Second 1.067, Major Second 1.125, Minor Third 1.2, Major Third 1.25, Perfect Fourth 1.333, ...). Major Second is the smallest ratio on that ladder actually recommended for a working type scale; Minor Second sits below it as "barely noticeable, ultra-subtle" steps meant for cases where near-identical sizes are the goal, which is the opposite of a perceptibility floor. Major Second also matches the character the fix needed: it is the ratio dense, data-heavy scales use (dashboards, admin panels), so it widened the now-removed `chamber` theme's ladder without turning it into a large-type theme.
 
-Clearing 1.125x moved more than the now-removed `chamber` theme. Its `--type-h3` and `--type-h2` widened (1.25rem/1.36rem → 1.36rem/1.55rem) while `--type-lede` stayed put, since lede-to-body already cleared the floor. Two other themes were under it too, despite the change that raised this floor appearing to assume otherwise: `sway`'s `--type-display` sat only 1.111x above `--type-stat` (2.5rem/2.25rem → 2.75rem/2.25rem), and `banner`'s `--type-stat` was literally equal to `--type-h2` at 2.25rem (moved to 2.625rem) — a straight ratio of 1, the same class of defect as the `sway` stat/h2 inversion two paragraphs up, just one step removed from an outright inversion. The now-removed `classic` theme's `--type-h3` was also under the floor against `--type-lede` (1.25rem → 1.3rem). `ballot` and `cornerstore` already cleared 1.125x everywhere and needed no change.
+Clearing 1.125x moved more than the now-removed `chamber` theme. Its `--type-h3` and `--type-h2` widened (1.25rem/1.36rem → 1.36rem/1.55rem) while `--type-lede` stayed put, since lede-to-body already cleared the floor. Two other themes were under it too, despite the change that raised this floor appearing to assume otherwise: `sway`'s `--type-display` sat only 1.111x above `--type-stat` (2.5rem/2.25rem → 2.75rem/2.25rem), and `banner`'s `--type-stat` was literally equal to `--type-h2` at 2.25rem (moved to 2.625rem) — a straight ratio of 1, the same class of defect as the `sway` stat/h2 inversion two paragraphs up, just one step removed from an outright inversion. The now-removed `classic` theme's `--type-h3` was also under the floor against `--type-lede` (1.25rem → 1.3rem). The now-removed `ballot` theme and `cornerstore` already cleared 1.125x everywhere and needed no change.
 
 ## Why every theme is grounded in a real artifact
 
 A theme is designed by reproducing the conventions of one real-world object, not by composing an effect from parts that look designed.
 
-The first round of theme mockups was rejected for reading as machine-generated. What fixed it was picking an artifact per theme and following its actual conventions: the optical-scan ballot for `ballot`, screen-printed Baltimore protest posters and hand-set wood type for `cornerstore`. That move cut two families of decoration at once — effect-soup (staggered reveals, draw-on rules, flicker, animated meters) and decorative gizmos (glowing studs, rotated stamps) — and left typographic restraint doing the work.
+The first round of theme mockups was rejected for reading as machine-generated. Picking an artifact per theme and following its conventions fixed it, such as screen-printed Baltimore protest posters and hand-set wood type for `cornerstore`. That move cut two families of decoration at once: effect-soup (staggered reveals, draw-on rules, flicker, animated meters) and decorative gizmos (glowing studs, rotated stamps), leaving typographic restraint to do the work.
 
-The readability themes follow the same discipline: `monochrome` reproduces the density and contrast of zero-hue black-and-white printing ink on paper; `service-manual` reproduces the structured, content-first clarity of GOV.UK and USWDS civic reference manuals with prominent rules and deep civic blue; `swiss-grid` reproduces the disciplined asymmetrical grid and signal red of mid-century Swiss federal notices.
+The readability theme follows the same discipline: `monochrome` reproduces the density and contrast of zero-hue black-and-white printing ink on paper.
 
 Fidelity to the artifact beats a modern reading of it. The now-removed `broadsheet` theme was first attempted as a modern broadsheet and was redirected to a genuine 1920s to 1930s period newspaper, because period authenticity grounded in the real object is what distinguishes the themes from each other; a generic composite does not.
 
@@ -194,9 +194,9 @@ Native spacing, radii, and shadows have their own values because CSS units and e
 
 The web navigation shell and secondary pages render through shared components styled with Tailwind and theme custom properties rather than dedicated per-theme layout files.
 
-Hardcoding `border-2` or `border-l-2` in components like `Drawer`, `LocaleSelect`, `Button`, `Dialog`, `Sheet`, `Legislator`, `Organization`, and `Sms` forces a 2px border width across all themes, ignoring `--neo-border-width: 1px` in `service-manual`, `swiss-grid`, and `ballot`. Replacing those hardcoded border widths with `border-neo` and `border-l-neo` allows each theme to govern its own border thickness via `--neo-border-width`.
+Hardcoding `border-2` or `border-l-2` in components like `Drawer`, `LocaleSelect`, `Button`, `Dialog`, `Sheet`, `Legislator`, `Organization`, and `Sms` forces a 2px border width across all themes, ignoring theme-defined `--neo-border-width`. Replacing those hardcoded border widths with `border-neo` and `border-l-neo` allows each theme to govern its own border thickness via `--neo-border-width`.
 
-Similarly, diagonal hover offsets (`hover:-translate-x-0.5 hover:-translate-y-0.5`) impose an active neobrutalist motion on surfaces that adopt flat, restrained aesthetics in `monochrome`, `service-manual`, and `swiss-grid`. Removing diagonal hover translations aligns navigation and secondary pages with flat, print-inspired readability themes while preserving interactive feedback through standard background and foreground color shifts.
+Similarly, diagonal hover offsets (`hover:-translate-x-0.5 hover:-translate-y-0.5`) impose an active neobrutalist motion on surfaces that adopt flat, restrained aesthetics in `monochrome`. Removing diagonal hover translations aligns navigation and secondary pages with the flat, print-inspired readability theme while preserving interactive feedback through standard background and foreground color shifts.
 
 The contract is verified in `tokenReferences.test.ts`, which sweeps the fourteen user-facing component files and fails if any file reintroduces hardcoded 2px borders or diagonal translation utilities.
 

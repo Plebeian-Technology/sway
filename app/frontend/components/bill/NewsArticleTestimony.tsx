@@ -14,7 +14,7 @@ import { isSafeUrl } from "app/frontend/sway_utils/safeHref";
 interface IProps {
     testimonies?: sway.INewsArticleTestimony[];
     stance?: "support" | "oppose";
-    variant?: "default" | "ballot" | "banner" | "cornerstore" | "monochrome" | "service-manual" | "swiss-grid";
+    variant?: "default" | "banner" | "cornerstore" | "monochrome";
     className?: string;
 }
 
@@ -61,37 +61,6 @@ const NewsArticleTestimony: React.FC<IProps> = ({ testimonies, stance, variant =
     const filtered = stance ? testimonies.filter((t) => t.stance === stance) : testimonies;
 
     if (filtered.length === 0) return null;
-
-    if (variant === "ballot") {
-        return (
-            <ul className={cn("bal-orgs mt-4", className)}>
-                {filtered.map((testimony) => {
-                    const { authorByline } = getAttribution(testimony);
-                    return (
-                        <li key={testimony.id} className="bal-org" data-testid="news-article-testimony">
-                            <span className="bal-org__stance">
-                                {testimony.stance === "support" ? "For" : "Against"}
-                            </span>
-                            <div className="w-full space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <h3 className="bal-org__name">{authorByline}</h3>
-                                    <Badge variant="stamp" tone="warning">
-                                        News commentary
-                                    </Badge>
-                                </div>
-                                <p className="bal-org__summary text-sm leading-6 text-foreground/90">
-                                    {testimony.argument}
-                                </p>
-                                <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
-                                    <CitationLink testimony={testimony} />
-                                </div>
-                            </div>
-                        </li>
-                    );
-                })}
-            </ul>
-        );
-    }
 
     if (variant === "banner") {
         return (
@@ -183,72 +152,6 @@ const NewsArticleTestimony: React.FC<IProps> = ({ testimonies, stance, variant =
                                     </Badge>
                                 </div>
                                 <p className="mcb-org__summary text-sm leading-6 text-foreground/90">
-                                    {testimony.argument}
-                                </p>
-                                <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
-                                    <CitationLink testimony={testimony} />
-                                </div>
-                            </div>
-                        </li>
-                    );
-                })}
-            </ul>
-        );
-    }
-
-    if (variant === "service-manual") {
-        return (
-            <ul className={cn("smb-orgs mt-4", className)}>
-                {filtered.map((testimony) => {
-                    const { authorByline } = getAttribution(testimony);
-                    return (
-                        <li key={testimony.id} className="smb-org" data-testid="news-article-testimony">
-                            <span
-                                className={`smb-org__stance smb-org__stance--${
-                                    testimony.stance === "support" ? "for" : "against"
-                                }`}
-                            >
-                                {testimony.stance === "support" ? "For" : "Against"}
-                            </span>
-                            <div className="w-full space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <h3 className="smb-org__name">{authorByline}</h3>
-                                    <Badge variant="stamp" tone="warning">
-                                        News commentary
-                                    </Badge>
-                                </div>
-                                <p className="smb-org__summary text-sm leading-6 text-foreground/90">
-                                    {testimony.argument}
-                                </p>
-                                <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
-                                    <CitationLink testimony={testimony} />
-                                </div>
-                            </div>
-                        </li>
-                    );
-                })}
-            </ul>
-        );
-    }
-
-    if (variant === "swiss-grid") {
-        return (
-            <ul className={cn("sgb-orgs mt-4", className)}>
-                {filtered.map((testimony) => {
-                    const { authorByline } = getAttribution(testimony);
-                    return (
-                        <li key={testimony.id} className="sgb-org" data-testid="news-article-testimony">
-                            <span className="sgb-org__stance">
-                                {testimony.stance === "support" ? "For" : "Against"}
-                            </span>
-                            <div className="w-full space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <h3 className="sgb-org__name">{authorByline}</h3>
-                                    <Badge variant="stamp" tone="warning">
-                                        News commentary
-                                    </Badge>
-                                </div>
-                                <p className="sgb-org__summary text-sm leading-6 text-foreground/90">
                                     {testimony.argument}
                                 </p>
                                 <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">

@@ -9,17 +9,9 @@ import type { ILegislatorsLayoutProps } from "app/frontend/components/legislator
 const MonochromeLegislatorsLayout = lazy(
     () => import("app/frontend/components/legislators/layouts/MonochromeLegislatorsLayout"),
 );
-const ServiceManualLegislatorsLayout = lazy(
-    () => import("app/frontend/components/legislators/layouts/ServiceManualLegislatorsLayout"),
-);
-const SwissGridLegislatorsLayout = lazy(
-    () => import("app/frontend/components/legislators/layouts/SwissGridLegislatorsLayout"),
-);
 
 const LEGISLATOR_LIST_LAYOUTS: Partial<Record<ThemeId, React.ComponentType<ILegislatorsLayoutProps>>> = {
     monochrome: MonochromeLegislatorsLayout,
-    "service-manual": ServiceManualLegislatorsLayout,
-    "swiss-grid": SwissGridLegislatorsLayout,
 };
 
 export function legislatorsLayoutFor(themeId: ThemeId): React.ComponentType<ILegislatorsLayoutProps> {

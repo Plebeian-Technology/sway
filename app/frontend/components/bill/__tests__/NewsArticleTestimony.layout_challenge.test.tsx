@@ -52,12 +52,6 @@ vi.mock("app/frontend/hooks/useActiveThemeId", () => ({
     useActiveThemeId: () => mockActiveTheme,
 }));
 
-vi.mock("app/frontend/hooks/useLocales", () => ({
-    useLocaleName: () => "baltimore",
-    useLocale: () => [{ id: 1, name: "baltimore" }, vi.fn<() => void>(), null],
-    useLocales: () => ({ options: [{ id: 1, name: "baltimore" }] }),
-}));
-
 vi.mock("app/frontend/hooks/useScoreSubscription", () => ({
     useScoreSubscription: () => false,
 }));
@@ -86,12 +80,9 @@ vi.mock("app/frontend/components/bill/charts/BillAffinityPanel", () => ({
 import NewsArticleTestimony from "app/frontend/components/bill/NewsArticleTestimony";
 import BillContent from "app/frontend/components/bill/BillContent";
 import DefaultBillLayout from "app/frontend/components/bill/layouts/DefaultBillLayout";
-import BallotBillLayout from "app/frontend/components/bill/layouts/BallotBillLayout";
 import BannerBillLayout from "app/frontend/components/bill/layouts/BannerBillLayout";
 import CornerstoreBillLayout from "app/frontend/components/bill/layouts/CornerstoreBillLayout";
 import MonochromeBillLayout from "app/frontend/components/bill/layouts/MonochromeBillLayout";
-import ServiceManualBillLayout from "app/frontend/components/bill/layouts/ServiceManualBillLayout";
-import SwissGridBillLayout from "app/frontend/components/bill/layouts/SwissGridBillLayout";
 import Bill from "app/frontend/pages/Bill";
 import BillOfTheMonth from "app/frontend/pages/BillOfTheMonth";
 
@@ -140,11 +131,8 @@ beforeAll(async () => {
     await Promise.all([
         import("app/frontend/components/bill/BillSummaryMarkdown"),
         import("app/frontend/components/bill/layouts/BannerBillLayout"),
-        import("app/frontend/components/bill/layouts/BallotBillLayout"),
         import("app/frontend/components/bill/layouts/CornerstoreBillLayout"),
         import("app/frontend/components/bill/layouts/MonochromeBillLayout"),
-        import("app/frontend/components/bill/layouts/ServiceManualBillLayout"),
-        import("app/frontend/components/bill/layouts/SwissGridBillLayout"),
     ]);
 });
 
@@ -174,7 +162,7 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
             u3();
 
             const { unmount: u4 } = render(
-                <BallotBillLayout
+                <BannerBillLayout
                     bill={billEmpty}
                     sponsor={BASE_SPONSOR}
                     organizations={[]}
@@ -185,7 +173,7 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
             u4();
 
             const { unmount: u5 } = render(
-                <BannerBillLayout
+                <CornerstoreBillLayout
                     bill={billEmpty}
                     sponsor={BASE_SPONSOR}
                     organizations={[]}
@@ -196,7 +184,7 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
             u5();
 
             const { unmount: u6 } = render(
-                <CornerstoreBillLayout
+                <MonochromeBillLayout
                     bill={billEmpty}
                     sponsor={BASE_SPONSOR}
                     organizations={[]}
@@ -331,19 +319,6 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
             u3();
 
             const { unmount: u4 } = render(
-                <BallotBillLayout
-                    bill={billWithMixedNews}
-                    sponsor={BASE_SPONSOR}
-                    organizations={[]}
-                    isAwaitingScoreUpdate={false}
-                />,
-            );
-            expect(
-                screen.getByText("Sway has not yet found statements of support or opposition for this legislation."),
-            ).toBeInTheDocument();
-            u4();
-
-            const { unmount: u5 } = render(
                 <CornerstoreBillLayout
                     bill={billWithMixedNews}
                     sponsor={BASE_SPONSOR}
@@ -352,7 +327,7 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
                 />,
             );
             expect(screen.getByText(PARITY_COPY.orgs.noBillPositions)).toBeInTheDocument();
-            u5();
+            u4();
         });
 
         it("demarcates news commentary with distinct visual badge from organizational positions", () => {
@@ -419,28 +394,6 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
             expect(screen.getAllByTestId("news-article-testimony")).toHaveLength(2);
         });
 
-        it("renders properly under BallotBillLayout with bal-org markup and For/Against stamps", () => {
-            render(
-                <BallotBillLayout
-                    bill={fullTestimoniesBill}
-                    sponsor={BASE_SPONSOR}
-                    organizations={SAMPLE_ORGS}
-                    isAwaitingScoreUpdate={false}
-                />,
-            );
-
-            const items = screen.getAllByTestId("news-article-testimony");
-            expect(items).toHaveLength(2);
-            expect(items[0]).toHaveClass("bal-org");
-            expect(items[1]).toHaveClass("bal-org");
-
-            expect(within(items[0]).getByText("For")).toBeInTheDocument();
-            expect(within(items[0]).getByText("By Supporter Jane")).toBeInTheDocument();
-
-            expect(within(items[1]).getByText("Against")).toBeInTheDocument();
-            expect(within(items[1]).getByText("By Opposer John")).toBeInTheDocument();
-        });
-
         it("renders properly under BannerBillLayout with bn-prov markup and +/- indicators", () => {
             render(
                 <BannerBillLayout
@@ -498,44 +451,6 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
             expect(within(items[1]).getByText("Against")).toBeInTheDocument();
         });
 
-        it("renders properly under ServiceManualBillLayout with smb-org markup", () => {
-            render(
-                <ServiceManualBillLayout
-                    bill={fullTestimoniesBill}
-                    sponsor={BASE_SPONSOR}
-                    organizations={SAMPLE_ORGS}
-                    isAwaitingScoreUpdate={false}
-                />,
-            );
-
-            const items = screen.getAllByTestId("news-article-testimony");
-            expect(items).toHaveLength(2);
-            expect(items[0]).toHaveClass("smb-org");
-            expect(items[1]).toHaveClass("smb-org");
-
-            expect(within(items[0]).getByText("For")).toBeInTheDocument();
-            expect(within(items[1]).getByText("Against")).toBeInTheDocument();
-        });
-
-        it("renders properly under SwissGridBillLayout with sgb-org markup", () => {
-            render(
-                <SwissGridBillLayout
-                    bill={fullTestimoniesBill}
-                    sponsor={BASE_SPONSOR}
-                    organizations={SAMPLE_ORGS}
-                    isAwaitingScoreUpdate={false}
-                />,
-            );
-
-            const items = screen.getAllByTestId("news-article-testimony");
-            expect(items).toHaveLength(2);
-            expect(items[0]).toHaveClass("sgb-org");
-            expect(items[1]).toHaveClass("sgb-org");
-
-            expect(within(items[0]).getByText("For")).toBeInTheDocument();
-            expect(within(items[1]).getByText("Against")).toBeInTheDocument();
-        });
-
         it("renders across active themes dynamically in Bill page view", async () => {
             mockActiveTheme = "sway";
             const { unmount: u1 } = render(
@@ -551,27 +466,8 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
             });
             u1();
 
-            mockActiveTheme = "ballot";
-            const { unmount: u2 } = render(
-                <Bill
-                    bill={fullTestimoniesBill}
-                    sponsor={BASE_SPONSOR}
-                    organizations={SAMPLE_ORGS}
-                    legislator_votes={[]}
-                />,
-            );
-            await waitFor(
-                () => {
-                    const items = screen.getAllByTestId("news-article-testimony");
-                    expect(items).toHaveLength(2);
-                    expect(items[0]).toHaveClass("bal-org");
-                },
-                { timeout: 5000 },
-            );
-            u2();
-
             mockActiveTheme = "banner";
-            const { unmount: u3 } = render(
+            const { unmount: u2 } = render(
                 <Bill
                     bill={fullTestimoniesBill}
                     sponsor={BASE_SPONSOR}
@@ -587,10 +483,10 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
                 },
                 { timeout: 5000 },
             );
-            u3();
+            u2();
 
             mockActiveTheme = "cornerstore";
-            const { unmount: u4 } = render(
+            const { unmount: u3 } = render(
                 <Bill
                     bill={fullTestimoniesBill}
                     sponsor={BASE_SPONSOR}
@@ -606,10 +502,10 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
                 },
                 { timeout: 5000 },
             );
-            u4();
+            u3();
 
             mockActiveTheme = "monochrome";
-            const { unmount: u5 } = render(
+            const { unmount: u4 } = render(
                 <Bill
                     bill={fullTestimoniesBill}
                     sponsor={BASE_SPONSOR}
@@ -625,49 +521,11 @@ describe("Empirical Challenge Suite: News Article Testimony Web Integration", ()
                 },
                 { timeout: 5000 },
             );
-            u5();
-
-            mockActiveTheme = "service-manual";
-            const { unmount: u6 } = render(
-                <Bill
-                    bill={fullTestimoniesBill}
-                    sponsor={BASE_SPONSOR}
-                    organizations={SAMPLE_ORGS}
-                    legislator_votes={[]}
-                />,
-            );
-            await waitFor(
-                () => {
-                    const items = screen.getAllByTestId("news-article-testimony");
-                    expect(items).toHaveLength(2);
-                    expect(items[0]).toHaveClass("smb-org");
-                },
-                { timeout: 5000 },
-            );
-            u6();
-
-            mockActiveTheme = "swiss-grid";
-            const { unmount: u7 } = render(
-                <Bill
-                    bill={fullTestimoniesBill}
-                    sponsor={BASE_SPONSOR}
-                    organizations={SAMPLE_ORGS}
-                    legislator_votes={[]}
-                />,
-            );
-            await waitFor(
-                () => {
-                    const items = screen.getAllByTestId("news-article-testimony");
-                    expect(items).toHaveLength(2);
-                    expect(items[0]).toHaveClass("sgb-org");
-                },
-                { timeout: 5000 },
-            );
-            u7();
+            u4();
         });
 
         it("renders across active themes in BillOfTheMonth page view and suppresses on nil bill", async () => {
-            mockActiveTheme = "ballot";
+            mockActiveTheme = "monochrome";
             const { unmount: u1 } = render(
                 <BillOfTheMonth
                     bill={fullTestimoniesBill}

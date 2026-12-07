@@ -39,15 +39,15 @@ describe("useTheme — setThemeId (WR-A / WR-B: forward-API for the v1.2 picker)
         setUsePageProps({ theme: { preference: "light", id: "cornerstore" } });
         const { result } = renderHook(() => useTheme());
 
-        act(() => result.current.setThemeId("ballot"));
+        act(() => result.current.setThemeId("monochrome"));
 
         // The handler writes to the page at once, before the server answers.
-        expect(document.documentElement.dataset.theme).toBe("ballot");
+        expect(document.documentElement.dataset.theme).toBe("monochrome");
 
         expect(routerPatch).toHaveBeenCalledTimes(1);
         const [path, body] = routerPatch.mock.calls[0];
         expect(path).toBe("/users/preferences");
-        expect(body).toEqual({ preferences: { theme_id: "ballot" } });
+        expect(body).toEqual({ preferences: { theme_id: "monochrome" } });
     });
 
     // Undo on failure — the attribute was already there before the write ------
@@ -57,8 +57,8 @@ describe("useTheme — setThemeId (WR-A / WR-B: forward-API for the v1.2 picker)
         document.documentElement.dataset.theme = "cornerstore";
         const { result } = renderHook(() => useTheme());
 
-        act(() => result.current.setThemeId("ballot"));
-        expect(document.documentElement.dataset.theme).toBe("ballot");
+        act(() => result.current.setThemeId("monochrome"));
+        expect(document.documentElement.dataset.theme).toBe("monochrome");
 
         // The server rejects the theme_id, so onError must put the saved theme back.
         act(() => triggerLastPatchError());
@@ -76,8 +76,8 @@ describe("useTheme — setThemeId (WR-A / WR-B: forward-API for the v1.2 picker)
         expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
         const { result } = renderHook(() => useTheme());
 
-        act(() => result.current.setThemeId("ballot"));
-        expect(document.documentElement.dataset.theme).toBe("ballot");
+        act(() => result.current.setThemeId("monochrome"));
+        expect(document.documentElement.dataset.theme).toBe("monochrome");
 
         act(() => triggerLastPatchError());
 
@@ -88,13 +88,13 @@ describe("useTheme — setThemeId (WR-A / WR-B: forward-API for the v1.2 picker)
 
 // @lat: [[theme-font-hrefs#Why the shared theme prop carries the whole font map]]
 describe("useTheme — setThemeId swaps the theme webfont", () => {
-    const BALLOT_HREF = "https://fonts.example/ballot.css";
+    const MONOCHROME_HREF = "https://fonts.example/monochrome.css";
     const CORNERSTORE_HREF = "https://fonts.example/cornerstore.css";
 
     // The server sends this map of font URLs (ThemeHelper::THEME_FONT_HREFS),
     // so Ruby stays the one place they are written down. None of it is spelled
     // out in the TypeScript.
-    const FONT_HREFS = { ballot: BALLOT_HREF, cornerstore: CORNERSTORE_HREF };
+    const FONT_HREFS = { monochrome: MONOCHROME_HREF, cornerstore: CORNERSTORE_HREF };
 
     function fontLinkHref(): string | null | undefined {
         return document.head.querySelector("link[data-theme-fonts]")?.getAttribute("href");
@@ -128,8 +128,8 @@ describe("useTheme — setThemeId swaps the theme webfont", () => {
     });
 
     it("drops the outgoing theme's faces when the incoming theme ships none", () => {
-        setUsePageProps({ theme: { preference: "light", id: "ballot", font_hrefs: FONT_HREFS } });
-        seedServerRenderedLink(BALLOT_HREF);
+        setUsePageProps({ theme: { preference: "light", id: "monochrome", font_hrefs: FONT_HREFS } });
+        seedServerRenderedLink(MONOCHROME_HREF);
         const { result } = renderHook(() => useTheme());
 
         act(() => result.current.setThemeId("sway"));
@@ -138,9 +138,9 @@ describe("useTheme — setThemeId swaps the theme webfont", () => {
     });
 
     it("on server rejection, restores the faces of the theme the server actually persisted", () => {
-        setUsePageProps({ theme: { preference: "light", id: "ballot", font_hrefs: FONT_HREFS } });
-        document.documentElement.dataset.theme = "ballot";
-        seedServerRenderedLink(BALLOT_HREF);
+        setUsePageProps({ theme: { preference: "light", id: "monochrome", font_hrefs: FONT_HREFS } });
+        document.documentElement.dataset.theme = "monochrome";
+        seedServerRenderedLink(MONOCHROME_HREF);
         const { result } = renderHook(() => useTheme());
 
         act(() => result.current.setThemeId("cornerstore"));
@@ -150,16 +150,16 @@ describe("useTheme — setThemeId swaps the theme webfont", () => {
 
         // The lettering must roll back in step with data-theme, or the page
         // shows one theme's colours under another theme's typefaces.
-        expect(document.documentElement.dataset.theme).toBe("ballot");
-        expect(fontLinkHref()).toBe(BALLOT_HREF);
+        expect(document.documentElement.dataset.theme).toBe("monochrome");
+        expect(fontLinkHref()).toBe(MONOCHROME_HREF);
     });
 
     it("on server rejection, removes a link it created when there was none before", () => {
         setUsePageProps({ theme: { preference: "light", id: "sway", font_hrefs: FONT_HREFS } });
         const { result } = renderHook(() => useTheme());
 
-        act(() => result.current.setThemeId("ballot"));
-        expect(fontLinkHref()).toBe(BALLOT_HREF);
+        act(() => result.current.setThemeId("monochrome"));
+        expect(fontLinkHref()).toBe(MONOCHROME_HREF);
 
         act(() => triggerLastPatchError());
 
@@ -173,9 +173,9 @@ describe("useTheme — setThemeId swaps the theme webfont", () => {
         setUsePageProps({ theme: { preference: "light", id: "sway" } });
         const { result } = renderHook(() => useTheme());
 
-        act(() => result.current.setThemeId("ballot"));
+        act(() => result.current.setThemeId("monochrome"));
 
-        expect(document.documentElement.dataset.theme).toBe("ballot");
+        expect(document.documentElement.dataset.theme).toBe("monochrome");
         expect(fontLinkHref()).toBeUndefined();
     });
 });
@@ -258,7 +258,7 @@ describe("useTheme — the theme patch asks for one prop back", () => {
 
     // @lat: [[partial-reload-poll-lists#Why an empty only list is not a partial request]]
     it.each([
-        ["setThemeId", (t: ReturnType<typeof useTheme>) => t.setThemeId("ballot")],
+        ["setThemeId", (t: ReturnType<typeof useTheme>) => t.setThemeId("monochrome")],
         ["setPreference", (t: ReturnType<typeof useTheme>) => t.setPreference("dark")],
     ])("%s sends a non-empty only list, so the server treats it as a partial", (_name, call) => {
         const { result } = renderHook(() => useTheme());

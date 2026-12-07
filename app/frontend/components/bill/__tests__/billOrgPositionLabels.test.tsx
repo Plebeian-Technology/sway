@@ -45,12 +45,9 @@ vi.mock("app/frontend/components/bill/layouts/LazyBillSummaryMarkdown", () => ({
 }));
 
 import BillContent from "app/frontend/components/bill/BillContent";
-import BallotBillLayout from "app/frontend/components/bill/layouts/BallotBillLayout";
 import BannerBillLayout from "app/frontend/components/bill/layouts/BannerBillLayout";
 import CornerstoreBillLayout from "app/frontend/components/bill/layouts/CornerstoreBillLayout";
 import MonochromeBillLayout from "app/frontend/components/bill/layouts/MonochromeBillLayout";
-import ServiceManualBillLayout from "app/frontend/components/bill/layouts/ServiceManualBillLayout";
-import SwissGridBillLayout from "app/frontend/components/bill/layouts/SwissGridBillLayout";
 
 const BILL = { id: 101, external_id: "26-0042", title: "Tree Canopy Act", summary: "Summary." } as sway.IBill;
 const SPONSOR = { id: 12, full_name: "Odette Ramos" } as sway.ILegislator;
@@ -84,12 +81,9 @@ const LAYOUTS: [string, Renderer][] = [
     ["BillContent", (organizations) => <BillContent bill={BILL} organizations={organizations} />],
     ...(
         [
-            ["BallotBillLayout", BallotBillLayout],
             ["BannerBillLayout", BannerBillLayout],
             ["CornerstoreBillLayout", CornerstoreBillLayout],
             ["MonochromeBillLayout", MonochromeBillLayout],
-            ["ServiceManualBillLayout", ServiceManualBillLayout],
-            ["SwissGridBillLayout", SwissGridBillLayout],
         ] as const
     ).map(([name, Layout]): [string, Renderer] => [
         name,

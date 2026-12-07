@@ -90,8 +90,10 @@ describe("Adversarial Theme Defaulting — Milestone 7", () => {
 
         it.each([
             "not-a-real-theme",
-            "SERVICE-MANUAL",
-            "Service-Manual",
+            "ballot",
+            "service-manual",
+            "swiss-grid",
+            "MONOCHROME",
             "sway_default",
             "dark",
             "light",
@@ -153,7 +155,7 @@ describe("Adversarial Theme Defaulting — Milestone 7", () => {
             expect(result.current.themeId).toBe("sway");
         });
 
-        it.each(["", "   ", "bogus", "sway_legacy", "SERVICE-MANUAL", "null", "undefined"])(
+        it.each(["", "   ", "bogus", "sway_legacy", "ballot", "service-manual", "swiss-grid", "null", "undefined"])(
             "defaults themeId to 'sway' when theme.id is unrecognised value: %s",
             (bogusId) => {
                 setPageProps({ theme: { id: bogusId as unknown as ThemeId } });
@@ -200,24 +202,24 @@ describe("Adversarial Theme Defaulting — Milestone 7", () => {
             expect(screen.getByTestId("theme-select")).toHaveValue("sway");
         });
 
-        it("includes 'Service Manual' among the selectable options", () => {
+        it("includes 'Monochrome' among the selectable options", () => {
             setPageProps({});
             render(<ThemePicker />);
-            expect(screen.getByRole("option", { name: "Service Manual" })).toBeInTheDocument();
-            expect(screen.getByRole("option", { name: "Service Manual" })).toHaveValue("service-manual");
+            expect(screen.getByRole("option", { name: "Monochrome" })).toBeInTheDocument();
+            expect(screen.getByRole("option", { name: "Monochrome" })).toHaveValue("monochrome");
         });
 
-        it("allows switching to 'service-manual' and fires router.patch with preferences.theme_id", () => {
+        it("allows switching to 'monochrome' and fires router.patch with preferences.theme_id", () => {
             setPageProps({ theme: { id: "sway" } });
             render(<ThemePicker />);
 
-            fireEvent.change(screen.getByTestId("theme-select"), { target: { value: "service-manual" } });
+            fireEvent.change(screen.getByTestId("theme-select"), { target: { value: "monochrome" } });
 
-            expect(document.documentElement.dataset.theme).toBe("service-manual");
+            expect(document.documentElement.dataset.theme).toBe("monochrome");
             expect(routerPatch).toHaveBeenCalledTimes(1);
             expect(routerPatch).toHaveBeenCalledWith(
                 "/users/preferences",
-                { preferences: { theme_id: "service-manual" } },
+                { preferences: { theme_id: "monochrome" } },
                 expect.objectContaining({ only: ["theme"] }),
             );
         });

@@ -25,7 +25,7 @@ Each entry names the function that picks exactly one of them. If that function g
 
 Same function, and each of those layouts carries one heading for the bill.
 
-The id exists so one test can ask every theme the same question: does your heading show the bill's subject rather than the legislature's own wording? `BillHeader` is the heading for the sway and classic themes, which both resolve to `DefaultBillLayout`. See `docs/explanation/bill-as-introduced-title-split.md` for the wording bug behind that question.
+The id exists so one test can ask every theme the same question: does your heading show the bill's subject rather than the legislature's own wording? `BillHeader` is the heading for the `sway` theme, which resolves to `DefaultBillLayout`. See [[bill-as-introduced-title-split]] for the wording bug behind that question.
 
 ## Why SAME_FILE_BRANCHES exists, one level in from MUTUALLY_EXCLUSIVE
 

@@ -8,7 +8,7 @@ import { billListLayoutFor } from "app/frontend/components/bill/list-layouts/ind
 // @lat: [[theme-driven-bill-layout-selection#Testing billLayoutFor against lazy-wrapped layouts]]
 describe("billListLayoutFor", () => {
     it("returns a distinct, stable per-theme list layout for themes that register one", () => {
-        const registered: ThemeId[] = ["banner", "ballot", "cornerstore", "monochrome", "service-manual", "swiss-grid"];
+        const registered: ThemeId[] = ["banner", "cornerstore", "monochrome"];
         const resolved = registered.map((themeId) => billListLayoutFor(themeId));
 
         for (const layout of resolved) {

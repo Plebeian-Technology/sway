@@ -83,11 +83,8 @@ const ALL_THEMES: ThemeId[] = THEMES.map((t) => t.id);
 // @lat: [[client-caches-and-identity#Bill refresh feedback]]
 await Promise.all([
     import("app/frontend/components/bill/layouts/BannerBillLayout"),
-    import("app/frontend/components/bill/layouts/BallotBillLayout"),
     import("app/frontend/components/bill/layouts/CornerstoreBillLayout"),
     import("app/frontend/components/bill/layouts/MonochromeBillLayout"),
-    import("app/frontend/components/bill/layouts/ServiceManualBillLayout"),
-    import("app/frontend/components/bill/layouts/SwissGridBillLayout"),
 ]);
 
 describe.each(ALL_THEMES)("bill layout for the %s theme", (themeId) => {

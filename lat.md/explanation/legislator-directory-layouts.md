@@ -5,13 +5,13 @@ lat:
 
 # Legislator directory layouts
 
-Why the default, monochrome, service manual, and Swiss grid layouts carry distinct visual identities for representative directories.
+Why the default and monochrome layouts carry distinct visual identities for representative directories.
 
 ## Legislator directory layout selection
 
 Layout selection dispatches the directory view by active theme while isolating page state management.
 
-Theme-driven resolution relies on `legislatorsLayoutFor(themeId)` in `app/frontend/components/legislators/layouts/index.ts`. Standard themes (`sway`, `banner`, `ballot`, `cornerstore`) and unrecognized theme identifiers resolve synchronously to `DefaultLegislatorsLayout`. The three readability themes (`monochrome`, `service-manual`, `swiss-grid`) resolve through dynamic imports wrapped in `React.lazy`, enabling deferred bundle loading.
+Theme-driven resolution relies on `legislatorsLayoutFor(themeId)` in `app/frontend/components/legislators/layouts/index.ts`. Standard themes (`sway`, `banner`, `cornerstore`) and unrecognized theme identifiers resolve synchronously to `DefaultLegislatorsLayout`. The `monochrome` theme resolves through a dynamic import wrapped in `React.lazy`, enabling deferred bundle loading.
 
 ## Legislators page container
 
@@ -36,15 +36,3 @@ Extracted from the original page presentation, the default layout applies tokeni
 Monochrome directory layout structures representatives as a compact single-column editorial register.
 
 Designed for distraction-free reading, the monochrome layout constrains content to a 760-pixel single-column measure. A two-pixel header rule separates directory metadata from entries, while individual representative cards sit between one-pixel hairline border rules. Numeric values, term dates, and district numbers render in monospace tabular figures, matching the publication aesthetic.
-
-## ServiceManualLegislatorsLayout.tsx
-
-Service Manual directory layout presents representatives following authoritative public sector service guidelines.
-
-The layout adopts the GOV.UK civic directory aesthetic, featuring a prominent top border rule paired with a four-pixel primary accent rule. A phase banner identifies the official municipal directory, and a structured filter well organizes jurisdiction selection. Representative cards feature a four-pixel primary left border that emphasizes structural hierarchy.
-
-## SwissGridLegislatorsLayout.tsx
-
-Swiss Grid directory layout presents representatives across an asymmetric ledger framed by exposed hairline rules.
-
-The layout organizes content along an exposed one-pixel hairline grid. An asymmetric two-column structure places index numbers and labels within a 180-pixel left index column, aligning roster entries and tabbed views in the right content column. Zero border radii and zero box shadows enforce geometric precision across all viewports.

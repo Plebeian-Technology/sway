@@ -9,9 +9,9 @@ import LazyBillSummaryMarkdown from "app/frontend/components/bill/layouts/LazyBi
 const BILL_DIR = resolve(__dirname, "../..");
 
 const SUMMARY_RENDERERS = [
-    "layouts/BallotBillLayout.tsx",
     "layouts/BannerBillLayout.tsx",
     "layouts/CornerstoreBillLayout.tsx",
+    "layouts/MonochromeBillLayout.tsx",
     "BillContent.tsx",
 ];
 

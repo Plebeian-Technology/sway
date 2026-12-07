@@ -32,7 +32,7 @@ import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 import "app/frontend/components/bill/layouts/monochrome-bill-layout.css";
 import type { BillLayoutProps } from "app/frontend/components/bill/layouts/types";
 
-// @lat: [[theme-driven-bill-layout-selection#Monochrome, Service Manual, and Swiss Notice bill detail layouts]]
+// @lat: [[theme-driven-bill-layout-selection#Monochrome bill detail layout]]
 const MonochromeBillLayout: React.FC<BillLayoutProps> = ({
     bill,
     sponsor,

@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from "vitest";
 
 import { applyThemeFontHref, currentThemeFontHref } from "app/frontend/sway_utils/theme_fonts";
 
-const BALLOT = "https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700;800&display=swap";
+const MONOCHROME =
+    "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap";
 const CORNERSTORE = "https://fonts.googleapis.com/css2?family=Alfa+Slab+One&display=swap";
 
 function linkCount(): number {
@@ -32,22 +33,22 @@ describe("theme_fonts", () => {
         // Reading link.href through the DOM gives a full absolute URL. The raw
         // attribute is the thing that matches the value the server sent.
         it("reads back the href exactly as the server wrote it", () => {
-            seedServerRenderedLink(BALLOT);
+            seedServerRenderedLink(MONOCHROME);
 
-            expect(currentThemeFontHref()).toBe(BALLOT);
+            expect(currentThemeFontHref()).toBe(MONOCHROME);
         });
     });
 
     describe("applyThemeFontHref", () => {
         it("creates the link when switching from a theme that ships no webfont", () => {
-            applyThemeFontHref(BALLOT);
+            applyThemeFontHref(MONOCHROME);
 
-            expect(currentThemeFontHref()).toBe(BALLOT);
+            expect(currentThemeFontHref()).toBe(MONOCHROME);
             expect(document.head.querySelector("link[data-theme-fonts]")?.getAttribute("rel")).toBe("stylesheet");
         });
 
         it("re-points the existing link rather than stacking a second one", () => {
-            seedServerRenderedLink(BALLOT);
+            seedServerRenderedLink(MONOCHROME);
 
             applyThemeFontHref(CORNERSTORE);
 
@@ -68,11 +69,11 @@ describe("theme_fonts", () => {
         });
 
         it("is a no-op when the incoming theme is already the active one", () => {
-            seedServerRenderedLink(BALLOT);
+            seedServerRenderedLink(MONOCHROME);
 
-            applyThemeFontHref(BALLOT);
+            applyThemeFontHref(MONOCHROME);
 
-            expect(currentThemeFontHref()).toBe(BALLOT);
+            expect(currentThemeFontHref()).toBe(MONOCHROME);
             expect(linkCount()).toBe(1);
         });
 

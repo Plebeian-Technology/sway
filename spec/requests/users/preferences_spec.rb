@@ -112,11 +112,11 @@ RSpec.describe "Users::Preferences", type: :request do
   describe "PATCH /users/preferences with theme_id (Inertia/cookie surface)" do
     it "writes the signed cookie on valid theme_id" do
       _, _user = setup
-      patch "/users/preferences", params: {preferences: {theme_id: "ballot"}}
+      patch "/users/preferences", params: {preferences: {theme_id: "monochrome"}}
       expect(response).to have_http_status(:redirect)
       # The controller writes a whole options hash into the stubbed
       # cookies_hash, so check it with include(value:) rather than eq.
-      expect(cookies_hash[:sway_theme_id]).to include(value: "ballot")
+      expect(cookies_hash[:sway_theme_id]).to include(value: "monochrome")
     end
 
     it "accepts a theme_id-only payload without theme_mode (round-1 HIGH item 1 — .present? guards)" do
@@ -175,16 +175,18 @@ RSpec.describe "Users::Preferences", type: :request do
       _, _user = setup
       # Seed a plain value — the helper reads it straight back through the
       # stubbed controller-side cookies.signed jar.
-      cookies_hash[:sway_theme_id] = "ballot"
+      cookies_hash[:sway_theme_id] = "monochrome"
       get "/bills"
-      expect(response.body).to include('data-theme="ballot"')
+      expect(response.body).to include('data-theme="monochrome"')
     end
 
     it "falls back to default when cookie value is not in the allowlist" do
       _, _user = setup
-      cookies_hash[:sway_theme_id] = "bogus"
-      get "/bills"
-      expect(response.body).to include('data-theme="sway"')
+      %w[bogus ballot service-manual swiss-grid].each do |invalid_theme_id|
+        cookies_hash[:sway_theme_id] = invalid_theme_id
+        get "/bills"
+        expect(response.body).to include('data-theme="sway"'), "expected theme_id=#{invalid_theme_id.inspect} to fall back to sway"
+      end
     end
   end
 end

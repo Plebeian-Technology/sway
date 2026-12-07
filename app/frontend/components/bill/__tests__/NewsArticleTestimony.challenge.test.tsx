@@ -268,7 +268,7 @@ describe("NewsArticleTestimony Empirical Challenge Suite", () => {
             argument: "<img src=x onerror=alert('argument') /> Policy argument",
         };
 
-        const variants = ["default", "ballot", "banner", "cornerstore"] as const;
+        const variants = ["default", "banner", "cornerstore", "monochrome"] as const;
 
         variants.forEach((variant) => {
             it(`defends against adversarial payload in ${variant} variant`, () => {

@@ -15,11 +15,8 @@ you add or remove a theme.
 |---|---|---|
 | `sway` | `sway.css` | **Default.** Light. A faithful reproduction of the real pre-redesign app (Bootstrap 5): Sway blue `#3C6EF7`, Open Sans weight 300, background `#f7f9fc`, ~5px radius, soft grey shadows. Formerly `legacy-v2`. |
 | `banner` | `banner.css` | **Hidden.** See below. |
-| `ballot` | `ballot.css` | Barlow Semi Condensed / Barlow. |
 | `cornerstore` | `cornerstore.css` | Libre Franklin. Note the spelling — no trailing `n`. |
 | `monochrome` | `monochrome.css` | Inter / IBM Plex Mono. Printing ink on paper, zero hue. |
-| `service-manual` | `service-manual.css` | Light. Inter / IBM Plex Mono. GOV.UK / USWDS civic reference manual aesthetic. |
-| `swiss-grid` | `swiss-grid.css` | Inter / IBM Plex Mono. Swiss federal bulletin aesthetic with hairline grid and signal red. |
 
 ### Banner is hidden, not removed
 
@@ -58,9 +55,9 @@ dark variant.
 
 ## Removed themes — do not reintroduce
 
-`draft`, `statehouse`, `broadsheet`, `classic`, `chamber`, `sumi` and the old
-`legacy` theme were removed entirely: CSS, registry entry, Ruby allowlist and
-any custom layouts.
+`ballot`, `service-manual`, `swiss-grid`, `draft`, `statehouse`, `broadsheet`,
+`classic`, `chamber`, `sumi` and the old `legacy` theme were removed entirely:
+CSS, registry entry, Ruby allowlist and any custom layouts.
 `DEFAULT_THEME_ID` and the TypeScript `ThemeId` fallbacks all resolve to `sway`,
 and the default mode stays `light`.
 

@@ -43,7 +43,7 @@ The plugin's `input` option would also have excluded it, and was rejected: suppl
 
 `BillSummaryMarkdown` pulls in `react-markdown` and `remark-gfm`, the largest single dependency the build emits, and the bill detail page is the busiest page on the site.
 
-The three theme layouts that show a summary — Ballot, Banner and Corner Store — are themselves loaded through `lazy()` from `layouts/index.ts`. A plain `import BillSummaryMarkdown from …` inside one of them put the markdown code in that layout's own chunk, so every visitor on that theme downloaded it before the layout could render, whether or not the bill had a summary.
+The themed bill layouts that show a summary (Banner, Corner Store, and Monochrome) load through `lazy()` from `layouts/index.ts`. A plain `import BillSummaryMarkdown from …` inside one of them put the markdown code in that layout's own chunk, so every visitor on that theme downloaded it before the layout could render, whether or not the bill had a summary.
 
 `LazyBillSummaryMarkdown` holds the `lazy()` call and the `Suspense` boundary in one file, and every bill surface renders that instead. The markdown chunk becomes a separate download that the layout does not wait on, and the choice is made once rather than in each layout. Its fallback is a blank line of the same shape as the empty-summary state, so nothing on the page moves when the real renderer arrives.
 

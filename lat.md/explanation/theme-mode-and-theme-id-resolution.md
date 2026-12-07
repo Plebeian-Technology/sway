@@ -16,9 +16,9 @@ Checked in this order:
    `Users::PreferencesController#update`.
 3. Default — `"light"`.
 
-## Theme id: sway, classic, chamber, and so on
+## Theme id: sway, banner, cornerstore, monochrome
 
-The server reads the signed `sway_theme_id` cookie. It deliberately has no DB column — carrying the chosen theme id across devices is out of scope. Default is `"sway"` (a light-mode theme).
+The server reads the signed `sway_theme_id` cookie. It deliberately has no DB column because carrying the chosen theme id across devices is out of scope. Default is `"sway"` (a light-mode theme).
 
 ## Why update skips the auth gate
 

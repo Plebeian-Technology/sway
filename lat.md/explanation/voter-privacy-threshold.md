@@ -113,7 +113,7 @@ The strings live in `PARITY_COPY.bill.voteComparisonPlaceholder`, so the mobile 
 
 ## The web bill page asks one helper whether to draw a comparison
 
-Seven bill layouts draw the tally, and each asks [[app/frontend/components/bill/sway_utils/billPositions.ts#isVoteComparisonSuppressed]] rather than reading the flag itself.
+Four bill layouts draw the tally, and each asks [[app/frontend/components/bill/sway_utils/billPositions.ts#isVoteComparisonSuppressed]] rather than reading the flag itself.
 
 When it answers yes, the layout draws one placeholder with the invite prompt where its tally stood. The chart panels, the affinity panel and any sentence about the majority draw nothing, so the page says it once. A score with no flag counts as suppressed: a payload the page does not understand is hidden, never shown.
 
@@ -125,7 +125,7 @@ The reader's own vote and the comparison with their legislators stay on the page
 
 A row in a bill list has room for a line, not a panel, so a hidden tally becomes the placeholder's first sentence alone, with no invite button.
 
-[[app/frontend/components/bill/sway_utils/billPositions.ts#suppressedVoteComparisonLine]] returns the sentence "Not enough votes yet", whatever the row carries. The six themed list layouts and `BillCard` print it where "n for · n against" stood. A row at or above the minimum is unchanged.
+[[app/frontend/components/bill/sway_utils/billPositions.ts#suppressedVoteComparisonLine]] returns the sentence "Not enough votes yet", whatever the row carries. The three themed list layouts and `BillCard` print it where "n for · n against" stood. A row at or above the minimum is unchanged.
 
 ## Legislator charts draw percentages or the placeholder
 

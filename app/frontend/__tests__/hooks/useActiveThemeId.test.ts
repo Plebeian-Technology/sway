@@ -10,11 +10,11 @@ describe("useActiveThemeId", () => {
     });
 
     it("reads the current theme from <html data-theme>", () => {
-        document.documentElement.dataset.theme = "ballot";
+        document.documentElement.dataset.theme = "monochrome";
 
         const { result } = renderHook(() => useActiveThemeId());
 
-        expect(result.current).toBe("ballot");
+        expect(result.current).toBe("monochrome");
     });
 
     it("falls back to sway when data-theme is absent", () => {
@@ -37,9 +37,9 @@ describe("useActiveThemeId", () => {
         expect(result.current).toBe("cornerstore");
 
         await act(async () => {
-            document.documentElement.dataset.theme = "ballot";
+            document.documentElement.dataset.theme = "monochrome";
         });
 
-        await waitFor(() => expect(result.current).toBe("ballot"));
+        await waitFor(() => expect(result.current).toBe("monochrome"));
     });
 });

@@ -64,11 +64,8 @@ describe("ThemePicker (theme select)", () => {
         render(<ThemePicker />);
 
         expect(screen.getByRole("option", { name: "Sway" })).toBeInTheDocument();
-        expect(screen.getByRole("option", { name: "Ballot" })).toBeInTheDocument();
         expect(screen.getByRole("option", { name: "Corner Store" })).toBeInTheDocument();
         expect(screen.getByRole("option", { name: "Monochrome" })).toBeInTheDocument();
-        expect(screen.getByRole("option", { name: "Service Manual" })).toBeInTheDocument();
-        expect(screen.getByRole("option", { name: "Swiss Notice" })).toBeInTheDocument();
         // Banner is registered but hidden, so it is not offered as a choice.
         expect(screen.queryByRole("option", { name: "Banner" })).not.toBeInTheDocument();
     });
@@ -83,10 +80,10 @@ describe("ThemePicker (theme select)", () => {
     });
 
     it("reflects the active theme from the inertia shared prop", () => {
-        setUsePageProps({ theme: { preference: "light", id: "ballot" } });
+        setUsePageProps({ theme: { preference: "light", id: "monochrome" } });
         render(<ThemePicker />);
 
-        expect(screen.getByRole("combobox")).toHaveValue("ballot");
+        expect(screen.getByRole("combobox")).toHaveValue("monochrome");
     });
 
     it("defaults the active theme to sway when no shared prop is present", () => {
@@ -100,15 +97,15 @@ describe("ThemePicker (theme select)", () => {
         setUsePageProps({ theme: { preference: "light", id: "sway" } });
         render(<ThemePicker />);
 
-        fireEvent.change(screen.getByRole("combobox"), { target: { value: "ballot" } });
+        fireEvent.change(screen.getByRole("combobox"), { target: { value: "monochrome" } });
 
         // The change handler updates the page at once, without waiting for the
         // server to answer.
-        expect(document.documentElement.dataset.theme).toBe("ballot");
+        expect(document.documentElement.dataset.theme).toBe("monochrome");
 
         expect(routerPatch).toHaveBeenCalledTimes(1);
         const [path, body] = routerPatch.mock.calls[0];
         expect(path).toBe("/users/preferences");
-        expect(body).toEqual({ preferences: { theme_id: "ballot" } });
+        expect(body).toEqual({ preferences: { theme_id: "monochrome" } });
     });
 });

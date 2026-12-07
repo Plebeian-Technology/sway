@@ -13,11 +13,8 @@ import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 import { THEMES, type ThemeId } from "app/frontend/styles/themes";
 import DefaultBillListLayout from "app/frontend/components/bill/list-layouts/DefaultBillListLayout";
 import BannerBillListLayout from "app/frontend/components/bill/list-layouts/BannerBillListLayout";
-import BallotBillListLayout from "app/frontend/components/bill/list-layouts/BallotBillListLayout";
 import CornerstoreBillListLayout from "app/frontend/components/bill/list-layouts/CornerstoreBillListLayout";
 import MonochromeBillListLayout from "app/frontend/components/bill/list-layouts/MonochromeBillListLayout";
-import ServiceManualBillListLayout from "app/frontend/components/bill/list-layouts/ServiceManualBillListLayout";
-import SwissGridBillListLayout from "app/frontend/components/bill/list-layouts/SwissGridBillListLayout";
 import { billListLayoutFor } from "app/frontend/components/bill/list-layouts/index";
 import {
     BILLS_LOAD_MORE_LABEL,
@@ -63,11 +60,8 @@ vi.mock("@inertiajs/react", () => ({
 
 await Promise.all([
     import("app/frontend/components/bill/list-layouts/BannerBillListLayout"),
-    import("app/frontend/components/bill/list-layouts/BallotBillListLayout"),
     import("app/frontend/components/bill/list-layouts/CornerstoreBillListLayout"),
     import("app/frontend/components/bill/list-layouts/MonochromeBillListLayout"),
-    import("app/frontend/components/bill/list-layouts/ServiceManualBillListLayout"),
-    import("app/frontend/components/bill/list-layouts/SwissGridBillListLayout"),
 ]);
 
 const SAMPLE_BILLS: sway.IBill[] = [
@@ -121,28 +115,13 @@ const READABILITY_LIST_THEMES: {
         Component: MonochromeBillListLayout,
         cssFile: "monochrome-list-layout.css",
     },
-    {
-        themeId: "service-manual",
-        name: "ServiceManualBillListLayout",
-        Component: ServiceManualBillListLayout,
-        cssFile: "service-manual-list-layout.css",
-    },
-    {
-        themeId: "swiss-grid",
-        name: "SwissGridBillListLayout",
-        Component: SwissGridBillListLayout,
-        cssFile: "swiss-grid-list-layout.css",
-    },
 ];
 
 const ALL_LAYOUTS = [
     ["DefaultBillListLayout", DefaultBillListLayout],
     ["BannerBillListLayout", BannerBillListLayout],
-    ["BallotBillListLayout", BallotBillListLayout],
     ["CornerstoreBillListLayout", CornerstoreBillListLayout],
     ["MonochromeBillListLayout", MonochromeBillListLayout],
-    ["ServiceManualBillListLayout", ServiceManualBillListLayout],
-    ["SwissGridBillListLayout", SwissGridBillListLayout],
 ] as const;
 
 const SESSIONS: ILegislativeSessionOption[] = [
@@ -179,7 +158,7 @@ const createProps = (overrides: Partial<BillListLayoutProps> = {}): BillListLayo
     ...overrides,
 });
 
-describe("Empirical Challenge: Readability Bill List Layouts (Add Monochrome, Service Manual, Swiss Notice bill list layouts)", () => {
+describe("Empirical Challenge: Readability Bill List Layouts (Monochrome bill list layout)", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         deferredResolved = true;
@@ -190,23 +169,19 @@ describe("Empirical Challenge: Readability Bill List Layouts (Add Monochrome, Se
     afterEach(cleanup);
 
     describe("1. Distinct Layout Resolution across all registered themes", () => {
-        it("resolves distinct layout components for all 6 registered themes and Default for sway", () => {
+        it("resolves distinct layout components for all 3 registered custom themes and Default for sway", () => {
             const allThemeIds = THEMES.map((t) => t.id);
             expect(allThemeIds).toContain("monochrome");
-            expect(allThemeIds).toContain("service-manual");
-            expect(allThemeIds).toContain("swiss-grid");
 
             expect(billListLayoutFor("sway")).toBe(DefaultBillListLayout);
             expect(billListLayoutFor("monochrome")).not.toBe(DefaultBillListLayout);
-            expect(billListLayoutFor("service-manual")).not.toBe(DefaultBillListLayout);
-            expect(billListLayoutFor("swiss-grid")).not.toBe(DefaultBillListLayout);
 
             const resolvedList = allThemeIds.map((id) => billListLayoutFor(id));
             const uniqueSet = new Set(resolvedList);
-            expect(uniqueSet.size).toBe(7);
+            expect(uniqueSet.size).toBe(4);
         });
 
-        it("lazy-resolves monochrome, service-manual, and swiss-grid via Suspense", async () => {
+        it("lazy-resolves monochrome via Suspense", async () => {
             for (const { themeId } of READABILITY_LIST_THEMES) {
                 const Layout = billListLayoutFor(themeId);
                 const props = createProps();
@@ -239,15 +214,7 @@ describe("Empirical Challenge: Readability Bill List Layouts (Add Monochrome, Se
         const referencedIn = (css: string): Set<string> =>
             new Set((css.match(/var\(\s*--[a-z0-9-]+/g) ?? []).map((m) => m.replace(/var\(\s*/, "")));
 
-        for (const file of [
-            "sway.css",
-            "banner.css",
-            "ballot.css",
-            "cornerstore.css",
-            "monochrome.css",
-            "service-manual.css",
-            "swiss-grid.css",
-        ]) {
+        for (const file of ["sway.css", "banner.css", "cornerstore.css", "monochrome.css"]) {
             const css = readFileSync(resolve(THEMES_DIR, file), "utf8");
             for (const token of declaredIn(css)) declared.add(token);
         }
@@ -265,7 +232,7 @@ describe("Empirical Challenge: Readability Bill List Layouts (Add Monochrome, Se
         });
     });
 
-    describe("3. Deferred First Paint & Fallback Contract (All 7 Layouts)", () => {
+    describe("3. Deferred First Paint & Fallback Contract (All 4 Layouts)", () => {
         describe.each(ALL_LAYOUTS)("%s", (_name, Layout) => {
             it("renders loading fallback with aria-busy, aria-live, loading copy, and >= 6 placeholders while deferred", () => {
                 deferredResolved = false;

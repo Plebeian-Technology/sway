@@ -46,8 +46,8 @@ describe("SwayLocaleFlag", () => {
     });
 
     it("takes the caller's class so each theme sizes its own emblem", () => {
-        render(<SwayLocaleFlag swayLocaleSlug="maryland-maryland-united_states" className="bal-locale__flag" />);
+        render(<SwayLocaleFlag swayLocaleSlug="maryland-maryland-united_states" className="cs-locale__flag" />);
 
-        expect(screen.getByRole("presentation", { hidden: true })).toHaveClass("bal-locale__flag");
+        expect(screen.getByRole("presentation", { hidden: true })).toHaveClass("cs-locale__flag");
     });
 });

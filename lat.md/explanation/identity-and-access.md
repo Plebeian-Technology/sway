@@ -644,7 +644,7 @@ already carries.
 Hiding it from everyone else saves a wasted click; it is not what protects the
 edit screen. `verify_is_sway_admin` on the controller is the gate, and it holds
 whether or not the link was drawn. The link is added at the page level, above
-whichever themed layout the active theme picks, so all five bill layouts get it
+whichever themed layout the active theme picks, so all four bill layouts get it
 identically rather than each growing its own copy.
 
 The consequence for tests is that every suite rendering a bill row now renders

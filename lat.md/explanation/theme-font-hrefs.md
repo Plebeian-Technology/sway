@@ -17,9 +17,9 @@ The failure this prevents is visible rather than subtle: Corner Store without it
 
 ## Why the layout requests only the active theme's fonts
 
-The layout asks for one theme's fonts, so a visitor on a theme that declares no webfont — such as the default self-hosted `sway` theme — downloads nothing, while opt-in themes such as `service-manual` fetch their typography.
+The layout asks for one theme's fonts, so a visitor on a theme that declares no webfont (such as the default self-hosted `sway` theme) downloads nothing, while opt-in themes such as `monochrome` fetch their typography.
 
-`THEME_FONT_HREFS` reaches the layout through `helper_method :theme_font_stylesheet_href`. A helper method is easy to add and then forget to expose, and the omission raises on every page render rather than merely failing to serve a font, so the exposure carries its own test. Themes sharing identical webfont requirements (`monochrome`, `service-manual`, and `swiss-grid` each pairing Inter with IBM Plex Mono) point to the same multi-family Google Fonts stylesheet href, keeping family definitions unified.
+`THEME_FONT_HREFS` reaches the layout through `helper_method :theme_font_stylesheet_href`. A helper method is easy to add and forget to expose, and the omission raises on every page render rather than merely failing to serve a font, so the exposure carries its own test. Each theme with webfont requirements maps to its Google Fonts stylesheet href in one place.
 
 ## Why the request specs assert on the link tag, not the body text
 

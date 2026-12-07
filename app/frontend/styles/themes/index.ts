@@ -1,6 +1,6 @@
 // @lat: [[theme-test-suite-silent-failure-guards#Theme-id allowlist: two hand-maintained lists with nothing generating one from the other#The THEMES manifest itself (app/frontend/styles/themes/index.ts)]]
 
-export type ThemeId = "sway" | "banner" | "ballot" | "cornerstore" | "monochrome" | "service-manual" | "swiss-grid";
+export type ThemeId = "sway" | "banner" | "cornerstore" | "monochrome";
 
 export interface Theme {
     readonly id: ThemeId;
@@ -26,12 +26,6 @@ export const THEMES: readonly Theme[] = [
         hidden: true,
     },
     {
-        id: "ballot",
-        label: "Ballot",
-        fontStack: '"Barlow Semi Condensed", "Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-        defaultIntensity: "bold",
-    },
-    {
         id: "cornerstore",
         label: "Corner Store",
         fontStack: '"Libre Franklin", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
@@ -40,18 +34,6 @@ export const THEMES: readonly Theme[] = [
     {
         id: "monochrome",
         label: "Monochrome",
-        fontStack: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        defaultIntensity: "bold",
-    },
-    {
-        id: "service-manual",
-        label: "Service Manual",
-        fontStack: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        defaultIntensity: "bold",
-    },
-    {
-        id: "swiss-grid",
-        label: "Swiss Notice",
         fontStack: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         defaultIntensity: "bold",
     },

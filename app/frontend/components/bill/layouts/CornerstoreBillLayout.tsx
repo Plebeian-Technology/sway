@@ -29,7 +29,7 @@ import PublicTestimonySection from "app/frontend/components/bill/PublicTestimony
 import RelatedNewsArticles from "app/frontend/components/bill/RelatedNewsArticles";
 import NewsArticleTestimony from "app/frontend/components/bill/NewsArticleTestimony";
 
-// @lat: [[theme-driven-bill-layout-selection#Why BallotBillLayout.tsx and CornerstoreBillLayout.tsx look the way they do]]
+// @lat: [[theme-driven-bill-layout-selection#Why CornerstoreBillLayout.tsx looks the way it does]]
 const CornerstoreBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organizations, user_vote, bill_score }) => {
     const { user, public_testimony_counts, public_testimony_letters } = usePage<sway.IPageProps>().props;
     const swayLocaleSlug = useSwayLocaleSlug();

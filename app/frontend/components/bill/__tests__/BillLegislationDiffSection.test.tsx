@@ -70,7 +70,7 @@ describe("BillLegislationDiffSection", () => {
     });
 
     it("renders the diff viewer inside the modal without reloading when bill_diff is already present, and closes cleanly", () => {
-        render(<BillLegislationDiffSection billId={42} summary={summary} diff={fullDiff} variant="ballot" />);
+        render(<BillLegislationDiffSection billId={42} summary={summary} diff={fullDiff} variant="monochrome" />);
 
         fireEvent.click(screen.getByTestId("bill-legislation-diff-open"));
 

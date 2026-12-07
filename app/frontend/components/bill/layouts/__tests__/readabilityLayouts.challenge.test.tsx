@@ -1,13 +1,12 @@
-// @lat: [[theme-driven-bill-layout-selection#Theme-driven layout selection on Bill.tsx and Bills.tsx#Monochrome, Service Manual, and Swiss Notice bill detail layouts]]
+// @lat: [[theme-driven-bill-layout-selection#Theme-driven layout selection on Bill.tsx and Bills.tsx#Monochrome bill detail layout]]
 
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import * as React from "react";
 import { Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { sway } from "sway";
 
 import { Support } from "app/frontend/sway_constants";
-import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 import { THEMES, type ThemeId } from "app/frontend/styles/themes";
 import DefaultBillLayout from "app/frontend/components/bill/layouts/DefaultBillLayout";
 import { billLayoutFor } from "app/frontend/components/bill/layouts/index";
@@ -60,11 +59,8 @@ vi.mock("app/frontend/components/bill/EmailLegislatorsModal", () => ({
 
 await Promise.all([
     import("app/frontend/components/bill/layouts/BannerBillLayout"),
-    import("app/frontend/components/bill/layouts/BallotBillLayout"),
     import("app/frontend/components/bill/layouts/CornerstoreBillLayout"),
     import("app/frontend/components/bill/layouts/MonochromeBillLayout"),
-    import("app/frontend/components/bill/layouts/ServiceManualBillLayout"),
-    import("app/frontend/components/bill/layouts/SwissGridBillLayout"),
 ]);
 
 const SAMPLE_BILL: sway.IBill = {
@@ -85,43 +81,31 @@ const SAMPLE_SPONSOR: sway.ILegislator = {
 
 const READABILITY_THEMES: { themeId: ThemeId; layoutName: string }[] = [
     { themeId: "monochrome", layoutName: "MonochromeBillLayout" },
-    { themeId: "service-manual", layoutName: "ServiceManualBillLayout" },
-    { themeId: "swiss-grid", layoutName: "SwissGridBillLayout" },
 ];
 
 describe("Empirical Challenge: Readability Bill Detail Layouts", () => {
     beforeEach(() => vi.clearAllMocks());
     afterEach(cleanup);
 
-    describe("1. Distinct Layout Mapping for all 7 Themes", () => {
-        it("resolves distinct, unique layout instances across all 7 registered themes", () => {
+    describe("1. Distinct Layout Mapping for all 4 Themes", () => {
+        it("resolves distinct, unique layout instances across all 4 registered themes", () => {
             const allThemeIds: ThemeId[] = THEMES.map((t) => t.id);
-            expect(allThemeIds).toHaveLength(7);
+            expect(allThemeIds).toHaveLength(4);
             expect(allThemeIds).toContain("sway");
             expect(allThemeIds).toContain("banner");
-            expect(allThemeIds).toContain("ballot");
             expect(allThemeIds).toContain("cornerstore");
             expect(allThemeIds).toContain("monochrome");
-            expect(allThemeIds).toContain("service-manual");
-            expect(allThemeIds).toContain("swiss-grid");
 
             const layouts = allThemeIds.map((id) => billLayoutFor(id));
 
             expect(billLayoutFor("sway")).toBe(DefaultBillLayout);
 
-            for (const themeId of [
-                "banner",
-                "ballot",
-                "cornerstore",
-                "monochrome",
-                "service-manual",
-                "swiss-grid",
-            ] as ThemeId[]) {
+            for (const themeId of ["banner", "cornerstore", "monochrome"] as ThemeId[]) {
                 expect(billLayoutFor(themeId)).not.toBe(DefaultBillLayout);
             }
 
             const distinctLayouts = new Set(layouts);
-            expect(distinctLayouts.size).toBe(7);
+            expect(distinctLayouts.size).toBe(4);
         });
     });
 
@@ -393,55 +377,4 @@ describe("Empirical Challenge: Readability Bill Detail Layouts", () => {
             });
         },
     );
-
-    describe("3. SwissGrid Specialized Split Stance Verification", () => {
-        it("splits testimonies strictly between Why Support and Why Oppose rows", async () => {
-            const Layout = billLayoutFor("swiss-grid");
-            const billWithSplitTestimonies = {
-                ...SAMPLE_BILL,
-                news_testimonies: [
-                    {
-                        id: 701,
-                        author_name: "Pro-Sensor Researcher",
-                        outlet_name: "Urban Science",
-                        url: "https://example.com/pro",
-                        stance: "support",
-                        argument: "Precision monitoring pinpoints localized particulate spikes.",
-                    } as sway.INewsArticleTestimony,
-                    {
-                        id: 702,
-                        author_name: "Anti-Regulation Analyst",
-                        outlet_name: "Fiscal Review",
-                        url: "https://example.com/anti",
-                        stance: "oppose",
-                        argument: "Compliance cost burdens mid-sized manufacturing operators.",
-                    } as sway.INewsArticleTestimony,
-                ],
-            };
-
-            render(
-                <Suspense fallback={<div data-testid="loading" />}>
-                    <Layout
-                        bill={billWithSplitTestimonies}
-                        sponsor={SAMPLE_SPONSOR}
-                        organizations={[]}
-                        isAwaitingScoreUpdate={false}
-                    />
-                </Suspense>,
-            );
-            await waitFor(() => expect(screen.queryByTestId("loading")).toBeNull());
-
-            const whySupportHeading = screen.getByText(PARITY_COPY.bill.content.whySupport);
-            const supportRow = whySupportHeading.closest(".sgb-row") as HTMLElement;
-            expect(supportRow).toBeInTheDocument();
-            expect(within(supportRow).getByText(/Precision monitoring pinpoints/)).toBeInTheDocument();
-            expect(within(supportRow).queryByText(/Compliance cost burdens/)).toBeNull();
-
-            const whyOpposeHeading = screen.getByText(PARITY_COPY.bill.content.whyOppose);
-            const opposeRow = whyOpposeHeading.closest(".sgb-row") as HTMLElement;
-            expect(opposeRow).toBeInTheDocument();
-            expect(within(opposeRow).getByText(/Compliance cost burdens/)).toBeInTheDocument();
-            expect(within(opposeRow).queryByText(/Precision monitoring pinpoints/)).toBeNull();
-        });
-    });
 });

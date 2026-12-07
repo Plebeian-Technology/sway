@@ -22,20 +22,13 @@ RSpec.describe "Per-theme webfonts", type: :request do
   end
 
   describe "the themes that ship a webfont" do
-    it "requests Ballot's Barlow superfamily when Ballot is active" do
-      visit_with_theme("ballot")
-
-      expect(response.body).to include('data-theme="ballot"')
-      expect(emitted_font_link).to include("Barlow+Semi+Condensed")
-      expect(response.body).to include("fonts.gstatic.com")
-    end
-
     it "requests Corner Store's wood type when Corner Store is active" do
       visit_with_theme("cornerstore")
 
       expect(response.body).to include('data-theme="cornerstore"')
       expect(emitted_font_link).to include("Alfa+Slab+One")
       expect(emitted_font_link).to include("Libre+Franklin")
+      expect(response.body).to include("fonts.gstatic.com")
     end
 
     it "keeps serving Banner's existing faces" do
@@ -52,24 +45,8 @@ RSpec.describe "Per-theme webfonts", type: :request do
       expect(emitted_font_link).to include("family=Inter")
     end
 
-    it "requests Inter and IBM Plex Mono when Service Manual is active" do
-      visit_with_theme("service-manual")
-
-      expect(response.body).to include('data-theme="service-manual"')
-      expect(emitted_font_link).to include("family=IBM+Plex+Mono")
-      expect(emitted_font_link).to include("family=Inter")
-    end
-
-    it "requests Inter and IBM Plex Mono when Swiss Notice is active" do
-      visit_with_theme("swiss-grid")
-
-      expect(response.body).to include('data-theme="swiss-grid"')
-      expect(emitted_font_link).to include("family=IBM+Plex+Mono")
-      expect(emitted_font_link).to include("family=Inter")
-    end
-
     it "requests exactly one theme's faces, never another theme's" do
-      visit_with_theme("ballot")
+      visit_with_theme("monochrome")
 
       expect(emitted_font_link).not_to include("Alfa+Slab+One")
       expect(emitted_font_link).not_to include("Mona+Sans")
@@ -89,7 +66,7 @@ RSpec.describe "Per-theme webfonts", type: :request do
   # @lat: [[theme-font-hrefs#Why the shared theme prop carries the whole font map]]
   describe "switching themes without a page load" do
     it "gives the font link a handle the client can find" do
-      visit_with_theme("ballot")
+      visit_with_theme("cornerstore")
 
       expect(response.body).to include("data-theme-fonts")
     end
@@ -118,7 +95,7 @@ RSpec.describe "Per-theme webfonts", type: :request do
     it "accepts the new theme ids through the preferences allowlist" do
       _, _user = setup
 
-      %w[ballot cornerstore monochrome service-manual sway swiss-grid].each do |theme_id|
+      %w[cornerstore monochrome sway].each do |theme_id|
         patch "/users/preferences", params: {preferences: {theme_id: theme_id}}
 
         expect(response).to have_http_status(:found)

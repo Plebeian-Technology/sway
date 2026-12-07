@@ -13,14 +13,11 @@ vi.mock("@inertiajs/react", () => ({
     },
 }));
 
-import BallotBillListLayout from "app/frontend/components/bill/list-layouts/BallotBillListLayout";
 import BannerBillListLayout from "app/frontend/components/bill/list-layouts/BannerBillListLayout";
 import BillEntryTitle from "app/frontend/components/bill/list-layouts/BillEntryTitle";
 import CornerstoreBillListLayout from "app/frontend/components/bill/list-layouts/CornerstoreBillListLayout";
 import DefaultBillListLayout from "app/frontend/components/bill/list-layouts/DefaultBillListLayout";
 import MonochromeBillListLayout from "app/frontend/components/bill/list-layouts/MonochromeBillListLayout";
-import ServiceManualBillListLayout from "app/frontend/components/bill/list-layouts/ServiceManualBillListLayout";
-import SwissGridBillListLayout from "app/frontend/components/bill/list-layouts/SwissGridBillListLayout";
 import { DEFAULT_BILLS_SORT, type BillListLayoutProps } from "app/frontend/components/bill/list-layouts/types";
 import type { sway } from "sway";
 
@@ -74,11 +71,8 @@ describe("BillEntryTitle", () => {
 const LAYOUTS = [
     ["DefaultBillListLayout", DefaultBillListLayout],
     ["BannerBillListLayout", BannerBillListLayout],
-    ["BallotBillListLayout", BallotBillListLayout],
     ["CornerstoreBillListLayout", CornerstoreBillListLayout],
     ["MonochromeBillListLayout", MonochromeBillListLayout],
-    ["ServiceManualBillListLayout", ServiceManualBillListLayout],
-    ["SwissGridBillListLayout", SwissGridBillListLayout],
 ] as const;
 
 // @lat: [[bill-title-display]]

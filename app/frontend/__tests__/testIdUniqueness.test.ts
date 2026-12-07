@@ -72,9 +72,9 @@ const SAME_FILE_BRANCHES: Record<string, { file: string; sites: number }> = {
     // from one pass to the next anyway (tier-row-<tier>); they only look like a
     // single value because this file rewrites every ${...} to a plain ${}.
     "tier-row-${}": { file: "app/frontend/components/admin/creator/ResourceCachePanel.tsx", sites: 2 },
-    "bill-legislation-diff-section": { file: "app/frontend/components/bill/BillLegislationDiffSection.tsx", sites: 7 },
-    "news-article-testimony": { file: "app/frontend/components/bill/NewsArticleTestimony.tsx", sites: 7 },
-    "related-news-articles": { file: "app/frontend/components/bill/RelatedNewsArticles.tsx", sites: 7 },
+    "bill-legislation-diff-section": { file: "app/frontend/components/bill/BillLegislationDiffSection.tsx", sites: 4 },
+    "news-article-testimony": { file: "app/frontend/components/bill/NewsArticleTestimony.tsx", sites: 4 },
+    "related-news-articles": { file: "app/frontend/components/bill/RelatedNewsArticles.tsx", sites: 4 },
 };
 
 const collectSourceFiles = (dir: string, acc: string[] = []): string[] => {

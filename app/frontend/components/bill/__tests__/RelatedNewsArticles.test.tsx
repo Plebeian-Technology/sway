@@ -273,13 +273,6 @@ describe("RelatedNewsArticles", () => {
             expect(screen.getByText("Related news")).toBeInTheDocument();
         });
 
-        it("renders ballot variant with bal-section and bal-sectionlabel", () => {
-            render(<RelatedNewsArticles articles={articles} variant="ballot" />);
-            const section = screen.getByTestId("related-news-articles");
-            expect(section).toHaveClass("bal-section");
-            expect(screen.getByText("Related news")).toHaveClass("bal-sectionlabel");
-        });
-
         it("renders banner variant with bn-section and bn-eyebrow", () => {
             render(<RelatedNewsArticles articles={articles} variant="banner" />);
             const section = screen.getByTestId("related-news-articles");
@@ -300,20 +293,6 @@ describe("RelatedNewsArticles", () => {
             const section = screen.getByTestId("related-news-articles");
             expect(section).toHaveClass("mcb-section");
             expect(screen.getByText("Related news")).toHaveClass("mcb-sectionlabel");
-        });
-
-        it("renders service-manual variant with smb-section and smb-sectionlabel", () => {
-            render(<RelatedNewsArticles articles={articles} variant="service-manual" />);
-            const section = screen.getByTestId("related-news-articles");
-            expect(section).toHaveClass("smb-section");
-            expect(screen.getByText("Related news")).toHaveClass("smb-sectionlabel");
-        });
-
-        it("renders swiss-grid variant with sgb-row and sgb-index", () => {
-            render(<RelatedNewsArticles articles={articles} variant="swiss-grid" />);
-            const container = screen.getByTestId("related-news-articles");
-            expect(container).toHaveClass("sgb-row");
-            expect(screen.getByText("Related news")).toHaveClass("sgb-index");
         });
     });
 });

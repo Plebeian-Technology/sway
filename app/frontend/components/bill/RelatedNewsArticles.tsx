@@ -13,7 +13,7 @@ import { isSafeUrl } from "app/frontend/sway_utils/safeHref";
 
 interface IProps {
     articles?: sway.INewsArticle[];
-    variant?: "default" | "ballot" | "banner" | "cornerstore" | "monochrome" | "service-manual" | "swiss-grid";
+    variant?: "default" | "banner" | "cornerstore" | "monochrome";
     className?: string;
 }
 
@@ -98,23 +98,6 @@ const ArticleItem: React.FC<{ article: sway.INewsArticle }> = ({ article }) => {
 const RelatedNewsArticles: React.FC<IProps> = ({ articles, variant = "default", className }) => {
     if (!articles || articles.length === 0) return null;
 
-    if (variant === "ballot") {
-        return (
-            <section className={cn("bal-section", className)} data-testid="related-news-articles">
-                <h2 className="bal-sectionlabel">Related news</h2>
-                <ul className="space-y-4 pt-2">
-                    {articles.map((article) => (
-                        <li key={article.id} className="bal-org">
-                            <div className="w-full">
-                                <ArticleItem article={article} />
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            </section>
-        );
-    }
-
     if (variant === "banner") {
         return (
             <section className={cn("bn-section", className)} data-testid="related-news-articles">
@@ -162,42 +145,6 @@ const RelatedNewsArticles: React.FC<IProps> = ({ articles, variant = "default", 
                         </li>
                     ))}
                 </ul>
-            </section>
-        );
-    }
-
-    if (variant === "service-manual") {
-        return (
-            <section className={cn("smb-section", className)} data-testid="related-news-articles">
-                <h2 className="smb-sectionlabel">Related news</h2>
-                <ul className="space-y-4 pt-2">
-                    {articles.map((article) => (
-                        <li key={article.id} className="smb-article">
-                            <div className="w-full">
-                                <ArticleItem article={article} />
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            </section>
-        );
-    }
-
-    if (variant === "swiss-grid") {
-        return (
-            <section className={cn("sgb-row", className)} data-testid="related-news-articles">
-                <h2 className="sgb-index">Related news</h2>
-                <div className="sgb-content">
-                    <ul className="space-y-4">
-                        {articles.map((article) => (
-                            <li key={article.id} className="sgb-article">
-                                <div className="w-full">
-                                    <ArticleItem article={article} />
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
             </section>
         );
     }

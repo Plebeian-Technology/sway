@@ -21,7 +21,7 @@ Splitting introduced bill titles separates broad category classifications from s
 
 The bill page splits a title on its dash and rejoins the parts with an em dash, so a factory default like "Colour - 20260805…" would leave the stored text and the shown text differing by one character. The fixture's title has no dash, keeping these examples about offline caching — their actual subject — rather than about this unrelated rendering transform.
 
-The heading carries the subject; the stored title moves down into `BillAsIntroduced`, under a label that says what it is. The component renders nothing for the 29 bills whose title has no such clause, since the heading already shows the whole thing there and a block repeating it would only add noise. The ballot and corner-store layouts already handle this split in their own markup, so they do not use this component.
+The heading carries the subject; the stored title moves down into `BillAsIntroduced`, under a label that says what it is. The component renders nothing for the 29 bills whose title has no such clause, since the heading already shows the whole thing there and a block repeating it would only add noise. The corner-store layout already handles this split in its own markup, so it does not use this component.
 
 ## shortBillTitle must keep the clause searchable even though it drops it from the label
 

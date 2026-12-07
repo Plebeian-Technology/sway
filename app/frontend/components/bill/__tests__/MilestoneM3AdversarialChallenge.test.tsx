@@ -72,7 +72,6 @@ vi.mock("app/frontend/components/bill/BillAsIntroduced", () => ({
 }));
 
 import BillContent from "app/frontend/components/bill/BillContent";
-import BallotBillLayout from "app/frontend/components/bill/layouts/BallotBillLayout";
 import BannerBillLayout from "app/frontend/components/bill/layouts/BannerBillLayout";
 import CornerstoreBillLayout from "app/frontend/components/bill/layouts/CornerstoreBillLayout";
 
@@ -103,7 +102,6 @@ describe("Milestone M3 Adversarial Challenge: Real Summary Rendering & Layout Pa
 
     describe("1. Themed layouts pass billId and billLink down through real markdown renderer", () => {
         const layouts = [
-            { name: "BallotBillLayout", Component: BallotBillLayout },
             { name: "BannerBillLayout", Component: BannerBillLayout },
             { name: "CornerstoreBillLayout", Component: CornerstoreBillLayout },
         ];

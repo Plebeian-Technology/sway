@@ -17,7 +17,7 @@ interface IProps {
     summary?: sway.IBillDiffSummary | null;
     diff?: sway.IBillDiff | null;
     swayLocaleName?: string | null;
-    variant?: "default" | "ballot" | "banner" | "cornerstore" | "monochrome" | "service-manual" | "swiss-grid";
+    variant?: "default" | "banner" | "cornerstore" | "monochrome";
     className?: string;
 }
 
@@ -98,18 +98,6 @@ const BillLegislationDiffSection: React.FC<IProps> = ({
         </div>
     );
 
-    if (variant === "ballot") {
-        return (
-            <>
-                <section className={cn("bal-section", className)} data-testid="bill-legislation-diff-section">
-                    <h2 className="bal-sectionlabel">{PARITY_COPY.bill.legislationDiff.heading}</h2>
-                    <div className="pt-2">{triggerRow}</div>
-                </section>
-                {modal}
-            </>
-        );
-    }
-
     if (variant === "banner") {
         return (
             <>
@@ -140,30 +128,6 @@ const BillLegislationDiffSection: React.FC<IProps> = ({
                 <section className={cn("mcb-section", className)} data-testid="bill-legislation-diff-section">
                     <h2 className="mcb-sectionlabel">{PARITY_COPY.bill.legislationDiff.heading}</h2>
                     <div className="pt-2">{triggerRow}</div>
-                </section>
-                {modal}
-            </>
-        );
-    }
-
-    if (variant === "service-manual") {
-        return (
-            <>
-                <section className={cn("smb-section", className)} data-testid="bill-legislation-diff-section">
-                    <h2 className="smb-sectionlabel">{PARITY_COPY.bill.legislationDiff.heading}</h2>
-                    <div className="pt-2">{triggerRow}</div>
-                </section>
-                {modal}
-            </>
-        );
-    }
-
-    if (variant === "swiss-grid") {
-        return (
-            <>
-                <section className={cn("sgb-row", className)} data-testid="bill-legislation-diff-section">
-                    <h2 className="sgb-index">{PARITY_COPY.bill.legislationDiff.heading}</h2>
-                    <div className="sgb-content">{triggerRow}</div>
                 </section>
                 {modal}
             </>

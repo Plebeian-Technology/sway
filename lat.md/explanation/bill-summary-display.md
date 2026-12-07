@@ -11,7 +11,7 @@ A bill summary is Markdown, and every surface that shows one renders that Markdo
 
 Summaries arrive structured: [[llm-summaries#LLM bill summaries#Public summary content and source grounding]] asks for sections such as Purpose and Key Provisions, with lists under them. Flattening that text joins each heading onto the sentence after it and runs the list items together, which reads as one wall of text.
 
-On the web, every surface goes through [[app/frontend/components/bill/layouts/LazyBillSummaryMarkdown.tsx]]: the bill detail layouts, the six bill-list layouts, the default bill card, the Banner layout's dek, the home feed and the partner embed. On mobile, [[mobile/src/components/Markdown.tsx#Markdown]] does the same job for the bill card, the bill screen and the feed. The legacy `NEWLINE` and `ENDING` markers some stored summaries still carry are normalized inside the renderer, so no caller strips them first.
+On the web, every surface goes through [[app/frontend/components/bill/layouts/LazyBillSummaryMarkdown.tsx]]: the bill detail layouts, the four bill-list layouts, the default bill card, the Banner layout's dek, the home feed and the partner embed. On mobile, [[mobile/src/components/Markdown.tsx#Markdown]] does the same job for the bill card, the bill screen and the feed. The legacy `NEWLINE` and `ENDING` markers some stored summaries still carry are normalized inside the renderer, so no caller strips them first.
 
 The embed keeps its `brief_summary` key, because pages outside Sway load the widget, but [[app/serializers/embed_bill_resource.rb#EmbedBillResource]] now sends the summary unflattened. The server used to take the first paragraph, and with structured summaries that paragraph is a heading.
 

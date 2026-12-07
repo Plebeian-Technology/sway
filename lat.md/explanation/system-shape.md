@@ -167,7 +167,7 @@ The rule is keyed to the placeholder rather than to `dim`, because what it encod
 
 A placeholder block stands in for a component without being one, so it is rounded softer than anything it replaces: `calc(var(--radius-md) * 2)`.
 
-Multiplying the theme's own radius rather than setting a length is what keeps the rule honest across themes. `cornerstore` and `ballot` are deliberately square-cornered, and a fixed radius would round their skeletons while every real control on the page stayed sharp; doubling leaves zero at zero and scales with each theme's own softness. On the thinnest blocks the browser clamps the radius to half the height, which is why a line skeleton reads as a lozenge in the rounder themes.
+Multiplying the theme's own radius rather than setting a length keeps the rule honest across themes. `cornerstore` and `monochrome` are deliberately square-cornered, and a fixed radius would round their skeletons while every real control on the page stayed sharp; doubling leaves zero at zero and scales with each theme's own softness. On the thinnest blocks the browser clamps the radius to half the height, which is why a line skeleton reads as a lozenge in the rounder themes.
 
 ### Why focus moves to the slot's status region
 

@@ -15,7 +15,7 @@ Categories is the only control whose trigger carries a variable-length sentence 
 
 Sharing a line with locale, sort and search squeezed it to a width where the trigger truncated at one or two names, so the control could not report the state it exists to report. A full row lets the trigger grow instead.
 
-The break is declared rather than left to wrapping. Every themed layout lays its controls out with `flex-wrap`, so a fourth field falls to the second line only while the first three happen to fill the first one; a wider viewport, a shorter locale name or a fifth field pulls it back up. `--wide` modifiers (`csl-field--wide`, `ball-field--wide`, `bnl-field--wide`) set `flex-basis: 100%`, and the default layout uses `md:w-full` for the same reason.
+The break is declared rather than left to wrapping. Every themed layout lays its controls out with `flex-wrap`, so a fourth field falls to the second line only while the first three happen to fill the first one; a wider viewport, a shorter locale name or a fifth field pulls it back up. `--wide` modifiers (`csl-field--wide`, `mcl-field--wide`, `bnl-field--wide`) set `flex-basis: 100%`, and the default layout uses `md:w-full` for the same reason.
 
 ## Why the fields are ordered twice
 

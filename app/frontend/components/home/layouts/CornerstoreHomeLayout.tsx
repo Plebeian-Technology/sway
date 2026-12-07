@@ -3,7 +3,7 @@ import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 
 import "app/frontend/components/home/layouts/cornerstore-home-layout.css";
 
-// @lat: [[home-layout-theme-concepts#BallotHomeLayout]]
+// @lat: [[home-layout-theme-concepts#CornerstoreHomeLayout]]
 const PROMISES = [
     {
         title: "Plain language",

@@ -12,9 +12,9 @@ Casting a vote changes three things on the page. One announcer element carries t
 
 An `<output>` is a status region already, so the announcer needs no `aria-live` of its own, and the lint rule this repo runs prefers the tag over the role spelled out.
 
-[[app/frontend/components/bill/voteAnnouncement.ts#voteAnnouncement]] picks which of the two sentences the announcer holds, so all three panels order them the same way: the saving sentence while a request is in flight, then the recorded sentence once it is not.
+[[app/frontend/components/bill/voteAnnouncement.ts#voteAnnouncement]] picks which of the two sentences the announcer holds, so both vote panels order them the same way: the saving sentence while a request is in flight, then the recorded sentence once it is not.
 
-The ballot and corner-store panels are differently themed instances of the same control and carry the same announcer, so what is announced does not depend on the theme the reader chose.
+The default and corner-store panels are differently themed instances of the same control and carry the same announcer, so what is announced does not depend on the theme the reader chose.
 
 The `aria-live` mark used to sit on the grid holding the two vote buttons. Everything worth announcing sits outside that grid, so a reader pressed a button and heard nothing about the result — and the mark made a live region out of two interactive controls, which is a noisy thing to watch for changes.
 

@@ -311,12 +311,6 @@ describe("NewsArticleTestimony", () => {
             expect(item).toBeInTheDocument();
         });
 
-        it("renders ballot variant with bal-org class", () => {
-            render(<NewsArticleTestimony testimonies={[testimony]} variant="ballot" />);
-            const item = screen.getByTestId("news-article-testimony");
-            expect(item).toHaveClass("bal-org");
-        });
-
         it("renders banner variant with bn-prov class", () => {
             render(<NewsArticleTestimony testimonies={[testimony]} variant="banner" />);
             const item = screen.getByTestId("news-article-testimony");
@@ -327,6 +321,12 @@ describe("NewsArticleTestimony", () => {
             render(<NewsArticleTestimony testimonies={[testimony]} variant="cornerstore" />);
             const item = screen.getByTestId("news-article-testimony");
             expect(item).toHaveClass("cs-org");
+        });
+
+        it("renders monochrome variant with mcb-org class", () => {
+            render(<NewsArticleTestimony testimonies={[testimony]} variant="monochrome" />);
+            const item = screen.getByTestId("news-article-testimony");
+            expect(item).toHaveClass("mcb-org");
         });
     });
 });

@@ -55,7 +55,7 @@ Measuring only `--background` is how muted text at 4.37 on `--surface-2` survive
 
 `auto` is the prefers-color-scheme block: the palette a reader gets when their operating system is set to dark and they have picked nothing in the app.
 
-It is a complete second dark palette, and it used to go unmeasured. It matches the explicit dark block today — `classic.css` even carries a "Keep in sync if dark vars change" note — but "matches today" only stays true if something checks it. It is now both measured and pinned equal to the dark block: the auto block is a copy of the explicit dark block, and this test is what makes that note hold. Measuring auto in the main pass already catches a drift that hurts readability; this separate equality check catches a drift that does not, which is the kind nobody would notice.
+It is a complete second dark palette, and it used to go unmeasured. It matches the explicit dark block today, and "matches today" only stays true if something checks it. It is now both measured and pinned equal to the dark block: the auto block is a copy of the explicit dark block, and this test enforces that parity. Measuring auto in the main pass already catches a drift that hurts readability; this separate equality check catches a drift that does not, which is the kind nobody would notice.
 
 The `[data-intensity]` blocks are left out on purpose: they declare only `--neo-border-width` and `--neo-shadow` and no colours at all, so they cannot change any measured pair. A test proves that instead of assuming it.
 
@@ -63,7 +63,7 @@ The `[data-intensity]` blocks are left out on purpose: they declare only `--neo-
 
 The scan used to match ONLY `#rrggbb` and `rgb()`, and everything else slipped past in silence.
 
-The scan used to match ONLY `#rrggbb` and `rgb()`, and everything else slipped past in silence — a theme written in oklch, hsl, color-mix or 3-digit hex would have looked like it declared no colours and passed with zero pairs checked. None of the six themes use those spellings today (373 declarations, all `#rrggbb`, plus 11 `rgba()` scrims), so this guards the door rather than reporting a live problem.
+The scan used to match ONLY `#rrggbb` and `rgb()`, and everything else slipped past in silence: a theme written in oklch, hsl, color-mix or 3-digit hex would have looked like it declared no colours and passed with zero pairs checked. None of the four shipped themes use those spellings today, so this guards the door rather than reporting a live problem.
 
 ## CSS bundle: a nested @import url() that Tailwind v4 silently dropped
 
@@ -77,7 +77,7 @@ Nothing else caught it: the byte-equivalence, token-contract and allowlist-sync 
 
 into the built output.
 
-The bug happens one theme file at a time, so checking only two of the six themes would leave the other four free to fall out of the bundle with the test still green. The theme list is read from disk, so a seventh theme is covered the day it lands, and each theme's proof colour comes from its own file instead of being hard-coded, so it cannot go stale when a palette changes.
+The bug happens one theme file at a time, so checking only a subset of themes would leave the rest free to fall out of the bundle with the test still green. The theme list is read from disk, so any new theme is covered the day it lands, and each theme's proof colour comes from its own file instead of being hard-coded, so it cannot go stale when a palette changes.
 
 ### Why proofValueFor doesn't just key on --primary
 
