@@ -87,6 +87,12 @@ describe("RunSelector", () => {
         expect(getSelect().value).toBe("5");
     });
 
+    it("keeps the auto-latest sentinel selected when ?run_id= does not match currentRunId", () => {
+        window.history.pushState({}, "", "/admin/bills/new?run_id=999");
+        render(<RunSelector runs={[makeRun({ id: 8 }), makeRun({ id: 5 })]} currentRunId={8} />);
+        expect(getSelect().value).toBe("");
+    });
+
     it("pins ?run_id= via router.get with the partial-reload tuple when a run is chosen", () => {
         render(<RunSelector runs={[makeRun({ id: 8 }), makeRun({ id: 5 })]} currentRunId={8} />);
 

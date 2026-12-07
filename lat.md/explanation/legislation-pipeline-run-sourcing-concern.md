@@ -11,9 +11,9 @@ Those props feed both the "a run is already going" banner and the disabled state
 
 ## Why the admin check runs before anything else
 
-Without the `current_user&.is_sway_admin?` check in `inertia_share`, pipeline details.
+Checking `current_user&.is_sway_admin?` first keeps pipeline details off public bill pages and avoids extra queries for non-admins.
 
-Without the `current_user&.is_sway_admin?` check in `inertia_share`, pipeline details — status, current stage, error messages — would ride along on every public bill page, including ones served to signed-out visitors, and cost two extra database queries per page load. Only the admin Bill Creator screens read these props.
+Without that guard in `inertia_share`, status, current stage, and error messages would ride along on every public bill page, including ones served to signed-out visitors, and cost two extra database queries per page load. Only the admin Bill Creator screens read these props.
 
 ## Why legislation_pipeline_run_props reads active_any, not active_global
 
@@ -60,3 +60,11 @@ Step 3 has to include successful runs. Falling back only to failed ones leaves t
 ## Why recent_pipeline_runs_summary eager-loads bills
 
 Each run's bill is loaded along with it, so labelling a single-bill run does not cost one query per row — the Bullet checker that watches for that has to stay quiet.
+
+## Why displayed and recent runs are scoped to the current SwayLocale
+
+The Bill Creator pipeline view scopes `legislation_pipeline_run` and `recent_pipeline_runs` to the active [[app/models/sway_locale.rb#SwayLocale]], while `active_legislation_pipeline_run` and stale or orphan counts remain global.
+
+An operator working in one jurisdiction expects the latest run panel, per-bill grid, and run-selector dropdown to reflect that jurisdiction alone. Showing another locale's run on `/admin/bill_creator/new?bill_creator_tab=pipeline` mixes unrelated bills and statuses into the current workspace. Because [[app/models/legislation_pipeline_run.rb#LegislationPipelineRun#assign_sway_locale_from_bill]] populates `sway_locale_id` from the bill on create when omitted, both active-run matching in [[app/controllers/concerns/legislation_pipeline_run_sourcing.rb#LegislationPipelineRunSourcing#run_belongs_to_sourcing_locale?]] and finished or pinned run queries through [[app/controllers/concerns/legislation_pipeline_run_sourcing.rb#LegislationPipelineRunSourcing#locale_scoped_pipeline_runs]] compare the indexed `sway_locale_id` column directly without joining `bills`.
+
+Global concurrency still allows only one run in flight across all locales, so `active_legislation_pipeline_run`, `stale_pipeline_run_count`, and `orphan_pipeline_run_count` stay unscoped. That keeps the conflict banner, Run button disablement, and recovery actions accurate when a different jurisdiction holds the active slot.

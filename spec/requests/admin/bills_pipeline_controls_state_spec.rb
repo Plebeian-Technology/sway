@@ -226,7 +226,7 @@ RSpec.describe BillsController, type: :request do
 
     it "surfaces a force-failed ALL-BILLS run via the legislation_pipeline_run prop" do
       failed_run = LegislationPipelineRun.create!(
-        stages: ["fetch-bills"], status: "failed", bill_id: nil
+        stages: ["fetch-bills"], status: "failed", bill_id: nil, sway_locale: bill.sway_locale
       )
 
       get "/admin/bill_creator/#{bill.id}/pipeline"

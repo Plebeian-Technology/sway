@@ -31,6 +31,8 @@ const BillCreatorPipelineControls: React.FC<IControlsProps> = ({ subscriptionSta
     const [swayLocale] = useSwayLocale();
     const run = props.legislation_pipeline_run ?? null;
     const status = run?.status ?? null;
+    const activeRun = props.active_legislation_pipeline_run ?? null;
+    const activeStatus = activeRun?.status ?? null;
     const bill = props.bill;
     const billId = bill?.id ?? null;
     const errors = (props.errors ?? {}) as Record<string, string | undefined>;
@@ -71,7 +73,8 @@ const BillCreatorPipelineControls: React.FC<IControlsProps> = ({ subscriptionSta
         });
 
     // @lat: [[bill-creator-pipeline-controls-panel#Why isRunning checks every non-finished status, not just queued/running]]
-    const isRunning = isInFlightRunStatus(status);
+    const isDisplayedRunRunning = isInFlightRunStatus(status);
+    const isRunning = isDisplayedRunRunning || isInFlightRunStatus(activeStatus);
     const hasSelection = selectedStages.length > 0;
     const runDisabled = isRunning || !hasSelection;
 
@@ -118,7 +121,7 @@ const BillCreatorPipelineControls: React.FC<IControlsProps> = ({ subscriptionSta
                 />
             )}
 
-            {run && isRunning && (
+            {run && isDisplayedRunRunning && (
                 <div className="flex flex-wrap items-center gap-3" data-testid="pipeline-inflight-actions">
                     <span className="inline-flex items-center gap-1.5">
                         <Button

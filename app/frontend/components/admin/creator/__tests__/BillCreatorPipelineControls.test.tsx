@@ -444,6 +444,18 @@ describe("BillCreatorPipelineControls — the in-flight actions row", () => {
 
         expect(screen.queryByTestId("pipeline-inflight-actions")).toBeNull();
     });
+
+    it("disables Run without showing Force fail when another locale's run is active in active_legislation_pipeline_run", () => {
+        pagePropsRef.current.legislation_pipeline_run = makeRun({ id: 10, status: "succeeded" });
+        pagePropsRef.current.active_legislation_pipeline_run = makeRun({ id: 11, status: "running" });
+        render(<BillCreatorPipelineControls {...baseProps} />);
+
+        expect(screen.getByTestId("btn-run-pipeline")).toBeDisabled();
+        expect(screen.getByTestId("run-pipeline-disabled-reason")).toHaveTextContent(
+            "A run is in flight. Cancel it before starting another.",
+        );
+        expect(screen.queryByTestId("pipeline-inflight-actions")).toBeNull();
+    });
 });
 
 describe("BillCreatorPipelineControls — in-progress signal", () => {
@@ -528,4 +540,22 @@ describe("BillCreatorPipelineControls — cable downgrade banner", () => {
         );
         expect(screen.queryByTestId("cable-downgrade-banner")).not.toBeInTheDocument();
     });
+
+    it.each([null, { remote_run_id: "abc", status: "completed" }])(
+        "renders the banner when downgraded=true, displayed run is %o, and active_legislation_pipeline_run is running",
+        (displayedRun) => {
+            pagePropsRef.current = {
+                ...baseInertiaProps,
+                legislation_pipeline_run: displayedRun,
+                active_legislation_pipeline_run: { remote_run_id: "other-locale", status: "running" },
+            };
+            render(
+                <BillCreatorPipelineControls
+                    {...baseProps}
+                    subscriptionState={{ connected: false, downgraded: true, lastDisconnectedAt: new Date() }}
+                />,
+            );
+            expect(screen.getByTestId("cable-downgrade-banner")).toBeInTheDocument();
+        },
+    );
 });

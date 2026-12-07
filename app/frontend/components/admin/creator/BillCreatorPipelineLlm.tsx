@@ -66,6 +66,7 @@ interface IPickerBill {
 interface IPageProps {
     bill?: TBill;
     legislation_pipeline_run?: ILegislationPipelineRun | null;
+    active_legislation_pipeline_run?: ILegislationPipelineRun | null;
     recent_pipeline_runs?: IRecentPipelineRun[];
     bill_artifact_mirrors?: ResourceCacheRow[];
     // @lat: [[bill-creator-pipeline-llm-tab#Why fetched_bills is never actually missing]]
@@ -90,20 +91,27 @@ const BillCreatorPipelineLlm: React.FC<IProps> = ({ onCancelRun }) => {
     const { props } = usePage<IPageProps>();
     const bill = props.bill;
     const run = props.legislation_pipeline_run ?? null;
+    const activeRun = props.active_legislation_pipeline_run ?? null;
     const billArtifactMirrors = props.bill_artifact_mirrors ?? [];
     const fetchedBills = props.fetched_bills ?? [];
     // @lat: [[bill-creator-pipeline-llm-tab#Why pickedBillId goes through the same shared helper as the controls]]
     const pickedBillId = pickedBillIdFor(bill?.id);
 
-    // @lat: [[bill-creator-pipeline-llm-tab#Why the subscription is created here, once, for the whole panel]]
-    const subscription = usePipelineRunSubscription(run?.remote_run_id ?? null, PIPELINE_LLM_ONLY_PROPS);
-
     const pipelineRunStatus = run?.status ?? null;
+    const activeRunStatus = activeRun?.status ?? null;
     const billPipelineStatus = bill?.bill_pipeline_refresh?.status ?? null;
 
     // @lat: [[bill-creator-pipeline-llm-tab#Why isRunInFlight checks a shared non-terminal-status list]]
-    const isRunInFlight =
+    const isDisplayedRunInFlight =
         pipelineRunStatus !== null && (PHASE_52_NON_TERMINAL_STATUSES as readonly string[]).includes(pipelineRunStatus);
+    const isActiveRunInFlight =
+        activeRunStatus !== null && (PHASE_52_NON_TERMINAL_STATUSES as readonly string[]).includes(activeRunStatus);
+    const isRunInFlight = isDisplayedRunInFlight || isActiveRunInFlight;
+
+    // @lat: [[bill-creator-pipeline-llm-tab#Why the subscription is created here, once, for the whole panel]]
+    const subscriptionRemoteRunId =
+        (isDisplayedRunInFlight ? run?.remote_run_id : (activeRun?.remote_run_id ?? run?.remote_run_id)) ?? null;
+    const subscription = usePipelineRunSubscription(subscriptionRemoteRunId, PIPELINE_LLM_ONLY_PROPS);
     // @lat: [[bill-creator-pipeline-llm-tab#Why isPollingActive doesn't reuse the LLM summary's isPipelineBusy helper]]
     const isPollingActive = isRunInFlight || billPipelineStatus === "queued" || billPipelineStatus === "running";
 

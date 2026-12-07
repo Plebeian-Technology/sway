@@ -116,7 +116,7 @@ It lives here rather than inside `BillCreatorPipelineControls` because two compo
 
 In-flight status covers any non-finished state because a run spends most of its life in a stage-named status rather than queued or running.
 
-Checking only queued and running hid the Force-fail button mid-run.
+Checking only queued and running hid the Force-fail button mid-run. `isDisplayedRunRunning` checks non-finished statuses on `legislation_pipeline_run` to gate `Force fail` for the displayed run, while `isRunning` also checks `active_legislation_pipeline_run` so the Run button, stage selector, and cable-downgrade banner stay accurate when another locale holds the active run.
 
 ## Why ForceFailDialog stays mounted when closed
 

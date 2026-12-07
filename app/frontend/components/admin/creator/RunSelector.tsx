@@ -46,7 +46,9 @@ const RunSelector: React.FC<IProps> = ({ runs, currentRunId }) => {
     if (!runs.length) return null;
 
     // @lat: [[run-selector-mechanics#Why pinned checks the address, not just currentRunId]]
-    const pinned = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("run_id");
+    const pinnedRunId =
+        typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("run_id") : null;
+    const pinned = Boolean(pinnedRunId && currentRunId !== null && pinnedRunId === String(currentRunId));
 
     const handleChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
         const value = event.target.value;
@@ -71,7 +73,7 @@ const RunSelector: React.FC<IProps> = ({ runs, currentRunId }) => {
                 <span className="font-medium whitespace-nowrap">Viewing run</span>
                 <select
                     className="min-h-[44px] min-w-0 w-full flex-1 rounded-lg border-2 border-neo bg-card px-3 py-2 text-sm sm:w-auto"
-                    value={pinned && currentRunId ? String(currentRunId) : ""}
+                    value={pinned && currentRunId !== null ? String(currentRunId) : ""}
                     onChange={handleChange}
                     data-testid="run-selector"
                 >

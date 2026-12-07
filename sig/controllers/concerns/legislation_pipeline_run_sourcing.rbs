@@ -18,6 +18,7 @@ module LegislationPipelineRunSourcing
   private
 
   @pipeline_share_snapshot: pipeline_snapshot?
+  @bill: Bill?
 
   # The per-request snapshot the five lazy props read (IN-NEW3-03 consistency).
   #
@@ -50,8 +51,12 @@ module LegislationPipelineRunSourcing
   def surfaced_pipeline_run: (Array[LegislationPipelineRun] active_runs) -> LegislationPipelineRun?
   def explicitly_selected_pipeline_run: () -> LegislationPipelineRun?
   def recent_pipeline_runs_summary: () -> Array[Hash[Symbol, untyped]]
+  def pipeline_sourcing_sway_locale: () -> SwayLocale?
+  def locale_scoped_pipeline_runs: () -> LegislationPipelineRun::ActiveRecord_Relation
+  def run_belongs_to_sourcing_locale?: (LegislationPipelineRun run) -> bool
 
-  # Provided by the including controller (ActionController::Base). Declared so
-  # the concern's request-time helpers type-check in isolation.
+  # Provided by the including controller (ActionController::Base / ApplicationController).
+  # Declared so the concern's request-time helpers type-check in isolation.
   def params: () -> ActionController::Parameters
+  def current_sway_locale: () -> untyped
 end

@@ -1,7 +1,7 @@
 // @lat: [[bill-creator-pipeline-llm-test-notes#BillCreatorPipelineLlm test notes]]
 
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // @lat: [[bill-creator-pipeline-llm-test-notes#BillCreatorPipelineLlm test notes]]
 vi.mock("app/frontend/components/admin/creator/PerBillGrid", () => ({
@@ -59,11 +59,13 @@ vi.mock("@inertiajs/react", () => ({
     router: { reload: vi.fn<() => void>(), post: vi.fn<(...args: unknown[]) => void>() },
 }));
 
-// Every `only:` list the component hands the live connection, captured the same way as
-// usePollOnlyLists, so a test can compare the two directly.
+// Every `remoteRunId` and `only:` list the component hands the live connection, captured
+// the same way as usePollOnlyLists, so tests can verify both subscription target and props.
+const useSubscriptionRunIds: (string | null)[] = [];
 const useSubscriptionOnlyLists: (readonly string[])[] = [];
 vi.mock("app/frontend/hooks/usePipelineRunSubscription", () => ({
-    usePipelineRunSubscription: (_runId: string | null, onlyProps: readonly string[]) => {
+    usePipelineRunSubscription: (runId: string | null, onlyProps: readonly string[]) => {
+        useSubscriptionRunIds.push(runId);
         useSubscriptionOnlyLists.push(onlyProps);
         return { connected: true, downgraded: false, lastDisconnectedAt: null };
     },
@@ -76,12 +78,17 @@ import { PIPELINE_LLM_ONLY_PROPS } from "app/frontend/components/admin/creator/p
 // confirm nothing imports RunConflictBanner.
 import billCreatorPipelineLlmSource from "app/frontend/components/admin/creator/BillCreatorPipelineLlm.tsx?raw";
 
+beforeEach(() => {
+    useSubscriptionRunIds.length = 0;
+});
+
 afterEach(() => {
     cleanup();
     usePageMock.mockReset();
     startPollingMock.mockClear();
     stopPollingMock.mockClear();
     usePollOnlyLists.length = 0;
+    useSubscriptionRunIds.length = 0;
     useSubscriptionOnlyLists.length = 0;
 });
 
@@ -126,6 +133,7 @@ const baseRunAllBills = {
 function setupPage(overrides: {
     bill?: typeof baseBill | undefined;
     legislation_pipeline_run?: typeof baseRunAllBills | { kind: "single" } | null;
+    active_legislation_pipeline_run?: typeof baseRunAllBills | { remote_run_id: string | null; status: string } | null;
     bill_artifact_mirrors?: unknown[];
 }) {
     usePageMock.mockReturnValue({
@@ -133,6 +141,7 @@ function setupPage(overrides: {
             bill: overrides.bill === undefined ? baseBill : overrides.bill,
             legislation_pipeline_run:
                 overrides.legislation_pipeline_run === undefined ? baseRunAllBills : overrides.legislation_pipeline_run,
+            active_legislation_pipeline_run: overrides.active_legislation_pipeline_run ?? null,
             bill_artifact_mirrors: overrides.bill_artifact_mirrors ?? [],
         },
     });
@@ -308,6 +317,36 @@ describe("BillCreatorPipelineLlm — polling gate", () => {
             expect(stopPollingMock).not.toHaveBeenCalled();
         },
     );
+
+    it.each([
+        { label: "terminal ('succeeded')", run: { ...baseRunAllBills, status: "succeeded" } },
+        { label: "null", run: null },
+    ])(
+        "keeps polling and subscribes to active_legislation_pipeline_run when displayed run is $label and active run is running",
+        ({ run }) => {
+            setupPage({
+                legislation_pipeline_run: run as typeof baseRunAllBills | null,
+                active_legislation_pipeline_run: { remote_run_id: "other-locale-run", status: "running" },
+            });
+            render(<BillCreatorPipelineLlm onCancelRun={vi.fn<(runId: number) => void>()} />);
+
+            expect(startPollingMock).toHaveBeenCalled();
+            expect(stopPollingMock).not.toHaveBeenCalled();
+            expect(useSubscriptionRunIds.at(-1)).toBe("other-locale-run");
+        },
+    );
+
+    it("subscribes to the displayed run's remote_run_id when it is in flight alongside active_legislation_pipeline_run", () => {
+        setupPage({
+            legislation_pipeline_run: { ...baseRunAllBills, status: "running", remote_run_id: "displayed-run" },
+            active_legislation_pipeline_run: { remote_run_id: "other-locale-run", status: "running" },
+        });
+        render(<BillCreatorPipelineLlm onCancelRun={vi.fn<(runId: number) => void>()} />);
+
+        expect(startPollingMock).toHaveBeenCalled();
+        expect(stopPollingMock).not.toHaveBeenCalled();
+        expect(useSubscriptionRunIds.at(-1)).toBe("displayed-run");
+    });
 });
 
 describe("BillCreatorPipelineLlm — the poll and the live connection refresh the same props", () => {

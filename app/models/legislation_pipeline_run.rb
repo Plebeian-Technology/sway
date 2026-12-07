@@ -78,6 +78,7 @@ class LegislationPipelineRun < ApplicationRecord
 
   # @lat: [[legislation-pipeline-run-remote-run-id-history#Why the guard against overwriting stays]]
   before_validation :assign_remote_run_id, on: :create
+  before_validation :assign_sway_locale_from_bill, on: :create
   before_create :assign_idempotency_key
 
   # @lat: [[legislation-pipeline-stage-list-naming-and-order#Why fetch-law runs second]]
@@ -319,6 +320,11 @@ class LegislationPipelineRun < ApplicationRecord
   # @lat: [[bill-pipeline-refresh-active-statuses-drift#Why active_any exists alongside active_global]]
   scope :cleaning_testimony_for, ->(bill) { where(status: "cleaning_testimony", bill_id: [bill.id, nil]) }
   scope :active_any, -> { where(status: ACTIVE_STATUSES) }
+  # @lat: [[legislation-pipeline-run-sourcing-concern#Why displayed and recent runs are scoped to the current SwayLocale]]
+  scope :for_sway_locale, ->(sway_locale) {
+    locale_id = sway_locale.is_a?(SwayLocale) ? sway_locale.id : sway_locale
+    where(sway_locale_id: locale_id)
+  }
 
   # @lat: [[legislation-pipeline-run-orphan-detection#The Solid Queue job lookup]]
   ORPHAN_AGE_THRESHOLD = 4.hours
@@ -443,7 +449,7 @@ class LegislationPipelineRun < ApplicationRecord
           loaded_bills = pipeline_run_bills.to_a
           external_ids = loaded_bills.map(&:bill_external_id)
           # @lat: [[legislation-pipeline-external-id-ambiguity#LegislationPipelineRun.to_builder's title lookup]]
-          title_map = Legislation::PipelineBillLookup.title_map(external_ids)
+          title_map = Legislation::PipelineBillLookup.title_map(external_ids, sway_locale_id: sway_locale_id)
           loaded_bills.map do |prb|
             {
               bill_external_id: prb.bill_external_id,
@@ -491,6 +497,10 @@ class LegislationPipelineRun < ApplicationRecord
   # @lat: [[legislation-pipeline-run-remote-run-id-history#Why the guard against overwriting stays]]
   def assign_remote_run_id
     self.remote_run_id = SecureRandom.uuid if remote_run_id.blank?
+  end
+
+  def assign_sway_locale_from_bill
+    self.sway_locale_id ||= bill&.sway_locale_id
   end
 
   # @lat: [[pipeline-activity-log-auto-included-stage-context#LegislationPipelineRun's audit-log transaction guarantee]]

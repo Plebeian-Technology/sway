@@ -37,7 +37,7 @@ module LegislationPipelineRunSourcing
     # @lat: [[legislation-pipeline-run-sourcing-concern#Why legislation_pipeline_run_props reads active_any, not active_global]]
     active_runs = LegislationPipelineRun
       .active_any
-      .includes(:pipeline_run_bills, :pipeline_run_stages, :pipeline_run_summary_batches)
+      .includes(:bill, :pipeline_run_bills, :pipeline_run_stages, :pipeline_run_summary_batches)
       .order(created_at: :desc)
       .to_a
 
@@ -57,13 +57,14 @@ module LegislationPipelineRunSourcing
   end
 
   # @lat: [[legislation-pipeline-run-sourcing-concern#Why surfaced_pipeline_run falls back to successful runs]]
+  # @lat: [[legislation-pipeline-run-sourcing-concern#Why displayed and recent runs are scoped to the current SwayLocale]]
   def surfaced_pipeline_run(active_runs)
     explicit = explicitly_selected_pipeline_run
     return explicit if explicit
 
-    active_runs.first ||
-      LegislationPipelineRun
-        .includes(:pipeline_run_bills, :pipeline_run_stages, :pipeline_run_summary_batches)
+    active_runs.find { |run| run_belongs_to_sourcing_locale?(run) } ||
+      locale_scoped_pipeline_runs
+        .includes(:bill, :pipeline_run_bills, :pipeline_run_stages, :pipeline_run_summary_batches)
         .order(created_at: :desc, id: :desc)
         .first
   end
@@ -72,14 +73,15 @@ module LegislationPipelineRunSourcing
     run_id = params[:run_id].presence
     return nil unless run_id
 
-    LegislationPipelineRun
-      .includes(:pipeline_run_bills, :pipeline_run_stages, :pipeline_run_summary_batches)
+    locale_scoped_pipeline_runs
+      .includes(:bill, :pipeline_run_bills, :pipeline_run_stages, :pipeline_run_summary_batches)
       .find_by(id: run_id)
   end
 
   # @lat: [[legislation-pipeline-run-sourcing-concern#Why recent_pipeline_runs_summary eager-loads bills]]
+  # @lat: [[legislation-pipeline-run-sourcing-concern#Why displayed and recent runs are scoped to the current SwayLocale]]
   def recent_pipeline_runs_summary
-    LegislationPipelineRun
+    locale_scoped_pipeline_runs
       .includes(:bill)
       .order(created_at: :desc, id: :desc)
       .limit(RECENT_PIPELINE_RUNS_LIMIT)
@@ -94,5 +96,23 @@ module LegislationPipelineRunSourcing
           completed_at: run.completed_at&.utc&.iso8601
         }
       end
+  end
+
+  # @lat: [[legislation-pipeline-run-sourcing-concern#Why displayed and recent runs are scoped to the current SwayLocale]]
+  def pipeline_sourcing_sway_locale
+    bill = instance_variable_defined?(:@bill) ? @bill : nil
+    bill&.sway_locale || current_sway_locale
+  end
+
+  def locale_scoped_pipeline_runs
+    locale = pipeline_sourcing_sway_locale
+    locale ? LegislationPipelineRun.for_sway_locale(locale) : LegislationPipelineRun.all
+  end
+
+  def run_belongs_to_sourcing_locale?(run)
+    locale = pipeline_sourcing_sway_locale
+    return true if locale.nil?
+
+    run.sway_locale_id == locale.id
   end
 end

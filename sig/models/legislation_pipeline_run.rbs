@@ -55,6 +55,7 @@ class LegislationPipelineRun < ApplicationRecord
 
   # @lat: [[legislation-pipeline#How a stage resolves its SwayLocale]]
   def effective_sway_locale: () -> SwayLocale?
+  def self.for_sway_locale: (SwayLocale | Integer) -> LegislationPipelineRun::ActiveRecord_Relation
   def sway_locale: () -> SwayLocale?
   def sway_locale=: (SwayLocale?) -> SwayLocale?
   def sway_locale_id: () -> Integer?
@@ -112,6 +113,7 @@ class LegislationPipelineRun < ApplicationRecord
   # SecureRandom.uuid on create when blank. Idempotent guard preserves any
   # externally-supplied value, so returns String?.
   def assign_remote_run_id: () -> String?
+  def assign_sway_locale_from_bill: () -> Integer?
 
   # Phase 52 Plan 11 follow-up (UAT Test 2): keep PipelineRunStage rows in
   # lock-step with the run-level state machine. Called from after_transition

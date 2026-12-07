@@ -67,9 +67,11 @@ RSpec.describe BillsController, type: :controller do
 
   # @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#Which run the Bill Creator surfaces]]
   describe "surfaced run selection" do
+    let!(:sway_locale) { create(:sway_locale, city: "congress", region_name: "congress", country: "united_states") }
+
     it "surfaces the newest run even when it succeeded, not the older failed run" do
-      LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "failed", error_message: "boom")
-      newest = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded")
+      LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "failed", error_message: "boom", sway_locale: sway_locale)
+      newest = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", sway_locale: sway_locale)
 
       get :new
 
@@ -80,8 +82,8 @@ RSpec.describe BillsController, type: :controller do
     end
 
     it "pins the run named by ?run_id=, overriding default surfacing" do
-      pinned = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "failed", error_message: "boom")
-      LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded")
+      pinned = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "failed", error_message: "boom", sway_locale: sway_locale)
+      LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", sway_locale: sway_locale)
 
       get :new, params: {run_id: pinned.id}
 
@@ -92,8 +94,8 @@ RSpec.describe BillsController, type: :controller do
 
     # @lat: [[pipeline-run-pin-vs-active-run#Why the pinned run and the active run are two different props]]
     it "does not let a pinned ?run_id= redirect active_legislation_pipeline_run" do
-      finished_pin = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded")
-      running = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "running")
+      finished_pin = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", sway_locale: sway_locale)
+      running = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "running", sway_locale: sway_locale)
 
       get :new, params: {run_id: finished_pin.id}
 
@@ -106,7 +108,7 @@ RSpec.describe BillsController, type: :controller do
     end
 
     it "leaves active_legislation_pipeline_run nil when nothing is running, pin or no pin" do
-      finished_pin = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded")
+      finished_pin = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", sway_locale: sway_locale)
 
       get :new, params: {run_id: finished_pin.id}
 
@@ -115,14 +117,72 @@ RSpec.describe BillsController, type: :controller do
     end
 
     it "exposes recent_pipeline_runs for the run-selector dropdown" do
-      LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "failed", error_message: "boom")
-      LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded")
+      LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "failed", error_message: "boom", sway_locale: sway_locale)
+      LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", sway_locale: sway_locale)
 
       get :new
 
       recent = inertia_share_props[:recent_pipeline_runs]
       expect(recent).to be_an(Array)
       expect(recent.size).to eq(2)
+    end
+
+    context "when multiple sway locales have runs" do
+      let!(:maryland) { create(:sway_locale, city: "maryland", region_name: "maryland", country: "united_states") }
+      let!(:baltimore) { create(:sway_locale, city: "baltimore", region_name: "maryland", country: "united_states") }
+
+      it "never surfaces a run from a different sway locale on #new" do
+        LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", sway_locale: baltimore)
+
+        get :new, params: {bill_creator_tab: "pipeline", sway_locale_id: maryland.id}
+
+        expect(inertia_share_props[:legislation_pipeline_run]).to be_nil
+        expect(inertia_share_props[:recent_pipeline_runs]).to eq([])
+      end
+
+      it "surfaces the current locale's latest run even when another locale has a newer run" do
+        md_run = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", sway_locale: maryland)
+        LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", sway_locale: baltimore)
+
+        get :new, params: {bill_creator_tab: "pipeline", sway_locale_id: maryland.id}
+
+        expect(inertia_share_props[:legislation_pipeline_run]["id"]).to eq(md_run.id)
+        expect(inertia_share_props[:recent_pipeline_runs].pluck(:id)).to eq([md_run.id])
+      end
+
+      it "keeps legislation_pipeline_run scoped to the current locale when another locale has an active run, while keeping active_legislation_pipeline_run global" do
+        md_run = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", sway_locale: maryland)
+        balt_active = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "running", sway_locale: baltimore)
+
+        get :new, params: {bill_creator_tab: "pipeline", sway_locale_id: maryland.id}
+
+        expect(inertia_share_props[:legislation_pipeline_run]["id"]).to eq(md_run.id)
+        expect(inertia_share_props[:active_legislation_pipeline_run]["id"]).to eq(balt_active.id)
+        expect(inertia_share_props[:recent_pipeline_runs].pluck(:id)).to eq([md_run.id])
+      end
+
+      it "ignores a pinned ?run_id= belonging to a different sway locale" do
+        md_run = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", sway_locale: maryland)
+        balt_run = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "failed", sway_locale: baltimore)
+
+        get :new, params: {bill_creator_tab: "pipeline", sway_locale_id: maryland.id, run_id: balt_run.id}
+
+        expect(inertia_share_props[:legislation_pipeline_run]["id"]).to eq(md_run.id)
+      end
+
+      it "assigns sway_locale_id from the bill on create so single-bill runs are scoped to their bill's locale" do
+        md_bill = create(:bill, sway_locale: maryland)
+        balt_bill = create(:bill, sway_locale: baltimore)
+        md_run = LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", bill: md_bill, sway_locale: nil)
+        LegislationPipelineRun.create!(stages: ["fetch_bills"], status: "succeeded", bill: balt_bill, sway_locale: nil)
+
+        expect(md_run.sway_locale_id).to eq(maryland.id)
+
+        get :new, params: {bill_creator_tab: "pipeline", sway_locale_id: maryland.id}
+
+        expect(inertia_share_props[:legislation_pipeline_run]["id"]).to eq(md_run.id)
+        expect(inertia_share_props[:recent_pipeline_runs].pluck(:id)).to eq([md_run.id])
+      end
     end
   end
 

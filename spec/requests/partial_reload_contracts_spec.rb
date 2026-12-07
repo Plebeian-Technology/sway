@@ -260,7 +260,7 @@ RSpec.describe "Partial-reload contracts", type: :request do
     it "still serves legislation_pipeline_run on a partial reload that requests it" do
       sway_locale, _user = setup
       bill = create(:bill, sway_locale: sway_locale)
-      run = LegislationPipelineRun.create!(stages: ["fetch-bills"], status: "running", bill_id: nil)
+      run = LegislationPipelineRun.create!(stages: ["fetch-bills"], status: "running", bill_id: nil, sway_locale: sway_locale)
 
       get "/bills/#{bill.id}"
       expect(inertia).to render_component(Pages::BILL)
@@ -340,8 +340,8 @@ RSpec.describe "Partial-reload contracts", type: :request do
     it "serves the run's terminal timestamp, present on a finished run and null on a running one" do
       sway_locale, _user = setup
       bill = create(:bill, sway_locale: sway_locale)
-      finished_run = create(:legislation_pipeline_run, :failed, bill: nil)
-      running_run = create(:legislation_pipeline_run, :running, bill: nil)
+      finished_run = create(:legislation_pipeline_run, :failed, bill: nil, sway_locale: sway_locale)
+      running_run = create(:legislation_pipeline_run, :running, bill: nil, sway_locale: sway_locale)
 
       get "/admin/bill_creator/#{bill.id}/pipeline"
       expect(inertia).to render_component(Pages::BILL_CREATOR)

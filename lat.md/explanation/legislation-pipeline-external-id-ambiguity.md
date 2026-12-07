@@ -25,7 +25,7 @@ The fix: a repeated id is dropped from the map rather than guessed at. That read
 
 The same problem shows up in `#to_builder`'s `pipeline_run_bills` title lookup (see legislation-pipeline-run-bills-wire-shape.md).
 
-A plain `.pluck.to_h` would let whichever jurisdiction's row came last win, so a Baltimore grid row could show a federal bill's title. `Legislation::PipelineBillLookup.title_map` stays a single query but leaves an ambiguous id out of the map, so its row shows no title rather than a wrong one.
+A plain `.pluck.to_h` would let whichever jurisdiction's row came last win, so a Baltimore grid row could show a federal bill's title. `to_builder` passes `sway_locale_id` to `Legislation::PipelineBillLookup.title_map` so locale-scoped runs resolve their own bill's title in a single query; for legacy runs without a `sway_locale_id`, `.title_map` leaves an ambiguous id out of the map so its row shows no title rather than a wrong one.
 
 ## Legislation::PipelineBillLookup: the shared implementation
 
@@ -39,7 +39,7 @@ Sway covers three jurisdictions, and nothing stops one `external_id` turning up 
 
 There is no right one to choose, because `Legislation::Paths` names EVERY file on disk after the `external_id` alone: two bills sharing one also share their metadata, hearings JSON, text, and attachments. The pipeline cannot serve either of them correctly, so `.find` serves neither and says so via `warn_ambiguous`.
 
-Where the caller already knows the locale, `.find` narrows by it, settling the collision properly instead of refusing — a run aimed at a single bill knows its locale from `run.bill`. A run over all bills has no locale to offer, since `legislation_pipeline_runs` has no `sway_locale_id` column, so it gets the refusal.
+Where the caller already knows the locale, `.find` and `.title_map` narrow by `sway_locale_id`, settling the collision properly instead of refusing. A single-bill run knows its locale from `run.bill`, and modern all-bills runs store `sway_locale_id` on the run itself; only legacy all-bills runs without a `sway_locale_id` have no locale to offer and get the refusal.
 
 `.title_map` is the display side of the same bug: the admin per-bill grid used to show whichever jurisdiction's title `pluck.to_h` happened to write last. It runs one query and leaves an ambiguous `external_id` out of the result map, rather than guessing at it.
 

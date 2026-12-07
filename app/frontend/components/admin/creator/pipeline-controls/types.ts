@@ -84,6 +84,7 @@ export interface IRecentPipelineRun {
 
 export interface IPageProps {
     legislation_pipeline_run?: ILegislationPipelineRun | null;
+    active_legislation_pipeline_run?: ILegislationPipelineRun | null;
     // @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#Stuck runs require evidence of abandonment]]
     stale_pipeline_run_count?: number | null;
     // @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#Stuck runs require evidence of abandonment]]

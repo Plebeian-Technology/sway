@@ -59,13 +59,9 @@ One connection for the whole panel. It gets the full PIPELINE_LLM_ONLY_PROPS lis
 
 ## Why isRunInFlight checks a shared non-terminal-status list
 
-While a run is going, `legislation_pipeline_run.status` holds one of several in-progress stage names (extracting_text, summarizing, fetching_bills, etc.) — all of them mean "keep polling".
+While a run is going, `legislation_pipeline_run.status` or `active_legislation_pipeline_run.status` holds an in-progress stage name (such as `extracting_text`, `summarizing`, or `fetching_bills`), so the tab keeps polling.
 
-Polling no longer watches LLM generation status — that panel moved to Summary & Positions with its own connection; this tab polls only while a run/refresh is in flight.
-
-Uses the shared not-yet-finished list instead of hand-listing finished ones — a hand-written check once missed two finished states (`partial`, old `completed`).
-
-That made a done run poll forever, rescanning disk every 5s on the small production host; the same bug on the cancel button was fixed the same way.
+`isRunInFlight` checks both `legislation_pipeline_run.status` and `active_legislation_pipeline_run.status` against the shared non-terminal status list, and subscribes to the active run's `remote_run_id` when the displayed run is idle or finished. That keeps the tab refreshing until a cross-locale active run finishes. Polling no longer watches LLM generation status because that panel moved to Summary & Positions with its own connection; this tab polls only while a pipeline run or bill refresh is in flight. Using the shared non-terminal list avoids hand-listing finished states, which once missed `partial` and `completed` and left finished runs polling disk every 5 seconds.
 
 ## Why isPollingActive doesn't reuse the LLM summary's isPipelineBusy helper
 

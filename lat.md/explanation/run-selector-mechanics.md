@@ -27,4 +27,6 @@ Per-stage entries come from the shared map in pipeline-controls/stages.ts (not c
 
 ## Why pinned checks the address, not just currentRunId
 
-Counts as "pinned" only when ?run_id= is actually in the address — otherwise the page is following the newest run, even if currentRunId equals that run's id.
+[[app/frontend/components/admin/creator/RunSelector.tsx#RunSelector]] treats a run as pinned only when `?run_id=` in the address matches `currentRunId`.
+
+Without `?run_id=` in the address, the page follows the newest run, even when `currentRunId` equals that run's id. Comparing `?run_id=` against `currentRunId` also handles pins ignored by [[app/controllers/concerns/legislation_pipeline_run_sourcing.rb#LegislationPipelineRunSourcing#explicitly_selected_pipeline_run]]: if a carried `?run_id=` belongs to another locale or no longer exists, the server falls back to the current locale's latest run, and `"Latest run (auto)"` stays selected instead of misreporting that auto-surfaced run as pinned.

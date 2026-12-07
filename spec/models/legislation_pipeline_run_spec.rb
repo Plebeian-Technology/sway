@@ -279,6 +279,18 @@ RSpec.describe LegislationPipelineRun, type: :model do
       expect(titles["GRID-OK"]).to eq("Unambiguous")
       expect(titles["GRID-DUP"]).to be_nil
     end
+
+    it "resolves a shared external_id's title to the run's sway_locale when sway_locale_id is present" do
+      baltimore = create(:sway_locale)
+      other_locale = create(:sway_locale)
+      create(:bill, external_id: "GRID-DUP", title: "Baltimore ordinance", sway_locale: baltimore, scheduled_release_date_utc: 400.days.ago)
+      create(:bill, external_id: "GRID-DUP", title: "A federal bill", sway_locale: other_locale, scheduled_release_date_utc: 401.days.ago)
+      run = create(:legislation_pipeline_run, bill: nil, sway_locale: baltimore)
+      create(:pipeline_run_bill, legislation_pipeline_run: run, bill_external_id: "GRID-DUP", sort_order: 0)
+
+      rows = JSON.parse(run.to_builder.target!).fetch("pipeline_run_bills")
+      expect(rows.first["title"]).to eq("Baltimore ordinance")
+    end
   end
 
   # Covers the parent_run association, the partial/succeeded state-machine
