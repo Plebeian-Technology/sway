@@ -328,6 +328,42 @@ describe("BootstrapProvider / useBootstrap", () => {
             prefsGetSpy.mockRestore();
         });
 
+        test("clears stale hydrated locale override absent from sway_locales while keeping a valid ID", async () => {
+            const prefsGetSpy = jest.spyOn(prefsCache, "get").mockResolvedValueOnce("999");
+            const prefsDeleteSpy = jest.spyOn(prefsCache, "delete").mockResolvedValue(undefined);
+            const bootstrapWithLocales = {
+                ...sampleBootstrap,
+                sway_locales: [{ id: 1 }, { id: 2 }],
+            };
+
+            try {
+                mockApiGet.mockResolvedValueOnce(bootstrapWithLocales);
+                const stale = renderHook(() => useBootstrap(), { wrapper: wrap });
+                await waitFor(() => expect(stale.result.current.loading).toBe(false));
+                expect(stale.result.current.bootstrap).toEqual(bootstrapWithLocales);
+                expect(stale.result.current.selectedSwayLocaleId).toBeNull();
+                expect(localeOverride.get()).toBeNull();
+                expect(prefsDeleteSpy).toHaveBeenCalledWith(PREFS_KEYS.selectedSwayLocaleId);
+                stale.unmount();
+
+                localeOverride.clear();
+                prefsDeleteSpy.mockClear();
+                prefsGetSpy.mockResolvedValueOnce("2");
+                mockApiGet.mockResolvedValueOnce(bootstrapWithLocales);
+
+                const valid = renderHook(() => useBootstrap(), { wrapper: wrap });
+                await waitFor(() => expect(valid.result.current.loading).toBe(false));
+                expect(valid.result.current.bootstrap).toEqual(bootstrapWithLocales);
+                expect(valid.result.current.selectedSwayLocaleId).toBe(2);
+                expect(localeOverride.get()).toBe(2);
+                expect(prefsDeleteSpy).not.toHaveBeenCalled();
+                valid.unmount();
+            } finally {
+                prefsGetSpy.mockRestore();
+                prefsDeleteSpy.mockRestore();
+            }
+        });
+
         test("cancels initial hydration if unmounted before prefsCache.get resolves", async () => {
             let resolvePrefs!: (value: string | null) => void;
             const prefsGetSpy = jest.spyOn(prefsCache, "get").mockReturnValueOnce(

@@ -65,7 +65,7 @@ Across the frontend and mobile clients, variables representing SwayLocale data f
 
 Bootstrap locale data in mobile screens is typed generically on the payload interface and narrowed at the component boundary.
 
-`Bootstrap.locale` arrives as `Record<string, unknown>`. Screens like `BillOfTheMonthScreen` narrow this value to `{ id: number; name: string }` matching `SwayLocalePickerSheet` expectations, as the runtime fields are guaranteed by server serialization.
+`Bootstrap.locale` arrives as `Record<string, unknown>`. Screens like `BillOfTheMonthScreen` narrow this value to `{ id: number; name: string; generic_portal_urls?: string[] }` for `SwayLocalePickerSheet` and bill source validation, as the runtime fields are guaranteed by server serialization.
 
 ## Mobile SwayLocalePickerSheet edge margin toggle
 
@@ -89,7 +89,7 @@ The module declares `CONGRESS_SWAY_LOCALE_NAME` for the federal jurisdiction slu
 
 Mobile's `Locale` type and formatting helpers match the web's `ISwayLocale` contracts.
 
-The mobile client defines its `Locale` type in [[mobile/src/utils/locale.ts#Locale]] to mirror `sway.ISwayLocale` received from `/api/v1/bootstrap`. Anywhere a slug is shown to a reader, it is run through [[mobile/src/utils/locale.ts#toFormattedLocaleName]] to produce readable jurisdiction text matching the web's `toFormattedLocaleName`, deduplicating repeated hyphen-separated chunks with `Set` and returning `"U.S. Congress"` for `congress-congress-united_states`.
+The mobile client defines its `Locale` type in [[mobile/src/utils/locale.ts#Locale]] to mirror `sway.ISwayLocale` received from `/api/v1/bootstrap`. Anywhere a slug is shown to a reader, it is run through [[mobile/src/utils/locale.ts#toFormattedLocaleName]] to produce readable jurisdiction text matching the web's `toFormattedLocaleName`, deduplicating repeated hyphen-separated chunks with `Set` and returning `"U.S. Congress"` for `congress-congress-united_states` and the single-segment fallback slug `"congress"` (case-insensitive).
 
 ## Why localeLabelFor takes a fallback slug
 

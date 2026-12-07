@@ -10,7 +10,9 @@ import { Pressable } from "../components/ui/Pressable";
 import { OrgPreferenceSheet } from "../components/OrgPreferenceSheet";
 import type { OrgFollowPrefs } from "../hooks/useOrganizationFollow";
 import { useOrgFollowSheet } from "../hooks/useOrgFollowSheet";
+import { useOptionalBootstrap } from "../hooks/useBootstrap";
 import type { OrganizationRecord, OrgFollowPref, OrgDefaultPrefs } from "../hooks/useOrganizations";
+import { localeLabelFor } from "../utils/locale";
 
 interface OrgPosition {
     id: number;
@@ -155,6 +157,7 @@ function OrgDetailFollowSection({
 
 export default function OrgDetailScreen({ route }: OrgDetailScreenProps) {
     const orgId = route.params.id;
+    const bootstrapCtx = useOptionalBootstrap();
     const [data, setData] = useState<OrgDetailPayload | null>(null);
     const [loading, setLoading] = useState<boolean>(true);
 
@@ -198,6 +201,7 @@ export default function OrgDetailScreen({ route }: OrgDetailScreenProps) {
 
     const org = data.organization;
     const positions = data.organization_bill_positions ?? [];
+    const localeLabel = localeLabelFor(bootstrapCtx?.bootstrap?.sway_locales, org.sway_locale_id, org.sway_locale_slug);
 
     const isSignedIn = data.current_user_follow_id !== undefined || data.is_member_of_org_ids !== undefined;
     const isMember = isSignedIn && (data.is_member_of_org_ids?.includes(orgId) ?? false);
@@ -212,9 +216,9 @@ export default function OrgDetailScreen({ route }: OrgDetailScreenProps) {
                 <Text className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark mb-1">
                     {org.name}
                 </Text>
-                {org.sway_locale_slug ? (
+                {localeLabel ? (
                     <Text className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
-                        {org.sway_locale_slug}
+                        {localeLabel}
                     </Text>
                 ) : null}
                 {/* @lat: [[organization-affiliation-labels#Organization affiliation labels#Organization pages say whether the organization takes part]] */}

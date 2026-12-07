@@ -10,7 +10,7 @@ lat:
 - `BrandHeader` title from `PARITY_COPY.bills.allBillsTitle` ("All Bills") or `PARITY_COPY.bills.pastBillsOfTheMonthTitle` ("Past Bills of the Month") depending on the active mode
 - `SegmentedControl` (`testID="bills-mode-tabs"`) switching between "Past Bills of the Month" and "All Bills" (deep links to `/past_bills_of_the_month` open directly on the "Past Bills of the Month" segment)
 - `SwayLocalePickerSheet`, the native locale selector, which feeds
-  `useBills(activeLocaleId, options)` and resets the selected legislative session
+  `useBills(activeLocaleId, options)`, resets the selected legislative session and category filter, and updates the global locale in `BootstrapContext` via `refetch(id)`
 - `BillsSessionPickerSheet`, shown in "All Bills" mode when `legislativeSessions` are returned by the server, allowing readers to switch between the current and historical sessions
 - a "CATEGORIES" label and a strip of category chips that scrolls
   sideways
@@ -33,6 +33,6 @@ The Bills drawer item opens on the "Past Bills of the Month" segment, because [[
 
 ## Why the active-locale state re-derives during render instead of in a useEffect
 
-When `bootstrap` comes back with a different locale id, the picker resets to it.
+When `selectedSwayLocaleId` or `bootstrap.locale.id` changes, the picker resets to it.
 
-- This compares against a remembered previous id while rendering — React's documented way to adjust state when a prop changes — instead of syncing in a `useEffect`. The behaviour is the same: a new bootstrap id re-seeds `activeLocaleId`, while a locale the user picked by hand (which leaves `initialLocaleId` alone) survives re-renders.
+- This compares against a remembered previous id while rendering, React's documented way to adjust state when a prop changes, instead of syncing in a `useEffect`, and clears the selected legislative session and category filter. Because every locale picker calls `BootstrapContext.refetch(id)`, changing the locale on any screen updates `selectedSwayLocaleId` globally and synchronizes all mounted locale-scoped screens.

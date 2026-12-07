@@ -844,4 +844,52 @@ describe("LegislatorsListScreen scroll layout", () => {
         expect(within(list).getByTestId("legislators-tabs")).toBeTruthy();
         expect(within(list).queryByTestId("legislators-brand-header")).toBeNull();
     });
+
+    test("changing the locale updates global bootstrap state and follows selectedSwayLocaleId", () => {
+        const refetch = jest.fn(async () => true);
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: null,
+            refetch,
+        });
+        mockOnline([LEG_1]);
+        const { rerender } = render(<LegislatorsListScreen navigation={makeNav()} />);
+
+        fireEvent.press(screen.getByTestId("select-locale-2"));
+        expect(refetch).toHaveBeenCalledWith(2);
+        expect(mockUseLegislators).toHaveBeenLastCalledWith({ swayLocaleId: 2 });
+
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: 2,
+            refetch,
+        });
+        rerender(<LegislatorsListScreen navigation={makeNav()} />);
+
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: 1,
+            refetch,
+        });
+        rerender(<LegislatorsListScreen navigation={makeNav()} />);
+        expect(mockUseLegislators).toHaveBeenLastCalledWith({ swayLocaleId: 1 });
+    });
+
+    test("falls back to bootstrap.locale.id when selectedSwayLocaleId is absent from sway_locales", () => {
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: 999,
+            refetch: jest.fn(),
+        });
+        mockOnline([LEG_1]);
+
+        render(<LegislatorsListScreen navigation={makeNav()} />);
+
+        expect(mockUseLegislators).toHaveBeenCalledWith({ swayLocaleId: 1 });
+        expect(mockUseLegislators).not.toHaveBeenCalledWith({ swayLocaleId: 999 });
+    });
 });

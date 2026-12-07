@@ -19,7 +19,7 @@ Having one writer (`BootstrapContext`) and many readers (`apiClient` calls) keep
 
 The active jurisdiction choice transitions across three distinct lifecycle stages.
 
-`BootstrapContext` loads the saved preference from `prefsCache` on mount. When the reader picks a jurisdiction, `BootstrapContext` writes it to `prefsCache` and updates the in-memory override. Signing out clears the override and purges the stored preference.
+`BootstrapContext` loads the saved preference from `prefsCache` on mount. When the reader picks a jurisdiction, `BootstrapContext` writes it to `prefsCache` and updates the in-memory override. When a fresh bootstrap payload provides a non-empty `sway_locales` list that omits the active override, `BootstrapContext` clears the override, resets `selectedSwayLocaleId`, and deletes `selected_locale_id` from `prefsCache`. Signing out clears the override and purges the stored preference.
 
 ## Where it is persisted in prefsCache
 

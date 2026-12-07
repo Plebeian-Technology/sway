@@ -416,6 +416,25 @@ describe("BillDetailScreen", () => {
             expect(screen.getByTestId("district-votes-reader")).toBeTruthy();
             expect(rowBackground("district-votes-row-1")).toBe(swayTokens.light.surface3);
         });
+
+        test("ignores stale selectedSwayLocaleId absent from sway_locales and matches bootstrap.locale", () => {
+            mockUseBootstrap.mockReturnValue({
+                bootstrap: {
+                    locale: { id: 1, name: "baltimore-maryland-united_states" },
+                    sway_locales: [
+                        { id: 1, name: "baltimore-maryland-united_states" },
+                        { id: 2, name: "maryland-maryland-united_states" },
+                    ],
+                },
+                selectedSwayLocaleId: 999,
+                loading: false,
+            });
+            mockUseBill.mockReturnValue({ data: fullBillPayload, loading: false, error: null, refresh: jest.fn() });
+            wrap(<BillDetailScreen route={route} />);
+            fireEvent.press(screen.getByTestId("tab-votes"));
+
+            expect(screen.getByTestId("district-votes-reader")).toBeTruthy();
+        });
     });
 
     test("the Votes tab shows the tally but no reader district when the response carries only the at-large district", () => {

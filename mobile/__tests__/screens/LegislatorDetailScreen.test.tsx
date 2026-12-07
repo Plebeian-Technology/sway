@@ -32,10 +32,16 @@ jest.mock("../../src/components/LegislatorChartsPanel", () => {
     const RNMod = require("react-native");
     /* oxlint-enable @typescript-eslint/no-require-imports */
     return {
-        LegislatorChartsPanel: ({ testID }: { testID?: string; score?: unknown }) =>
-            ReactMod.createElement(RNMod.View, { testID: testID ?? "legislator-charts-panel" }),
-        default: ({ testID }: { testID?: string; score?: unknown }) =>
-            ReactMod.createElement(RNMod.View, { testID: testID ?? "legislator-charts-panel" }),
+        LegislatorChartsPanel: ({ testID, title }: { testID?: string; score?: unknown; title?: string }) =>
+            ReactMod.createElement(RNMod.View, {
+                testID: testID ?? "legislator-charts-panel",
+                accessibilityLabel: title,
+            }),
+        default: ({ testID, title }: { testID?: string; score?: unknown; title?: string }) =>
+            ReactMod.createElement(RNMod.View, {
+                testID: testID ?? "legislator-charts-panel",
+                accessibilityLabel: title,
+            }),
     };
 });
 
@@ -894,5 +900,145 @@ describe("LegislatorDetailScreen (Phase 35 PARITY-09 mobile-canonical)", () => {
         fireEvent.press(linkRow);
         expect(openURLSpy).toHaveBeenCalledWith("https://example.gov/carol");
         openURLSpy.mockRestore();
+    });
+
+    test("uses selectedSwayLocaleId over bootstrap.locale.id for useLegislators and swayLocaleLabel", () => {
+        const baltimoreLocale = {
+            id: 1,
+            name: "baltimore-maryland-united_states",
+            city: "Baltimore",
+            region_name: "Maryland",
+            country: "United States",
+        };
+        const marylandLocale = {
+            id: 2,
+            name: "maryland-maryland-united_states",
+            city: "Annapolis",
+            region_name: "Maryland",
+            country: "United States",
+        };
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: {
+                locale: baltimoreLocale,
+                sway_locales: [baltimoreLocale, marylandLocale],
+                current_user: { id: 1 },
+            },
+            selectedSwayLocaleId: 2,
+            loading: false,
+        });
+        mockLegislators([
+            {
+                ...LEG_FULL,
+                user_legislator_score: { ...BASE_SCORE, legislator_locale_score: sampleLocaleScore },
+            },
+        ]);
+
+        render(<LegislatorDetailScreen route={makeRoute(99)} />);
+
+        expect(mockUseLegislators).toHaveBeenCalledWith({ swayLocaleId: 2 });
+        expect(screen.getByTestId("legislator-detail-chart-locale").props.accessibilityLabel).toBe(
+            "Annapolis, Maryland, United States agreement with Carol Legislator",
+        );
+    });
+
+    test("prefers legislator.sway_locale_id over selectedSwayLocaleId for swayLocaleLabel", () => {
+        const baltimoreLocale = {
+            id: 1,
+            name: "baltimore-maryland-united_states",
+            city: "baltimore",
+            region_name: "maryland",
+            country: "united_states",
+        };
+        const marylandLocale = {
+            id: 2,
+            name: "maryland-maryland-united_states",
+            city: "maryland",
+            region_name: "maryland",
+            country: "united_states",
+        };
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: {
+                locale: marylandLocale,
+                sway_locales: [baltimoreLocale, marylandLocale],
+                current_user: { id: 1 },
+            },
+            selectedSwayLocaleId: 2,
+            loading: false,
+        });
+        mockLegislators([
+            {
+                ...LEG_FULL,
+                sway_locale_id: 1,
+                user_legislator_score: { ...BASE_SCORE, legislator_locale_score: sampleLocaleScore },
+            },
+        ]);
+
+        render(<LegislatorDetailScreen route={makeRoute(99)} />);
+
+        expect(screen.getByTestId("legislator-detail-chart-locale").props.accessibilityLabel).toBe(
+            "Baltimore, Maryland, United States agreement with Carol Legislator",
+        );
+    });
+
+    test("preserves uppercase abbreviations like DC and USA without downcasing", () => {
+        const dcLocale = {
+            id: 3,
+            name: "washington-dc-usa",
+            city: "Washington",
+            region_name: "DC",
+            country: "USA",
+        };
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: {
+                locale: dcLocale,
+                sway_locales: [dcLocale],
+                current_user: { id: 1 },
+            },
+            selectedSwayLocaleId: null,
+            loading: false,
+        });
+        mockLegislators([
+            {
+                ...LEG_FULL,
+                sway_locale_id: 3,
+                user_legislator_score: { ...BASE_SCORE, legislator_locale_score: sampleLocaleScore },
+            },
+        ]);
+
+        render(<LegislatorDetailScreen route={makeRoute(99)} />);
+
+        expect(screen.getByTestId("legislator-detail-chart-locale").props.accessibilityLabel).toBe(
+            "Washington, DC, USA agreement with Carol Legislator",
+        );
+    });
+
+    test("falls back to bootstrap.locale.id when selectedSwayLocaleId is absent from sway_locales", () => {
+        const baltimoreLocale = {
+            id: 1,
+            name: "baltimore-maryland-united_states",
+            city: "Baltimore",
+            region_name: "Maryland",
+            country: "United States",
+        };
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: {
+                locale: baltimoreLocale,
+                sway_locales: [baltimoreLocale],
+                current_user: { id: 1 },
+            },
+            selectedSwayLocaleId: 999,
+            loading: false,
+        });
+        mockLegislators([
+            {
+                ...LEG_FULL,
+                user_legislator_score: { ...BASE_SCORE, legislator_locale_score: sampleLocaleScore },
+            },
+        ]);
+
+        render(<LegislatorDetailScreen route={makeRoute(99)} />);
+
+        expect(mockUseLegislators).toHaveBeenCalledWith({ swayLocaleId: 1 });
+        expect(mockUseLegislators).not.toHaveBeenCalledWith({ swayLocaleId: 999 });
     });
 });

@@ -14,6 +14,7 @@ import { SkeletonCard } from "../components/SkeletonCard";
 import type { BillDiffSummary, PublicTestimonyCounts } from "../types/bill";
 import type { DistrictRef } from "../utils/districtVotes";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
+import { resolveActiveLocaleId } from "../utils/locale";
 
 interface RouteLike {
     params: { id: number };
@@ -53,7 +54,7 @@ function BillDetailLoaded({ id }: BillDetailLoadedProps) {
     const nav = useNavigation();
     const bill = useBill(id);
     const { refresh: refreshBill } = bill;
-    const { bootstrap } = useBootstrap();
+    const { bootstrap, selectedSwayLocaleId } = useBootstrap();
     const { isAuthenticated } = useSession();
 
     const refetch = useCallback(() => {
@@ -136,8 +137,9 @@ function BillDetailLoaded({ id }: BillDetailLoadedProps) {
     const genericPortalUrls = billLocale?.generic_portal_urls ?? bootstrap?.locale?.generic_portal_urls;
 
     // @lat: [[mobile-bill-surface-components-design#DistrictVotesPanel]]
-    const billInActiveLocale =
-        billPayload.sway_locale_id != null && billPayload.sway_locale_id === bootstrap?.locale?.id;
+    const resolvedLocaleId = resolveActiveLocaleId(selectedSwayLocaleId, swayLocales, bootstrap?.locale?.id);
+    const activeLocaleId = resolvedLocaleId > 0 ? resolvedLocaleId : undefined;
+    const billInActiveLocale = billPayload.sway_locale_id != null && billPayload.sway_locale_id === activeLocaleId;
     const readerDistricts = billInActiveLocale ? ((bill.data.districts ?? []) as DistrictRef[]) : [];
 
     return (

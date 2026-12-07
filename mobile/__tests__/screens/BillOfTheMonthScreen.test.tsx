@@ -943,4 +943,133 @@ describe("BillOfTheMonthScreen", () => {
         expect(screen.queryByText("By Locale 1 Columnist")).toBeNull();
         expect(screen.queryByText("News commentary")).toBeNull();
     });
+
+    test("reflects global selectedSwayLocaleId in the locale picker and shows mismatch recovery instead of stale bill when settled", () => {
+        const refetch = jest.fn();
+        mockUseBootstrap.mockReturnValue({
+            ...makeBootstrap(),
+            refetch,
+            loading: false,
+            selectedSwayLocaleId: 2,
+        });
+        wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
+        expect(screen.getByTestId("locale-picker-trigger").props.accessibilityLabel).toBe(
+            "Change locale, currently Maryland",
+        );
+        expect(screen.getByTestId("botm-locale-mismatch")).toBeTruthy();
+        expect(screen.getByText(PARITY_COPY.bill.detailError)).toBeTruthy();
+        expect(screen.queryByTestId("botm-scroll")).toBeNull();
+        expect(screen.queryByText("Open Records Act")).toBeNull();
+
+        fireEvent.press(screen.getByTestId("botm-locale-mismatch-cta"));
+        expect(refetch).toHaveBeenCalledWith(2);
+    });
+
+    test("keeps billLocale metadata matched to botm.sway_locale_id when bootstrap.locale differs", () => {
+        const baltimoreLocale = {
+            id: 1,
+            name: "baltimore-maryland-united_states",
+            generic_portal_urls: ["https://baltimore.legistar.com/Legislation.aspx"],
+        };
+        const marylandLocale = {
+            id: 2,
+            name: "maryland-maryland-united_states",
+            generic_portal_urls: ["https://baltimore.legistar.com/LegislationDetail.aspx?ID=123"],
+        };
+        const baltimoreBotm = {
+            ...FULL_BOTM,
+            id: 10,
+            sway_locale_id: 1,
+            link: "https://baltimore.legistar.com/LegislationDetail.aspx?ID=123",
+        };
+        serveDetailPages({
+            10: pageFor({
+                id: 10,
+                sway_locale_id: 1,
+                link: "https://baltimore.legistar.com/LegislationDetail.aspx?ID=123",
+            }),
+        });
+        mockUseBootstrap.mockReturnValue({
+            ...makeBootstrap({
+                bill_of_the_month: baltimoreBotm,
+                locale: marylandLocale,
+                sway_locales: [baltimoreLocale, marylandLocale],
+            }),
+            selectedSwayLocaleId: null,
+        });
+
+        wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
+        fireEvent.press(screen.getByTestId("tab-votes"));
+
+        expect(screen.getByTestId("open-bill-link").props.accessibilityLabel).toBe("View on Baltimore Legistar");
+    });
+
+    test("renders botm-loading skeleton while switching to a newly selected locale before bootstrap settles", () => {
+        mockUseBootstrap.mockReturnValue({
+            ...makeBootstrap({
+                bill_of_the_month: { ...FULL_BOTM, sway_locale_id: 1 },
+            }),
+            loading: true,
+            selectedSwayLocaleId: 2,
+        });
+
+        wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
+
+        expect(screen.getByTestId("botm-loading")).toBeTruthy();
+        expect(screen.queryByTestId("botm-scroll")).toBeNull();
+        expect(screen.queryByText("Open Records Act")).toBeNull();
+    });
+
+    test("renders botm-locale-mismatch with Retry when settled bootstrap has null bill_of_the_month for a different locale", () => {
+        const refetch = jest.fn();
+        mockUseBootstrap.mockReturnValue({
+            ...makeBootstrap({
+                bill_of_the_month: null,
+                locale: LOCALE,
+            }),
+            refetch,
+            loading: false,
+            selectedSwayLocaleId: 2,
+        });
+
+        wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
+
+        expect(screen.getByTestId("botm-locale-mismatch")).toBeTruthy();
+        expect(screen.queryByTestId("botm-empty")).toBeNull();
+
+        fireEvent.press(screen.getByTestId("botm-locale-mismatch-cta"));
+        expect(refetch).toHaveBeenCalledWith(2);
+    });
+
+    test("renders botm-loading when loading a new locale over a settled null bill_of_the_month", () => {
+        mockUseBootstrap.mockReturnValue({
+            ...makeBootstrap({
+                bill_of_the_month: null,
+                locale: LOCALE,
+            }),
+            loading: true,
+            selectedSwayLocaleId: 2,
+        });
+
+        wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
+
+        expect(screen.getByTestId("botm-loading")).toBeTruthy();
+        expect(screen.queryByTestId("botm-empty")).toBeNull();
+        expect(screen.queryByTestId("botm-locale-mismatch")).toBeNull();
+    });
+
+    test("ignores stale selectedSwayLocaleId absent from sway_locales and falls back to bootstrap.locale", () => {
+        mockUseBootstrap.mockReturnValue({
+            ...makeBootstrap(),
+            loading: false,
+            selectedSwayLocaleId: 999,
+        });
+
+        wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
+
+        expect(screen.getByTestId("botm-screen")).toBeTruthy();
+        expect(screen.getByText("Open Records Act")).toBeTruthy();
+        expect(screen.queryByTestId("botm-locale-mismatch")).toBeNull();
+        expect(screen.queryByTestId("botm-loading")).toBeNull();
+    });
 });

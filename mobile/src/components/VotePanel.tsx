@@ -1,6 +1,8 @@
 // @lat: [[user-vote-submission#Mobile vote controls]]
 import React, { useEffect, useState } from "react";
 import { Modal, View, Text } from "react-native";
+import * as Haptics from "expo-haptics";
+import { CheckCircle2 } from "lucide-react-native";
 
 import { VoteButton } from "./VoteButton";
 import { AuthPromptSheet } from "./AuthPromptSheet";
@@ -46,6 +48,16 @@ function normaliseUserVote(s: VotePanelUserVote["support"]): "for" | "against" |
     return null;
 }
 
+const successHaptic = (): void => {
+    try {
+        if (typeof Haptics.notificationAsync === "function" && Haptics.NotificationFeedbackType?.Success) {
+            void Promise.resolve(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)).catch(
+                () => undefined,
+            );
+        }
+    } catch {}
+};
+
 export function VotePanel({
     bill,
     user_vote,
@@ -60,10 +72,15 @@ export function VotePanel({
     const { submit, isOnline } = useCastUserVote();
     const headline = bill.headline ?? billHeadline(bill.title);
     const [userVote, setUserVote] = useState<"for" | "against" | null>(normaliseUserVote(user_vote?.support));
+    const [justSavedVote, setJustSavedVote] = useState<"for" | "against" | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [authPromptVisible, setAuthPromptVisible] = useState(false);
     const [pendingUserVote, setPendingUserVote] = useState<"for" | "against" | null>(null);
     const [submitting, setSubmitting] = useState(false);
+
+    useEffect(() => {
+        setJustSavedVote(null);
+    }, [bill.id]);
 
     // @lat: [[user-vote-submission#Mobile vote restoration]]
     useEffect(() => {
@@ -99,6 +116,8 @@ export function VotePanel({
         try {
             await submit(bill.id, pendingUserVote);
             setUserVote(pendingUserVote);
+            setJustSavedVote(pendingUserVote);
+            successHaptic();
             onVoted?.();
             setPendingUserVote(null);
         } catch (e: unknown) {
@@ -157,7 +176,37 @@ export function VotePanel({
                     testID="vote-panel-against"
                 />
             </View>
-            {caption ? (
+            {justSavedVote && !error ? (
+                <View
+                    testID="vote-panel-confirmation"
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                    style={{
+                        marginTop: 12,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 8,
+                        borderRadius: 6,
+                        borderWidth: 1,
+                        borderColor: t.success,
+                        backgroundColor: t.successForeground,
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                    }}
+                >
+                    <CheckCircle2 size={18} color={t.success} />
+                    <Text
+                        style={{
+                            flex: 1,
+                            fontFamily: "OpenSans-SemiBold",
+                            fontSize: 14,
+                            color: t.success,
+                        }}
+                    >
+                        {PARITY_COPY.votePanel.voteSaved(justSavedVote === "for" ? "FOR" : "AGAINST")}
+                    </Text>
+                </View>
+            ) : caption ? (
                 <Text
                     testID="vote-panel-caption"
                     className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-3"
@@ -211,6 +260,8 @@ export function VotePanel({
                         <View className="flex-row gap-3 mt-1">
                             <Pressable
                                 variant="outline"
+                                size="md"
+                                className="flex-1"
                                 onPress={() => setPendingUserVote(null)}
                                 disabled={submitting}
                                 accessibilityLabel="Cancel vote"
@@ -222,6 +273,8 @@ export function VotePanel({
                             </Pressable>
                             <Pressable
                                 variant="default"
+                                size="md"
+                                className="flex-1"
                                 onPress={() => void confirmUserVote()}
                                 disabled={submitting}
                                 accessibilityLabel="Confirm vote"

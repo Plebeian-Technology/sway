@@ -108,4 +108,40 @@ describe("Pressable (PARITY-03)", () => {
         expect(node.props.accessibilityRole).toBe("button");
         expect(node.props.accessibilityLabel).toBe("Continue");
     });
+
+    test("supports standard sm, md, and lg button sizes", () => {
+        const { rerender } = wrap(
+            <Pressable testID="btn" size="sm" onPress={() => {}}>
+                <Text>x</Text>
+            </Pressable>,
+        );
+        expect(screen.getByTestId("btn").props.className).toContain("px-3.5 py-2");
+        expect(screen.getByTestId("btn").props.style).toEqual(
+            expect.arrayContaining([expect.objectContaining({ minHeight: 44 })]),
+        );
+
+        rerender(
+            <ThemeProvider initialMode="light">
+                <Pressable testID="btn" size="md" onPress={() => {}}>
+                    <Text>x</Text>
+                </Pressable>
+            </ThemeProvider>,
+        );
+        expect(screen.getByTestId("btn").props.className).toContain("px-4 py-2");
+        expect(screen.getByTestId("btn").props.style).toEqual(
+            expect.arrayContaining([expect.objectContaining({ minHeight: 44 })]),
+        );
+
+        rerender(
+            <ThemeProvider initialMode="light">
+                <Pressable testID="btn" size="lg" onPress={() => {}}>
+                    <Text>x</Text>
+                </Pressable>
+            </ThemeProvider>,
+        );
+        expect(screen.getByTestId("btn").props.className).toContain("px-5 py-3");
+        expect(screen.getByTestId("btn").props.style).toEqual(
+            expect.arrayContaining([expect.objectContaining({ minHeight: 52 })]),
+        );
+    });
 });

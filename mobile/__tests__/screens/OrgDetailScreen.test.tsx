@@ -71,12 +71,14 @@ describe("OrgDetailScreen (Phase 35 parity rebuild + Phase 61 follow restore)", 
         mockGet.mockResolvedValue(ORG_PAYLOAD);
     });
 
-    test("renders testID='org-detail-header' containing the org name", async () => {
+    test("renders testID='org-detail-header' containing the org name and title-cased locale", async () => {
         render(<OrgDetailScreen route={makeRoute()} navigation={makeNav()} />);
         await waitFor(() => {
             expect(screen.getByTestId("org-detail-header")).toBeTruthy();
         });
         expect(screen.getByText("Civic Alliance")).toBeTruthy();
+        expect(screen.getByText("Baltimore, Maryland")).toBeTruthy();
+        expect(screen.queryByText("baltimore-maryland-united_states")).toBeNull();
     });
 
     test("renders testID='org-detail-positions' (read-only positions list region)", async () => {

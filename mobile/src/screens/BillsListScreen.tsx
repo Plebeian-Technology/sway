@@ -21,7 +21,7 @@ import { Pressable } from "../components/ui/Pressable";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { deriveVisibleBills, DEFAULT_BILLS_SORT, type BillsSortValue } from "../utils/billsList";
-import { toFormattedLocaleName } from "../utils/locale";
+import { resolveActiveLocaleId, toFormattedLocaleName } from "../utils/locale";
 
 const MODE_SEGMENTS = [PARITY_COPY.bills.pastBillsOfTheMonthTitle, PARITY_COPY.bills.allBillsTitle];
 
@@ -57,7 +57,7 @@ function resolveRouteMode(route?: RouteLike): BillsListMode | undefined {
 export default function BillsListScreen({ navigation, route }: Props) {
     const nav = useNavigation();
     const { colorScheme } = useTheme();
-    const { bootstrap } = useBootstrap();
+    const { bootstrap, selectedSwayLocaleId, refetch } = useBootstrap();
     const listRef = useRef<FlatList<BillRecord>>(null);
 
     const routeMode = resolveRouteMode(route);
@@ -76,14 +76,20 @@ export default function BillsListScreen({ navigation, route }: Props) {
         }
     }
 
-    const initialLocaleId = (bootstrap?.locale?.id as number | undefined) ?? 0;
+    const initialLocaleId = resolveActiveLocaleId(
+        selectedSwayLocaleId,
+        bootstrap?.sway_locales,
+        bootstrap?.locale?.id as number | undefined,
+    );
     const [activeLocaleId, setActiveLocaleId] = useState(initialLocaleId);
+    const [categories, setCategories] = useState<string[]>([]);
     // @lat: [[mobile-bills-list-screen#Why the active-locale state re-derives during render instead of in a useEffect]]
     const [prevInitialLocaleId, setPrevInitialLocaleId] = useState(initialLocaleId);
     if (initialLocaleId !== prevInitialLocaleId) {
         setPrevInitialLocaleId(initialLocaleId);
         setActiveLocaleId(initialLocaleId);
         setSelectedSessionId(null);
+        setCategories([]);
     }
 
     const {
@@ -111,8 +117,6 @@ export default function BillsListScreen({ navigation, route }: Props) {
 
     const { allCategories: hookCategories } = useBillCategories(activeLocaleId);
     const allCategories = billsCategories && billsCategories.length > 0 ? billsCategories : hookCategories;
-
-    const [categories, setCategories] = useState<string[]>([]);
 
     // @lat: [[bills-category-filter#Bills category filter#What the phone shows instead]]
     const [search, setSearch] = useState("");
@@ -263,6 +267,8 @@ export default function BillsListScreen({ navigation, route }: Props) {
                 onSelect={(id) => {
                     setActiveLocaleId(id);
                     setSelectedSessionId(null);
+                    setCategories([]);
+                    void refetch?.(id);
                 }}
                 testID="locale-picker-trigger"
             />

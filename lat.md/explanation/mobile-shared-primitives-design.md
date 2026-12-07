@@ -25,7 +25,9 @@ The menu button is a 44pt square, and the shared Pressable base padding of `px-4
 
 ## BroadsideTabStrip
 
-A row of tabs written by hand, with a 3px primary-blue underline beneath the tab you are on and the active label in the same blue.
+A segmented row of tabs on a recessed track, with a lighter elevated surface and primary-blue label marking the active tab.
+
+Light mode pairs a `surface2` track with a `card` active tab; dark mode pairs an `input` track with a `surface2` active tab so the active pill stays visually raised and meets WCAG AA contrast.
 
 Accessibility:
 
@@ -34,15 +36,13 @@ Accessibility:
 - the active tab carries accessibilityState={{ selected: true }}
 - the others carry accessibilityState={{ selected: false }}
 
-Each label stays on one line: its font scaling is capped at 1.3 times and it shrinks down to 75% to fit, so the longest bill-screen label, "Summaries", stays inside its third of the strip at large type sizes.
+Each tab meets the 44pt minimum touch height, uses continuous corner rounding, and triggers a light fire-and-forget haptic when switching to an inactive tab. Each label stays on one line: its font scaling is capped at 1.3 times and it shrinks down to 75% to fit, so the longest bill-screen label, "Summaries", stays inside its third of the strip at large type sizes.
 
 ### No animation
 
 None needed.
 
-The underline is a plain View shown or hidden under each label, not one bar that slides between tabs. A sliding bar would need an Animated.Value, but the design asks for an underline per tab, and this way the whole component stays around 20 lines.
-
-No new packages — React Native built-ins and NativeWind only.
+The active tab switches directly between the elevated active surface and a transparent resting surface rather than animating a sliding pill. That keeps the component free of animation state and uses React Native built-ins only.
 
 ## StampedBadge
 
@@ -137,11 +137,13 @@ Rows respond to a plain tap only: no swipe gestures, no long-press. That is a de
 
 The mobile twin of the web button at `app/frontend/components/ui/button.tsx`.
 
-How it should look is fixed by the shared design spec. Four looks: `default | destructive | outline | ghost`. The first two are solid fills with a 1px border in their own colour, `outline` is a surface3 tint with a 2px primary border, and `ghost` is transparent ([[mobile-chrome-and-scroll-layout#Buttons are filled with the brand colour]]). Every button in [[mobile/src/components/ui/Pressable.tsx#Pressable]] is at least 44pt tall, set by an inline `minHeight`. That is Apple's floor for a tap target in its Human Interface Guidelines. The shadow comes from [[mobile/src/theme/effects.ts#shadowBold]]. The `ghost` look has no shadow at all. Its `accessibilityRole` defaults to `"button"` and can be overridden with `"checkbox"` for filter chips or `"link"` for external URLs. A press buzzes the phone once, lightly, before the caller's `onPress` runs.
+How it should look is fixed by the shared design spec. Four looks: `default | destructive | outline | ghost`. Three standard sizes: `sm` (44pt minimum height, `px-3.5 py-2`), `md` (default, 44pt minimum height, `px-4 py-2`), and `lg` (52pt minimum height, `px-5 py-3`). The first two looks are solid fills with a 1px border in their own colour, `outline` is a surface3 tint with a 2px primary border, and `ghost` is transparent ([[mobile-chrome-and-scroll-layout#Buttons are filled with the brand colour]]). Every button in [[mobile/src/components/ui/Pressable.tsx#Pressable]] is at least 44pt tall, set by an inline `minHeight`. That is Apple's floor for a tap target in its Human Interface Guidelines. The shadow comes from [[mobile/src/theme/effects.ts#shadowBold]]. The `ghost` look has no shadow at all. Its `accessibilityRole` defaults to `"button"` and can be overridden with `"checkbox"` for filter chips or `"link"` for external URLs. A press buzzes the phone once, lightly, before the caller's `onPress` runs.
 
 ### Haptic feedback is fire-and-forget
 
-One light buzz on tap — the app's only kind of haptic feedback. Started and forgotten: if the buzz fails, the press still goes through. SegmentedControl and the vote buttons start their own buzz the same way ([[mobile-bill-surface-components-design#VoteButton]]).
+Tap haptics start and are forgotten: if a buzz fails, the action still goes through.
+
+SegmentedControl, BroadsideTabStrip, and the vote buttons use light impact feedback on press ([[mobile-bill-surface-components-design#VoteButton]]), and VotePanel triggers a success notification haptic when a vote is saved.
 
 ## ui/SegmentedControl
 

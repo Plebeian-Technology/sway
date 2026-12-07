@@ -84,6 +84,16 @@ export function BootstrapProvider({ children }: { children: React.ReactNode }) {
                     authEvents.emit("unauthenticated", "session_expired");
                     return false;
                 }
+                const activeOverride = localeOverride.get();
+                if (
+                    activeOverride != null &&
+                    Array.isArray(b.sway_locales) &&
+                    b.sway_locales.length > 0 &&
+                    !b.sway_locales.some((l) => l.id === activeOverride)
+                ) {
+                    await applyLocaleOverride(null);
+                    if (isSuperseded()) return false;
+                }
                 setBootstrap(b);
                 lastFetchedRef.current = Date.now();
                 const userId = b.current_user?.id ? String(b.current_user.id) : "anonymous";
@@ -189,6 +199,10 @@ export function useBootstrap(): BootstrapContextValue {
     const v = useContext(BootstrapCtx);
     if (!v) throw new Error("BootstrapProvider missing — wrap your tree in <BootstrapProvider>");
     return v;
+}
+
+export function useOptionalBootstrap(): BootstrapContextValue | null {
+    return useContext(BootstrapCtx);
 }
 
 function compareVersion(a: string, b: string): number {

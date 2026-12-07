@@ -6,11 +6,13 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { shadowBold, pressFeedback } from "../../theme/effects";
 
 export type PressableVariant = "default" | "destructive" | "outline" | "ghost";
+export type PressableSize = "sm" | "md" | "lg";
 
 export interface PressableProps {
     children: React.ReactNode;
     onPress: () => void;
     variant?: PressableVariant;
+    size?: PressableSize;
     disabled?: boolean;
     testID?: string;
     accessibilityLabel?: string;
@@ -36,12 +38,23 @@ const VARIANT_CLASSES: Record<PressableVariant, string> = {
     ghost: "bg-transparent",
 };
 
-const BASE_CLASSES = "rounded-xl px-4 py-2 items-center justify-center";
+const SIZE_CLASSES: Record<PressableSize, string> = {
+    sm: "px-3.5 py-2",
+    md: "px-4 py-2",
+    lg: "px-5 py-3",
+};
+
+const SIZE_MIN_HEIGHT: Record<PressableSize, number> = {
+    sm: 44,
+    md: 44,
+    lg: 52,
+};
 
 export function Pressable({
     children,
     onPress,
     variant = "default",
+    size = "md",
     disabled = false,
     testID,
     accessibilityLabel,
@@ -52,7 +65,7 @@ export function Pressable({
     style,
 }: PressableProps) {
     const { colorScheme } = useTheme();
-    const merged = `${BASE_CLASSES} ${VARIANT_CLASSES[variant]}${className ? ` ${className}` : ""}`;
+    const merged = `rounded-xl ${SIZE_CLASSES[size]} items-center justify-center ${VARIANT_CLASSES[variant]}${className ? ` ${className}` : ""}`;
     const handlePress = useCallback(() => {
         // @lat: [[mobile-shared-primitives-design#ui/Pressable]]
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
@@ -69,7 +82,7 @@ export function Pressable({
             onPress={handlePress}
             className={merged}
             style={({ pressed }) => [
-                { minHeight: 44, opacity: disabled ? 0.5 : 1 },
+                { minHeight: SIZE_MIN_HEIGHT[size], opacity: disabled ? 0.5 : 1 },
                 variant !== "ghost" ? shadowBold(colorScheme) : null,
                 pressFeedback(pressed, disabled),
                 style,

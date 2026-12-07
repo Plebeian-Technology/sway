@@ -33,9 +33,11 @@ const maryland = {
     bill_chambers: ["house", "senate"],
 };
 let mockBootstrapLocale: Record<string, unknown> | null = baltimore;
+let mockSelectedSwayLocaleId: number | null = null;
 jest.mock("../../../../src/state/BootstrapContext", () => ({
     useBootstrap: () => ({
         bootstrap: { locale: mockBootstrapLocale, sway_locales: [baltimore, maryland] },
+        selectedSwayLocaleId: mockSelectedSwayLocaleId,
     }),
 }));
 
@@ -91,6 +93,7 @@ describe("BillFieldsSection", () => {
     beforeEach(() => {
         jest.clearAllMocks();
         mockBootstrapLocale = baltimore;
+        mockSelectedSwayLocaleId = null;
     });
 
     it("asks for a locale before sending anything", () => {
@@ -398,5 +401,68 @@ describe("BillFieldsSection", () => {
 
             expect(screen.getByTestId("admin-bill-fields-summary-preview")).toHaveTextContent("Caps rent increases.");
         });
+    });
+
+    it("initializes a new bill with the locale resolved from selectedSwayLocaleId", async () => {
+        mockSelectedSwayLocaleId = 8;
+        mockApiPost.mockResolvedValue({ ...savedBill, id: 99, sway_locale_id: 8, chamber: "house" });
+        render(<BillFieldsSection billId={null} bill={newBill} legislators={legislators} onSaved={jest.fn()} />);
+
+        expect(screen.getByTestId("admin-bill-fields-sway_locale_id-toggle").props.accessibilityLabel).toBe(
+            "Locale, Maryland, United States",
+        );
+        expect(screen.getByTestId("admin-bill-fields-chamber-toggle").props.accessibilityState).not.toEqual(
+            expect.objectContaining({ disabled: true }),
+        );
+    });
+
+    it("syncs sway_locale_id, chamber, and clears sponsor when selectedSwayLocaleId changes for a new bill while preserving typed fields", () => {
+        mockSelectedSwayLocaleId = 7;
+        const { rerender } = render(
+            <BillFieldsSection billId={null} bill={newBill} legislators={legislators} onSaved={jest.fn()} />,
+        );
+        typeInto("external_id", "25-0042");
+        typeInto("title", "Rent Stabilization");
+        typeInto("summary", "Caps yearly rent increases.");
+        choose("legislator_id", 3);
+
+        mockSelectedSwayLocaleId = 8;
+        rerender(<BillFieldsSection billId={null} bill={newBill} legislators={legislators} onSaved={jest.fn()} />);
+
+        expect(screen.getByTestId("admin-bill-fields-sway_locale_id-toggle").props.accessibilityLabel).toBe(
+            "Locale, Maryland, United States",
+        );
+        expect(screen.getByTestId("admin-bill-fields-chamber-toggle").props.accessibilityLabel).toBe(
+            "Chamber, not selected",
+        );
+        expect(screen.getByTestId("admin-bill-fields-chamber-toggle").props.accessibilityState).not.toEqual(
+            expect.objectContaining({ disabled: true }),
+        );
+        expect(screen.getByTestId("admin-bill-fields-legislator_id-toggle").props.accessibilityLabel).toBe(
+            "Legislator Sponsor, not selected",
+        );
+        expect(screen.getByTestId("admin-bill-fields-external_id-input").props.value).toBe("25-0042");
+        expect(screen.getByTestId("admin-bill-fields-title-input").props.value).toBe("Rent Stabilization");
+        expect(screen.getByTestId("admin-bill-fields-summary-input").props.value).toBe("Caps yearly rent increases.");
+    });
+
+    it("does not overwrite fields when selectedSwayLocaleId changes on a saved bill", () => {
+        mockSelectedSwayLocaleId = 7;
+        const { rerender } = render(
+            <BillFieldsSection billId={42} bill={savedBill} legislators={legislators} onSaved={jest.fn()} />,
+        );
+
+        mockSelectedSwayLocaleId = 8;
+        rerender(<BillFieldsSection billId={42} bill={savedBill} legislators={legislators} onSaved={jest.fn()} />);
+
+        expect(screen.getByTestId("admin-bill-fields-sway_locale_id-toggle").props.accessibilityLabel).toBe(
+            "Locale, Baltimore, Maryland, United States",
+        );
+        expect(screen.getByTestId("admin-bill-fields-chamber-toggle").props.accessibilityLabel).toBe(
+            "Chamber, council",
+        );
+        expect(screen.getByTestId("admin-bill-fields-legislator_id-toggle").props.accessibilityLabel).toBe(
+            "Legislator Sponsor, Cohen, Zeke (MD - 1)",
+        );
     });
 });

@@ -16,6 +16,8 @@ lat:
 
 - `is_member_of_org_ids` is the only source of truth for membership. Never work membership out from `user_follows`: someone can be a member without following, so the two lists do not match.
 
+- When `filters.swayLocaleId` is a positive finite id, the hook passes `?sway_locale_id=<id>` so `apiClient` does not append a second conflicting override parameter; when `filters.swayLocaleId` is provided and is not a positive finite id (such as `0` before bootstrap settles), the hook aborts any prior request, skips calling `/public/organizations`, and keeps `data` as `null` and `loading` as `true`; omitting `swayLocaleId` fetches the unfiltered list.
+
 ## Payload fields
 
 Attribute definitions and types returned in the mobile organization subscription response payload.

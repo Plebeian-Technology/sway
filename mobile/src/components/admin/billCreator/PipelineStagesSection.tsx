@@ -99,8 +99,14 @@ const CheckRow: React.FC<CheckRowProps> = ({ testID, label, subtext, checked, di
 );
 
 export default function PipelineStagesSection({ billId, data, refresh }: BillCreatorTabProps) {
-    const { bootstrap } = useBootstrap();
-    const locale = bootstrap?.locale ?? null;
+    const { bootstrap, selectedSwayLocaleId } = useBootstrap();
+    const rawBillLocaleId = (data.bill as { sway_locale_id?: unknown } | undefined)?.sway_locale_id;
+    const billLocaleId = billId != null && typeof rawBillLocaleId === "number" ? rawBillLocaleId : undefined;
+    const targetLocaleId = billLocaleId ?? selectedSwayLocaleId ?? undefined;
+    const locale =
+        (targetLocaleId != null ? bootstrap?.sway_locales?.find((l) => l.id === targetLocaleId) : undefined) ??
+        bootstrap?.locale ??
+        null;
     const [selectedStages, setSelectedStages] = useState<string[]>(
         () => (data.selected_stages as string[] | undefined) ?? DEFAULT_STAGE_KEYS,
     );
@@ -137,7 +143,7 @@ export default function PipelineStagesSection({ billId, data, refresh }: BillCre
         const response = await run({
             stages: selectedStages,
             bill_id: billId,
-            sway_locale_id: locale?.id ?? null,
+            sway_locale_id: billLocaleId ?? locale?.id ?? null,
             download_missing_assets: downloadMissingAssets,
         });
         if (response === undefined) return;

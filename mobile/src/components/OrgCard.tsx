@@ -11,17 +11,20 @@ import { AuthPromptSheet } from "./AuthPromptSheet";
 import { OrgPreferenceSheet } from "./OrgPreferenceSheet";
 import type { OrgFollowPrefs } from "../hooks/useOrganizationFollow";
 import { useOrgFollowSheet } from "../hooks/useOrgFollowSheet";
+import { toFormattedLocaleName } from "../utils/locale";
 
 export interface OrgCardOrganization {
     id: number;
     name: string;
     icon_url?: string | null;
+    sway_locale_id?: number;
     sway_locale_slug?: string | null;
     managed_on_sway?: boolean;
 }
 
 export interface OrgCardProps {
     org: OrgCardOrganization;
+    swayLocaleLabel?: string | null;
     onPress: () => void;
     // @lat: [[mobile-org-membership-components-design#OrgCard]]
     initialFollowId?: number | null;
@@ -40,6 +43,7 @@ export interface OrgCardProps {
 
 export function OrgCard({
     org,
+    swayLocaleLabel,
     onPress,
     initialFollowId = null,
     isMember = false,
@@ -51,6 +55,8 @@ export function OrgCard({
 }: OrgCardProps) {
     const { colorScheme } = useTheme();
     const [showAuthSheet, setShowAuthSheet] = useState<boolean>(false);
+    const localeLabel =
+        swayLocaleLabel ?? (org.sway_locale_slug ? toFormattedLocaleName(org.sway_locale_slug, false) : undefined);
 
     const {
         isFollowing,
@@ -90,9 +96,9 @@ export function OrgCard({
                     <Text className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
                         {org.name}
                     </Text>
-                    {org.sway_locale_slug ? (
+                    {localeLabel ? (
                         <Text className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
-                            {org.sway_locale_slug}
+                            {localeLabel}
                         </Text>
                     ) : null}
                     {org.managed_on_sway ? (

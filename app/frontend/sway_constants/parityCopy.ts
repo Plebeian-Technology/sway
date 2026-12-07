@@ -125,6 +125,8 @@ export const PARITY_COPY = {
         archivedBill: "This bill is archived, so voting is closed.",
         recordedVote: (support: "FOR" | "AGAINST") =>
             support === "FOR" ? "You recorded a For vote on this bill." : "You recorded an Against vote on this bill.",
+        voteSaved: (support: "FOR" | "AGAINST") =>
+            support === "FOR" ? "Your For vote was saved." : "Your Against vote was saved.",
     },
 
     billOfTheMonth: {

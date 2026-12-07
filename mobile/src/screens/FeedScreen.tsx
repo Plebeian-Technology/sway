@@ -376,9 +376,9 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                                         </Text>
                                         <Pressable
                                             variant="outline"
+                                            size="sm"
                                             onPress={() => void refresh()}
                                             accessibilityLabel={PARITY_COPY.feed.retry}
-                                            className="!rounded-md !px-3.5"
                                             style={{ minWidth: 44 }}
                                         >
                                             <Text

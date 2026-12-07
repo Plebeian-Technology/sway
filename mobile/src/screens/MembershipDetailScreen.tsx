@@ -177,12 +177,14 @@ export default function MembershipDetailScreen() {
                 {errorBanner}
                 {reloadErrorBanner}
 
-                <BroadsideTabStrip
-                    tabs={visibleTabs}
-                    activeKey={activeTab}
-                    onChange={onTabChange}
-                    testID="membership-tab-strip"
-                />
+                <View className="px-4 pt-4">
+                    <BroadsideTabStrip
+                        tabs={visibleTabs}
+                        activeKey={activeTab}
+                        onChange={onTabChange}
+                        testID="membership-tab-strip"
+                    />
+                </View>
 
                 {activeTab === "positions" && (
                     <>

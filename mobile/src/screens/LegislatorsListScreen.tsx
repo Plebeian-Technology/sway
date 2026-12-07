@@ -18,7 +18,7 @@ import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { apiClient } from "../api/client";
 import { Routes } from "../api/routes";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
-import { toFormattedLocaleName } from "../utils/locale";
+import { resolveActiveLocaleId, toFormattedLocaleName } from "../utils/locale";
 
 const computeRosterSignature = (reps: LegislatorRecord[]) =>
     reps
@@ -51,9 +51,13 @@ interface Props {
 
 export default function LegislatorsListScreen({ navigation }: Props) {
     const nav = useNavigation();
-    const { bootstrap } = useBootstrap();
+    const { bootstrap, selectedSwayLocaleId, refetch } = useBootstrap();
 
-    const initialLocaleId = (bootstrap?.locale?.id as number | undefined) ?? 0;
+    const initialLocaleId = resolveActiveLocaleId(
+        selectedSwayLocaleId,
+        bootstrap?.sway_locales,
+        bootstrap?.locale?.id as number | undefined,
+    );
     const [activeLocaleId, setActiveLocaleId] = useState(initialLocaleId);
 
     const { data, waitingForNewTerm, loading, refresh, isOnline, history, historyLoading, historyError, fetchHistory } =
@@ -122,6 +126,7 @@ export default function LegislatorsListScreen({ navigation }: Props) {
         (id: number) => {
             if (id === activeLocaleId) return;
             setActiveLocaleId(id);
+            void refetch?.(id);
             if (tabIndex === 2) {
                 delete signatureByLocaleRef.current[id];
                 setHistoryRequestedFor(id);
@@ -130,7 +135,7 @@ export default function LegislatorsListScreen({ navigation }: Props) {
                 delete signatureByLocaleRef.current[id];
             }
         },
-        [activeLocaleId, tabIndex, historyRequestedFor, fetchHistory],
+        [activeLocaleId, tabIndex, historyRequestedFor, fetchHistory, refetch],
     );
 
     // @lat: [[legislators-history-per-locale-state#Mobile: LegislatorsListScreen's historyRequestedFor]]

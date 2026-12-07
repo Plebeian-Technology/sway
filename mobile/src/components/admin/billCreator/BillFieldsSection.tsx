@@ -1,5 +1,5 @@
 // @lat: [[mobile-bill-creator#Sections#The bill fields section]]
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Linking, Text, TextInput, View } from "react-native";
 
 import { Routes } from "../../../api/routes";
@@ -272,11 +272,32 @@ export default function BillFieldsSection({
     newsArticles = [],
     onSaved,
 }: BillFieldsSectionProps) {
-    const { bootstrap } = useBootstrap();
+    const { bootstrap, selectedSwayLocaleId } = useBootstrap();
     const locales = (bootstrap?.sway_locales ?? []) as CreatorLocale[];
-    const [fields, setFields] = useState<Fields>(() =>
-        fieldsFromBill(bill, (bootstrap?.locale ?? undefined) as CreatorLocale | undefined),
-    );
+    const activeLocale =
+        (selectedSwayLocaleId != null ? locales.find((locale) => locale.id === selectedSwayLocaleId) : undefined) ??
+        ((bootstrap?.locale ?? undefined) as CreatorLocale | undefined);
+    const [fields, setFields] = useState<Fields>(() => fieldsFromBill(bill, activeLocale));
+    const prevActiveLocaleRef = useRef<CreatorLocale | undefined>(activeLocale);
+    useEffect(() => {
+        const prevLocale = prevActiveLocaleRef.current;
+        if (prevLocale?.id === activeLocale?.id) return;
+        prevActiveLocaleRef.current = activeLocale;
+        if (billId !== null || !activeLocale) return;
+        const nextChambers = activeLocale.bill_chambers ?? [];
+        const nextDefault = asText(activeLocale.default_bill_chamber);
+        const prevDefault = asText(prevLocale?.default_bill_chamber);
+        setFields((current) => {
+            const chamberValidForNext = Boolean(current.chamber) && nextChambers.includes(current.chamber);
+            const nextChamber = chamberValidForNext && current.chamber !== prevDefault ? current.chamber : nextDefault;
+            return {
+                ...current,
+                sway_locale_id: String(activeLocale.id),
+                chamber: nextChamber,
+                legislator_id: "",
+            };
+        });
+    }, [billId, activeLocale]);
     const [formMessage, setFormMessage] = useState<string | null>(null);
     const [dateErrors, setDateErrors] = useState<Partial<Record<DateFieldName, string>>>({});
     const [saved, setSaved] = useState(false);

@@ -20,9 +20,17 @@ jest.mock("../../../../src/theme/ThemeProvider", () => ({
     useTheme: () => ({ colorScheme: "light" }),
 }));
 
+let mockSelectedSwayLocaleId: number | null = null;
 jest.mock("../../../../src/state/BootstrapContext", () => ({
     useBootstrap: () => ({
-        bootstrap: { locale: { id: 7, name: "baltimore-maryland-united_states", city: "baltimore" } },
+        bootstrap: {
+            locale: { id: 7, name: "baltimore-maryland-united_states", city: "baltimore" },
+            sway_locales: [
+                { id: 7, name: "baltimore-maryland-united_states", city: "baltimore" },
+                { id: 8, name: "maryland-maryland-united_states", city: "maryland" },
+            ],
+        },
+        selectedSwayLocaleId: mockSelectedSwayLocaleId,
     }),
 }));
 
@@ -61,6 +69,7 @@ const isChecked = (testID: string) => screen.getByTestId(testID).props.accessibi
 describe("PipelineStagesSection", () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockSelectedSwayLocaleId = null;
         mockApiGet.mockResolvedValue({ pipeline_preview: null });
         mockApiPost.mockResolvedValue({});
     });
@@ -208,5 +217,43 @@ describe("PipelineStagesSection", () => {
         fireEvent.press(screen.getByTestId("admin-pipeline-run"));
 
         expect(await screen.findByText("Pipeline already running (run #9)")).toBeTruthy();
+    });
+
+    it("resolves the active locale from selectedSwayLocaleId over bootstrap.locale", async () => {
+        mockSelectedSwayLocaleId = 8;
+        renderSection(null, pipelineData({ bill: undefined }));
+
+        expect(screen.getByText("Run pipeline for all bills in Maryland")).toBeTruthy();
+        fireEvent.press(screen.getByTestId("admin-pipeline-run"));
+
+        await waitFor(() => expect(mockApiPost).toHaveBeenCalledTimes(1));
+        expect(mockApiPost.mock.calls[0][1]).toMatchObject({ sway_locale_id: 8 });
+    });
+
+    it("uses the bill's sway_locale_id over selectedSwayLocaleId for single-bill runs", async () => {
+        mockSelectedSwayLocaleId = 8;
+        renderSection(
+            42,
+            pipelineData({ bill: { id: 42, external_id: "25-0001", title: "A bill", sway_locale_id: 7 } }),
+        );
+
+        expect(screen.getByText("Run pipeline for bill 25-0001 in Baltimore")).toBeTruthy();
+        fireEvent.press(screen.getByTestId("admin-pipeline-run"));
+
+        await waitFor(() => expect(mockApiPost).toHaveBeenCalledTimes(1));
+        expect(mockApiPost.mock.calls[0][1]).toMatchObject({ bill_id: 42, sway_locale_id: 7 });
+    });
+
+    it("sends the bill's sway_locale_id instead of selectedSwayLocaleId even if absent from bootstrap.sway_locales", async () => {
+        mockSelectedSwayLocaleId = 8;
+        renderSection(
+            42,
+            pipelineData({ bill: { id: 42, external_id: "25-0001", title: "A bill", sway_locale_id: 99 } }),
+        );
+
+        fireEvent.press(screen.getByTestId("admin-pipeline-run"));
+
+        await waitFor(() => expect(mockApiPost).toHaveBeenCalledTimes(1));
+        expect(mockApiPost.mock.calls[0][1]).toMatchObject({ bill_id: 42, sway_locale_id: 99 });
     });
 });

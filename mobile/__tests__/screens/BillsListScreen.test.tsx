@@ -603,4 +603,123 @@ describe("BillsListScreen scroll layout", () => {
         expect(after.props.value).toBe("One");
         expect(screen.queryByText(BILL_2.title)).toBeNull();
     });
+
+    test("changing the locale updates global bootstrap state and follows selectedSwayLocaleId", () => {
+        const refetch = jest.fn(async () => true);
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: null,
+            refetch,
+        });
+        mockOnline([BILL_1]);
+        const { rerender } = render(<BillsListScreen navigation={makeNav()} />);
+
+        const spy = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementationOnce((_opts, cb) => {
+            cb(2);
+        });
+        fireEvent.press(screen.getByTestId("locale-picker-trigger"));
+        spy.mockRestore();
+
+        expect(refetch).toHaveBeenCalledWith(2);
+        expect(mockUseBills).toHaveBeenLastCalledWith(2, {
+            listMode: "all_bills",
+            legislativeSessionId: null,
+        });
+
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: 2,
+            refetch,
+        });
+        rerender(<BillsListScreen navigation={makeNav()} />);
+
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: 1,
+            refetch,
+        });
+        rerender(<BillsListScreen navigation={makeNav()} />);
+        expect(mockUseBills).toHaveBeenLastCalledWith(1, {
+            listMode: "all_bills",
+            legislativeSessionId: null,
+        });
+    });
+
+    test("falls back to bootstrap.locale.id when selectedSwayLocaleId is absent from sway_locales", () => {
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: 999,
+            refetch: jest.fn(),
+        });
+        mockOnline([BILL_1]);
+
+        render(<BillsListScreen navigation={makeNav()} />);
+
+        expect(mockUseBills).toHaveBeenCalledWith(1, {
+            listMode: "all_bills",
+            legislativeSessionId: null,
+        });
+        expect(mockUseBills).not.toHaveBeenCalledWith(999, expect.anything());
+    });
+
+    test("clears selected categories when switching locales via SwayLocalePickerSheet or global selectedSwayLocaleId", () => {
+        const refetch = jest.fn(async () => true);
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: null,
+            refetch,
+        });
+        mockOnline([BILL_1, BILL_2]);
+        const { rerender } = render(<BillsListScreen navigation={makeNav()} />);
+
+        fireEvent.press(screen.getByTestId("category-chip-strip"));
+        fireEvent.press(screen.getByTestId("chip-Education"));
+        fireEvent.press(screen.getByTestId("category-filter-done"));
+        expect(screen.getByTestId("category-filter-count")).toBeTruthy();
+        expect(screen.queryByText(BILL_1.title)).toBeTruthy();
+        expect(screen.queryByText(BILL_2.title)).toBeNull();
+
+        const spy = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementationOnce((_opts, cb) => {
+            cb(2);
+        });
+        fireEvent.press(screen.getByTestId("locale-picker-trigger"));
+        spy.mockRestore();
+
+        expect(refetch).toHaveBeenCalledWith(2);
+        expect(screen.queryByTestId("category-filter-count")).toBeNull();
+        expect(screen.queryByText(BILL_1.title)).toBeTruthy();
+        expect(screen.queryByText(BILL_2.title)).toBeTruthy();
+
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: 2,
+            refetch,
+        });
+        rerender(<BillsListScreen navigation={makeNav()} />);
+
+        fireEvent.press(screen.getByTestId("category-chip-strip"));
+        fireEvent.press(screen.getByTestId("chip-Education"));
+        fireEvent.press(screen.getByTestId("category-filter-done"));
+        expect(screen.getByTestId("category-filter-count")).toBeTruthy();
+        expect(screen.queryByText(BILL_1.title)).toBeTruthy();
+        expect(screen.queryByText(BILL_2.title)).toBeNull();
+
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: 1,
+            refetch,
+        });
+        rerender(<BillsListScreen navigation={makeNav()} />);
+
+        expect(screen.queryByTestId("category-filter-count")).toBeNull();
+        expect(screen.queryByText(BILL_1.title)).toBeTruthy();
+        expect(screen.queryByText(BILL_2.title)).toBeTruthy();
+    });
 });

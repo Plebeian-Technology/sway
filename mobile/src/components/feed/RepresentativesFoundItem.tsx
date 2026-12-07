@@ -78,9 +78,9 @@ const RepresentativesFoundItem: React.FC<IProps> = ({ item, onPressLegislators }
             <View style={{ marginTop: 14, alignItems: "flex-start" }}>
                 <Pressable
                     variant="outline"
+                    size="md"
                     onPress={onPressLegislators}
                     accessibilityLabel={PARITY_COPY.feed.seeYourRepresentatives}
-                    className="!rounded-md !px-3.5"
                 >
                     <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.accent }}>
                         {PARITY_COPY.feed.seeYourRepresentatives}

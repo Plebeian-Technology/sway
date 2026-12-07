@@ -27,10 +27,29 @@ const titleizeChunk = (chunk: string): string => {
 
 export const isCongressLocale = (locale: Locale | string | undefined): boolean => {
     if (!locale) return false;
-    return typeof locale === "string"
-        ? locale === CONGRESS_SWAY_LOCALE_NAME
-        : locale.name === CONGRESS_SWAY_LOCALE_NAME;
+    const raw = typeof locale === "string" ? locale : locale.name;
+    if (!raw) return false;
+    const normalized = raw.trim().toLowerCase();
+    return normalized === CONGRESS_SWAY_LOCALE_NAME || normalized === "congress";
 };
+
+export const resolveSelectedLocaleId = (
+    selectedSwayLocaleId: number | null | undefined,
+    swayLocales: Pick<Locale, "id">[] | undefined,
+): number | null => {
+    if (selectedSwayLocaleId != null && selectedSwayLocaleId > 0) {
+        if (!swayLocales || swayLocales.length === 0 || swayLocales.some((l) => l.id === selectedSwayLocaleId)) {
+            return selectedSwayLocaleId;
+        }
+    }
+    return null;
+};
+
+export const resolveActiveLocaleId = (
+    selectedSwayLocaleId: number | null | undefined,
+    swayLocales: Pick<Locale, "id">[] | undefined,
+    fallbackLocaleId: number | null | undefined,
+): number => resolveSelectedLocaleId(selectedSwayLocaleId, swayLocales) ?? fallbackLocaleId ?? 0;
 
 export const toFormattedLocaleName = (name: string | undefined, includeCountry = true): string => {
     if (!name) return "";
@@ -40,4 +59,14 @@ export const toFormattedLocaleName = (name: string | undefined, includeCountry =
     const limited = includeCountry ? chunks : chunks.slice(0, 2);
     const unique = Array.from(new Set(limited));
     return unique.join(", ");
+};
+
+export const localeLabelFor = (
+    locales: Pick<Locale, "id" | "name">[] | undefined,
+    swayLocaleId: number | undefined,
+    fallbackSlug?: string | null,
+): string | undefined => {
+    const match = swayLocaleId != null ? locales?.find((l) => l.id === swayLocaleId) : undefined;
+    if (match) return toFormattedLocaleName(match.name, false);
+    return fallbackSlug ? toFormattedLocaleName(fallbackSlug, false) : undefined;
 };

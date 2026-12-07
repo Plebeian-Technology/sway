@@ -2,7 +2,10 @@
 
 import React from "react";
 import { render, fireEvent } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
 import { BroadsideTabStrip } from "../../src/components/BroadsideTabStrip";
+import { ThemeProvider } from "../../src/theme/ThemeProvider";
+import { swayTokens } from "../../src/theme/tokens";
 
 const TABS = [
     { key: "positions", label: "Positions" },
@@ -86,5 +89,64 @@ describe("BroadsideTabStrip", () => {
             <BroadsideTabStrip tabs={TWO_TABS} activeKey="positions" onChange={jest.fn()} />,
         );
         expect(getAllByRole("tab")).toHaveLength(2);
+    });
+
+    test("renders a segmented track with an elevated card surface on the active tab in light mode", () => {
+        const { getByTestId } = render(<BroadsideTabStrip tabs={TABS} activeKey="changes" onChange={jest.fn()} />);
+        const strip = getByTestId("broadside-tab-strip");
+        const activeTab = getByTestId("tab-changes");
+        const inactiveTab = getByTestId("tab-positions");
+
+        expect(strip.props.style).toEqual(expect.objectContaining({ backgroundColor: swayTokens.light.surface2 }));
+        expect(activeTab.props.style).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ minHeight: 44, backgroundColor: swayTokens.light.card }),
+                expect.objectContaining({ shadowColor: "#000000" }),
+            ]),
+        );
+        expect(inactiveTab.props.style).toEqual(
+            expect.arrayContaining([expect.objectContaining({ minHeight: 44, backgroundColor: "transparent" })]),
+        );
+    });
+
+    test("renders a recessed input track with an elevated surface2 active tab in dark mode", () => {
+        const { getByTestId, getByText } = render(
+            <ThemeProvider initialMode="dark">
+                <BroadsideTabStrip tabs={TABS} activeKey="changes" onChange={jest.fn()} />
+            </ThemeProvider>,
+        );
+        const strip = getByTestId("broadside-tab-strip");
+        const activeTab = getByTestId("tab-changes");
+        const inactiveTab = getByTestId("tab-positions");
+
+        expect(strip.props.style).toEqual(expect.objectContaining({ backgroundColor: swayTokens.dark.input }));
+        expect(activeTab.props.style).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ minHeight: 44, backgroundColor: swayTokens.dark.surface2 }),
+                expect.objectContaining({ shadowColor: "#000000" }),
+            ]),
+        );
+        expect(inactiveTab.props.style).toEqual(
+            expect.arrayContaining([expect.objectContaining({ minHeight: 44, backgroundColor: "transparent" })]),
+        );
+        expect(getByText("Pending Changes").props.style).toEqual(
+            expect.objectContaining({ color: swayTokens.dark.primary }),
+        );
+    });
+
+    test("still calls onChange when Haptics.impactAsync throws synchronously", () => {
+        const onChange = jest.fn();
+        const spy = jest.spyOn(Haptics, "impactAsync").mockImplementationOnce(() => {
+            throw new Error("haptics unavailable");
+        });
+        spy.mockClear();
+        try {
+            const { getByRole } = render(<BroadsideTabStrip tabs={TABS} activeKey="positions" onChange={onChange} />);
+            fireEvent.press(getByRole("tab", { name: "Members" }));
+            expect(spy).toHaveBeenCalledTimes(1);
+            expect(onChange).toHaveBeenCalledWith("members");
+        } finally {
+            spy.mockRestore();
+        }
     });
 });

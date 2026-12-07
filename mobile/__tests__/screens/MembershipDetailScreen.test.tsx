@@ -98,6 +98,22 @@ describe("MembershipDetailScreen — non-admin role", () => {
         const { getByTestId } = wrap(<MembershipDetailScreen />);
         expect(getByTestId("membership-detail-screen")).toBeTruthy();
     });
+
+    test("aligns membership-tab-strip horizontally and separates it from the header border", () => {
+        mockUseMembership.mockReturnValue({
+            data: makeMembership("standard", "Some Org"),
+            loading: false,
+            error: null,
+            refresh: jest.fn(),
+        });
+        const { getByTestId } = wrap(<MembershipDetailScreen />);
+        const strip = getByTestId("membership-tab-strip");
+        let ancestor = strip.parent;
+        while (ancestor && !ancestor.props?.className) {
+            ancestor = ancestor.parent;
+        }
+        expect(ancestor?.props.className).toBe("px-4 pt-4");
+    });
 });
 
 describe("MembershipDetailScreen — position tags", () => {

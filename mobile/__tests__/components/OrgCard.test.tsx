@@ -42,9 +42,21 @@ describe("OrgCard (Phase 35 D-09 Card-primitive refactor + Phase 61 follow resto
         expect(screen.getByText("Civic Alliance")).toBeTruthy();
     });
 
-    test("renders locale name (sway_locale_slug) when available", () => {
+    test("renders locale name in title case when sway_locale_slug is available", () => {
         wrap(<OrgCard org={BASE_ORG} onPress={() => {}} />);
-        expect(screen.getByText("baltimore-maryland-united_states")).toBeTruthy();
+        expect(screen.getByText("Baltimore, Maryland")).toBeTruthy();
+        expect(screen.queryByText("baltimore-maryland-united_states")).toBeNull();
+    });
+
+    test("title-cases a single lowercase city slug like baltimore", () => {
+        wrap(<OrgCard org={{ ...BASE_ORG, sway_locale_slug: "baltimore" }} onPress={() => {}} />);
+        expect(screen.getByText("Baltimore")).toBeTruthy();
+    });
+
+    test("formats fallback slug 'congress' as U.S. Congress", () => {
+        wrap(<OrgCard org={{ ...BASE_ORG, sway_locale_slug: "congress" }} onPress={() => {}} />);
+        expect(screen.getByText("U.S. Congress")).toBeTruthy();
+        expect(screen.queryByText("Congress")).toBeNull();
     });
 
     test("renders no follower count", () => {

@@ -6,9 +6,12 @@ import { ApiRequestError } from "../../src/api/errors";
 import { ThemeProvider } from "../../src/theme/ThemeProvider";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
+const mockNotificationAsync = jest.fn(async (..._args: unknown[]) => {});
 jest.mock("expo-haptics", () => ({
     impactAsync: jest.fn(async () => {}),
+    notificationAsync: (...args: unknown[]) => mockNotificationAsync(...args),
     ImpactFeedbackStyle: { Light: "Light", Medium: "Medium", Heavy: "Heavy" },
+    NotificationFeedbackType: { Success: "Success", Warning: "Warning", Error: "Error" },
 }));
 
 jest.mock("../../src/hooks/useSession", () => ({
@@ -130,5 +133,84 @@ describe("VotePanel submit errors", () => {
         await castFor();
 
         expect(screen.getByTestId("vote-panel-error").props.children).toBe("Vote failed. Please try again.");
+    });
+});
+
+describe("VotePanel saved confirmation feedback", () => {
+    beforeEach(() => {
+        mockIsOnline = true;
+        mockSubmit.mockReset();
+        mockSubmit.mockResolvedValue({});
+        mockNotificationAsync.mockClear();
+    });
+
+    test.each([
+        ["for", "vote-panel-for", "FOR"],
+        ["against", "vote-panel-against", "AGAINST"],
+    ] as const)(
+        "shows a saved confirmation banner and triggers success haptic after casting %s",
+        async (_s, btnId, upper) => {
+            const onVoted = jest.fn();
+            wrap({ bill: { id: 1, title: "HB 1" }, user_vote: null, onVoted });
+
+            await act(async () => {
+                fireEvent.press(screen.getByTestId(btnId));
+            });
+            await act(async () => {
+                fireEvent.press(screen.getByTestId("vote-panel-confirm-submit"));
+            });
+
+            const confirmation = screen.getByTestId("vote-panel-confirmation");
+            expect(confirmation.props.accessibilityRole).toBe("alert");
+            expect(screen.getByText(PARITY_COPY.votePanel.voteSaved(upper))).toBeTruthy();
+            expect(screen.queryByTestId("vote-panel-caption")).toBeNull();
+            expect(mockNotificationAsync).toHaveBeenCalledWith("Success");
+            expect(onVoted).toHaveBeenCalledTimes(1);
+        },
+    );
+
+    test("keeps the confirmation visible after bill refresh returns the saved vote, and clears it on a new bill", async () => {
+        const { rerender } = wrap({ bill: { id: 1, title: "HB 1" }, user_vote: null });
+
+        await act(async () => {
+            fireEvent.press(screen.getByTestId("vote-panel-for"));
+        });
+        await act(async () => {
+            fireEvent.press(screen.getByTestId("vote-panel-confirm-submit"));
+        });
+        expect(screen.getByTestId("vote-panel-confirmation")).toBeTruthy();
+
+        rerender(
+            <ThemeProvider initialMode="light">
+                <VotePanel bill={{ id: 1, title: "HB 1" }} user_vote={{ support: "FOR" }} />
+            </ThemeProvider>,
+        );
+        expect(screen.getByTestId("vote-panel-confirmation")).toBeTruthy();
+
+        rerender(
+            <ThemeProvider initialMode="light">
+                <VotePanel bill={{ id: 2, title: "HB 2" }} user_vote={null} />
+            </ThemeProvider>,
+        );
+        expect(screen.queryByTestId("vote-panel-confirmation")).toBeNull();
+    });
+
+    test("confirms the vote and calls onVoted even when success haptic throws synchronously", async () => {
+        const onVoted = jest.fn();
+        mockNotificationAsync.mockImplementationOnce(() => {
+            throw new Error("haptics unavailable");
+        });
+        wrap({ bill: { id: 1, title: "HB 1" }, user_vote: null, onVoted });
+
+        await act(async () => {
+            fireEvent.press(screen.getByTestId("vote-panel-for"));
+        });
+        await act(async () => {
+            fireEvent.press(screen.getByTestId("vote-panel-confirm-submit"));
+        });
+
+        expect(screen.getByTestId("vote-panel-confirmation")).toBeTruthy();
+        expect(screen.queryByTestId("vote-panel-error")).toBeNull();
+        expect(onVoted).toHaveBeenCalledTimes(1);
     });
 });

@@ -1,18 +1,19 @@
 // @lat: [[mobile-orgs-list-screen#OrgsListScreen]]
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { FlatList, RefreshControl, ScrollView, Text, View } from "react-native";
 import { DrawerActions, useNavigation } from "@react-navigation/native";
 
 import BrandHeader from "../components/BrandHeader";
 import { OrgCard, type OrgCardOrganization } from "../components/OrgCard";
 import { OfflineBanner } from "../components/OfflineBanner";
+import { SkeletonCard } from "../components/SkeletonCard";
 import { EmptyState } from "../components/ui/EmptyState";
 import { FadeInItem } from "../components/ui/FadeInItem";
 import { SwayLocalePickerSheet } from "../components/SwayLocalePickerSheet";
 import { useBootstrap } from "../hooks/useBootstrap";
 import { useOrganizations } from "../hooks/useOrganizations";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
-import { toFormattedLocaleName } from "../utils/locale";
+import { localeLabelFor, resolveActiveLocaleId, toFormattedLocaleName } from "../utils/locale";
 
 interface NavLike {
     navigate: (screen: string, params?: Record<string, unknown>) => void;
@@ -24,16 +25,17 @@ interface Props {
 
 export default function OrgsListScreen({ navigation }: Props) {
     const nav = useNavigation();
-    const { bootstrap } = useBootstrap();
+    const { bootstrap, loading: bootstrapLoading, selectedSwayLocaleId, refetch } = useBootstrap();
 
-    const initialLocaleId = bootstrap?.locale?.id ?? 0;
+    const initialLocaleId = resolveActiveLocaleId(selectedSwayLocaleId, bootstrap?.sway_locales, bootstrap?.locale?.id);
     const [activeLocaleId, setActiveLocaleId] = useState(initialLocaleId);
-
-    useEffect(() => {
+    const [prevInitialLocaleId, setPrevInitialLocaleId] = useState(initialLocaleId);
+    if (initialLocaleId !== prevInitialLocaleId) {
+        setPrevInitialLocaleId(initialLocaleId);
         setActiveLocaleId(initialLocaleId);
-    }, [initialLocaleId]);
+    }
 
-    const { data, loading, refresh, isOnline } = useOrganizations({ swayLocaleId: activeLocaleId });
+    const { data, loading, error, refresh, isOnline } = useOrganizations({ swayLocaleId: activeLocaleId });
 
     const orgs = data?.organizations ?? [];
 
@@ -57,6 +59,7 @@ export default function OrgsListScreen({ navigation }: Props) {
                 <View className="px-4">
                     <OrgCard
                         org={item}
+                        swayLocaleLabel={localeLabelFor(swayLocales, item.sway_locale_id, item.sway_locale_slug)}
                         onPress={() => navigation.navigate("OrgDetail", { id: item.id })}
                         isSignedIn={isSignedIn}
                         isMember={data?.is_member_of_org_ids?.includes(item.id) ?? false}
@@ -70,7 +73,7 @@ export default function OrgsListScreen({ navigation }: Props) {
                 </View>
             </FadeInItem>
         ),
-        [navigation, isSignedIn, data],
+        [navigation, isSignedIn, data, swayLocales],
     );
 
     const listHeader = (
@@ -82,11 +85,17 @@ export default function OrgsListScreen({ navigation }: Props) {
             <SwayLocalePickerSheet
                 locales={swayLocales ?? []}
                 currentLocale={activeLocale ?? null}
-                onSelect={(id) => setActiveLocaleId(id)}
+                onSelect={(id) => {
+                    setActiveLocaleId(id);
+                    void refetch?.(id);
+                }}
                 testID="locale-picker-trigger"
             />
         </View>
     );
+
+    const showLoading =
+        (activeLocaleId <= 0 && Boolean(bootstrapLoading)) || (activeLocaleId > 0 && loading && orgs.length === 0);
 
     return (
         <View className="flex-1 bg-dominant-light dark:bg-dominant-dark">
@@ -98,7 +107,32 @@ export default function OrgsListScreen({ navigation }: Props) {
                 onMenuPress={() => nav.dispatch(DrawerActions.openDrawer())}
             />
 
-            {orgs.length === 0 ? (
+            {showLoading ? (
+                <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+                    {listHeader}
+                    <View testID="orgs-list-loading" className="px-4 gap-3">
+                        <SkeletonCard />
+                        <SkeletonCard />
+                        <SkeletonCard />
+                    </View>
+                </ScrollView>
+            ) : (activeLocaleId <= 0 || error) && orgs.length === 0 ? (
+                <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+                    {listHeader}
+                    <EmptyState
+                        title="Could not load organizations."
+                        ctaLabel={PARITY_COPY.legislators.historyRetry}
+                        onCtaPress={() => {
+                            if (activeLocaleId <= 0) {
+                                void refetch?.();
+                            } else {
+                                void refresh();
+                            }
+                        }}
+                        testID="orgs-error-state"
+                    />
+                </ScrollView>
+            ) : orgs.length === 0 ? (
                 <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
                     {listHeader}
                     <EmptyState title={PARITY_COPY.orgs.noneFound(formattedSwayLocaleName)} testID="orgs-empty-state" />

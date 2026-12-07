@@ -1,6 +1,10 @@
 // @lat: [[mobile-shared-primitives-design#BroadsideTabStrip]]
 import React from "react";
 import { Pressable, Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
+
+import { useTheme } from "../theme/ThemeProvider";
+import { swayTokens } from "../theme/tokens";
 
 export interface TabItem {
     key: string;
@@ -14,12 +18,32 @@ export interface BroadsideTabStripProps {
     testID?: string;
 }
 
+const tapHaptic = (): void => {
+    try {
+        if (typeof Haptics.impactAsync === "function" && Haptics.ImpactFeedbackStyle?.Light) {
+            void Promise.resolve(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)).catch(() => undefined);
+        }
+    } catch {}
+};
+
 export function BroadsideTabStrip({ tabs, activeKey, onChange, testID }: BroadsideTabStripProps) {
+    const { colorScheme } = useTheme();
+    const t = swayTokens[colorScheme];
+
     return (
         <View
             testID={testID ?? "broadside-tab-strip"}
             accessibilityRole="tablist"
-            className="flex-row bg-card-light dark:bg-card-dark border-b border-border-light dark:border-border-dark"
+            style={{
+                flexDirection: "row",
+                backgroundColor: colorScheme === "dark" ? t.input : t.surface2,
+                borderRadius: 10,
+                borderCurve: "continuous",
+                borderWidth: 1,
+                borderColor: t.border,
+                padding: 4,
+                gap: 4,
+            }}
         >
             {tabs.map((tab) => {
                 const isActive = tab.key === activeKey;
@@ -27,30 +51,54 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, testID }: Broadsi
                     <Pressable
                         key={tab.key}
                         testID={`tab-${tab.key}`}
-                        onPress={() => onChange(tab.key)}
+                        onPress={() => {
+                            if (!isActive) tapHaptic();
+                            onChange(tab.key);
+                        }}
                         accessibilityRole="tab"
                         accessibilityState={{ selected: isActive }}
                         accessibilityLabel={tab.label}
-                        className="flex-1 items-center py-3"
-                        style={{ minHeight: 44 }}
+                        style={({ pressed }) => [
+                            {
+                                flex: 1,
+                                minHeight: 44,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                borderRadius: 7,
+                                borderCurve: "continuous",
+                                paddingHorizontal: 8,
+                                backgroundColor: isActive
+                                    ? colorScheme === "dark"
+                                        ? t.surface2
+                                        : t.card
+                                    : "transparent",
+                                opacity: !isActive && pressed ? 0.7 : 1,
+                            },
+                            isActive
+                                ? {
+                                      shadowColor: "#000000",
+                                      shadowOffset: { width: 0, height: 1 },
+                                      shadowOpacity: colorScheme === "dark" ? 0.35 : 0.1,
+                                      shadowRadius: 2,
+                                      elevation: 1,
+                                  }
+                                : null,
+                        ]}
                     >
+                        {/* @lat: [[mobile-shared-primitives-design#BroadsideTabStrip#No animation]] */}
                         <Text
                             maxFontSizeMultiplier={1.3}
                             numberOfLines={1}
                             adjustsFontSizeToFit
                             minimumFontScale={0.75}
-                            className={`text-sm font-open-sans-semibold ${
-                                isActive
-                                    ? "text-accent-light dark:text-accent-dark"
-                                    : "text-muted-foreground-light dark:text-muted-foreground-dark"
-                            }`}
+                            style={{
+                                fontFamily: isActive ? "OpenSans-SemiBold" : "OpenSans-Regular",
+                                fontSize: 14,
+                                color: isActive ? t.primary : t.mutedForeground,
+                            }}
                         >
                             {tab.label}
                         </Text>
-                        {/* @lat: [[mobile-shared-primitives-design#BroadsideTabStrip#No animation]] */}
-                        <View
-                            className={`h-[3px] w-full mt-1 ${isActive ? "bg-accent-light dark:bg-accent-dark" : "bg-transparent"}`}
-                        />
                     </Pressable>
                 );
             })}

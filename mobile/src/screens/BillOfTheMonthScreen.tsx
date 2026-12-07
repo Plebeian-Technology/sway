@@ -18,7 +18,7 @@ import { OfflineBanner } from "../components/OfflineBanner";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import type { BillDiffSummary, PublicTestimonyCounts } from "../types/bill";
 import type { DistrictRef } from "../utils/districtVotes";
-import { Locale } from "../utils/locale";
+import { Locale, resolveSelectedLocaleId } from "../utils/locale";
 
 interface NavLike {
     navigate: (route: string, params?: Record<string, unknown>) => void;
@@ -29,6 +29,8 @@ interface Props {
 }
 
 type UserVoteRecord = { support?: "for" | "against" | "FOR" | "AGAINST" | null } | null;
+
+type LocaleRef = { id: number; name: string; generic_portal_urls?: string[] };
 
 interface BodyProps {
     botm: Record<string, unknown>;
@@ -154,15 +156,31 @@ const BillOfTheMonthBody: React.FC<BodyProps> = ({
 export default function BillOfTheMonthScreen({ navigation: _navigation }: Props) {
     const nav = useNavigation();
     // @lat: [[mobile-bill-detail-and-bill-of-the-month-screens#BillOfTheMonthScreen's data source quirks]]
-    const { bootstrap, loading, refetch: refreshBootstrap } = useBootstrap();
+    const { bootstrap, loading, refetch: refreshBootstrap, selectedSwayLocaleId } = useBootstrap();
     const { isOnline, isResolved } = useCastUserVote();
 
     const bootstrapExt = bootstrap as unknown as Record<string, unknown> | null;
     const botm = (bootstrapExt?.bill_of_the_month as Record<string, unknown> | null) ?? null;
-    const swayLocales = (bootstrapExt?.sway_locales as { id: number; name: string }[] | undefined) ?? [];
+    const swayLocales = (bootstrapExt?.sway_locales as LocaleRef[] | undefined) ?? [];
+    const effectiveSelectedLocaleId = resolveSelectedLocaleId(selectedSwayLocaleId, swayLocales);
     // @lat: [[locale-name-is-derived#Client-side bootstrap locale type narrowing]]
-    const currentLocale = (bootstrapExt?.locale as { id: number; name: string } | null) ?? null;
-    const swayLocaleSlug = currentLocale?.name ?? "";
+    const currentLocale =
+        (effectiveSelectedLocaleId != null ? swayLocales.find((l) => l.id === effectiveSelectedLocaleId) : undefined) ??
+        (bootstrapExt?.locale as LocaleRef | null) ??
+        null;
+    const botmLocaleId = typeof botm?.sway_locale_id === "number" ? botm.sway_locale_id : undefined;
+    const loadedLocaleId =
+        botmLocaleId ?? (typeof bootstrap?.locale?.id === "number" ? bootstrap.locale.id : undefined);
+    const billLocale =
+        (botmLocaleId != null ? swayLocales.find((l) => l.id === botmLocaleId) : undefined) ??
+        bootstrap?.locale ??
+        null;
+    const swayLocaleSlug = billLocale?.name ?? "";
+    const genericPortalUrls =
+        billLocale?.generic_portal_urls ??
+        (billLocale == null || billLocale.id === bootstrap?.locale?.id
+            ? bootstrap?.locale?.generic_portal_urls
+            : undefined);
 
     const refetch = useCallback(() => {
         void refreshBootstrap();
@@ -181,7 +199,13 @@ export default function BillOfTheMonthScreen({ navigation: _navigation }: Props)
 
     const openDrawer = () => nav.dispatch(DrawerActions.openDrawer());
 
-    if (loading && !botm) {
+    const localeMismatchLoading =
+        loading &&
+        loadedLocaleId != null &&
+        effectiveSelectedLocaleId != null &&
+        effectiveSelectedLocaleId !== loadedLocaleId;
+
+    if ((loading && !botm) || localeMismatchLoading) {
         return (
             <View className="flex-1 bg-dominant-light dark:bg-dominant-dark" testID="botm-loading">
                 {!isOnline && isResolved ? <OfflineBanner /> : null}
@@ -195,6 +219,38 @@ export default function BillOfTheMonthScreen({ navigation: _navigation }: Props)
                     <View className="h-3" />
                     <SkeletonCard />
                 </View>
+            </View>
+        );
+    }
+
+    const localeMismatchSettled =
+        !loading &&
+        loadedLocaleId != null &&
+        effectiveSelectedLocaleId != null &&
+        effectiveSelectedLocaleId !== loadedLocaleId;
+
+    if (localeMismatchSettled) {
+        return (
+            <View className="flex-1 bg-dominant-light dark:bg-dominant-dark" testID="botm-empty-container">
+                {!isOnline && isResolved ? <OfflineBanner /> : null}
+                <BrandHeader
+                    title={PARITY_COPY.billOfTheMonth.title}
+                    testID="botm-brand-header"
+                    onMenuPress={openDrawer}
+                />
+                <View className="pt-3">
+                    <SwayLocalePickerSheet
+                        locales={swayLocales as Locale[]}
+                        currentLocale={currentLocale as Locale}
+                        onSelect={handleLocaleSelect}
+                    />
+                </View>
+                <EmptyState
+                    testID="botm-locale-mismatch"
+                    title={PARITY_COPY.bill.detailError}
+                    ctaLabel={PARITY_COPY.legislators.historyRetry}
+                    onCtaPress={() => void refreshBootstrap(effectiveSelectedLocaleId ?? undefined)}
+                />
             </View>
         );
     }
@@ -232,7 +288,7 @@ export default function BillOfTheMonthScreen({ navigation: _navigation }: Props)
                 swayLocales={swayLocales as Locale[]}
                 currentLocale={currentLocale as Locale | null}
                 swayLocaleSlug={swayLocaleSlug}
-                genericPortalUrls={bootstrap?.locale?.generic_portal_urls}
+                genericPortalUrls={genericPortalUrls}
                 onLocaleSelect={handleLocaleSelect}
             />
         </View>

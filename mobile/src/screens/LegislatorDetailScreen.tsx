@@ -19,8 +19,21 @@ import { LegislatorBillOfTheMonthRecord } from "../components/legislators/Legisl
 import { useTheme } from "../theme/ThemeProvider";
 import { swayTokens } from "../theme/tokens";
 import { isSafeCitationUrl } from "../utils/safeUrl";
+import { isCongressLocale, resolveActiveLocaleId, toFormattedLocaleName } from "../utils/locale";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import type { Legislator, ILegislatorTermEntry } from "../types/legislator";
+
+const formatLocalePart = (part: string): string => {
+    const normalized = part.replaceAll("_", " ").replace(/\s+/g, " ").trim();
+    if (!normalized) return "";
+    if (normalized !== normalized.toLowerCase()) {
+        return normalized;
+    }
+    return normalized
+        .split(" ")
+        .map((w) => w[0].toUpperCase() + w.slice(1))
+        .join(" ");
+};
 
 interface RouteLike {
     params: { id: number | string };
@@ -35,11 +48,15 @@ interface Props {
 
 export default function LegislatorDetailScreen({ route, navigation }: Props) {
     const id = Number(route.params.id);
-    const { bootstrap } = useBootstrap();
+    const { bootstrap, selectedSwayLocaleId } = useBootstrap();
     const { colorScheme } = useTheme();
     const t = swayTokens[colorScheme];
 
-    const activeLocaleId = (bootstrap?.locale?.id as number | undefined) ?? 0;
+    const activeLocaleId = resolveActiveLocaleId(
+        selectedSwayLocaleId,
+        bootstrap?.sway_locales,
+        bootstrap?.locale?.id as number | undefined,
+    );
 
     const { data, loading, error, refresh } = useLegislators(
         activeLocaleId ? { swayLocaleId: activeLocaleId } : undefined,
@@ -99,13 +116,21 @@ export default function LegislatorDetailScreen({ route, navigation }: Props) {
         return n == null || Number(n) === 0;
     }, [legislator]);
 
+    const labelLocaleId = typeof legislator?.sway_locale_id === "number" ? legislator.sway_locale_id : activeLocaleId;
+
     const swayLocaleLabel = useMemo(() => {
-        const swayLocale = (bootstrap?.locale ?? {}) as Record<string, unknown>;
-        const parts = [swayLocale.city, swayLocale.region_name, swayLocale.country].filter(
-            (p): p is string => typeof p === "string" && p.length > 0,
-        );
-        return parts.length ? parts.join(", ") : "Locale";
-    }, [bootstrap]);
+        const activeLocale = bootstrap?.sway_locales?.find((l) => l.id === labelLocaleId) ?? bootstrap?.locale ?? null;
+        if (!activeLocale) return "Locale";
+        if (isCongressLocale(activeLocale)) return "U.S. Congress";
+        const swayLocale = activeLocale as unknown as Record<string, unknown>;
+        const parts = [swayLocale.city, swayLocale.region_name, swayLocale.country]
+            .filter((p): p is string => typeof p === "string" && p.length > 0)
+            .map(formatLocalePart)
+            .filter(Boolean);
+        const uniqueParts = Array.from(new Set(parts));
+        if (uniqueParts.length > 0) return uniqueParts.join(", ");
+        return activeLocale.name ? toFormattedLocaleName(activeLocale.name, true) : "Locale";
+    }, [bootstrap, labelLocaleId]);
 
     const [tabIndex, setTabIndex] = useState<0 | 1 | 2>(0);
 

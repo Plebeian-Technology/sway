@@ -8,8 +8,7 @@ lat:
 `LegislatorsListScreen` (`mobile/src/screens/LegislatorsListScreen.tsx`) is the list of legislators, with a term toggle. Its layout matches the web legislators page (`app/frontend/pages/Legislators.tsx`):
 
 - a "Legislators" title
-- `LocalePickerSheet`, the native locale selector, which feeds
-  `useLegislators(localeId)`
+- `SwayLocalePickerSheet`, the native locale selector, which updates global `BootstrapContext` (`refetch(id)`), syncs with `selectedSwayLocaleId`, and feeds `useLegislators(localeId)`
 - an empty state when the list has nothing in it, with a "Search again"
   button — except when every known term has finished, where searching again
   cannot help and the copy says the term has ended instead

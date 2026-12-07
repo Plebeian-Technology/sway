@@ -80,8 +80,9 @@ jest.mock("react-native-safe-area-context", () => ({
     SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+let mockColorScheme: "light" | "dark" = "light";
 jest.mock("../../src/theme/ThemeProvider", () => ({
-    useTheme: () => ({ colorScheme: "light" }),
+    useTheme: () => ({ colorScheme: mockColorScheme }),
     ThemeProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -250,6 +251,7 @@ describe("FeedScreen", () => {
     beforeEach(() => {
         jest.clearAllMocks();
         mockApiGet.mockReset();
+        mockColorScheme = "light";
         mockReachability = { isOnline: true, isResolved: true };
         mockFocusCallbacks = [];
     });
@@ -697,7 +699,12 @@ describe("FeedScreen", () => {
         expect(screen.getByText("Clean Harbor Act")).toBeTruthy();
         expect(screen.queryByTestId("feed-error")).toBeNull();
 
-        fireEvent.press(screen.getByLabelText(PARITY_COPY.feed.retry));
+        const retryBtn = screen.getByLabelText(PARITY_COPY.feed.retry);
+        expect(retryBtn.props.className).toContain("px-3.5 py-2");
+        expect(retryBtn.props.className).toContain("rounded-xl");
+        expect(retryBtn.props.className).not.toContain("!rounded-md");
+        expect(retryBtn.props.className).not.toContain("!px-3.5");
+        fireEvent.press(retryBtn);
 
         await screen.findByText(PARITY_COPY.feed.userJoinedSummary);
         expect(screen.queryByTestId("feed-refresh-error")).toBeNull();
@@ -941,5 +948,160 @@ describe("FeedScreen", () => {
         fireEvent.press(repsBtn);
 
         expect(parentNavigate).toHaveBeenCalledWith("Legislators", { screen: "LegislatorsList", pop: true });
+    });
+
+    it("sizes Go vote and Share bill identically when paired on a feed item", async () => {
+        mockApiGet.mockResolvedValueOnce({
+            items: [ALL_KIND_ITEMS[0]],
+            feed_cursor: null,
+            feed_search: null,
+        });
+
+        render(<FeedScreen navigation={makeNav()} />);
+        const goVote = await screen.findByTestId("feed-go-vote-101");
+        const shareBill = screen.getByTestId("feed-share-bill-101");
+
+        expect(goVote.props.className).toContain("px-4 py-2");
+        expect(shareBill.props.className).toContain("px-4 py-2");
+        expect(goVote.props.style).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ minHeight: 44 }),
+                expect.objectContaining({ flex: 1, minWidth: 120 }),
+            ]),
+        );
+        expect(shareBill.props.style).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ minHeight: 44 }),
+                expect.objectContaining({ flex: 1, minWidth: 120 }),
+            ]),
+        );
+    });
+
+    it("highlights You voted For and You voted Against as distinct status badges", async () => {
+        mockApiGet.mockResolvedValueOnce({
+            items: [
+                { ...ALL_KIND_ITEMS[0], key: "botm-for", user_support: "FOR" },
+                {
+                    ...ALL_KIND_ITEMS[0],
+                    key: "botm-against",
+                    bill: { ...(ALL_KIND_ITEMS[0].bill as IFeedBill), id: 902 },
+                    user_support: "AGAINST",
+                },
+            ],
+            feed_cursor: null,
+            feed_search: null,
+        });
+
+        render(<FeedScreen navigation={makeNav()} />);
+        const forBadge = await screen.findByTestId("feed-user-vote-101");
+        const againstBadge = screen.getByTestId("feed-user-vote-902");
+
+        expect(forBadge.props.accessibilityRole).toBe("text");
+        expect(forBadge.props.style).toEqual(
+            expect.objectContaining({ borderWidth: 1, borderColor: "#1f7a45", backgroundColor: "#f2faf5" }),
+        );
+        expect(within(forBadge).getByTestId("lucide-check")).toBeTruthy();
+        expect(within(forBadge).getByText("You voted For")).toBeTruthy();
+
+        expect(againstBadge.props.accessibilityRole).toBe("text");
+        expect(againstBadge.props.style).toEqual(
+            expect.objectContaining({ borderWidth: 1, borderColor: "#c62b38", backgroundColor: "#fdf2f3" }),
+        );
+        expect(within(againstBadge).getByTestId("lucide-x")).toBeTruthy();
+        const againstLabel = within(againstBadge).getByText("You voted Against");
+        expect(againstLabel).toBeTruthy();
+        expect(againstLabel.props.style).toEqual(expect.objectContaining({ color: "#c62b38" }));
+    });
+
+    it("renders You voted Against badge with high-contrast surface and text in dark mode", async () => {
+        mockColorScheme = "dark";
+        mockApiGet.mockResolvedValueOnce({
+            items: [
+                {
+                    ...ALL_KIND_ITEMS[0],
+                    key: "botm-against-dark",
+                    bill: { ...(ALL_KIND_ITEMS[0].bill as IFeedBill), id: 903 },
+                    user_support: "AGAINST",
+                },
+            ],
+            feed_cursor: null,
+            feed_search: null,
+        });
+
+        render(<FeedScreen navigation={makeNav()} />);
+        const againstBadge = await screen.findByTestId("feed-user-vote-903");
+        expect(againstBadge.props.style).toEqual(
+            expect.objectContaining({ borderWidth: 1, borderColor: "#f08d94", backgroundColor: "#2d1619" }),
+        );
+        const againstLabel = within(againstBadge).getByText("You voted Against");
+        expect(againstLabel.props.style).toEqual(expect.objectContaining({ color: "#f08d94" }));
+
+        const relLum = (hex: string) => {
+            const [r, g, b] = [1, 3, 5].map((i) => {
+                const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+                return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const l1 = relLum("#f08d94");
+        const l2 = relLum("#2d1619");
+        const contrast = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        expect(contrast).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("caps Dynamic Type scaling and shrinks paired Go vote and Share bill labels on one line", async () => {
+        mockApiGet.mockResolvedValueOnce({
+            items: [ALL_KIND_ITEMS[0]],
+            feed_cursor: null,
+            feed_search: null,
+        });
+
+        render(<FeedScreen navigation={makeNav()} />);
+        const goVoteLabel = await screen.findByText(PARITY_COPY.feed.voteLabels.goVote);
+        const shareBillLabel = screen.getByText(PARITY_COPY.bill.shareBill);
+
+        for (const labelNode of [goVoteLabel, shareBillLabel]) {
+            expect(labelNode.props.maxFontSizeMultiplier).toBe(1.3);
+            expect(labelNode.props.numberOfLines).toBe(1);
+            expect(labelNode.props.adjustsFontSizeToFit).toBe(true);
+            expect(labelNode.props.minimumFontScale).toBe(0.75);
+            expect(labelNode.props.style).toEqual(expect.objectContaining({ flexShrink: 1 }));
+        }
+    });
+
+    it("caps Dynamic Type overflow on user vote status badges with maxWidth and flexShrink", async () => {
+        mockApiGet.mockResolvedValueOnce({
+            items: [
+                { ...ALL_KIND_ITEMS[0], key: "botm-for", user_support: "FOR" },
+                {
+                    ...ALL_KIND_ITEMS[0],
+                    key: "botm-against",
+                    bill: { ...(ALL_KIND_ITEMS[0].bill as IFeedBill), id: 902 },
+                    user_support: "AGAINST",
+                },
+                {
+                    ...ALL_KIND_ITEMS[0],
+                    key: "botm-abstain",
+                    bill: { ...(ALL_KIND_ITEMS[0].bill as IFeedBill), id: 904 },
+                    user_support: "ABSTAIN",
+                },
+            ],
+            feed_cursor: null,
+            feed_search: null,
+        });
+
+        render(<FeedScreen navigation={makeNav()} />);
+        const forBadge = await screen.findByTestId("feed-user-vote-101");
+        const againstBadge = screen.getByTestId("feed-user-vote-902");
+        const abstainBadge = screen.getByTestId("feed-user-vote-904");
+
+        for (const [badge, text] of [
+            [forBadge, "You voted For"],
+            [againstBadge, "You voted Against"],
+            [abstainBadge, PARITY_COPY.feed.voteLabels.youAbstained],
+        ] as const) {
+            expect(badge.props.style).toEqual(expect.objectContaining({ maxWidth: "100%" }));
+            expect(within(badge).getByText(text).props.style).toEqual(expect.objectContaining({ flexShrink: 1 }));
+        }
     });
 });

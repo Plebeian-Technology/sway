@@ -1,6 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
-import { Share2 } from "lucide-react-native";
+import { Check, Minus, Share2, X } from "lucide-react-native";
 
 import { PARITY_COPY } from "../../../../app/frontend/sway_constants/parityCopy";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -22,62 +22,123 @@ const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onS
     const renderUserVoteStatus = (support: TFeedSupport) => {
         if (support === "FOR") {
             return (
-                <Text
+                <View
+                    accessible
+                    accessibilityRole="text"
+                    testID={`feed-user-vote-${bill.id}`}
                     style={{
                         marginRight: "auto",
-                        fontFamily: "OpenSans-Regular",
-                        fontSize: 14,
-                        color: t.mutedForeground,
+                        maxWidth: "100%",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                        borderRadius: 6,
+                        borderWidth: 1,
+                        borderColor: t.voteFor,
+                        backgroundColor: t.successForeground,
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
                     }}
                 >
-                    {PARITY_COPY.feed.voteLabels.youVotedPrefix}
-                    <Text style={{ fontFamily: "OpenSans-SemiBold", color: t.voteFor }}>
+                    <Check size={15} color={t.voteFor} strokeWidth={2.5} />
+                    <Text style={{ flexShrink: 1, fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.voteFor }}>
+                        {PARITY_COPY.feed.voteLabels.youVotedPrefix}
                         {PARITY_COPY.feed.voteLabels.for}
                     </Text>
-                </Text>
+                </View>
             );
         }
         if (support === "AGAINST") {
             return (
-                <Text
+                <View
+                    accessible
+                    accessibilityRole="text"
+                    testID={`feed-user-vote-${bill.id}`}
                     style={{
                         marginRight: "auto",
-                        fontFamily: "OpenSans-Regular",
-                        fontSize: 14,
-                        color: t.mutedForeground,
+                        maxWidth: "100%",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                        borderRadius: 6,
+                        borderWidth: 1,
+                        borderColor: t.voteAgainst,
+                        backgroundColor: colorScheme === "dark" ? "#2d1619" : "#fdf2f3",
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
                     }}
                 >
-                    {PARITY_COPY.feed.voteLabels.youVotedPrefix}
-                    <Text style={{ fontFamily: "OpenSans-SemiBold", color: t.voteAgainst }}>
+                    <X size={15} color={t.voteAgainst} strokeWidth={2.5} />
+                    <Text
+                        style={{ flexShrink: 1, fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.voteAgainst }}
+                    >
+                        {PARITY_COPY.feed.voteLabels.youVotedPrefix}
                         {PARITY_COPY.feed.voteLabels.against}
                     </Text>
-                </Text>
+                </View>
             );
         }
         return (
-            <Text
+            <View
+                accessible
+                accessibilityRole="text"
+                testID={`feed-user-vote-${bill.id}`}
                 style={{
                     marginRight: "auto",
-                    fontFamily: "OpenSans-Regular",
-                    fontSize: 14,
-                    color: t.mutedForeground,
+                    maxWidth: "100%",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    borderRadius: 6,
+                    borderWidth: 1,
+                    borderColor: t.border,
+                    backgroundColor: t.surface2,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
                 }}
             >
-                {PARITY_COPY.feed.voteLabels.youAbstained}
-            </Text>
+                <Minus size={15} color={t.mutedForeground} strokeWidth={2.5} />
+                <Text
+                    style={{ flexShrink: 1, fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.mutedForeground }}
+                >
+                    {PARITY_COPY.feed.voteLabels.youAbstained}
+                </Text>
+            </View>
         );
     };
 
+    const pairedButtons = userSupport === null;
+
     return (
-        <View style={{ marginTop: 14, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-            {userSupport === null ? (
+        <View
+            style={{
+                marginTop: 14,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                alignItems: pairedButtons ? "stretch" : "center",
+                gap: 10,
+            }}
+        >
+            {pairedButtons ? (
                 <Pressable
+                    size="md"
                     onPress={() => onPressBill(bill.id)}
                     testID={`feed-go-vote-${bill.id}`}
                     accessibilityLabel={PARITY_COPY.feed.voteLabels.goVote}
-                    className="!rounded-md !px-4"
+                    style={{ flex: 1, minWidth: 120, flexDirection: "row", gap: 6 }}
                 >
-                    <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.primaryForeground }}>
+                    <Text
+                        maxFontSizeMultiplier={1.3}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
+                        style={{
+                            flexShrink: 1,
+                            fontFamily: "OpenSans-SemiBold",
+                            fontSize: 14,
+                            color: t.primaryForeground,
+                        }}
+                    >
                         {PARITY_COPY.feed.voteLabels.goVote}
                     </Text>
                 </Pressable>
@@ -86,14 +147,24 @@ const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onS
             )}
             <Pressable
                 variant="outline"
+                size="md"
                 onPress={() => onShareBill(bill)}
                 testID={`feed-share-bill-${bill.id}`}
                 accessibilityLabel={PARITY_COPY.bill.shareBill}
-                className="!rounded-md !px-3.5"
-                style={{ flexDirection: "row", gap: 6 }}
+                style={
+                    pairedButtons
+                        ? { flex: 1, minWidth: 120, flexDirection: "row", gap: 6 }
+                        : { flexDirection: "row", gap: 6 }
+                }
             >
                 <Share2 size={16} color={t.accent} />
-                <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.accent }}>
+                <Text
+                    maxFontSizeMultiplier={1.3}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    style={{ flexShrink: 1, fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.accent }}
+                >
                     {PARITY_COPY.bill.shareBill}
                 </Text>
             </Pressable>

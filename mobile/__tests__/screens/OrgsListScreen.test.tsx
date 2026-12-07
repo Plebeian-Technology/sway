@@ -27,9 +27,23 @@ jest.mock("expo-haptics", () => ({
     ImpactFeedbackStyle: { Light: "Light" },
 }));
 
+jest.mock("../../src/components/SkeletonCard", () => {
+    /* oxlint-disable @typescript-eslint/no-require-imports */
+    const ReactMod = require("react");
+    const RNMod = require("react-native");
+    /* oxlint-enable @typescript-eslint/no-require-imports */
+    return {
+        SkeletonCard: ({ testID }: { testID?: string }) =>
+            ReactMod.createElement(RNMod.View, { testID: testID ?? "skeleton-card" }),
+        default: ({ testID }: { testID?: string }) =>
+            ReactMod.createElement(RNMod.View, { testID: testID ?? "skeleton-card" }),
+    };
+});
+
 import React from "react";
+import { ActionSheetIOS } from "react-native";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import OrgsListScreen from "../../src/screens/OrgsListScreen";
 
 function makeNav() {
@@ -104,6 +118,21 @@ describe("OrgsListScreen (Phase 35 parity rebuild — RED)", () => {
         mockOnlineOrgs([]);
         render(<OrgsListScreen navigation={makeNav()} />);
         expect(screen.getByTestId("orgs-empty-state")).toBeTruthy();
+        expect(screen.queryByTestId("orgs-list-loading")).toBeNull();
+    });
+
+    test("renders loading skeletons instead of empty state while loading with no organizations", () => {
+        mockUseOrganizations.mockReturnValue({
+            data: null,
+            loading: true,
+            error: null,
+            refresh: jest.fn(),
+            isOnline: true,
+        });
+        render(<OrgsListScreen navigation={makeNav()} />);
+        expect(screen.getByTestId("orgs-list-loading")).toBeTruthy();
+        expect(screen.getAllByTestId("skeleton-card")).toHaveLength(3);
+        expect(screen.queryByTestId("orgs-empty-state")).toBeNull();
     });
 
     test("snapshot: empty state", () => {
@@ -128,5 +157,183 @@ describe("OrgsListScreen affiliation notice", () => {
         mockOnlineOrgs([]);
         render(<OrgsListScreen navigation={makeNav()} />);
         expect(screen.getByText(PARITY_COPY.orgs.listNotice)).toBeTruthy();
+    });
+
+    test("renders organization locale names in title case", () => {
+        mockOnlineOrgs([{ id: 1, name: "Alpha Org", sway_locale_id: 1, sway_locale_slug: "baltimore" }]);
+        render(<OrgsListScreen navigation={makeNav()} />);
+        expect(screen.getByText("Baltimore, Maryland")).toBeTruthy();
+        expect(screen.queryByText("baltimore")).toBeNull();
+    });
+
+    test("changing the locale updates global bootstrap state and follows selectedSwayLocaleId", () => {
+        const refetch = jest.fn(async () => true);
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: {
+                locale: { id: 1, name: "baltimore-maryland-united_states" },
+                sway_locales: [
+                    { id: 1, name: "baltimore-maryland-united_states" },
+                    { id: 2, name: "maryland-maryland-united_states" },
+                ],
+            },
+            loading: false,
+            selectedSwayLocaleId: null,
+            refetch,
+        });
+        mockOnlineOrgs([ORG_1]);
+        const { rerender } = render(<OrgsListScreen navigation={makeNav()} />);
+
+        const spy = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementationOnce((_opts, cb) => {
+            cb(2);
+        });
+        fireEvent.press(screen.getByTestId("locale-picker-trigger"));
+        spy.mockRestore();
+
+        expect(refetch).toHaveBeenCalledWith(2);
+        expect(mockUseOrganizations).toHaveBeenLastCalledWith({ swayLocaleId: 2 });
+
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: {
+                locale: { id: 1, name: "baltimore-maryland-united_states" },
+                sway_locales: [
+                    { id: 1, name: "baltimore-maryland-united_states" },
+                    { id: 2, name: "maryland-maryland-united_states" },
+                ],
+            },
+            loading: false,
+            selectedSwayLocaleId: 2,
+            refetch,
+        });
+        rerender(<OrgsListScreen navigation={makeNav()} />);
+
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: {
+                locale: { id: 1, name: "baltimore-maryland-united_states" },
+                sway_locales: [
+                    { id: 1, name: "baltimore-maryland-united_states" },
+                    { id: 2, name: "maryland-maryland-united_states" },
+                ],
+            },
+            loading: false,
+            selectedSwayLocaleId: 1,
+            refetch,
+        });
+        rerender(<OrgsListScreen navigation={makeNav()} />);
+        expect(mockUseOrganizations).toHaveBeenLastCalledWith({ swayLocaleId: 1 });
+    });
+
+    test("syncs activeLocaleId during render when bootstrap arrives", () => {
+        mockUseOrganizations.mockClear();
+        mockUseBootstrap.mockReturnValue({ bootstrap: null, loading: true, selectedSwayLocaleId: null });
+        mockUseOrganizations.mockReturnValue({
+            data: null,
+            loading: true,
+            error: null,
+            refresh: jest.fn(),
+            isOnline: true,
+        });
+
+        const { rerender } = render(<OrgsListScreen navigation={makeNav()} />);
+        expect(mockUseOrganizations).toHaveBeenLastCalledWith({ swayLocaleId: 0 });
+        expect(screen.getByTestId("orgs-list-loading")).toBeTruthy();
+
+        mockUseBootstrap.mockReturnValue({ bootstrap: BASE_BOOTSTRAP, loading: false, selectedSwayLocaleId: null });
+        mockOnlineOrgs([ORG_1]);
+        rerender(<OrgsListScreen navigation={makeNav()} />);
+
+        expect(mockUseOrganizations).toHaveBeenLastCalledWith({ swayLocaleId: 1 });
+        expect(screen.getByTestId("locale-picker-trigger").props.accessibilityLabel).toBe(
+            "Change locale, currently Baltimore, Maryland, United States",
+        );
+    });
+
+    test("renders orgs-error-state with Retry calling refetch when bootstrap settles without a locale", () => {
+        const refetch = jest.fn(async () => false);
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: { locale: null, sway_locales: [] },
+            loading: false,
+            selectedSwayLocaleId: null,
+            refetch,
+        });
+        mockUseOrganizations.mockReturnValue({
+            data: null,
+            loading: true,
+            error: null,
+            refresh: jest.fn(),
+            isOnline: true,
+        });
+
+        render(<OrgsListScreen navigation={makeNav()} />);
+
+        expect(screen.getByTestId("orgs-error-state")).toBeTruthy();
+        expect(screen.getByText("Could not load organizations.")).toBeTruthy();
+        expect(screen.queryByTestId("orgs-list-loading")).toBeNull();
+        expect(screen.queryByTestId("orgs-empty-state")).toBeNull();
+
+        fireEvent.press(screen.getByTestId("orgs-error-state-cta"));
+        expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
+    test("renders orgs-list-loading while bootstrap is still loading with locale null", () => {
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: null,
+            loading: true,
+            selectedSwayLocaleId: null,
+            refetch: jest.fn(),
+        });
+        mockUseOrganizations.mockReturnValue({
+            data: null,
+            loading: true,
+            error: null,
+            refresh: jest.fn(),
+            isOnline: true,
+        });
+
+        render(<OrgsListScreen navigation={makeNav()} />);
+
+        expect(screen.getByTestId("orgs-list-loading")).toBeTruthy();
+        expect(screen.queryByTestId("orgs-error-state")).toBeNull();
+    });
+
+    test("renders orgs-error-state with Retry calling refresh when useOrganizations fails with no orgs", () => {
+        const refresh = jest.fn(async () => {});
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: null,
+            refetch: jest.fn(),
+        });
+        mockUseOrganizations.mockReturnValue({
+            data: null,
+            loading: false,
+            error: new Error("network down"),
+            refresh,
+            isOnline: false,
+        });
+
+        render(<OrgsListScreen navigation={makeNav()} />);
+
+        expect(screen.getByTestId("orgs-error-state")).toBeTruthy();
+        expect(screen.getByText("Could not load organizations.")).toBeTruthy();
+        expect(screen.queryByTestId("orgs-empty-state")).toBeNull();
+
+        fireEvent.press(screen.getByTestId("orgs-error-state-cta"));
+        expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    test("falls back to bootstrap.locale.id when selectedSwayLocaleId is absent from sway_locales", () => {
+        mockUseOrganizations.mockClear();
+        mockUseBootstrap.mockReturnValue({
+            bootstrap: BASE_BOOTSTRAP,
+            loading: false,
+            selectedSwayLocaleId: 999,
+            refetch: jest.fn(),
+        });
+        mockOnlineOrgs([ORG_1]);
+
+        render(<OrgsListScreen navigation={makeNav()} />);
+
+        expect(mockUseOrganizations).toHaveBeenCalledWith({ swayLocaleId: 1 });
+        expect(mockUseOrganizations).not.toHaveBeenCalledWith({ swayLocaleId: 999 });
     });
 });

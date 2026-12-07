@@ -18,7 +18,7 @@ lat:
 
 - Layout:
 
-- `testID="org-detail-header"`: name, locale slug, track control
+- `testID="org-detail-header"`: name, title-cased locale name via `localeLabelFor`, track control
 - `testID="org-detail-positions"`: the positions list, read only
 
 ## OrgDetailPayload's follow-preference fields

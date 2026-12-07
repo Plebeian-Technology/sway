@@ -12,7 +12,7 @@ The mobile vote panel accepts the bill and user_vote payloads directly, so scree
 
 Its userVote and pendingUserVote values distinguish the recorded choice from the choice awaiting confirmation. UserVoteChoice names the button contract; the support wire field remains unchanged. Signed-out readers see the sign-in sheet only after attempting a vote.
 
-The optional onVoted callback lets a screen refresh after success. Cache invalidation already belongs to the submission hook, so correctness does not depend on that callback. The className override lets the same panel sit tight under the title inside the Bill tab's hero card or fill a card of its own on the Votes tab.
+The optional onVoted callback lets a screen refresh after success. Cache invalidation already belongs to the submission hook, so correctness does not depend on that callback. Immediately after submission succeeds, VotePanel replaces the passive caption with a highlighted confirmation notice (using `PARITY_COPY.votePanel.voteSaved` and a check icon) and triggers a fire-and-forget success notification haptic so the reader knows the vote was saved. The className override lets the same panel sit tight under the title inside the Bill tab's hero card or fill a card of its own on the Votes tab.
 
 Vote buttons preserve their accessibility role, label, state and hint contracts for screen-reader consumers and automated checks. Haptic feedback is fire-and-forget and precedes the action: a haptic call that rejects or throws is swallowed, so it can never block a vote. Press feedback is suppressed for disabled or selected buttons because those controls cannot cast another vote.
 
@@ -58,9 +58,9 @@ The component reuses strings from `[[app/frontend/sway_constants/parityCopy.ts#b
 
 ## Themed web vote controls
 
-The default, ballot and corner-store controls share submission behavior so theme choice cannot change what casting a vote means.
+The default and corner-store controls share submission behavior so theme choice cannot change what casting a vote means.
 
-For and Against colors come from semantic vote tokens, rather than one fixed palette. The ballot control uses a pencil-like oval and recorded stamp to mirror a ballot; the corner-store control uses poster blocks. These presentations all consume the same hook state and handlers.
+For and Against colors come from semantic vote tokens, rather than one fixed palette. The corner-store control uses poster blocks. These presentations all consume the same hook state and handlers.
 
 The default control arranges its two choices by the width it is given, with an 8rem minimum per column bounded by the available width: a 360px phone already seats them side by side, the way a ballot lists its choices, and only the narrowest 320px viewport stacks them. The labels step down to the lede size below `sm:` so "Against" fits a phone-width column without wrapping. Descriptions wrap inside each button instead of inheriting the shared button primitive's no-wrap text style. Browser tests measure the text bounds at phone and desktop widths; vote state and handlers are unchanged.
 
@@ -70,7 +70,7 @@ The default layout renders the ballot inside the hero card, directly under the b
 
 Before this the control was a card of its own: above 1280px in a 20rem column beside the reading column, and on a phone below a header that carried the bill's full legal long title and a sponsor box. A phone reader scrolled past the whole legal clause before meeting the buttons, and on a desktop the card sat at the edge of the page at the height of the score panel, the size of a filter. The mobile app's featured screen had already put the headline and the vote controls in one card ([[user-vote-submission#Mobile bill screen refresh]]); the web hero now does the same.
 
-Two things left the hero to make room. The legal long title moved to the end of the reading column, where the ballot and banner layouts already keep it, as an appendix rather than an opening. The sponsor box collapsed to a byline under the title: one line naming the sponsor, one muted line carrying the vote date and the sponsor-counts-as-For note.
+Two things left the hero to make room. The legal long title moved to the end of the reading column, where the banner layout already keeps it, as an appendix rather than an opening. The sponsor box collapsed to a byline under the title: one line naming the sponsor, one muted line carrying the vote date and the sponsor-counts-as-For note.
 
 The control is a plain section rather than a card, so its frame belongs to whichever layout seats it: the hero closes with it under a rule, and the banner layout's returns box holds it under a rule of its own. A sticky rail beside the reading column was the rejected alternative; it keeps the control in view but keeps it at the edge, which is the placement the change exists to undo.
 
