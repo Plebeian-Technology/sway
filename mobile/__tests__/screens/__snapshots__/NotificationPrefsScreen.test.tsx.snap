@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) granted-but-pending-registration (Plan 04 new state) 1`] = `
 <View

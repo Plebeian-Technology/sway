@@ -22,7 +22,7 @@ describe("useShareBill", () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        shareSpy = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction" });
+        shareSpy = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction", activityType: undefined });
     });
 
     afterEach(() => {

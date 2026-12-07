@@ -5,6 +5,7 @@
 # file here stops the walk and keeps mobile self-contained (D-18).
 packages: []
 allowBuilds:
+  '@parcel/watcher': true
   '@sentry/cli': true
   unrs-resolver: true
 overrides:

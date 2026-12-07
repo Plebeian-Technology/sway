@@ -4,3 +4,5 @@ declare namespace NodeJS {
         SENTRY_DSN_MOBILE?: string;
     }
 }
+
+declare module "*.css";

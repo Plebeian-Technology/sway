@@ -49,8 +49,7 @@ if [ -z "$destination" ]; then
             });
             const nonDuo = candidates.filter((c) => !c.isDuo);
             const pool = nonDuo.length > 0 ? nonDuo : candidates;
-            const under27 = pool.filter((c) => c.version.major < 27);
-            const tier = (under27.length > 0 ? under27 : pool).sort(
+            const tier = pool.sort(
                 (a, b) =>
                     b.version.major - a.version.major ||
                     b.version.minor - a.version.minor ||

@@ -39,7 +39,9 @@ describe("UpdateBanner", () => {
     beforeEach(() => {
         mockNeedsUpdate = true;
         mockOpenURL.mockClear();
-        jest.spyOn(Linking, "openURL").mockImplementation((url: string) => mockOpenURL(url));
+        jest.spyOn(Linking, "openURL").mockImplementation(async (url: string) => {
+            await mockOpenURL(url);
+        });
     });
 
     afterEach(() => {

@@ -486,7 +486,9 @@ describe("uiTestLaunch", () => {
 
         it("useShareBill builds share URLs against the overridden URL", async () => {
             setApiBaseUrlOverride("http://127.0.0.1:4567");
-            const shareSpy = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction" });
+            const shareSpy = jest
+                .spyOn(Share, "share")
+                .mockResolvedValue({ action: "sharedAction", activityType: undefined });
 
             const { result } = renderHook(() => useShareBill());
             await act(async () => {

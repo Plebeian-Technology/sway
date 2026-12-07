@@ -3,10 +3,18 @@ import * as fs from "fs";
 import * as path from "path";
 
 import type { ExpoConfig } from "expo/config";
-import { IOSConfig, withAppDelegate, withFinalizedMod, withXcodeProject, XML } from "expo/config-plugins.js";
-import type { ConfigPlugin, XcodeProject } from "expo/config-plugins.js";
+import {
+    IOSConfig,
+    withAppDelegate,
+    withDangerousMod,
+    withFinalizedMod,
+    withXcodeProject,
+    XML,
+} from "expo/config-plugins";
+import type { ConfigPlugin, XcodeProject } from "expo/config-plugins";
 
-const APP_DELEGATE_MARKER = "// sway: uitest launch bridge";
+const APP_DELEGATE_MARKER = "// sway: uitest embedded bundle";
+const SCENE_DELEGATE_MARKER = "// sway: uitest launch bridge";
 const BUNDLE_SCRIPT_MARKER = "# sway: uitest embed bundle";
 const BUNDLE_URL_ANCHOR = "override func bundleURL() -> URL?";
 const BUNDLE_PHASE_NAME = "Bundle React Native code and images";
@@ -14,8 +22,7 @@ const STALE_UNIT_TEST_BLUEPRINT_ID = "00E356ED1AD99517003FC87E";
 const UITEST_TARGET_NAME = "SwayUITests";
 const UITEST_PRODUCT_NAME = "SwayUITests.xctest";
 
-const START_RN_REGEX =
-    /^([ \t]*)factory\.startReactNative\(\s*withModuleName:\s*"main",\s*in:\s*window,\s*launchOptions:\s*launchOptions\s*\)/m;
+const SCENE_DELEGATE_CLASS_REGEX = /^([ \t]*)class SceneDelegate:\s*ExpoAppSceneDelegate\s*\{/m;
 
 const DEBUG_BUNDLE_URL_REGEX =
     /^([ \t]*)return RCTBundleURLProvider\.sharedSettings\(\)\.jsBundleURL\(forBundleRoot:\s*"\.expo\/\.virtual-metro-entry"\)/m;
@@ -29,46 +36,12 @@ export const patchAppDelegate = (contents: string): string => {
         return contents;
     }
 
-    if (!contents.includes("factory.startReactNative(")) {
-        throw new Error("patchAppDelegate: expected anchor 'factory.startReactNative(' not found");
-    }
     if (!contents.includes(BUNDLE_URL_ANCHOR)) {
         throw new Error(`patchAppDelegate: expected anchor '${BUNDLE_URL_ANCHOR}' not found`);
     }
 
-    const startMatch = START_RN_REGEX.exec(contents);
-    if (!startMatch) {
-        throw new Error("patchAppDelegate: could not match factory.startReactNative(...) call");
-    }
-
-    const startIndent = startMatch[1];
-    const launchBridge = [
-        `${startIndent}${APP_DELEGATE_MARKER}`,
-        "#if DEBUG",
-        `${startIndent}var uitestEnv: [String: String] = ProcessInfo.processInfo.environment.filter {`,
-        `${startIndent}  $0.key.hasPrefix("SWAY_UITEST_")`,
-        `${startIndent}}`,
-        `${startIndent}if !uitestEnv.isEmpty {`,
-        `${startIndent}  uitestEnv["SWAY_UITEST_NATIVE_DEBUG"] = "1"`,
-        `${startIndent}}`,
-        `${startIndent}factory.startReactNative(`,
-        `${startIndent}  withModuleName: "main",`,
-        `${startIndent}  in: window,`,
-        `${startIndent}  initialProperties: uitestEnv.isEmpty ? nil : ["swayUITest": uitestEnv],`,
-        `${startIndent}  launchOptions: launchOptions)`,
-        "#else",
-        `${startIndent}factory.startReactNative(`,
-        `${startIndent}  withModuleName: "main",`,
-        `${startIndent}  in: window,`,
-        `${startIndent}  initialProperties: nil,`,
-        `${startIndent}  launchOptions: launchOptions)`,
-        "#endif",
-    ].join("\n");
-
-    const withLaunchBridge = contents.replace(START_RN_REGEX, launchBridge);
-
-    const bundleAnchorIdx = withLaunchBridge.indexOf(BUNDLE_URL_ANCHOR);
-    const afterBundleAnchor = withLaunchBridge.slice(bundleAnchorIdx);
+    const bundleAnchorIdx = contents.indexOf(BUNDLE_URL_ANCHOR);
+    const afterBundleAnchor = contents.slice(bundleAnchorIdx);
     const bundleLineMatch = DEBUG_BUNDLE_URL_REGEX.exec(afterBundleAnchor);
     if (!bundleLineMatch || bundleLineMatch.index === undefined) {
         throw new Error("patchAppDelegate: expected Metro bundleURL return inside bundleURL() not found");
@@ -76,6 +49,7 @@ export const patchAppDelegate = (contents: string): string => {
 
     const bundleIndent = bundleLineMatch[1];
     const embeddedBundleFallback = [
+        `${bundleIndent}${APP_DELEGATE_MARKER}`,
         `${bundleIndent}if (ProcessInfo.processInfo.environment["SWAY_UITEST_EMBEDDED_BUNDLE"] == "1" || ProcessInfo.processInfo.environment["SWAY_UITEST_API_URL"] != nil),`,
         `${bundleIndent}  let embeddedBundleURL = Bundle.main.url(forResource: "main", withExtension: "jsbundle")`,
         `${bundleIndent}{`,
@@ -86,7 +60,40 @@ export const patchAppDelegate = (contents: string): string => {
 
     const matchStart = bundleAnchorIdx + bundleLineMatch.index;
     const matchEnd = matchStart + bundleLineMatch[0].length;
-    return withLaunchBridge.slice(0, matchStart) + embeddedBundleFallback + withLaunchBridge.slice(matchEnd);
+    return contents.slice(0, matchStart) + embeddedBundleFallback + contents.slice(matchEnd);
+};
+
+export const patchSceneDelegate = (contents: string): string => {
+    if (contents.includes(SCENE_DELEGATE_MARKER)) {
+        return contents;
+    }
+
+    const classMatch = SCENE_DELEGATE_CLASS_REGEX.exec(contents);
+    if (!classMatch || classMatch.index === undefined) {
+        throw new Error("patchSceneDelegate: expected anchor 'class SceneDelegate: ExpoAppSceneDelegate {' not found");
+    }
+
+    const indent = `${classMatch[1]}  `;
+    const launchBridge = [
+        classMatch[0],
+        `${indent}${SCENE_DELEGATE_MARKER}`,
+        "#if DEBUG",
+        `${indent}override var initialProperties: [AnyHashable: Any]? {`,
+        `${indent}  var uitestEnv: [String: String] = ProcessInfo.processInfo.environment.filter {`,
+        `${indent}    $0.key.hasPrefix("SWAY_UITEST_")`,
+        `${indent}  }`,
+        `${indent}  if uitestEnv.isEmpty {`,
+        `${indent}    return nil`,
+        `${indent}  }`,
+        `${indent}  uitestEnv["SWAY_UITEST_NATIVE_DEBUG"] = "1"`,
+        `${indent}  return ["swayUITest": uitestEnv]`,
+        `${indent}}`,
+        "#endif",
+    ].join("\n");
+
+    const matchStart = classMatch.index;
+    const matchEnd = matchStart + classMatch[0].length;
+    return contents.slice(0, matchStart) + launchBridge + contents.slice(matchEnd);
 };
 
 export const patchBundleScriptForUITest = (shellScript: string): string => {
@@ -259,7 +266,7 @@ export const addUITestsTarget = (project: XcodeProject, options: AddUITestsTarge
         ...(options.developmentTeam ? { DEVELOPMENT_TEAM: options.developmentTeam } : {}),
         CURRENT_PROJECT_VERSION: 1,
         GENERATE_INFOPLIST_FILE: "YES",
-        IPHONEOS_DEPLOYMENT_TARGET: options.deploymentTarget ?? "15.1",
+        IPHONEOS_DEPLOYMENT_TARGET: options.deploymentTarget ?? "16.4",
         LD_RUNPATH_SEARCH_PATHS: ['"$(inherited)"', '"@executable_path/Frameworks"', '"@loader_path/Frameworks"'],
         MARKETING_VERSION: "1.0",
         PRODUCT_BUNDLE_IDENTIFIER: `"${options.bundleId}.uitests"`,
@@ -461,6 +468,25 @@ export const withIosUITests: ConfigPlugin = (config) => {
         modConfig.modResults.contents = patchAppDelegate(modConfig.modResults.contents);
         return modConfig;
     });
+
+    nextConfig = withDangerousMod(nextConfig, [
+        "ios",
+        async (modConfig) => {
+            const projectRoot = modConfig.modRequest.projectRoot;
+            const projectName = modConfig.modRequest.projectName ?? IOSConfig.XcodeUtils.getProjectName(projectRoot);
+            const sceneDelegatePath = path.join(
+                modConfig.modRequest.platformProjectRoot,
+                projectName,
+                "SceneDelegate.swift",
+            );
+            if (!fs.existsSync(sceneDelegatePath)) {
+                throw new Error(`withIosUITests: SceneDelegate.swift not found at ${sceneDelegatePath}`);
+            }
+            const contents = await fs.promises.readFile(sceneDelegatePath, "utf8");
+            await fs.promises.writeFile(sceneDelegatePath, patchSceneDelegate(contents), "utf8");
+            return modConfig;
+        },
+    ]);
 
     nextConfig = withXcodeProject(nextConfig, (modConfig) => {
         const bundleId = modConfig.ios?.bundleIdentifier ?? config.ios?.bundleIdentifier;

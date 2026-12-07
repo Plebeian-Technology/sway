@@ -11,7 +11,10 @@ function flat(style: unknown): Record<string, unknown> {
         return Object.assign({}, ...style.map(flat));
     }
     if (typeof style === "number") {
-        return StyleSheet.flatten(style) as unknown as Record<string, unknown>;
+        return StyleSheet.flatten(style as unknown as Parameters<typeof StyleSheet.flatten>[0]) as unknown as Record<
+            string,
+            unknown
+        >;
     }
     return (style as Record<string, unknown>) ?? {};
 }
@@ -52,7 +55,7 @@ describe("StampedBadge — Bootstrap pill + WCAG contrast (Phase 58 D-04)", () =
         const badge = getByTestId("stamped-badge");
         // The label Text is the first (and only) child
         const labelText = badge.children[0];
-        const textStyle = flat((labelText as { props: { style: unknown } }).props.style);
+        const textStyle = flat((labelText as unknown as { props: { style: unknown } }).props.style);
         expect(textStyle.color).toBe("#ffffff");
     });
 
@@ -61,7 +64,7 @@ describe("StampedBadge — Bootstrap pill + WCAG contrast (Phase 58 D-04)", () =
         const { getByTestId } = render(<StampedBadge label="Warning" color="#ffd600" />);
         const badge = getByTestId("stamped-badge");
         const labelText = badge.children[0];
-        const textStyle = flat((labelText as { props: { style: unknown } }).props.style);
+        const textStyle = flat((labelText as unknown as { props: { style: unknown } }).props.style);
         expect(textStyle.color).toBe("#212529");
         expect(textStyle.color).not.toBe("#ffffff");
     });
@@ -73,7 +76,7 @@ describe("StampedBadge — Bootstrap pill + WCAG contrast (Phase 58 D-04)", () =
         const { getByTestId } = render(<StampedBadge label="Failed" color="#eb5d68" />);
         const badge = getByTestId("stamped-badge");
         const labelText = badge.children[0];
-        const textStyle = flat((labelText as { props: { style: unknown } }).props.style);
+        const textStyle = flat((labelText as unknown as { props: { style: unknown } }).props.style);
         expect(textStyle.color).toBe("#212529");
         expect(textStyle.color).not.toBe("#ffffff");
     });
@@ -83,7 +86,7 @@ describe("StampedBadge — Bootstrap pill + WCAG contrast (Phase 58 D-04)", () =
         const { getByTestId } = render(<StampedBadge label="Passed" color="#5fcf89" />);
         const badge = getByTestId("stamped-badge");
         const labelText = badge.children[0];
-        const textStyle = flat((labelText as { props: { style: unknown } }).props.style);
+        const textStyle = flat((labelText as unknown as { props: { style: unknown } }).props.style);
         expect(textStyle.color).toBe("#212529");
     });
 
@@ -91,7 +94,7 @@ describe("StampedBadge — Bootstrap pill + WCAG contrast (Phase 58 D-04)", () =
         const { getByTestId } = render(<StampedBadge label="42" color="#3c6ef7" />);
         const badge = getByTestId("stamped-badge");
         const labelText = badge.children[0];
-        const textStyle = flat((labelText as { props: { style: unknown } }).props.style);
+        const textStyle = flat((labelText as unknown as { props: { style: unknown } }).props.style);
         expect(Array.isArray(textStyle.fontVariant)).toBe(true);
         expect((textStyle.fontVariant as string[]).includes("tabular-nums")).toBe(true);
     });

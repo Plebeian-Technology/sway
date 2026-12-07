@@ -190,7 +190,9 @@ export function VotePanel({
                 transparent
                 animationType="fade"
                 accessibilityViewIsModal
-                onRequestClose={() => !submitting && setPendingUserVote(null)}
+                onRequestClose={() => {
+                    if (!submitting) setPendingUserVote(null);
+                }}
             >
                 <View style={{ flex: 1, backgroundColor: t.scrim }} className="items-center justify-center px-6">
                     <View

@@ -36,7 +36,7 @@ export function MembersList({ orgId, members, isAdmin = false, currentUserId, on
         <View className="px-4 pt-4">
             <MemberInviteForm orgId={orgId} />
         </View>
-    ) : null;
+    ) : undefined;
 
     if (members.length === 0 && !isAdmin) {
         return (

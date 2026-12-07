@@ -72,7 +72,7 @@ function BrowseTestimonyModal({
     const { colorScheme } = useTheme();
     const t = swayTokens[colorScheme];
     const rootTestID = testID ?? "browse-testimony-sheet";
-    const scrollRef = useRef<ScrollView>(null);
+    const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
     const [activeTab, setActiveTab] = useState<TStanceFilter>(initialFilter);
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 

@@ -3,6 +3,7 @@
     "compilerOptions": {
         "strict": true,
         "allowImportingTsExtensions": true,
+        "types": ["jest", "node"],
         "paths": {
             "*": ["./*"],
             "@/*": ["./src/*"]

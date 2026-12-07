@@ -46,7 +46,7 @@ export const addPodDeploymentTargetFloor = (podfile: string): string => {
 
     const floor = [
         `    ${POD_TARGET_FLOOR_MARKER}`,
-        "    floor = podfile_properties['ios.deploymentTarget'] || '15.1'",
+        "    floor = podfile_properties['ios.deploymentTarget'] || '16.4'",
         "    installer.pods_project.targets.each do |target|",
         "      target.build_configurations.each do |build_config|",
         "        current = build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']",
@@ -225,7 +225,7 @@ const resolveConfig = ({ config }: ConfigContext): ExpoConfig => {
             [
                 "expo-build-properties",
                 {
-                    ios: { deploymentTarget: "15.1" },
+                    ios: { deploymentTarget: "16.4" },
                     android: { minSdkVersion: 28 },
                 },
             ],

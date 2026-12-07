@@ -39,7 +39,7 @@ const PasteSummaryForm: React.FC<{ billId: number; refresh: () => Promise<void>;
 }) => {
     const [summaryJson, setSummaryJson] = useState("");
     const [selection, setSelection] = useState<Selection | undefined>(undefined);
-    const inputRef = useRef<TextInput>(null);
+    const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
     const { run, loading, errorMessage, fieldErrors } = useAdminMutation<unknown>(
         "post",
         Routes.billPasteSummary(billId),

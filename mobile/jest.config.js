@@ -24,6 +24,7 @@ const onboardingFiles = Object.keys(onboardingFloors).map((file) =>
 // flat node_modules, not pnpm's nested .pnpm/<id>/node_modules layout).
 module.exports = {
     preset: "jest-expo",
+    resolver: "<rootDir>/jest.resolver.js",
     setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
     // @lat: [[toolchain-pins#Toolchain pins#Why the frontend suite refuses to start under the wrong Node]]
     globalSetup: "<rootDir>/jest.global-setup.js",

@@ -27,7 +27,7 @@ const isInviteLink = (url: string): boolean => {
 
 const launchUrl = (): Promise<string | null> =>
     Promise.race([
-        Linking.getInitialURL(),
+        Linking.getInitialURL().then((url) => url ?? null),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), LAUNCH_LINK_TIMEOUT_MS)),
     ]);
 

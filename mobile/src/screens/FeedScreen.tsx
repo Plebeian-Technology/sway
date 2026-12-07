@@ -414,7 +414,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                                     </View>
                                 ) : null}
                             </View>
-                        ) : null
+                        ) : undefined
                     }
                     ListFooterComponent={
                         loadingMore ? (
@@ -483,7 +483,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                                     </Text>
                                 </Pressable>
                             </View>
-                        ) : null
+                        ) : undefined
                     }
                 />
             )}

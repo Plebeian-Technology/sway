@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`OrgsListScreen (Phase 35 parity rebuild — RED) snapshot: empty state 1`] = `
 <View

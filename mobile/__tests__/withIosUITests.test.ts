@@ -9,6 +9,7 @@ import {
     addUITestsTarget,
     patchAppDelegate,
     patchBundleScriptForUITest,
+    patchSceneDelegate,
     patchSchemeForUITests,
     withIosUITests,
 } from "../plugins/withIosUITests.ts";
@@ -18,7 +19,7 @@ import React
 import ReactAppDependencyProvider
 
 @main
-class AppDelegate: ExpoAppDelegate {
+class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
   var window: UIWindow?
 
   var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
@@ -35,14 +36,8 @@ class AppDelegate: ExpoAppDelegate {
     reactNativeDelegate = delegate
     reactNativeFactory = factory
 
-#if os(iOS) || os(tvOS)
-    window = UIWindow(frame: UIScreen.main.bounds)
-    factory.startReactNative(
-      withModuleName: "main",
-      in: window,
-      launchOptions: launchOptions)
-#endif
-
+    // The window is created and React Native is started by \`SceneDelegate\` under the
+    // scene-based life cycle (required by the iOS 27 SDK).
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 }
@@ -59,6 +54,14 @@ class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
     return Bundle.main.url(forResource: "main", withExtension: "jsbundle")
 #endif
   }
+}
+`;
+
+const SCENE_DELEGATE_FIXTURE = `internal import Expo
+
+@objc(SceneDelegate)
+class SceneDelegate: ExpoAppSceneDelegate {
+  // Extension point for config plugins.
 }
 `;
 
@@ -380,15 +383,10 @@ afterEach(() => {
 
 describe("withIosUITests", () => {
     describe("patchAppDelegate", () => {
-        it("injects DEBUG-only SWAY_UITEST_ initialProperties bridge and embedded bundle fallback", () => {
+        it("injects DEBUG-only embedded bundle fallback inside bundleURL()", () => {
             const patched = patchAppDelegate(APP_DELEGATE_FIXTURE);
 
-            expect(patched).toContain("// sway: uitest launch bridge");
-            expect(patched).toContain("var uitestEnv: [String: String] = ProcessInfo.processInfo.environment.filter");
-            expect(patched).toContain('hasPrefix("SWAY_UITEST_")');
-            expect(patched).toContain("if !uitestEnv.isEmpty {");
-            expect(patched).toContain('uitestEnv["SWAY_UITEST_NATIVE_DEBUG"] = "1"');
-            expect(patched).toContain('initialProperties: uitestEnv.isEmpty ? nil : ["swayUITest": uitestEnv]');
+            expect(patched).toContain("// sway: uitest embedded bundle");
             expect(patched).toContain(
                 'ProcessInfo.processInfo.environment["SWAY_UITEST_EMBEDDED_BUNDLE"] == "1" || ProcessInfo.processInfo.environment["SWAY_UITEST_API_URL"] != nil',
             );
@@ -397,34 +395,18 @@ describe("withIosUITests", () => {
                 'RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: ".expo/.virtual-metro-entry")',
             );
 
-            // initialProperties must come before launchOptions per RCTReactNativeFactory.h
-            const startCallIdx = patched.indexOf("initialProperties: uitestEnv.isEmpty");
-            const launchOptsIdx = patched.indexOf("launchOptions: launchOptions", startCallIdx);
-            expect(startCallIdx).toBeGreaterThan(-1);
-            expect(launchOptsIdx).toBeGreaterThan(startCallIdx);
-
-            // #else block stays isolated from SWAY_UITEST_ and SWAY_UITEST_NATIVE_DEBUG lives only inside #if DEBUG
-            const launchSection = patched.slice(
-                patched.indexOf("// sway: uitest launch bridge"),
-                patched.indexOf("return super.application"),
-            );
-            const debugIdx = launchSection.indexOf("#if DEBUG");
-            const elseIdx = launchSection.indexOf("#else");
-            const endifIdx = launchSection.indexOf("#endif");
+            const bundleSection = patched.slice(patched.indexOf("override func bundleURL() -> URL?"));
+            const debugIdx = bundleSection.indexOf("#if DEBUG");
+            const elseIdx = bundleSection.indexOf("#else");
+            const endifIdx = bundleSection.indexOf("#endif");
             expect(debugIdx).toBeGreaterThan(-1);
             expect(elseIdx).toBeGreaterThan(debugIdx);
             expect(endifIdx).toBeGreaterThan(elseIdx);
 
-            const debugBlock = launchSection.slice(debugIdx, elseIdx);
-            const releaseBlock = launchSection.slice(elseIdx, endifIdx);
-            expect(debugBlock).toMatch(
-                /if !uitestEnv\.isEmpty \{\s*uitestEnv\["SWAY_UITEST_NATIVE_DEBUG"\] = "1"\s*\}/,
-            );
-            expect(debugBlock.indexOf('uitestEnv["SWAY_UITEST_NATIVE_DEBUG"] = "1"')).toBeLessThan(
-                debugBlock.indexOf("factory.startReactNative("),
-            );
+            const debugBlock = bundleSection.slice(debugIdx, elseIdx);
+            const releaseBlock = bundleSection.slice(elseIdx, endifIdx);
+            expect(debugBlock).toContain("SWAY_UITEST_EMBEDDED_BUNDLE");
             expect(releaseBlock).not.toContain("SWAY_UITEST_");
-            expect(releaseBlock).toContain("initialProperties: nil,");
         });
 
         it("is idempotent on re-run", () => {
@@ -433,17 +415,44 @@ describe("withIosUITests", () => {
             expect(twice).toBe(once);
         });
 
-        it("throws loudly when factory.startReactNative( anchor is missing", () => {
-            const missingStart = APP_DELEGATE_FIXTURE.replace(/factory\.startReactNative[\s\S]*?launchOptions\)/, "");
-            expect(() => patchAppDelegate(missingStart)).toThrow(/factory\.startReactNative/);
-        });
-
         it("throws loudly when bundleURL() anchor is missing", () => {
             const missingBundleUrl = APP_DELEGATE_FIXTURE.replace(
                 "override func bundleURL() -> URL?",
                 "func otherURL() -> URL?",
             );
             expect(() => patchAppDelegate(missingBundleUrl)).toThrow(/bundleURL/);
+        });
+    });
+
+    describe("patchSceneDelegate", () => {
+        it("injects DEBUG-only SWAY_UITEST_ initialProperties bridge in SceneDelegate", () => {
+            const patched = patchSceneDelegate(SCENE_DELEGATE_FIXTURE);
+
+            expect(patched).toContain("// sway: uitest launch bridge");
+            expect(patched).toContain("override var initialProperties: [AnyHashable: Any]?");
+            expect(patched).toContain("var uitestEnv: [String: String] = ProcessInfo.processInfo.environment.filter");
+            expect(patched).toContain('hasPrefix("SWAY_UITEST_")');
+            expect(patched).toContain("if uitestEnv.isEmpty {");
+            expect(patched).toContain('uitestEnv["SWAY_UITEST_NATIVE_DEBUG"] = "1"');
+            expect(patched).toContain('return ["swayUITest": uitestEnv]');
+
+            const debugIdx = patched.indexOf("#if DEBUG");
+            const endifIdx = patched.indexOf("#endif");
+            expect(debugIdx).toBeGreaterThan(-1);
+            expect(endifIdx).toBeGreaterThan(debugIdx);
+            const debugBlock = patched.slice(debugIdx, endifIdx);
+            expect(debugBlock).toContain('uitestEnv["SWAY_UITEST_NATIVE_DEBUG"] = "1"');
+            expect(patched.slice(endifIdx)).not.toContain("SWAY_UITEST_");
+        });
+
+        it("is idempotent on re-run", () => {
+            const once = patchSceneDelegate(SCENE_DELEGATE_FIXTURE);
+            const twice = patchSceneDelegate(once);
+            expect(twice).toBe(once);
+        });
+
+        it("throws loudly when SceneDelegate class anchor is missing", () => {
+            expect(() => patchSceneDelegate("class OtherDelegate {}")).toThrow(/SceneDelegate/);
         });
     });
 
@@ -504,7 +513,7 @@ describe("withIosUITests", () => {
             const targetUuid = addUITestsTarget(project, {
                 bundleId: "vote.sway.app",
                 developmentTeam: "Y3CGLT6SU7",
-                deploymentTarget: "15.1",
+                deploymentTarget: "16.4",
                 swiftFiles: ["../ios-uitests/Helpers/AppHelper.swift", "../ios-uitests/AuthUITests.swift"],
             });
 
@@ -558,7 +567,7 @@ describe("withIosUITests", () => {
                 expect(cfg.buildSettings.TEST_TARGET_NAME).toBe("Sway");
                 expect(cfg.buildSettings.PRODUCT_BUNDLE_IDENTIFIER).toBe('"vote.sway.app.uitests"');
                 expect(cfg.buildSettings.DEVELOPMENT_TEAM).toBe("Y3CGLT6SU7");
-                expect(cfg.buildSettings.IPHONEOS_DEPLOYMENT_TARGET).toBe("15.1");
+                expect(cfg.buildSettings.IPHONEOS_DEPLOYMENT_TARGET).toBe("16.4");
                 expect(cfg.buildSettings.ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES).toBe("YES");
                 expect(cfg.buildSettings.CODE_SIGN_STYLE).toBe("Automatic");
                 expect(cfg.buildSettings.SWIFT_VERSION).toBe("5.0");
@@ -705,15 +714,17 @@ describe("withIosUITests", () => {
     });
 
     describe("withIosUITests plugin pipeline", () => {
-        it("wires AppDelegate, pbxproj, and xcscheme end-to-end and handles missing ios-uitests dir gracefully", async () => {
+        it("wires AppDelegate, SceneDelegate, pbxproj, and xcscheme end-to-end and handles missing ios-uitests dir gracefully", async () => {
             const root = makeTempProjectRoot(MINIMAL_PBXPROJ_FIXTURE);
             const appDelegatePath = path.join(root, "ios", "Sway", "AppDelegate.swift");
+            const sceneDelegatePath = path.join(root, "ios", "Sway", "SceneDelegate.swift");
             const schemeDir = path.join(root, "ios", "Sway.xcodeproj", "xcshareddata", "xcschemes");
             const schemePath = path.join(schemeDir, "Sway.xcscheme");
 
             fs.mkdirSync(path.dirname(appDelegatePath), { recursive: true });
             fs.mkdirSync(schemeDir, { recursive: true });
             fs.writeFileSync(appDelegatePath, APP_DELEGATE_FIXTURE, "utf8");
+            fs.writeFileSync(sceneDelegatePath, SCENE_DELEGATE_FIXTURE, "utf8");
             fs.writeFileSync(schemePath, SCHEME_FIXTURE, "utf8");
 
             const createBaseConfig = (): ExpoConfig => ({
@@ -726,7 +737,7 @@ describe("withIosUITests", () => {
                     [
                         "expo-build-properties",
                         {
-                            ios: { deploymentTarget: "15.1" },
+                            ios: { deploymentTarget: "16.4" },
                         },
                     ],
                 ],
@@ -739,7 +750,10 @@ describe("withIosUITests", () => {
             });
 
             const updatedAppDelegate = fs.readFileSync(appDelegatePath, "utf8");
-            expect(updatedAppDelegate).toContain("// sway: uitest launch bridge");
+            expect(updatedAppDelegate).toContain("// sway: uitest embedded bundle");
+
+            const updatedSceneDelegate = fs.readFileSync(sceneDelegatePath, "utf8");
+            expect(updatedSceneDelegate).toContain("// sway: uitest launch bridge");
 
             const project = IOSConfig.XcodeUtils.getPbxproj(root);
             const [targetUuid] = IOSConfig.Target.findNativeTargetByName(project, "SwayUITests");

@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`OrgCard (Phase 35 D-09 Card-primitive refactor + Phase 61 follow restore) snapshot matches (signed-out view) 1`] = `
 <View
