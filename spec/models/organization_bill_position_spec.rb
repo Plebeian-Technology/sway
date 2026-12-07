@@ -9,9 +9,9 @@
 #  activated_at    :datetime
 #  active          :boolean          default(FALSE), not null
 #  ai_summary      :text
-#  origin          :string
 #  origin_type     :string
-#  origin_url      :string
+#  source_kind     :string
+#  source_url      :string
 #  summary         :text             not null
 #  support         :string           not null
 #  created_at      :datetime         not null

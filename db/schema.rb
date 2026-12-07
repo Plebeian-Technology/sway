@@ -431,111 +431,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_171428) do
     t.index ["sway_locale_id"], name: "index_districts_on_sway_locale_id"
   end
 
-  create_table "historical_repair_audit_events", force: :cascade do |t|
-    t.integer "historical_repair_candidate_id", null: false
-    t.integer "historical_repair_preview_id"
-    t.string "event_type", null: false
-    t.integer "admin_user_id"
-    t.string "admin_email"
-    t.text "reason"
-    t.json "event_payload", default: {}, null: false
-    t.datetime "created_at", null: false
-    t.index ["admin_user_id"], name: "index_historical_repair_audit_events_on_admin_user_id"
-    t.index ["historical_repair_candidate_id", "created_at"], name: "index_repair_audit_events_on_candidate_and_created"
-    t.index ["historical_repair_candidate_id"], name: "idx_on_historical_repair_candidate_id_2960700b59"
-    t.index ["historical_repair_preview_id"], name: "idx_on_historical_repair_preview_id_8722c3c615"
-  end
-
-  create_table "historical_repair_candidates", force: :cascade do |t|
-    t.string "candidate_type", null: false
-    t.string "target_type", null: false
-    t.integer "target_id", null: false
-    t.integer "legislator_id"
-    t.integer "seat_id"
-    t.string "seat_identifier"
-    t.integer "sway_locale_id", null: false
-    t.string "person_identity"
-    t.json "current_values", default: {}, null: false
-    t.json "proposed_values", default: {}, null: false
-    t.integer "official_evidence_id"
-    t.string "evidence_hash", limit: 64
-    t.text "reason"
-    t.string "status", default: "unapplied", null: false
-    t.string "deduplication_key", null: false
-    t.integer "version", default: 1, null: false
-    t.string "database_version"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["candidate_type", "status"], name: "index_repair_candidates_on_type_and_status"
-    t.index ["deduplication_key"], name: "index_repair_candidates_on_dedup_key", unique: true
-    t.index ["legislator_id"], name: "index_historical_repair_candidates_on_legislator_id"
-    t.index ["official_evidence_id"], name: "index_historical_repair_candidates_on_official_evidence_id"
-    t.index ["seat_id"], name: "index_historical_repair_candidates_on_seat_id"
-    t.index ["sway_locale_id"], name: "index_historical_repair_candidates_on_sway_locale_id"
-    t.index ["target_type", "target_id"], name: "index_repair_candidates_on_target"
-  end
-
-  create_table "historical_repair_deliveries", force: :cascade do |t|
-    t.integer "historical_repair_candidate_id", null: false
-    t.integer "historical_repair_preview_id", null: false
-    t.integer "user_id", null: false
-    t.string "channel", null: false
-    t.string "status", default: "pending", null: false
-    t.string "suppression_reason"
-    t.string "title"
-    t.text "body"
-    t.json "payload", default: {}, null: false
-    t.datetime "delivered_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["historical_repair_candidate_id"], name: "idx_on_historical_repair_candidate_id_77b83ca43b"
-    t.index ["historical_repair_preview_id", "status"], name: "index_repair_deliveries_on_preview_and_status"
-    t.index ["historical_repair_preview_id"], name: "idx_on_historical_repair_preview_id_618b09b265"
-    t.index ["user_id", "channel"], name: "index_repair_deliveries_on_user_and_channel"
-    t.index ["user_id"], name: "index_historical_repair_deliveries_on_user_id"
-  end
-
-  create_table "historical_repair_previews", force: :cascade do |t|
-    t.integer "historical_repair_candidate_id", null: false
-    t.string "preview_token", limit: 64, null: false
-    t.string "calculation_status", default: "ready_for_review", null: false
-    t.json "blocked_reasons", default: [], null: false
-    t.json "dependency_snapshot", default: {}, null: false
-    t.json "operations_payload", default: {}, null: false
-    t.json "summary_counts", default: {}, null: false
-    t.string "authorization_token", limit: 64
-    t.string "status", default: "previewed", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["authorization_token"], name: "index_repair_previews_on_auth_token", unique: true
-    t.index ["historical_repair_candidate_id"], name: "idx_on_historical_repair_candidate_id_cc170ea525"
-    t.index ["preview_token"], name: "index_repair_previews_on_token", unique: true
-  end
-
-  create_table "historical_score_explanations", force: :cascade do |t|
-    t.integer "user_id", null: false
-    t.integer "historical_repair_candidate_id"
-    t.integer "historical_repair_preview_id"
-    t.string "score_type", null: false
-    t.integer "legislator_id"
-    t.float "before_score"
-    t.float "after_score"
-    t.float "delta"
-    t.string "title", null: false
-    t.text "body", null: false
-    t.json "bills_summary", default: [], null: false
-    t.datetime "notified_at"
-    t.datetime "dismissed_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["historical_repair_candidate_id"], name: "idx_on_historical_repair_candidate_id_1ccbc7ca7a"
-    t.index ["historical_repair_preview_id"], name: "idx_on_historical_repair_preview_id_106ec7dd1c"
-    t.index ["legislator_id"], name: "index_historical_score_explanations_on_legislator_id"
-    t.index ["user_id", "created_at"], name: "index_score_explanations_on_user_and_created"
-    t.index ["user_id", "dismissed_at"], name: "index_score_explanations_on_user_and_dismissed"
-    t.index ["user_id"], name: "index_historical_score_explanations_on_user_id"
-  end
-
   create_table "invites", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "invitee_id", null: false
@@ -1434,21 +1329,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_171428) do
   add_foreign_key "campaigns", "bills"
   add_foreign_key "campaigns", "organizations"
   add_foreign_key "districts", "sway_locales"
-  add_foreign_key "historical_repair_audit_events", "historical_repair_candidates"
-  add_foreign_key "historical_repair_audit_events", "historical_repair_previews"
-  add_foreign_key "historical_repair_audit_events", "users", column: "admin_user_id"
-  add_foreign_key "historical_repair_candidates", "legislators"
-  add_foreign_key "historical_repair_candidates", "official_evidence"
-  add_foreign_key "historical_repair_candidates", "seats"
-  add_foreign_key "historical_repair_candidates", "sway_locales"
-  add_foreign_key "historical_repair_deliveries", "historical_repair_candidates"
-  add_foreign_key "historical_repair_deliveries", "historical_repair_previews"
-  add_foreign_key "historical_repair_deliveries", "users", on_delete: :cascade
-  add_foreign_key "historical_repair_previews", "historical_repair_candidates"
-  add_foreign_key "historical_score_explanations", "historical_repair_candidates"
-  add_foreign_key "historical_score_explanations", "historical_repair_previews"
-  add_foreign_key "historical_score_explanations", "legislators"
-  add_foreign_key "historical_score_explanations", "users", on_delete: :cascade
   add_foreign_key "invites", "users", column: "invitee_id"
   add_foreign_key "invites", "users", column: "inviter_id"
   add_foreign_key "law_sections", "sway_locales"

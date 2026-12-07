@@ -22,6 +22,7 @@
 #  pending_representative_locale_ids       :json             not null
 #  phone                                   :string
 #  registration_status                     :string           default("pending")
+#  session_generation                      :integer          default(0), not null
 #  sign_in_count                           :integer          default(0), not null
 #  sms_notifications_enabled               :boolean          default(FALSE)
 #  theme                                   :string           default("neutral"), not null
