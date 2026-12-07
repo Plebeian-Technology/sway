@@ -10,7 +10,10 @@ class RepresentativeReassignmentObserver
     stored_uls: Array[untyped],
     resolved_legislators: Array[Legislator],
     stored_user_districts: Array[untyped],
-    resolved_districts: Array[District]
+    resolved_districts: Array[District],
+    ?initial_assignment: bool,
+    ?suppressed_new_district_ids: Array[Integer],
+    ?suppress_vacancy_filled: bool
   ) -> void
   def observe_diff!: (
     user: User,
@@ -21,7 +24,10 @@ class RepresentativeReassignmentObserver
     stored_uls: Array[untyped],
     resolved_legislators: Array[Legislator],
     stored_user_districts: Array[untyped],
-    resolved_districts: Array[District]
+    resolved_districts: Array[District],
+    ?initial_assignment: bool,
+    ?suppressed_new_district_ids: Array[Integer],
+    ?suppress_vacancy_filled: bool
   ) -> void
 
   def president?: (Legislator legislator) -> bool

@@ -51,6 +51,16 @@ class ReconcileUserDistrictsService
     return if stale_legislator_ids.blank? && new_legislator_ids.blank? &&
       stale_district_ids.blank? && new_district_ids.blank?
 
+    # @lat: [[representative-reassignment-notifications#Initial assignments produce no reassignment notice]]
+    initial_assignment = !prior_locale_assignment?
+    pending_locale = @user.pending_representative_locale_ids.include?(@sway_locale.id)
+    suppressed_new_district_ids = pending_initial_district_ids(
+      stale_district_ids:,
+      new_district_ids:,
+      initial_assignment:,
+      pending_locale:
+    )
+
     new_uls = [] #: Array[UserLegislator]
 
     ApplicationRecord.transaction do
@@ -82,7 +92,10 @@ class ReconcileUserDistrictsService
         stored_uls:,
         resolved_legislators:,
         stored_user_districts:,
-        resolved_districts:
+        resolved_districts:,
+        initial_assignment:,
+        suppressed_new_district_ids:,
+        suppress_vacancy_filled: pending_locale
       )
     rescue => e
       SwayLogging.log_exception(
@@ -126,5 +139,28 @@ class ReconcileUserDistrictsService
     ud = UserDistrict.find_or_initialize_by(user: @user, district:)
     ud.active = true unless ud.active
     ud.save!
+  end
+
+  def prior_locale_assignment?
+    president_legislator_ids =
+      LegislatorTerm
+        .joins(:seat)
+        .where(seats: {seat_identifier: RepresentativeReassignmentObserver::PRESIDENT_SEAT_IDENTIFIER})
+        .select(:legislator_id)
+
+    @user.user_legislators
+      .joins(:legislator)
+      .where(legislators: {sway_locale_id: @sway_locale.id})
+      .where.not(legislator_id: president_legislator_ids)
+      .exists?
+  end
+
+  def pending_initial_district_ids(stale_district_ids:, new_district_ids:, initial_assignment:, pending_locale:)
+    return [] if initial_assignment
+    return [] if stale_district_ids.present? || new_district_ids.blank?
+    return [] unless pending_locale
+
+    prior_district_ids = UserDistrict.where(user: @user, district_id: new_district_ids).pluck(:district_id)
+    new_district_ids - prior_district_ids
   end
 end

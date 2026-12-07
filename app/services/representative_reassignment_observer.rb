@@ -12,7 +12,10 @@ class RepresentativeReassignmentObserver
     stored_uls:,
     resolved_legislators:,
     stored_user_districts:,
-    resolved_districts:
+    resolved_districts:,
+    initial_assignment: false,
+    suppressed_new_district_ids: [],
+    suppress_vacancy_filled: false
   )
     new.observe_diff!(
       user:,
@@ -23,17 +26,38 @@ class RepresentativeReassignmentObserver
       stored_uls:,
       resolved_legislators:,
       stored_user_districts:,
-      resolved_districts:
+      resolved_districts:,
+      initial_assignment:,
+      suppressed_new_district_ids:,
+      suppress_vacancy_filled:
     )
   end
 
-  def observe_diff!(user:, stale_district_ids:, new_district_ids:, stale_legislator_ids:, new_legislator_ids:, stored_uls:, resolved_legislators:, stored_user_districts:, resolved_districts:)
+  def observe_diff!(
+    user:,
+    stale_district_ids:,
+    new_district_ids:,
+    stale_legislator_ids:,
+    new_legislator_ids:,
+    stored_uls:,
+    resolved_legislators:,
+    stored_user_districts:,
+    resolved_districts:,
+    initial_assignment: false,
+    suppressed_new_district_ids: [],
+    suppress_vacancy_filled: false
+  )
+    # @lat: [[representative-reassignment-notifications#Initial assignments produce no reassignment notice]]
+    return if initial_assignment
+
     created_any = false
 
     stale_legs = stored_uls.select { |ul| stale_legislator_ids.include?(ul.legislator_id) }.map(&:legislator).compact
-    new_legs = resolved_legislators.select { |l| new_legislator_ids.include?(l.id) }.reject { |l| president?(l) }
+    new_legs = resolved_legislators.select { |l| new_legislator_ids.include?(l.id) }.reject do |l|
+      president?(l) || suppressed_new_district_ids.include?(district_for(l)&.id)
+    end
     president_district_ids = resolved_legislators.select { |l| president?(l) }.filter_map { |l| district_for(l)&.id }
-    new_district_ids -= president_district_ids
+    new_district_ids -= president_district_ids + suppressed_new_district_ids
     stale_dists = stored_user_districts.select { |ud| stale_district_ids.include?(ud.district_id) }.map(&:district).compact.uniq(&:id)
     new_dists = resolved_districts.select { |d| new_district_ids.include?(d.id) }.uniq(&:id)
 
@@ -87,6 +111,8 @@ class RepresentativeReassignmentObserver
     while (new_leg = remaining_new_legs.shift)
       new_dist = district_for(new_leg) || new_dists.first || resolved_districts.first
       type = (stale_district_ids.present? && stale_dists.present?) ? :district_changed : :vacancy_filled
+      next if type == :vacancy_filled && suppress_vacancy_filled
+
       prev_dist = (type == :district_changed) ? (stale_dists.first || stored_user_districts.first&.district) : nil
       record = persist_reassignment(
         user: user,

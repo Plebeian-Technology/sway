@@ -145,6 +145,7 @@ RSpec.describe AssignPendingRepresentativesJob do
       expect(user.reload.address).to have_attributes(region_code: "MD", located?: true)
       expect(senator_seats(user)).to eq([[congress.name, "MD0"], [congress.name, "MD0"]])
       expect(user.pending_representative_locale_ids).to eq([])
+      expect(RepresentativeReassignment.where(user:)).to be_empty
     end
 
     it "keeps a street-only address unlocated and pending when the geocode result is untrusted" do

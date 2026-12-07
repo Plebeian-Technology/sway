@@ -16,4 +16,13 @@ class ReconcileUserDistrictsService
     def activate_user_legislator!: (Legislator legislator) -> UserLegislator
 
     def activate_user_district!: (District district) -> void
+
+    def prior_locale_assignment?: -> bool
+
+    def pending_initial_district_ids: (
+      stale_district_ids: Array[Integer],
+      new_district_ids: Array[Integer],
+      initial_assignment: bool,
+      pending_locale: bool
+    ) -> Array[Integer]
 end

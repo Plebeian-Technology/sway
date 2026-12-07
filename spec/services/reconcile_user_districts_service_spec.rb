@@ -228,6 +228,193 @@ RSpec.describe ReconcileUserDistrictsService do
         expect(UserLegislator.where(user:, active: true).count).to eq(0)
         expect(UserDistrict.active.where(user:).count).to eq(0)
       end
+
+      it "records a vacancy_filled reassignment when a previously vacated seat is later filled" do
+        user, sway_locale = build_user_with_congress_locale
+
+        district = create(:district, sway_locale:, name: "MD7")
+        old_legislator = create(:legislator, district:)
+        create(:user_legislator, user:, legislator: old_legislator, active: false)
+        create(:user_district, user:, district:, active: false)
+
+        new_legislator = create(:legislator, district:)
+        create_supported_term(legislator: new_legislator, district:)
+
+        expect {
+          ReconcileUserDistrictsService.new(user, sway_locale).call
+        }.to change { user.representative_reassignments.vacancy_filled.count }.by(1)
+
+        expect(user.representative_reassignments.vacancy_filled.last).to have_attributes(
+          legislator: new_legislator,
+          district: district
+        )
+      end
+    end
+
+    context "when reconciling a user into a locale for the first time" do
+      it "links representatives silently without creating vacancy_filled notifications" do
+        user, sway_locale = build_user_with_congress_locale
+        district = create(:district, sway_locale:, name: "MD7")
+        legislator = create(:legislator, district:)
+        create_supported_term(legislator:, district:)
+
+        expect {
+          ReconcileUserDistrictsService.new(user, sway_locale).call
+        }.to change { UserLegislator.where(user:, active: true).count }.by(1)
+          .and change(RepresentativeReassignment, :count).by(0)
+      end
+
+      it "links representatives silently when the user previously held only the President link" do
+        user, sway_locale = build_user_with_congress_locale
+        us0 = create(:district, sway_locale:, name: "US0")
+        president = create(:legislator, district: us0)
+        create_supported_term(legislator: president, district: us0, office_identity: RepresentativeReassignmentObserver::PRESIDENT_SEAT_IDENTIFIER)
+        create(:user_legislator, user:, legislator: president, active: true)
+        create(:user_district, user:, district: us0, active: true)
+
+        district = create(:district, sway_locale:, name: "MD7")
+        rep = create(:legislator, district:)
+        create_supported_term(legislator: rep, district:)
+
+        expect {
+          ReconcileUserDistrictsService.new(user, sway_locale).call
+        }.to change { UserLegislator.where(user:, active: true).count }.by(1)
+          .and change(RepresentativeReassignment, :count).by(0)
+      end
+
+      it "links representatives silently when the user previously held only a prior-term President link" do
+        user, sway_locale = build_user_with_congress_locale
+        us0 = create(:district, sway_locale:, name: "US0")
+        former_president = create(:legislator, district: us0)
+        create_supported_term(
+          legislator: former_president,
+          district: us0,
+          office_identity: RepresentativeReassignmentObserver::PRESIDENT_SEAT_IDENTIFIER,
+          term_start_year: 2021,
+          term_end_year: 2025
+        )
+        create(:user_legislator, user:, legislator: former_president, active: true)
+        create(:user_district, user:, district: us0, active: true)
+
+        district = create(:district, sway_locale:, name: "MD7")
+        rep = create(:legislator, district:)
+        create_supported_term(legislator: rep, district:)
+
+        expect {
+          ReconcileUserDistrictsService.new(user, sway_locale).call
+        }.to change { UserLegislator.where(user:, active: true).count }.by(0)
+          .and change(RepresentativeReassignment, :count).by(0)
+        expect(UserLegislator.find_by(user:, legislator: rep)&.active).to be true
+        expect(UserLegislator.find_by(user:, legislator: former_president)&.active).to be false
+      end
+
+      it "links a skipped district silently when the locale is still pending initial assignment" do
+        user, sway_locale = build_user_with_congress_locale
+        md0 = create(:district, sway_locale:, name: "MD0")
+        senator = create(:legislator, district: md0)
+        create_supported_term(legislator: senator, district: md0, office_identity: "md-senate-1")
+        create(:user_legislator, user:, legislator: senator, active: true)
+        create(:user_district, user:, district: md0, active: true)
+        user.add_pending_representative_locale(sway_locale)
+
+        md7 = create(:district, sway_locale:, name: "MD7")
+        rep = create(:legislator, district: md7)
+        create_supported_term(legislator: rep, district: md7, office_identity: "md-house-7")
+        allow(SwayGeocode).to receive(:build).and_return(double(districts: [0, 7]))
+
+        expect {
+          ReconcileUserDistrictsService.new(user, sway_locale).call
+        }.to change { UserLegislator.where(user:, active: true).count }.by(1)
+          .and change(RepresentativeReassignment, :count).by(0)
+      end
+
+      it "links a skipped co-serving seat in a shared district silently when the locale is pending" do
+        user, sway_locale = build_user_with_congress_locale
+        md0 = create(:district, sway_locale:, name: "MD0")
+        first_senator = create(:legislator, district: md0)
+        create_supported_term(legislator: first_senator, district: md0, office_identity: "md-senate-1")
+        create(:user_legislator, user:, legislator: first_senator, active: true)
+        create(:user_district, user:, district: md0, active: true)
+        user.add_pending_representative_locale(sway_locale)
+
+        second_senator = create(:legislator, district: md0)
+        create_supported_term(legislator: second_senator, district: md0, office_identity: "md-senate-2")
+        allow(SwayGeocode).to receive(:build).and_return(double(districts: [0]))
+
+        expect {
+          ReconcileUserDistrictsService.new(user, sway_locale).call
+        }.to change { UserLegislator.where(user:, active: true).count }.by(1)
+          .and change(RepresentativeReassignment, :count).by(0)
+      end
+
+      it "records successor_seeded for a concurrent senator turnover while keeping a pending new district silent" do
+        user, sway_locale = build_user_with_congress_locale
+        md0 = create(:district, sway_locale:, name: "MD0")
+        senate_seat = Seat.find_or_create_by_identity!(
+          district: md0,
+          office_identity: "md-senate-1",
+          title: "Sen.",
+          chamber: "Senate"
+        )
+        old_senator = create(:legislator, district: md0)
+        create_supported_term(
+          legislator: old_senator,
+          district: md0,
+          seat: senate_seat,
+          term_start_year: 2023,
+          term_end_year: 2025
+        )
+        create(:user_legislator, user:, legislator: old_senator, active: true)
+        create(:user_district, user:, district: md0, active: true)
+        user.add_pending_representative_locale(sway_locale)
+
+        new_senator = create(:legislator, district: md0)
+        create_supported_term(
+          legislator: new_senator,
+          district: md0,
+          seat: senate_seat,
+          term_start_year: 2025,
+          term_end_year: 2027
+        )
+
+        md7 = create(:district, sway_locale:, name: "MD7")
+        rep = create(:legislator, district: md7)
+        create_supported_term(legislator: rep, district: md7, office_identity: "md-house-7")
+        allow(SwayGeocode).to receive(:build).and_return(double(districts: [0, 7]))
+
+        expect {
+          ReconcileUserDistrictsService.new(user, sway_locale).call
+        }.to change(RepresentativeReassignment, :count).by(1)
+
+        expect(user.representative_reassignments.last).to have_attributes(
+          reassignment_type: "successor_seeded",
+          district: md0,
+          previous_district: md0,
+          legislator: new_senator,
+          previous_legislator: old_senator
+        )
+        expect(user.representative_reassignments.where(district: md7)).to be_empty
+      end
+
+      it "links representatives silently on a pending retry after an unlocated state-carrying attempt was deactivated" do
+        user, sway_locale = build_user_with_congress_locale
+        md0 = create(:district, sway_locale:, name: "MD0")
+        senator = create(:legislator, district: md0)
+        create_supported_term(legislator: senator, district: md0, office_identity: "md-senate-1")
+        create(:user_legislator, user:, legislator: senator, active: false)
+        create(:user_district, user:, district: md0, active: false)
+        user.add_pending_representative_locale(sway_locale)
+
+        md7 = create(:district, sway_locale:, name: "MD7")
+        rep = create(:legislator, district: md7)
+        create_supported_term(legislator: rep, district: md7, office_identity: "md-house-7")
+        allow(SwayGeocode).to receive(:build).and_return(double(districts: [0, 7]))
+
+        expect {
+          ReconcileUserDistrictsService.new(user, sway_locale).call
+        }.to change { UserLegislator.where(user:, active: true).count }.by(2)
+          .and change(RepresentativeReassignment, :count).by(0)
+      end
     end
 
     context "when resolution raises" do
