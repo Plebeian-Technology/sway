@@ -1,20 +1,94 @@
 <%# @lat: [[public-marketing-and-meta-pages#Why MarketingController.mobile_download renders plain ERB, not Inertia]] %>
 
-<section class="mx-auto max-w-3xl px-6 py-16 text-center">
-  <h1 class="text-4xl font-bold tracking-tight">Get Sway on your phone</h1>
+<section class="mx-auto max-w-5xl px-6 py-14 text-center">
+  <div class="mx-auto flex flex-col items-center">
+    <%= image_tag "/images/mobile/app-icon.png",
+          alt: "Sway app icon",
+          width: 96,
+          height: 96,
+          class: "h-24 w-24 rounded-2xl shadow-md ring-1 ring-black/10" %>
 
-  <p class="mt-4 text-lg text-gray-700">
-    Vote on the same bills your representatives see. Track accountability,
-    bill by bill, vote by vote.
-  </p>
+    <h1 class="mt-6 text-4xl font-bold tracking-tight">Get Sway on your phone</h1>
 
-  <%= render partial: "layouts/marketing_mobile_badges",
-        locals: {
-          apple_app_store_id: @apple_app_store_id,
-          android_package: @android_package,
-        } %>
+    <p class="mt-4 max-w-2xl text-lg text-gray-700">
+      Vote on the same bills your representatives see. Track accountability,
+      bill by bill, vote by vote.
+    </p>
 
-  <p class="mt-8 text-sm text-gray-500">
+    <%= render partial: "layouts/marketing_mobile_badges",
+          locals: {
+            apple_app_store_id: @apple_app_store_id,
+            android_package: @android_package,
+          } %>
+
+    <div class="mt-8 flex flex-wrap items-center justify-center gap-4 text-sm text-gray-600">
+      <span class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3.5 py-1.5">
+        <%= image_tag "/images/flags/baltimore-maryland-united_states.svg",
+              alt: "",
+              aria: { hidden: true },
+              class: "h-4 w-6 rounded-sm object-contain" %>
+        <span>Baltimore City</span>
+      </span>
+      <span class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3.5 py-1.5">
+        <%= image_tag "/images/flags/maryland-maryland-united_states.svg",
+              alt: "",
+              aria: { hidden: true },
+              class: "h-4 w-6 rounded-sm object-contain" %>
+        <span>State of Maryland</span>
+      </span>
+      <span class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3.5 py-1.5">
+        <%= image_tag "/images/flags/congress-congress-united_states.svg",
+              alt: "",
+              aria: { hidden: true },
+              class: "h-4 w-4 object-contain" %>
+        <span>U.S. Congress</span>
+      </span>
+    </div>
+  </div>
+
+  <div class="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+    <figure class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+      <%= image_tag "/images/mobile/screenshot-01-feed.png",
+            alt: "Sway iOS civic feed showing Baltimore Bill of the Month and legislator votes",
+            loading: "lazy",
+            class: "w-full h-auto block" %>
+      <figcaption class="px-4 py-3 text-sm font-medium text-gray-700">
+        Follow legislation where you live
+      </figcaption>
+    </figure>
+
+    <figure class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+      <%= image_tag "/images/mobile/screenshot-02-bill-of-the-month.png",
+            alt: "Sway iOS Bill of the Month screen with summary and Support or Oppose voting",
+            loading: "lazy",
+            class: "w-full h-auto block" %>
+      <figcaption class="px-4 py-3 text-sm font-medium text-gray-700">
+        Vote on the Bill of the Month
+      </figcaption>
+    </figure>
+
+    <figure class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+      <%= image_tag "/images/mobile/screenshot-03-legislators.png",
+            alt: "Sway iOS Legislators screen showing representative alignment scores",
+            loading: "lazy",
+            class: "w-full h-auto block" %>
+      <figcaption class="px-4 py-3 text-sm font-medium text-gray-700">
+        Compare votes with your reps
+      </figcaption>
+    </figure>
+
+    <figure class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+      <%= image_tag "/images/mobile/screenshot-04-bills.png",
+            alt: "Sway iOS Bills screen across local, state, and federal jurisdictions",
+            loading: "lazy",
+            class: "w-full h-auto block" %>
+      <figcaption class="px-4 py-3 text-sm font-medium text-gray-700">
+        Browse every jurisdiction
+      </figcaption>
+    </figure>
+  </div>
+
+  <p class="mt-10 text-sm text-gray-500">
     Sway is free, ad-free, and never sells your data.
     <a href="/privacy" class="underline">Read our privacy policy</a>.
   </p>

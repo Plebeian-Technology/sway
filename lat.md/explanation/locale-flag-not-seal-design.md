@@ -13,7 +13,7 @@ Official government seals carry legal restrictions and imply official state endo
 
 Flag SVG files live in `public/images/flags/<slug>.svg`, resolved by the SwayLocale slug.
 
-The directory itself serves as the source of truth. If no flag file exists for a jurisdiction yet, the component degrades to showing no emblem.
+The directory itself serves as the source of truth. If no flag file exists for a jurisdiction yet, the component degrades to showing no emblem. Every flag SVG declares a numeric `viewBox` attribute so `react-native-svg`'s `SvgUri` scales the full emblem to fit the mobile feed avatar rather than clipping its top-left pixels at 1:1 user units.
 
 ## Why the flag image is hidden with onLoad and onError instead of useEffect
 

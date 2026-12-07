@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient } from "../../api/client";
 import { Routes } from "../../api/routes";
 import { ApiRequestError } from "../../api/errors";
+import { useOptionalBootstrap } from "../useBootstrap";
 
 export interface PickerBill {
     id: number;
@@ -23,6 +24,8 @@ export function useBillPicker(): UseBillPickerResult {
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<Error | null>(null);
     const abortRef = useRef<AbortController | null>(null);
+    const bootstrapCtx = useOptionalBootstrap();
+    const activeLocaleId = bootstrapCtx?.selectedSwayLocaleId ?? bootstrapCtx?.bootstrap?.locale?.id ?? null;
 
     const refresh = useCallback(async () => {
         abortRef.current?.abort();
@@ -54,6 +57,14 @@ export function useBillPicker(): UseBillPickerResult {
             abortRef.current?.abort();
         };
     }, [refresh]);
+
+    const prevLocaleIdRef = useRef<number | null>(activeLocaleId);
+    useEffect(() => {
+        if (prevLocaleIdRef.current !== activeLocaleId) {
+            prevLocaleIdRef.current = activeLocaleId;
+            void refresh();
+        }
+    }, [activeLocaleId, refresh]);
 
     return { bills, loading, error, refresh };
 }

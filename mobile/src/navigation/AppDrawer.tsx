@@ -1,5 +1,5 @@
 import React from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import {
     createDrawerNavigator,
     DrawerContentScrollView,
@@ -12,11 +12,13 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
+import { useOptionalBootstrap } from "../hooks/useBootstrap";
 import { useUserProfile } from "../hooks/useUserProfile";
 import { useTheme } from "../theme/ThemeProvider";
 import { swayTokens } from "../theme/tokens";
 import { chromeColors } from "../theme/chrome";
 import DrawerBrandBlock from "../components/DrawerBrandBlock";
+import { SwayLocalePickerSheet } from "../components/SwayLocalePickerSheet";
 import type { AppDrawerParamList } from "./types";
 import FeedStack from "./FeedStack";
 import HomeStack from "./HomeStack";
@@ -50,16 +52,46 @@ export const isTopLevelRouteFocused = (route: RouteProp<AppDrawerParamList>): bo
 };
 
 // @lat: [[mobile-chrome-and-scroll-layout#The drawer panel opens with a brand block]]
-const renderDrawerContent = (props: DrawerContentComponentProps): React.ReactElement => {
+// @lat: [[mobile-admin-area#The drawer locale switcher]]
+const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
     const focusedRoute = props.state.routes[props.state.index];
     const focusedOptions = props.descriptors[focusedRoute.key]?.options;
+    const { user } = useUserProfile();
+    const bootstrapCtx = useOptionalBootstrap();
+    const locales = bootstrapCtx?.bootstrap?.sway_locales ?? [];
+    const currentLocale =
+        (bootstrapCtx?.selectedSwayLocaleId != null
+            ? locales.find((locale) => locale.id === bootstrapCtx.selectedSwayLocaleId)
+            : undefined) ??
+        bootstrapCtx?.bootstrap?.locale ??
+        null;
+
     return (
         <DrawerContentScrollView {...props} contentContainerStyle={focusedOptions?.drawerContentContainerStyle}>
             <DrawerBrandBlock />
+            {user?.is_sway_admin === true && locales.length > 0 ? (
+                <View className="mb-3" testID="drawer-admin-locale-picker">
+                    <Text className="mb-1 px-1 text-xs font-open-sans-semibold uppercase text-muted-foreground-light dark:text-muted-foreground-dark">
+                        Sway Locale
+                    </Text>
+                    <SwayLocalePickerSheet
+                        locales={locales}
+                        currentLocale={currentLocale}
+                        onSelect={(id) => {
+                            void bootstrapCtx?.refetch(id);
+                            props.navigation.closeDrawer();
+                        }}
+                        testID="drawer-locale-picker-trigger"
+                        withHoriztonalMargin={false}
+                    />
+                </View>
+            ) : null}
             <DrawerItemList {...props} />
         </DrawerContentScrollView>
     );
 };
+
+const renderDrawerContent = (props: DrawerContentComponentProps): React.ReactElement => <DrawerContent {...props} />;
 
 const AppDrawer: React.FC = () => {
     const { colorScheme } = useTheme();

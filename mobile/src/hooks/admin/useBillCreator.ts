@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient } from "../../api/client";
 import { Routes } from "../../api/routes";
 import { ApiRequestError } from "../../api/errors";
+import { useOptionalBootstrap } from "../useBootstrap";
 
 export const BILL_CREATOR_TABS = ["creator", "schedule", "pipeline", "summary", "positions"] as const;
 
@@ -37,6 +38,9 @@ export function useBillCreator(
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<Error | null>(null);
     const abortRef = useRef<AbortController | null>(null);
+    const bootstrapCtx = useOptionalBootstrap();
+    const newBillLocaleId =
+        billId === null ? (bootstrapCtx?.selectedSwayLocaleId ?? bootstrapCtx?.bootstrap?.locale?.id ?? null) : null;
     const path = Routes.adminBillCreatorTab(billId, tab, query);
 
     const refresh = useCallback(async () => {
@@ -75,6 +79,14 @@ export function useBillCreator(
             abortRef.current?.abort();
         };
     }, [refresh]);
+
+    const prevLocaleIdRef = useRef<number | null>(newBillLocaleId);
+    useEffect(() => {
+        if (prevLocaleIdRef.current !== newBillLocaleId) {
+            prevLocaleIdRef.current = newBillLocaleId;
+            void refresh();
+        }
+    }, [newBillLocaleId, refresh]);
 
     return { data, loading, error, refresh };
 }

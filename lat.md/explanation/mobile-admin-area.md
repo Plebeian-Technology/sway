@@ -19,6 +19,12 @@ The seventh drawer item, labelled Admin with a `ShieldCheck` icon, exists only w
 
 [[mobile/src/navigation/AppDrawer.tsx#AppDrawer]] renders the item after the six fixed ones, so their order never changes. The route is named `Admin` in `AppDrawerParamList` and `RootParamList`, and the item carries the test id `drawer-item-admin`. The stack's first route, `AdminHub`, joins the top level route names so the edge swipe opens the drawer from the hub, as on every other stack ([[mobile-tab-navigation-architecture#AppDrawer#Edge swipe opens the drawer only on top level screens]]).
 
+## The drawer locale switcher
+
+While `useUserProfile()` reports `is_sway_admin === true` and bootstrap carries declared locales, the drawer renders [[mobile/src/components/SwayLocalePickerSheet.tsx#SwayLocalePickerSheet]] directly below the brand block.
+
+Admins need to switch jurisdictions from any screen, including the Feed and Admin stacks that carry no inline locale picker. Picking a locale calls `BootstrapContext.refetch(id)` to update the shared locale override and closes the drawer. [[mobile/src/hooks/admin/useBillPicker.ts#useBillPicker]] and [[mobile/src/hooks/admin/useBillCreator.ts#useBillCreator]] (for a new bill) observe the active locale through `useOptionalBootstrap` so open admin screens reload for the newly chosen jurisdiction.
+
 ## The admin stack
 
 [[mobile/src/navigation/AdminStack.tsx#AdminStack]] is a native stack shaped like `ProfileStack`, typed by `AdminStackParamList` in [[mobile/src/navigation/types.ts]].

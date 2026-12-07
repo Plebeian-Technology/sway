@@ -33,6 +33,7 @@ jest.mock("../../../../src/screens/admin/billCreator/tabs/CreatorTab", () => {
 
 jest.mock("../../../../src/state/BootstrapContext", () => ({
     useBootstrap: () => ({ bootstrap: { locale: null } }),
+    useOptionalBootstrap: () => ({ bootstrap: { locale: null } }),
 }));
 
 import BillCreatorScreen from "../../../../src/screens/admin/billCreator/BillCreatorScreen";

@@ -37,6 +37,15 @@ RSpec.describe "Marketing", type: :request do
         expect(response.body).to include("google-play-badge")
       end
 
+      it "displays the Sway mobile app icon and iOS app screenshots" do
+        get "/download"
+        expect(response.body).to include("/images/mobile/app-icon.png")
+        expect(response.body).to include("/images/mobile/screenshot-01-feed.png")
+        expect(response.body).to include("/images/mobile/screenshot-02-bill-of-the-month.png")
+        expect(response.body).to include("/images/mobile/screenshot-03-legislators.png")
+        expect(response.body).to include("/images/mobile/screenshot-04-bills.png")
+      end
+
       it "includes a primary 'Get Sway' headline" do
         get "/download"
         expect(response.body).to include("Get Sway")

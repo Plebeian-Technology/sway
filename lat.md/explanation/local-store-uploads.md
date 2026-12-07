@@ -287,6 +287,14 @@ bad key rather than a bad encoding.
 exist, and one the key has not been granted. The second prints an app list
 without the bundle id in it.
 
+The same standard-library client also inspects an editable iOS version's
+readiness (`status`), syncs App Store listing text from `listing.md`
+(`sync-listing`), and uploads 8-bit RGB PNG screenshots via Apple's reserve,
+chunk-PUT, and MD5 commit flow (`upload-screenshots`). [[mobile/scripts/render-store-screenshots.mjs]]
+renders the 1290x2796 6.7-inch RGB PNGs under `mobile/assets/store/ios-screenshots/`
+plus web-sized previews under `public/images/mobile/`, and wraps raw
+simulator or device captures when passed `--raw-dir`.
+
 ## Why the upload names the Apple ID rather than the bundle id
 
 `altool --upload-app` resolves a bundle id to an App Store Connect app itself, and that lookup fails with `Cannot determine the Apple ID from Bundle ID` even when the key plainly reaches the app.
