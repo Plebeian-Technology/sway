@@ -1,0 +1,17 @@
+class Object
+  def import_congress_locale: () -> SwayLocale
+  def import_baltimore_locale: () -> SwayLocale
+  def import_maryland_locale: () -> SwayLocale
+  def import_senate_sponsor: () -> Legislator
+  def import_baltimore_council_president: () -> Legislator
+  def import_maryland_speaker: () -> Legislator
+  def import_congress_connection: (Faraday::Adapter::Test::Stubs stubs) -> Faraday::Connection
+  def import_maryland_connection: (Faraday::Adapter::Test::Stubs stubs) -> Faraday::Connection
+  def import_legistar_connection: () -> Faraday::Connection
+  def congress_bill_detail_payload: (
+    bioguide_id: String,
+    ?title: String,
+    ?origin_chamber: String,
+    ?text_count: Integer
+  ) -> Hash[String, Hash[String, untyped]]
+end

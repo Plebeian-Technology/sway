@@ -4,6 +4,8 @@ import { WifiOff } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "app/frontend/components/ui/alert";
 import { Button } from "app/frontend/components/ui/button";
 import { useConfirm } from "app/frontend/components/ui/confirm-dialog";
+import { Input } from "app/frontend/components/ui/input";
+import { Label } from "app/frontend/components/ui/label";
 import type { PipelineRunSubscriptionState } from "app/frontend/hooks/usePipelineRunSubscription";
 import FeatureInfo from "app/frontend/components/admin/creator/FeatureInfo";
 import ForceFailDialog from "app/frontend/components/admin/creator/ForceFailDialog";
@@ -52,6 +54,7 @@ const BillCreatorPipelineControls: React.FC<IControlsProps> = ({ subscriptionSta
     const pickedBillId = pickedBillIdFor(billId);
 
     const [forceFailOpen, setForceFailOpen] = useState<boolean>(false);
+    const [externalBillId, setExternalBillId] = useState<string>("");
     const confirm = useConfirm();
 
     const { isPosting, handleResume, handleRestart, handleRun, handleSweepStale, handleDeleteOrphans } =
@@ -59,6 +62,7 @@ const BillCreatorPipelineControls: React.FC<IControlsProps> = ({ subscriptionSta
             run,
             selectedStages,
             pickedBillId,
+            externalBillId,
             swayLocaleId: activeLocaleId,
             downloadMissingAssets,
             staleCount,
@@ -143,12 +147,10 @@ const BillCreatorPipelineControls: React.FC<IControlsProps> = ({ subscriptionSta
             {run && <ForceFailDialog runId={run.id} open={forceFailOpen} onOpenChange={setForceFailOpen} />}
 
             {errors.pipeline && (
+                // @lat: [[bill-creator-pipeline-controls-panel#Why the pipeline error alert uses a neutral heading and renders errors.pipeline]]
                 <Alert data-testid="pipeline-conflict-alert" variant="destructive">
-                    <AlertTitle>Pipeline already running</AlertTitle>
-                    <AlertDescription>
-                        {/* @lat: [[bill-creator-pipeline-controls-panel#Why the pipeline-conflict alert avoids saying "the panel above"]] */}
-                        A pipeline run is already in progress. Clear any pinned run to see it.
-                    </AlertDescription>
+                    <AlertTitle>Pipeline run not started</AlertTitle>
+                    <AlertDescription>{errors.pipeline}</AlertDescription>
                 </Alert>
             )}
 
@@ -174,12 +176,30 @@ const BillCreatorPipelineControls: React.FC<IControlsProps> = ({ subscriptionSta
                 onDownloadMissingAssetsChange={setDownloadMissingAssets}
             />
 
+            {!pickedBillId && (
+                // @lat: [[bill-creator-pipeline-controls-panel#Why the external bill ID input stays in local state and hides on bill pages]]
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor="pipeline-external-bill-id">External bill ID (not yet in Sway)</Label>
+                    <Input
+                        id="pipeline-external-bill-id"
+                        data-testid="input-pipeline-external-bill-id"
+                        type="text"
+                        value={externalBillId}
+                        onChange={(e) => setExternalBillId(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="min-h-[44px] sm:max-w-xs"
+                    />
+                </div>
+            )}
+
             <PipelineActionButtons
                 runDisabled={runDisabled}
                 runDisabledReason={runDisabledReason}
                 isRunning={isRunning}
                 pickedBillId={pickedBillId}
                 billExternalId={bill?.external_id}
+                externalBillId={externalBillId}
                 staleCount={staleCount}
                 orphanCount={orphanCount}
                 onRun={handleRun}

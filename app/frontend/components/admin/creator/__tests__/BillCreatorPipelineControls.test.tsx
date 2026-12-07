@@ -52,24 +52,24 @@ const baseInertiaProps = {
 const render = (ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeof rtlRender>[1]) =>
     rtlRender(ui, { wrapper: ConfirmProvider, ...options });
 
-describe("BillCreatorPipelineControls — conflict Alert", () => {
+describe("BillCreatorPipelineControls — pipeline error Alert", () => {
     beforeEach(() => {
         pagePropsRef.current = { ...baseInertiaProps };
     });
 
-    it("renders conflict Alert when errors.pipeline is set", () => {
+    it("renders Alert with neutral title and server errors.pipeline message", () => {
         pagePropsRef.current = {
             ...baseInertiaProps,
             errors: {
-                pipeline: "A pipeline run is already in progress. Clear any pinned run to see it.",
+                pipeline: "A SwayLocale is required to fetch a bill by external ID.",
             },
         };
         render(<BillCreatorPipelineControls {...baseProps} />);
         const alert = screen.getByTestId("pipeline-conflict-alert");
         expect(alert).toBeInTheDocument();
-        expect(alert).toHaveTextContent("Pipeline already running");
-        // The copy rules say this wording is written into the component.
-        expect(alert).toHaveTextContent("A pipeline run is already in progress. Clear any pinned run to see it.");
+        expect(alert).toHaveTextContent("Pipeline run not started");
+        expect(alert).toHaveTextContent("A SwayLocale is required to fetch a bill by external ID.");
+        expect(alert).not.toHaveTextContent("A pipeline run is already in progress");
     });
 
     it("does not render Alert when errors.pipeline is undefined", () => {
@@ -81,10 +81,7 @@ describe("BillCreatorPipelineControls — conflict Alert", () => {
         expect(screen.queryByTestId("pipeline-conflict-alert")).not.toBeInTheDocument();
     });
 
-    // The alert's wording is now hardcoded, not printed from errors.pipeline, so nothing
-    // server-sent can smuggle in markup — even an attacker's value only triggers the alert,
-    // never its text.
-    it("renders hardcoded description regardless of errors.pipeline content (XSS surface eliminated)", () => {
+    it("renders errors.pipeline as escaped text without injecting HTML elements", () => {
         const attacker = "<script>window.__pwn=1</script>raw <b>tag</b>";
         pagePropsRef.current = {
             ...baseInertiaProps,
@@ -94,10 +91,63 @@ describe("BillCreatorPipelineControls — conflict Alert", () => {
 
         const alert = screen.getByTestId("pipeline-conflict-alert");
         expect(alert).toBeInTheDocument();
-        expect(alert).not.toHaveTextContent(attacker);
-        expect(alert).toHaveTextContent("A pipeline run is already in progress. Clear any pinned run to see it.");
+        expect(alert).toHaveTextContent("Pipeline run not started");
+        expect(alert).toHaveTextContent(attacker);
         expect(alert.querySelector("script")).toBeNull();
         expect(alert.querySelector("b")).toBeNull();
+    });
+});
+
+describe("BillCreatorPipelineControls — external bill ID input", () => {
+    beforeEach(() => {
+        // oxlint-disable-next-line typescript/unbound-method -- vi.mocked() handles binding
+        vi.mocked(mockedRouter.post).mockClear();
+        pagePropsRef.current = {
+            ...baseInertiaProps,
+            bill: undefined,
+            sway_locale: { id: 3, city: "baltimore" },
+        };
+    });
+
+    it("renders the external bill ID input when no bill is loaded", () => {
+        render(<BillCreatorPipelineControls {...baseProps} />);
+        expect(screen.getByLabelText("External bill ID (not yet in Sway)")).toBeInTheDocument();
+    });
+
+    it("does not render the external bill ID input when a bill is loaded", () => {
+        pagePropsRef.current = {
+            ...baseInertiaProps,
+            bill: { id: 1, external_id: "X" },
+        };
+        render(<BillCreatorPipelineControls {...baseProps} />);
+        expect(screen.queryByLabelText("External bill ID (not yet in Sway)")).not.toBeInTheDocument();
+    });
+
+    it("updates the run button label, posts trimmed bill_external_id, retains input value, and restores all-bills label when cleared", () => {
+        render(<BillCreatorPipelineControls {...baseProps} />);
+        const input = screen.getByLabelText("External bill ID (not yet in Sway)") as HTMLInputElement;
+        const runButton = screen.getByTestId("btn-run-pipeline");
+
+        expect(runButton).toHaveTextContent("Run pipeline for all bills in Baltimore");
+
+        fireEvent.change(input, { target: { value: " 119-s-5653 " } });
+        expect(runButton).toHaveTextContent("Fetch and run pipeline for 119-s-5653 in Baltimore");
+
+        fireEvent.click(runButton);
+        // oxlint-disable-next-line typescript/unbound-method -- vi.mocked() handles binding
+        expect(mockedRouter.post).toHaveBeenCalledWith(
+            "/bills/run_pipeline",
+            expect.objectContaining({
+                bill_id: null,
+                bill_external_id: "119-s-5653",
+                sway_locale_id: 3,
+            }),
+            expect.objectContaining({ preserveScroll: true }),
+        );
+        expect(input.value).toBe(" 119-s-5653 ");
+
+        fireEvent.change(input, { target: { value: "" } });
+        expect(runButton).toHaveTextContent("Run pipeline for all bills in Baltimore");
     });
 });
 

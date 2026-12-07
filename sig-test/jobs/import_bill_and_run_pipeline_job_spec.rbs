@@ -1,0 +1,7 @@
+class Object
+  def import_job_locale: () -> SwayLocale
+  def import_job_actor: () -> User
+  def import_job_stages: () -> Array[String]
+  def import_job_external_id: () -> String
+  def ingestion_entries_for: (String external_id) -> Array[PipelineActivityLogEntry]
+end

@@ -15,6 +15,7 @@ interface IPipelineActionButtonsProps {
     isRunning: boolean;
     pickedBillId: string;
     billExternalId?: string;
+    externalBillId?: string;
     staleCount: number;
     orphanCount: number;
     onRun: () => void;
@@ -28,6 +29,7 @@ const PipelineActionButtons: React.FC<IPipelineActionButtonsProps> = ({
     isRunning,
     pickedBillId,
     billExternalId,
+    externalBillId,
     staleCount,
     orphanCount,
     onRun,
@@ -35,6 +37,13 @@ const PipelineActionButtons: React.FC<IPipelineActionButtonsProps> = ({
     onDeleteOrphans,
 }) => {
     const [swayLocale] = useSwayLocale();
+    const trimmedExternalBillId = !pickedBillId ? (externalBillId ?? "").trim() : "";
+    const city = titleize(swayLocale?.city ?? "");
+    const runLabel = pickedBillId
+        ? `Run pipeline for bill ${billExternalId} in ${city}`
+        : trimmedExternalBillId
+          ? `Fetch and run pipeline for ${trimmedExternalBillId} in ${city}`
+          : `Run pipeline for all bills in ${city}`;
     return (
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap gap-3">
@@ -48,8 +57,7 @@ const PipelineActionButtons: React.FC<IPipelineActionButtonsProps> = ({
                         data-testid="btn-run-pipeline"
                         className="h-auto min-h-[44px] min-w-0 w-full shrink whitespace-normal wrap-break-word py-2.5 sm:w-auto"
                     >
-                        Run pipeline for {pickedBillId ? `bill ${billExternalId}` : "all bills"} in{" "}
-                        {titleize(swayLocale?.city ?? "")}
+                        {runLabel}
                     </Button>
                     {isRunning && (
                         <LoaderCircle

@@ -676,6 +676,7 @@ class BillsController < ApplicationController
 
   # @lat: [[legislation-pipeline#Runs, resume and restart]]
   # @lat: [[legislation-pipeline#How a stage resolves its SwayLocale]]
+  # @lat: [[run-pipeline-request-contract#External bill ID]]
   def run_pipeline
     stages_array = Array(params[:stages]) #: Array[untyped]
     stages = stages_array.map { |s| s.to_s }
@@ -693,6 +694,16 @@ class BillsController < ApplicationController
       sway_locale = SwayLocale.find_by(id: params[:sway_locale_id].to_i)
       if sway_locale.nil?
         return respond_after_write(back_path, errors: {pipeline: "Selected SwayLocale not found."})
+      end
+    end
+
+    if params[:bill_id].blank?
+      bill_external_id = params[:bill_external_id].to_s.strip.presence
+      if bill_external_id
+        target_bill = resolve_or_import_external_bill(bill_external_id, sway_locale, stages, back_path)
+        return if performed?
+
+        back_path = pipeline_start_back_path(target_bill, stages: stages, download_missing_assets: dma)
       end
     end
 
@@ -1037,6 +1048,61 @@ class BillsController < ApplicationController
       end
       render_pipeline_duplicate_run(LegislationPipelineRun.active_any.first, back_path, flash_message: e.message)
     end
+  end
+
+  # @lat: [[run-pipeline-request-contract#External bill ID]]
+  def resolve_or_import_external_bill(bill_external_id, sway_locale, stages, back_path)
+    if sway_locale.nil?
+      respond_after_write(back_path, errors: {pipeline: "A SwayLocale is required to fetch a bill by external ID."})
+      return nil
+    end
+
+    if Legislation::Paths.external_id_segment(bill_external_id).nil?
+      safe_id = bill_external_id[0, Legislation::Paths::UNSAFE_EXTERNAL_ID_ECHO_LENGTH].to_s
+      respond_after_write(back_path, errors: {pipeline: "Bill external ID #{safe_id.inspect} is unusable."})
+      return nil
+    end
+
+    if stages.empty?
+      respond_after_write(back_path, errors: {pipeline: "Select at least one stage."})
+      return nil
+    end
+
+    archived = Bill.unscoped
+      .where(sway_locale_id: sway_locale.id)
+      .where.not(archived_at: nil)
+      .where("LOWER(external_id) = ?", bill_external_id.downcase)
+      .exists?
+    if archived
+      respond_after_write(back_path, errors: {pipeline: "Bill #{bill_external_id} in #{sway_locale.name} is archived."})
+      return nil
+    end
+
+    live_bill = Bill
+      .where(sway_locale_id: sway_locale.id)
+      .where("LOWER(external_id) = ?", bill_external_id.downcase)
+      .first
+    return live_bill if live_bill
+
+    existing = LegislationPipelineRun.active_any.first
+    if existing
+      render_pipeline_duplicate_run(existing, back_path)
+      return nil
+    end
+
+    ImportBillAndRunPipelineJob.perform_later(
+      bill_external_id,
+      sway_locale.id,
+      stages,
+      true,
+      current_user&.id
+    )
+    respond_after_write(
+      back_path,
+      notice: "Fetching #{bill_external_id} from #{sway_locale.name}. " \
+        "Its pipeline run starts once the bill is found; check the activity log if no run appears."
+    )
+    nil
   end
 
   # @lat: [[paste-summary-dialog#Paste summary dialog#The rejected payload leaves the published summary unchanged]]

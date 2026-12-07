@@ -90,22 +90,30 @@ module Legislation
         end
       end
 
+      # @lat: [[import-bill-by-external-id#Legistar one-matter lookup]]
+      def legistar_metadata_for(external_id, sway_locale:)
+        return nil unless @retrieval == :legistar
+
+        segment = Legislation::Paths.external_id_segment(external_id)
+        return nil if segment.nil?
+
+        conn = @connection || default_connection
+        rows = legistar_client(sway_locale).get("Matters", filter: "MatterFile eq '#{segment}'", top: 1)
+        return nil unless rows.is_a?(Array)
+
+        matter = rows.find { |row| row.is_a?(::Hash) }
+        return nil if matter.nil?
+
+        build_legistar_metadata(matter, sway_locale, conn)
+      end
+
       def repair_missing_metadata(external_id, sway_locale, connection = nil)
         return false unless @retrieval == :legistar
 
-        segment = Legislation::Paths.external_id_segment(external_id)
-        return false if segment.nil?
-
-        conn = connection || @connection || default_connection
-        rows = legistar_client(sway_locale).get("Matters", filter: "MatterFile eq '#{segment}'", top: 1)
-        return false unless rows.is_a?(Array)
-
-        matter = rows.find { |row| row.is_a?(::Hash) }
-        return false if matter.nil?
-
-        metadata = build_legistar_metadata(matter, sway_locale, conn)
+        metadata = legistar_metadata_for(external_id, sway_locale: sway_locale)
         return false if metadata.nil?
 
+        conn = connection || @connection || default_connection
         dir = Legislation::Paths.bill_artifact_dir(external_id, sway_locale: sway_locale&.name)
         FileUtils.mkdir_p(dir)
         File.write(dir.join("metadata.json"), JSON.pretty_generate(metadata))
@@ -771,10 +779,11 @@ module Legislation
       end
 
       def parse_html_details_page(doc, ext_id, session)
+        pdf_link = doc.at_css("a[href*='.pdf']")
+        return nil if pdf_link.nil? && doc.at_css(".bill-title").nil?
+
         title_el = doc.at_css(".bill-title, h1, h2")
         title = title_el&.text&.strip.presence || "Legislation #{ext_id}"
-
-        pdf_link = doc.at_css("a[href*='.pdf']")
         slug = ext_id.downcase
         chamber = slug[0..1]
         pdf_filename = "#{slug}f.pdf"
@@ -879,6 +888,9 @@ module Legislation
 
       def fetch_congress_bill_detail(conn, congress, type, number)
         response = conn.get("bill/#{congress}/#{type}/#{number}", api_params)
+        if response.status == 404 || response.status == 400
+          raise BillNotFoundError, "fetch_bills: Congress.gov HTTP #{response.status}"
+        end
         unless response.status.between?(200, 299)
           raise BillProcessingError, "fetch_bills: Congress.gov HTTP #{response.status}"
         end

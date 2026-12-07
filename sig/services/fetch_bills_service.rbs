@@ -31,13 +31,17 @@ class FetchBillsService
   DISCOVERY_BUDGET_SECONDS: Integer
   DOWNLOAD_BUDGET_SECONDS: Integer
 
-  @run: LegislationPipelineRun
+  @run: LegislationPipelineRun?
+  @sway_locale: SwayLocale?
   @bill_run: PipelineRunBill?
   @mode: Symbol
-  @conn: Faraday::Connection
+  @conn: Faraday::Connection?
 
-  def initialize: (run: LegislationPipelineRun, ?bill_run: PipelineRunBill?, ?mode: Symbol, ?faraday_conn: Faraday::Connection?, ?detail_url_resolver: untyped) -> void
+  def self.import_bill: (external_id: String, sway_locale: SwayLocale, ?faraday_conn: Faraday::Connection?) -> Bill?
 
+  def initialize: (?run: LegislationPipelineRun?, ?sway_locale: SwayLocale?, ?bill_run: PipelineRunBill?, ?mode: Symbol, ?faraday_conn: Faraday::Connection?, ?detail_url_resolver: untyped) -> void
+
+  def import_bill: (String external_id) -> Bill?
   def call: () -> Array[metadata]?
   def seed_from_disk: (?include_locale_bills: bool) -> Integer
 
