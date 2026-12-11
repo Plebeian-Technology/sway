@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "cgi"
 require "json"
 
 # @lat: [[legistar-client-design#What it wraps]]
@@ -42,18 +43,34 @@ module Legistar
     # @lat: [[legistar-client-design#Why odata_params only prefixes Symbol keys with "$"]]
     def get_raw(resource, odata_hash)
       path = "/v1/#{@client}/#{resource}"
-      response = @conn.get(path, odata_params(odata_hash))
+      params = odata_params(odata_hash)
+      token = baltimore_token
+      params["token"] = token if token
+      response = @conn.get(path, params)
 
       raw = response.body
 
       # @lat: [[legistar-client-design#Why every response body is scrubbed to valid UTF-8 before anything else sees it]]
-      raise HttpError.new(status: response.status, path: path, body: Sway::Utf8.scrub(raw)) unless response.status.between?(200, 299)
+      unless response.status.between?(200, 299)
+        detail = Sway::Utf8.scrub(raw)
+        if response.status == 403
+          detail = CGI.unescapeHTML(detail[0, 2048].to_s)[/Reference #[a-f0-9]+(?:\.[a-f0-9]+)+/i]
+        elsif token
+          detail = nil
+        end
+        raise HttpError.new(status: response.status, path: path, body: detail)
+      end
 
       # @lat: [[legistar-client-design#Why the already-decoded-body tolerance check lives in get_raw, not parse]]
       return raw if raw.is_a?(::Array) || raw.is_a?(::Hash)
 
       parse(Sway::Utf8.scrub(raw))
+    rescue ParseError
+      raise ParseError, "Legistar returned a non-JSON body", cause: nil if token
+      raise
     rescue Faraday::Error => e
+      raise Error, "Legistar transport error for #{path}: #{e.class.name}", cause: nil if token
+
       # @lat: [[legistar-client-design#Why every response body is scrubbed to valid UTF-8 before anything else sees it]]
       raise Error,
         "Legistar transport error for #{path}: #{e.class.name}: #{Sway::Utf8.scrub(e.message)[0, 300]}"
@@ -74,6 +91,16 @@ module Legistar
     end
 
     private
+
+    # @lat: [[legistar-client-design#Baltimore API access]]
+    def baltimore_token
+      return unless @client == DEFAULT_CLIENT
+
+      token = EnvSecret.read("BALTIMORE_LEGISTAR_TOKEN")
+      return unless token && @conn.url_prefix.origin == "https://webapi.legistar.com"
+
+      token
+    end
 
     # @lat: [[legistar-client-design#Why odata_params only prefixes Symbol keys with "$"]]
     def odata_params(odata)

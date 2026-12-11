@@ -15,6 +15,14 @@ Legistar's Web API is an OData v3 service — query-string options like `$top` a
 
 Transport is the shared `Sway::FaradayStack.legistar` connection (bounded retries on 429/5xx, a 30s timeout). The client uses leading-slash, host-relative paths so the connection's base `/v1` path is replaced rather than appended to.
 
+## Baltimore API access
+
+[[app/services/legistar/client.rb|The Legistar client]] limits Baltimore’s optional token to its tenant on the official HTTPS origin. Other tenants, alternate servers and attachment downloads receive no credential.
+
+[Granicus](https://webapi.legistar.com/Home/Examples) accepts a literal token query parameter. The client omits authenticated error bodies and exception causes because both can echo the request URL. An HTML 403 can come from the network edge before API authentication. Its reference number helps support identify the request.
+
+The Rails process reads `BALTIMORE_LEGISTAR_TOKEN` through [[app/lib/env_secret.rb#EnvSecret#read]]. For deployments, [[.kamal/secrets-common]] maps the deployer's optional `SWAY_BALTIMORE_LEGISTAR_TOKEN` to that secret in [[config/deploy.yml]]. A blank value keeps public reads anonymous.
+
 ## Basic usage
 
 Primary interface patterns and query conventions for retrieving legislative records and attachments from the Legistar API.

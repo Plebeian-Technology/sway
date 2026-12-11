@@ -225,6 +225,7 @@ env:
         - SENTRY_PROJECT
         - SENTRY_AUTH_TOKEN
         - CONGRESS_GOV_API_KEY
+        - BALTIMORE_LEGISTAR_TOKEN
         - OPEN_STATES_API_KEY
         - ADMIN_PHONES
         # @lat: [[settings-and-secrets#Phone lists that decide access]]

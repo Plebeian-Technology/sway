@@ -66,6 +66,8 @@ module Legistar
 
     private
 
+    def baltimore_token: () -> String?
+
     def odata_params: (odata_options odata) -> Hash[String, odata_value]
 
     # A1-WR-05: `untyped` is DELIBERATE on this one parameter and nowhere else

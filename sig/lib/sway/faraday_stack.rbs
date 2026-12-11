@@ -4,6 +4,7 @@
 # per project memory feedback_rbs_avoid_untyped + Phase 52 review issue 10.
 module Faraday
   class Connection
+    def url_prefix: () -> URI::HTTP
     def builder: () -> Faraday::RackBuilder
   end
 

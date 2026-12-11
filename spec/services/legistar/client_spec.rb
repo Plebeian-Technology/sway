@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Legistar::Client do
+  around { |example| with_env("BALTIMORE_LEGISTAR_TOKEN" => nil) { example.run } }
+
   subject(:client) { described_class.new }
 
   let(:base) { "https://webapi.legistar.com/v1/baltimore" }
@@ -11,6 +13,50 @@ RSpec.describe Legistar::Client do
     stub = stub_request(:get, "#{base}/#{path}")
     stub = stub.with(query: query) if query
     stub.to_return(status: status, body: body, headers: {"Content-Type" => "application/json"})
+  end
+
+  describe "Baltimore access" do
+    around { |example| with_env("BALTIMORE_LEGISTAR_TOKEN" => " test+token ") { example.run } }
+
+    it "sends the token alongside OData and literal options" do
+      stub_legistar("Events/1/EventItems", query: {"token" => "test+token", "$top" => "1", "Attachments" => "1"}, body: "[]")
+      expect(client.get("Events/1/EventItems", :top => 1, "Attachments" => 1)).to eq([])
+    end
+
+    it "keeps alternate servers anonymous" do
+      stub_request(:get, "https://example.org/v1/baltimore/Matters").to_return(body: "[]")
+      expect(described_class.new(connection: Faraday.new("https://example.org")).matters).to eq([])
+    end
+
+    it "omits echoed credentials in malformed JSON" do
+      stub_request(:get, %r{/baltimore/Matters}).to_return(body: "token=test+token")
+      expect { client.matters }.to raise_error(described_class::ParseError) do |error|
+        expect(error.message).not_to include("test+token")
+        expect(error.cause).to be_nil
+      end
+    end
+
+    it "keeps other tenants anonymous" do
+      stub_request(:get, "https://webapi.legistar.com/v1/other/Matters").to_return(body: "[]")
+      expect(described_class.new(client: "other").matters).to eq([])
+    end
+
+    it "keeps the denial reference without exposing the echoed URL" do
+      stub_request(:get, %r{/baltimore/Matters}).to_return(status: 403,
+        body: "<HTML>token=test%2Btoken<P>Reference&#32;&#35;18&#46;abc123&#46;456</P>")
+      expect { client.matters }.to raise_error(described_class::HttpError) do |error|
+        expect(error.message).to include("Reference #18.abc123.456")
+        expect(error.message).not_to include("token")
+      end
+    end
+
+    it "omits authenticated transport details and their cause" do
+      stub_request(:get, %r{/baltimore/Matters}).to_raise(Faraday::ConnectionFailed.new("token=test+token"))
+      expect { client.matters }.to raise_error(described_class::Error) do |error|
+        expect(error.message).not_to include("test+token")
+        expect(error.cause).to be_nil
+      end
+    end
   end
 
   describe "#get" do
