@@ -1,0 +1,22 @@
+module Legislation
+  class DocketCity
+    class Error < StandardError
+    end
+
+    PAGE_SIZE: Integer
+    MAX_PAGES: Integer
+    GATEWAY: Regexp
+
+    type matter = Hash[String, Integer | String]
+    @connection: Faraday::Connection
+
+    def initialize: () -> void
+    def matters: () ?{ () -> void } -> Array[matter]
+
+    private
+
+    def fetch_page: (Integer page) -> Array[Hash[String, String]]
+    def matter_id: (Object? source) -> Integer
+    def matter: (Hash[String, String] row, Integer id) -> matter
+  end
+end
