@@ -20,6 +20,7 @@ class FetchBillsService
     ?chamber: String?,
     ?status: String?,
     ?link: String?,
+    ?source: String?,
   }
 
   PAGE_SIZE: Integer

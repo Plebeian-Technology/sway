@@ -35,9 +35,17 @@ See [[docs/explanation/bill-artifact-write-ordering.md|Bill artifact write order
 
 ## Why only a fetch_all_matters failure is fatal to the whole run
 
-`#call_discover` rescues `Faraday::Error` and `Legistar::Client::Error` around its whole body, but by the time that rescue can fire, almost every network call inside it has already handled its own failure locally.
+Discovery needs a usable list of bills. A failed attachment download leaves one bill available for backfill. If every configured listing source fails, the run fails before seeding any rows from that attempt.
 
-`#call_discover` rescues `Faraday::Error` and `Legistar::Client::Error` around its whole body, but by the time that rescue can fire, almost every network call inside it has already handled its own failure locally: `#fetch_attachments_safely` (used during discovery) and `#persist`'s own rescue both catch a single bill's network problem and let discovery carry on for the rest. The only network failure that still reaches the outer rescue is one from paging through the bill list itself (`#fetch_all_matters`) — meaning the run cannot even find out which bills exist. That one stays fatal, and rightly so: there is nothing to write. `#fetch_all_matters` raises `Legistar::Client::Error` (which wraps the underlying `Faraday::Error`) for a network failure, while the raw `#download_pdf` path still raises `Faraday::Error` directly, so the rescue clause catches both.
+## Baltimore discovery during outages
+
+[[config/sway_locales/baltimore-maryland-united_states.yml]] explicitly enables [[app/services/legislation/docket_city.rb|DocketCity]] for Baltimore bill discovery and exact imports. The mirror also depends on Legistar and can lag behind it.
+
+[[app/services/legislation/adapters/generic_legislation_adapter.rb|The adapter]] tries the mirror on denied, timed out, rate limited, unavailable or unreadable Legistar responses. An empty successful search or a bad query does not switch sources. Discovery keeps the same two calendar years and ordinance filter. An exact import can find older bills.
+
+The [public index](https://www.docketcity.com/api) supplies file numbers and original matter IDs through Baltimore Gateway links. A failed page invalidates the batch. The fallback warning includes the newest introduction date, which measures coverage and cannot establish the last successful sync.
+
+[[app/services/fetch_bills_service.rb|The fetch stage]] preserves existing bills and metadata during a fallback. New artifacts identify the mirror so disk replay also preserves authoritative records. Normal Legistar discovery can replace these provisional records. Only the original document and hearing sources can supply PDF and testimony coverage.
 
 ## Why attachment-fetch failures degrade instead of aborting discovery
 

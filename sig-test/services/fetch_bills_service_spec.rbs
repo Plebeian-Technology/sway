@@ -17,5 +17,10 @@ end
 
 # @lat: [[rbs-signatures#Why a spec's helpers are invisible to Steep]]
 class Object
+  def docket_number: () -> String
+  def docket_feed: () -> String
+  def docket_row: () -> Hash[String, String]
+  def deny_legistar: (?Integer status) -> void
+  def docket_stub_feed: (*Hash[String, String] rows) -> void
   def escape_target: () -> Pathname
 end

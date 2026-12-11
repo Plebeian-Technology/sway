@@ -437,6 +437,7 @@ class SwayLocale
       accepted_matter_types
       curated_readiness_check
       legacy_path_fallback
+      discovery_fallback
       enable_classification
       generic_portal_urls
       evidence_publisher

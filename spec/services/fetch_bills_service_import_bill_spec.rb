@@ -397,7 +397,8 @@ RSpec.describe FetchBillsService, ".import_bill" do
       expect(matters_stub).to have_been_requested.once
     end
 
-    it "wraps Legistar::Client::Error in BillProcessingError when the Matters request fails" do
+    it "preserves the Legistar error when the mirror also fails" do
+      stub_request(:get, %r{www\.docketcity\.com/}).to_return(status: 503)
       stub_request(:get, "https://webapi.legistar.com/v1/baltimore/Matters")
         .with(query: {"$filter" => "MatterFile eq '26-0001'", "$top" => "1"})
         .to_return(status: 500, body: "upstream error")

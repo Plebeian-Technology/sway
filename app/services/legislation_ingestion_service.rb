@@ -89,6 +89,9 @@ class LegislationIngestionService
   end
 
   def apply_bill_attributes(bill, bill_data, sway_locale)
+    # @lat: [[fetch-bills-service-overview#Baltimore discovery during outages]]
+    return if bill.persisted? && bill_data["source"] == "docket_city"
+
     bill_data.slice(*ALLOWED_BILL_COLUMNS).each do |key, value|
       next if value.nil?
       bill.public_send("#{key}=", value)

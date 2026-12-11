@@ -83,6 +83,7 @@ source_rules:
 
     legislation_rules:
         retrieval: legistar
+        discovery_fallback: docket_city
         parsing: legistar
         jurisdiction: baltimore
         base_url: "https://webapi.legistar.com/v1"

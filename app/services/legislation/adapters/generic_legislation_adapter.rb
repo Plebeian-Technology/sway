@@ -91,14 +91,20 @@ module Legislation
       end
 
       # @lat: [[import-bill-by-external-id#Legistar one-matter lookup]]
-      def legistar_metadata_for(external_id, sway_locale:)
+      def legistar_metadata_for(external_id, sway_locale:, allow_fallback: false)
         return nil unless @retrieval == :legistar
 
         segment = Legislation::Paths.external_id_segment(external_id)
         return nil if segment.nil?
 
         conn = @connection || default_connection
-        rows = legistar_client(sway_locale).get("Matters", filter: "MatterFile eq '#{segment}'", top: 1)
+        rows = begin
+          legistar_client(sway_locale).get("Matters", filter: "MatterFile eq '#{segment}'", top: 1)
+        rescue Legistar::Client::Error => e
+          raise unless allow_fallback
+
+          return fallback_metadata(e, sway_locale, conn, external_id: segment).first
+        end
         return nil unless rows.is_a?(Array)
 
         matter = rows.find { |row| row.is_a?(::Hash) }
@@ -571,10 +577,13 @@ module Legislation
       end
 
       def discover_legistar(conn, sway_locale, start_time: nil, budget_seconds: nil, run_bill: nil, svc: nil)
-        matters = Legislation::BillOrdering.sort_legistar_matters_newest_first(
-          fetch_all_legistar_matters(conn, sway_locale)
-        )
-        metadatas = build_legistar_metadatas_within_budget(matters, sway_locale, conn, start_time, budget_seconds)
+        metadatas = begin
+          matters = fetch_all_legistar_matters(conn, sway_locale)
+          ordered = Legislation::BillOrdering.sort_legistar_matters_newest_first(matters)
+          build_legistar_metadatas_within_budget(ordered, sway_locale, conn, start_time, budget_seconds)
+        rescue Legistar::Client::Error => e
+          fallback_metadata(e, sway_locale, conn, start_time: start_time, budget_seconds: budget_seconds)
+        end
         if svc.respond_to?(:scope_to_run_bill, true)
           svc.send(:scope_to_run_bill, metadatas)
         elsif run_bill
@@ -589,6 +598,35 @@ module Legislation
         end
       rescue Faraday::Error, Legistar::Client::Error => e
         raise BillProcessingError, "fetch_bills: #{e.class.name}: #{e.message.to_s[0, 500]}"
+      end
+
+      # @lat: [[fetch-bills-service-overview#Baltimore discovery during outages]]
+      def fallback_metadata(error, locale, conn, external_id: nil, start_time: nil, budget_seconds: nil)
+        raise error unless @config[:discovery_fallback] == "docket_city" &&
+          locale&.name == "baltimore-maryland-united_states" && legistar_client(locale).client == "baltimore"
+        if error.is_a?(Legistar::Client::HttpError)
+          raise error unless [401, 403, 408, 429].include?(error.status) || error.status.between?(500, 599)
+        end
+
+        rows = Legislation::DocketCity.new.matters do
+          raise Legislation::DocketCity::Error, "discovery budget exhausted" if budget_exceeded?(start_time, budget_seconds)
+        end
+        year = Time.current.year
+        selected = rows.select do |row|
+          if external_id
+            row["MatterFile"].to_s.casecmp?(external_id)
+          else
+            row["MatterIntroDate"].to_s[0, 4].to_i.between?(year - 1, year)
+          end
+        end
+        metadata = selected.filter_map { |row| build_legistar_metadata(row, locale, conn, source: "docket_city") }
+        raise Legislation::DocketCity::Error, "no matching bills" if metadata.empty?
+
+        SwayLogging.warn("fetch_bills.discovery_fallback", source: "docket_city", reason: error.message[0, 160],
+          newest_introduction: rows.map { |row| row["MatterIntroDate"].to_s }.max, bills: metadata.length)
+        metadata
+      rescue Legislation::DocketCity::Error => e
+        raise BillProcessingError, "fetch_bills: #{error.class.name}: #{error.message[0, 220]} / DocketCity: #{e.message[0, 180]}"
       end
 
       def fetch_all_legistar_matters(conn, sway_locale)
@@ -647,7 +685,7 @@ module Legislation
         metadatas
       end
 
-      def build_legistar_metadata(matter, sway_locale, conn)
+      def build_legistar_metadata(matter, sway_locale, conn, source: nil)
         matter_type = matter["MatterTypeName"].to_s
         types = accepted_matter_types(sway_locale)
         return nil if types.present? && !types.include?(matter_type)
@@ -658,7 +696,7 @@ module Legislation
         return nil if external_id.nil?
         return nil unless matter_id_raw.is_a?(Integer)
 
-        attachments = fetch_attachments_safely(matter_id_raw, external_id, sway_locale, conn)
+        attachments = source ? [] : fetch_attachments_safely(matter_id_raw, external_id, sway_locale, conn)
         primary = select_primary_attachment(attachments, sway_locale)
 
         pdf_url_raw = primary ? primary["MatterAttachmentHyperlink"] : nil
@@ -667,7 +705,7 @@ module Legislation
         pdf_filename = Legislation::Paths.upstream_file_name(pdf_filename_raw)
         intro_date_raw = matter["MatterIntroDate"]
         status = Legistar::StatusMapper.map(matter["MatterStatusName"])
-        link = resolve_detail_url(matter_id_raw)
+        link = resolve_detail_url(matter_id_raw) unless source
 
         {
           external_id: external_id,
@@ -679,7 +717,8 @@ module Legislation
           pdf_url: pdf_url,
           pdf_filename: pdf_filename,
           status: status,
-          link: link
+          link: link,
+          **(source ? {source: source} : {})
         }
       end
 

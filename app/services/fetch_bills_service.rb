@@ -40,7 +40,7 @@ class FetchBillsService
 
     adapter = adapter_for(sway_locale)
     metadatas = if legistar_retrieval?(sway_locale, adapter)
-      looked_up = adapter.legistar_metadata_for(requested_id, sway_locale: sway_locale)
+      looked_up = adapter.legistar_metadata_for(requested_id, sway_locale: sway_locale, allow_fallback: true)
       looked_up ? [looked_up] : []
     else
       adapter.discover(sway_locale: sway_locale, run_bill: requested_id)
@@ -256,6 +256,7 @@ class FetchBillsService
         chamber: raw["chamber"].is_a?(String) ? raw["chamber"] : nil,
         link: link
       } #: metadata
+      metadata[:source] = "docket_city" if raw["source"] == "docket_city"
       metadata
     rescue JSON::ParserError => e
       SwayLogging.warn("[FetchBillsService] skipping unparseable metadata.json at #{path}: #{e.message}")
@@ -329,6 +330,14 @@ class FetchBillsService
 
     dir = Legislation::Paths.bill_artifact_dir(segment, sway_locale: sway_locale_name)
     FileUtils.mkdir_p(dir)
+    if metadata[:source] == "docket_city"
+      begin
+        File.open(dir.join("metadata.json"), "wx") { |file| file.write(JSON.pretty_generate(metadata)) }
+      rescue Errno::EEXIST
+        return
+      end
+      return
+    end
     File.write(dir.join("metadata.json"), JSON.pretty_generate(metadata))
     download_pdf(dir, metadata[:pdf_url], metadata[:pdf_filename]) if download
   rescue BillProcessingError => e
@@ -470,6 +479,7 @@ class FetchBillsService
     end
 
     bill_payload = bill_data_from_metadata(metadata, sway_locale)
+    bill_payload["source"] = "docket_city" if metadata[:source] == "docket_city"
     ingestion.upsert_bill_payload(bill_payload)
   end
 

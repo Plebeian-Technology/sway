@@ -65,6 +65,97 @@ RSpec.describe FetchBillsService do
     create(:legislation_pipeline_run)
   end
 
+  describe "Baltimore discovery fallback" do
+    let(:docket_number) { "26-0282" }
+    let(:docket_feed) { "https://www.docketcity.com/api/v1/jurisdictions/md/baltimore/legislation" }
+    let(:docket_row) do
+      {
+        "file_no" => docket_number, "title" => "School loan", "type" => "Ordinance",
+        "status" => "In Committee", "intro_date" => "2026-12-10",
+        "source_url" => "https://baltimore.legistar.com/Gateway.aspx?M=L&ID=10755"
+      }
+    end
+
+    before { travel_to(Time.zone.local(2026, 12, 11)) }
+
+    def deny_legistar(status = 403)
+      stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters\?}).to_return(status: status)
+    end
+
+    def docket_stub_feed(*rows)
+      stub_request(:get, docket_feed).with(query: {"page" => "1", "limit" => "200"})
+        .to_return(body: {results: rows}.to_json, headers: {"Content-Type" => "application/json"})
+    end
+
+    it "discovers only eligible ordinances and persists their source without requesting documents" do
+      deny_legistar
+      docket_stub_feed(docket_row, docket_row.merge("file_no" => "24-0001", "intro_date" => "2024-12-31",
+        "source_url" => "https://baltimore.legistar.com/Gateway.aspx?M=L&ID=10001"),
+        docket_row.merge("file_no" => "26-0072R", "type" => "City Council Resolution",
+          "source_url" => "https://baltimore.legistar.com/Gateway.aspx?M=L&ID=10757"))
+      results = described_class.new(run: run).call
+      expect(results.pluck(:external_id)).to eq([docket_number])
+      expect(Bill.find_by!(external_id: docket_number).title).to eq("School loan")
+      file = File.join(FetchBillsServiceSpecHelpers.bill_dir(docket_number), "metadata.json")
+      expect(JSON.parse(File.read(file))).to include("matter_id" => 10755, "source" => "docket_city", "pdf_url" => nil)
+    end
+
+    it "keeps existing bill and artifact data through a degraded run" do
+      deny_legistar(503)
+      docket_stub_feed(docket_row)
+      bill = create(:bill, sway_locale: baltimore_locale, external_id: docket_number, title: "Official title")
+      file = Pathname.new(FetchBillsServiceSpecHelpers.bill_dir(docket_number)).join("metadata.json")
+      file.dirname.mkpath
+      original = {external_id: docket_number, matter_id: 10755, title: bill.title, pdf_filename: "reader.pdf"}.to_json
+      file.write(original)
+      service = described_class.new(run: run)
+      service.call
+      expect(bill.reload.title).to eq("Official title")
+      expect(file.read).to eq(original)
+    end
+
+    it "keeps later official updates when replaying mirror metadata from disk" do
+      deny_legistar
+      docket_stub_feed(docket_row)
+      described_class.new(run: run).call
+      bill = Bill.find_by!(external_id: docket_number)
+      bill.update!(title: "Official revision")
+      described_class.new(run: create(:legislation_pipeline_run)).seed_from_disk
+      expect(bill.reload.title).to eq("Official revision")
+    end
+
+    it "imports one exact match during an outage" do
+      deny_legistar(401)
+      docket_stub_feed(docket_row)
+      expect(described_class.import_bill(external_id: docket_number, sway_locale: baltimore_locale)&.title).to eq("School loan")
+    end
+
+    it "reports both failures without seeding partial results" do
+      deny_legistar
+      stub_request(:get, %r{www\.docketcity\.com/}).to_return(status: 503)
+      expect { described_class.new(run: run).call }.to raise_error(BillProcessingError, /403.*DocketCity/)
+      expect(Bill.exists?(external_id: docket_number)).to be(false)
+    end
+
+    it "never uses unrelated results for an exact import" do
+      deny_legistar
+      docket_stub_feed(docket_row)
+      expect { described_class.import_bill(external_id: "26-0101", sway_locale: baltimore_locale) }
+        .to raise_error(BillProcessingError, /no matching bills/)
+      expect(Bill.exists?(external_id: docket_number)).to be(false)
+    end
+
+    it "keeps a successful empty search authoritative" do
+      stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters\?}).to_return(body: "[]")
+      expect { described_class.new(run: run).call }.to raise_error(EmptyStageError)
+    end
+
+    it "does not mask a bad query with a mirror" do
+      deny_legistar(400)
+      expect { described_class.new(run: run).call }.to raise_error(BillProcessingError, /HTTP 400/)
+    end
+  end
+
   describe "#call (happy path via VCR cassette)" do
     it "returns an array of metadata Hashes and writes metadata.json + PDF per bill" do
       VCR.configure do |c|
@@ -99,6 +190,7 @@ RSpec.describe FetchBillsService do
         /webapi\.legistar\.com\/v1\/baltimore\/Matters/)
         .to_raise(Faraday::TimeoutError.new("a" * 1000))
 
+      stub_request(:get, %r{www\.docketcity\.com/}).to_return(status: 503)
       service = described_class.new(run: run)
       expect { service.call }.to raise_error(BillProcessingError) do |err|
         expect(err.message).to include("fetch_bills network error")
@@ -284,7 +376,8 @@ RSpec.describe FetchBillsService do
 
   # @lat: [[legislation-pipeline#Empty discovery is a stage failure]]
   describe "#call with a non-JSON first Matters page" do
-    it "fails discovery when the success response provides no usable bills" do
+    it "fails discovery when neither source provides usable bills" do
+      stub_request(:get, %r{www\.docketcity\.com/}).to_return(status: 503)
       stub_request(:get,
         /webapi\.legistar\.com\/v1\/baltimore\/Matters\?\$filter/)
         .to_return(status: 200, body: "<html>gateway hiccup</html>",
