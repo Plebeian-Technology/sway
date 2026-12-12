@@ -55,6 +55,6 @@ class ApnsClient
         url: APNS_HOSTS.fetch(cfg.env, APNS_HOSTS["development"])
       },
       size: 1
-    )
+    ) {}
   end
 end

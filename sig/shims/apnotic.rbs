@@ -29,9 +29,6 @@ module Apnotic
     end
 
     class ConnectionPool
-        # Real signature: ConnectionPool.new(options_hash, size: N) { |conn| ... }
-        def self.new: (Hash[Symbol, untyped] options, **untyped pool_opts) ?{ (Connection conn) -> untyped } -> ConnectionPool
-        def with: () { (Connection conn) -> untyped } -> untyped
-        def close: -> void
+        def self.new: (Hash[Symbol, untyped] options, **untyped pool_opts) { (Connection conn) -> void } -> ::ConnectionPool[Connection]
     end
 end

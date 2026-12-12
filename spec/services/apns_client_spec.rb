@@ -68,22 +68,25 @@ RSpec.describe ApnsClient do
     end
   end
 
-  describe ".build_connection_pool" do
-    it "builds a pool of size 1 per thread so a shared StringIO is not read after EOF" do
+  describe "delivery through the connection pool" do
+    it "reuses one APNs connection for successive deliveries" do
       allow(described_class).to receive(:build_connection_pool).and_call_original
-      allow(Apnotic::ConnectionPool).to receive(:new).and_return(fake_pool)
+      allow(Apnotic::Connection).to receive(:new).and_return(fake_connection)
+      allow(fake_connection).to receive(:push).and_return(double(ok?: true))
 
-      described_class.build_connection_pool(Rails.application.config.apns)
+      2.times do
+        expect(described_class.deliver(device_token: "abc", title: "T", body: "B")).to be(true)
+      end
 
-      expect(Apnotic::ConnectionPool).to have_received(:new).with(
+      expect(Apnotic::Connection).to have_received(:new).with(
         hash_including(
           auth_method: :token,
           cert_path: an_instance_of(StringIO),
           key_id: "ABC123",
-          team_id: "ABCDE12345"
-        ),
-        size: 1
-      )
+          team_id: "ABCDE12345",
+          url: "https://api.sandbox.push.apple.com:443"
+        )
+      ).once
     end
   end
 end

@@ -17,9 +17,9 @@ Google hands out tokens per client freely, so each Solid Queue worker process ca
 
 ## Why ApnsClient keeps one connection pool per thread
 
-Each thread builds its own pool of connections the first time it needs one and keeps it in `Thread.current`, so every Solid Queue worker thread has a pool to itself.
+Each Solid Queue worker reuses one APNs connection for successive deliveries. The client keeps the size-one pool in fiber-local storage via `Thread.current[]`.
 
-apnotic v1.x `ConnectionPool` is not safe to share between threads. Each per-thread pool uses `size: 1` because `Apnotic::Connection` reads `auth_key: StringIO.new(key_pem)` without rewinding, so a second connection in the same pool would read an exhausted `StringIO`.
+Apnotic requires a setup block when constructing the pool, then invokes it for each newly opened connection. The client uses an empty block because all of its connection settings are supplied as constructor options. The delivery spec exercises the real pool with a stubbed APNs connection, so it verifies initialization and reuse without contacting Apple.
 
 ## Why FcmClient never logs the push token
 
