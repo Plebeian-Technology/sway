@@ -1,0 +1,37 @@
+module Legislation
+  class ProviderGate
+    class Deferred < Faraday::Error
+    end
+
+    type provider = String | Symbol
+    type state = { next_request_at: Float, failures: Integer, retry_at: Float? }
+    type health_status = { health: String, retry_at: String? }
+
+    REQUEST_INTERVAL: Integer
+    FAILURE_LIMIT: Integer
+    COOLDOWN: Integer
+    PAUSE_STATUSES: Array[Integer]
+
+    @directory: Pathname
+    @clock: ^() -> Time
+    @sleeper: ^(Float) -> void
+
+    def self.call: (provider) { () -> Faraday::Response } -> Faraday::Response
+    def self.status: (provider) -> health_status
+
+    def initialize: (?directory: Pathname, ?clock: ^() -> Time, ?sleeper: ^(Float) -> void) -> void
+    def call: (provider) { () -> Faraday::Response } -> Faraday::Response
+    def status: (provider) -> health_status
+
+    private
+
+    def perform_request: (Pathname path, state) { () -> Faraday::Response } -> Faraday::Response
+    def record_response: (state, Faraday::Response) -> void
+    def record_failure: (state, Float now) -> void
+    def retry_after: (String? header, Float now) -> Float?
+    def format_time: (Float timestamp) -> String
+    def state_path: (provider) -> Pathname
+    def read_state: (Pathname path) -> state
+    def write_state: (Pathname path, state) -> void
+  end
+end

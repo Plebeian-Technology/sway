@@ -1,0 +1,13 @@
+module ProviderGateSpecHelpers
+  @directory: Pathname
+  @now: Time
+
+  def new_gate: () -> Legislation::ProviderGate
+  def provider_response: (Integer status, ?retry_after: String) -> Faraday::Response
+end
+
+class ProviderGateSpecContext
+  include ProviderGateSpecHelpers
+
+  def gate: () -> Legislation::ProviderGate
+end
