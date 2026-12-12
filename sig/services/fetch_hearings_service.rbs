@@ -1,12 +1,7 @@
 # RBS signature for FetchHearingsService (Phase 52 Plan 07 Task 2 — SPEC R7).
 #
-# `untyped` appears in one place only, and always as Hash[String, untyped]:
-# the four signatures that read BillLlmProvisioning#testimony_attachments as it
-# is STORED. That JSON column predates the current key set and can hold
-# anything a prior build wrote, so typing those parameters as attachment_status
-# would state a guarantee the database does not make. Every value this class
-# WRITES is typed as attachment_status. This header used to read "Zero
-# `untyped`", which stopped being true when those four arrived (B20-07).
+# Stored attachment JSON can come from an earlier build. Output records use
+# the current attachment_record and attachment_status types.
 class FetchHearingsService
   type legistar_scalar = String | Integer | Float | bool | nil
   type legistar_event = Hash[String, legistar_scalar | Array[legistar_scalar]]
@@ -23,6 +18,7 @@ class FetchHearingsService
   # EventItemMatterAttachments entry — same dynamic-JSON shape as
   # legistar_event.
   type raw_attachment = Hash[String, legistar_scalar | Array[legistar_scalar]]
+  type stored_attachment = Hash[String, untyped]
 
   # A raw Events/<id>/EventItems row. Wider than legistar_event: its
   # EventItemMatterAttachments key holds an ARRAY OF NESTED raw_attachment
@@ -49,6 +45,9 @@ class FetchHearingsService
     "filename" => String,
     "name" => String,
     "url" => String?,
+    ?"upstream_modified_at" => String?,
+    ?"downloaded_at" => Integer,
+    ?"pdf_sha256" => String,
     "source_endpoint" => String,
     "event_id" => Integer?,
     "event_item_id" => Integer?,
@@ -119,6 +118,7 @@ class FetchHearingsService
   # A4-CR-01: aggregate deadline for one bill's DOWNLOAD loop — the sibling
   # loop, with the larger network surface, that A3-WR-07 did not reach.
   DOWNLOAD_BUDGET_SECONDS: Numeric
+  ATTACHMENT_FRESHNESS_SECONDS: Integer
 
   # A-WR-03 / A2-WR-04: one size bound per layer — response body, per-attachment
   # extracted text, composed per-bill testimony. The Faraday profile's 30s
@@ -252,7 +252,9 @@ class FetchHearingsService
 
   # Phase 63 Plan 11 Task 1 (Req 1; D-07): downloads every PENDING candidate,
   # mutating each record's download_status/error in place.
-  def download_attachments!: (Array[attachment_record] records, sway_locale: String?, ?bill: Bill?) -> void
+  def download_attachments!: (Array[attachment_record] records, sway_locale: String?, ?bill: Bill?, ?prior_downloads: Hash[Integer, stored_attachment]) -> void
+  def prior_attachment_downloads: (Bill bill, sway_locale: String?) -> Hash[Integer, stored_attachment]
+  def reuse_download!: (attachment_record record, stored_attachment? prior, sway_locale: String?) -> bool
 
   def record_download_attempt: (attachment_record record, ?bill: Bill?) -> void
 

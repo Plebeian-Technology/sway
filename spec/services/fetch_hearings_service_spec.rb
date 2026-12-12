@@ -1248,6 +1248,7 @@ RSpec.describe FetchHearingsService do
       ]
       stub_const("#{described_class}::DOWNLOAD_BUDGET_SECONDS", 0.0)
       probe = stub_request(:get, %r{baltimore\.legistar1\.com/baltimore/attachments/99[01]\.pdf})
+      expect(Legislation::Traffic).to receive(:defer_download).with("legistar").twice
 
       service.send(:download_attachments!, records, sway_locale: sway_locale_name)
 
@@ -1637,6 +1638,58 @@ RSpec.describe FetchHearingsService do
   # Pulling text out of the downloaded PDFs: one retry per attachment, the
   # records written into the artifact, and testimony column writes that never
   # destroy what an earlier run captured.
+  describe "verified PDF reuse across runs" do
+    before do
+      stub_matter_histories([])
+      stub_matter_attachments([matter_attachment(id: 901, name: "Public Testimony")])
+      allow(TestimonyTextExtractor).to receive(:new)
+        .and_return(instance_double(TestimonyTextExtractor, call: "Published testimony."))
+    end
+
+    it "reuses a verified PDF until the original download becomes stale" do
+      download = stub_request(:get, "https://baltimore.legistar1.com/baltimore/attachments/901.pdf")
+        .to_return(body: "%PDF-1.4 published testimony")
+      expect(Legislation::Traffic).to receive(:cache_hit).with("legistar").once
+
+      travel_to(Time.zone.local(2026, 12, 12, 12)) do
+        described_class.new(bill: bill).call
+      end
+      travel_to(Time.zone.local(2026, 12, 13, 11)) do
+        described_class.new(bill: bill).call
+        expect(download).to have_been_requested.once
+        expect(bill.reload.bill_llm_provisioning.extracted_testimony).to eq("Published testimony.")
+      end
+      travel_to(Time.zone.local(2026, 12, 13, 12)) do
+        described_class.new(bill: bill).call
+        expect(download).to have_been_requested.twice
+      end
+    end
+
+    it "downloads again when Legistar reports a changed attachment version" do
+      download = stub_request(:get, "https://baltimore.legistar1.com/baltimore/attachments/901.pdf")
+        .to_return(body: "%PDF-1.4 published testimony")
+      described_class.new(bill: bill).call
+      stub_matter_attachments([matter_attachment(id: 901, name: "Public Testimony", last_modified: "2025-01-02T00:00:00")])
+
+      described_class.new(bill: bill).call
+
+      expect(download).to have_been_requested.twice
+    end
+
+    it "downloads again when the local PDF bytes no longer match" do
+      download = stub_request(:get, "https://baltimore.legistar1.com/baltimore/attachments/901.pdf")
+        .to_return(body: "%PDF-1.4 published testimony")
+      described_class.new(bill: bill).call
+      pdf = attachment_dir.join("attachment-901.pdf")
+      pdf.binwrite("%PDF-1.4 different testimony")
+
+      described_class.new(bill: bill).call
+
+      expect(download).to have_been_requested.twice
+      expect(pdf.binread).to eq("%PDF-1.4 published testimony")
+    end
+  end
+
   describe "attachment extraction" do
     let(:service) { described_class.new(bill: bill) }
 
@@ -2208,10 +2261,10 @@ RSpec.describe FetchHearingsService do
         first_fetched_at = provisioning.testimony_fetched_at
         expect(first_fetched_at).to be_present
 
-        # Second run: every download 404s — zero successful extractions.
+        # The revised attachment 404s before a new extraction can start.
         travel 1.hour do
           WebMock.reset!
-          stub_matter_attachments([matter_attachment(id: 970, name: "Public Testimony")])
+          stub_matter_attachments([matter_attachment(id: 970, name: "Public Testimony", last_modified: "2025-01-02T00:00:00")])
           stub_matter_histories([])
           stub_request(:get, pdf_url).to_return(status: 404, body: "Not Found")
 
@@ -2399,12 +2452,12 @@ RSpec.describe FetchHearingsService do
         expect(provisioning.extracted_testimony).to eq("Testimony from A.\n\nTestimony from B.")
         provisioning.testimony_fetched_at
 
-        # Second run: B's download 404s. A is unchanged.
+        # Second run: B's revised attachment 404s. A is unchanged.
         travel 1.hour do
           WebMock.reset!
           stub_matter_attachments([
             matter_attachment(id: 990, name: "Testimony A"),
-            matter_attachment(id: 991, name: "Testimony B")
+            matter_attachment(id: 991, name: "Testimony B", last_modified: "2025-01-02T00:00:00")
           ])
           stub_matter_histories([])
           stub_request(:get, url_a).to_return(status: 200, body: "%PDF-1.4 a")
@@ -2455,10 +2508,10 @@ RSpec.describe FetchHearingsService do
         expect(provisioning.extracted_testimony).to eq("Testimony from A.\n\nTestimony from B.")
         first_fetched_at = provisioning.testimony_fetched_at
 
-        # Run 2: Events/6001/EventItems 500s (rescued to empty), so A now
+        # Run 2 after the PDF cache expires: Events/6001/EventItems 500s, so A now
         # arrives from the matter collection only — AND its download 404s,
         # the known Pi failure. B is unchanged.
-        travel 1.hour do
+        travel 1.day do
           WebMock.reset!
           stub_matter_attachments([
             matter_attachment(id: 975, name: "Testimony A"),
@@ -3060,7 +3113,7 @@ RSpec.describe FetchHearingsService do
     # BillProcessingError. That was applied to the two writes this work
     # ADDED, not the write already in the same call chain.
     it "raises BillProcessingError, not the raw Errno, when the hearings artifact write fails" do
-      allow(File).to receive(:write).and_raise(Errno::ENOSPC)
+      allow_any_instance_of(Pathname).to receive(:write).and_raise(Errno::ENOSPC)
 
       expect { described_class.new(bill: bill).call }
         .to raise_error(BillProcessingError, /artifact write failed.*ENOSPC/)

@@ -51,6 +51,14 @@ The per-bill artifact at `legislation/hearings/<external_id>.json` is `{events, 
 
 The `attachments` field is every candidate this run worked with, each carrying its own outcome: the ones whose text composed successfully, the ones whose download or extraction failed, and the ones stage 3 denied. It is a record of everything the run touched, not a list of contributors — read each entry's `extraction_status` for that, the same way the admin mirror does.
 
+## Verified attachment downloads
+
+The hearing stage can reuse a verified PDF from the previous run for the same bill. It discovers hearing events and attachments afresh and applies the current extraction and testimony rules on every run.
+
+The per-bill artifact records each successful PDF download's time and SHA-256 digest. Reuse requires a newly discovered attachment with the same ID, allowed URL, filename and upstream modification value. A match expires after [[app/services/fetch_hearings_service.rb#FetchHearingsService#ATTACHMENT_FRESHNESS_SECONDS|24 hours from download]], because the attachment metadata may stay the same when the PDF changes. Checking the file size, PDF header and digest protects against a missing or altered local PDF. Older artifacts without a download record are fetched afresh.
+
+A cache hit preserves the original download time and counts toward provider traffic telemetry. The download budget applies to the remaining network requests, and skipped requests count as deferred. An operator's single-attachment retry always fetches from the source. Atomic writes make the PDF and the per-bill record available only after each is complete.
+
 ## Why write_artifact unions the working set with @content_denied_records
 
 A denied record leaves the WORKING SET — that is what keeps its text out of the composition — but not the record of what this run saw.

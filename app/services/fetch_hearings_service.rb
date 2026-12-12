@@ -3,6 +3,7 @@
 require "faraday"
 require "fileutils"
 require "json"
+require "digest"
 
 # @lat: [[hearing-fetch-pipeline#How the three stages came to be shaped this way]]
 class FetchHearingsService
@@ -143,7 +144,7 @@ class FetchHearingsService
     elsif retrieval.to_s == "legistar"
       Sway::FaradayStack.legistar
     elsif retrieval.to_s == "unavailable"
-      Faraday.new
+      Sway::FaradayStack.plain
     elsif base_url.present?
       Sway::FaradayStack.build(base_url: base_url.to_s)
     else
@@ -178,9 +179,9 @@ class FetchHearingsService
     elsif retrieval.to_s == "legistar"
       Sway::FaradayStack.legistar_attachment
     elsif retrieval.to_s == "unavailable"
-      Faraday.new
+      Sway::FaradayStack.plain
     elsif base_url.present?
-      Faraday.new(url: base_url.to_s)
+      Sway::FaradayStack.plain(base_url: base_url.to_s)
     else
       locale_name = locale&.name || "nil"
       raise StageError, "fetch_hearings: connection rules lack a valid retrieval strategy or base_url for #{locale_name}"
@@ -239,7 +240,8 @@ class FetchHearingsService
 
       sway_locale_name = bill.sway_locale&.name
       attachment_records = discover_attachments(matter_id_int, sway_locale_id: bill.sway_locale_id)
-      download_attachments!(attachment_records, sway_locale: sway_locale_name)
+      prior_downloads = attachment_records.empty? ? {} : prior_attachment_downloads(bill, sway_locale: sway_locale_name)
+      download_attachments!(attachment_records, sway_locale: sway_locale_name, prior_downloads: prior_downloads)
       extract_attachments!(attachment_records, sway_locale: sway_locale_name)
       attachment_records = classify_attachment_contents!(
         attachment_records,
@@ -316,6 +318,10 @@ class FetchHearingsService
   # @lat: [[hearing-fetch-pipeline#Two per-bill time budgets, and why they are start-by deadlines]]
   DOWNLOAD_BUDGET_SECONDS = 15 * 60
   private_constant :DOWNLOAD_BUDGET_SECONDS
+
+  # @lat: [[hearing-fetch-pipeline#Verified attachment downloads]]
+  ATTACHMENT_FRESHNESS_SECONDS = 24 * 60 * 60
+  private_constant :ATTACHMENT_FRESHNESS_SECONDS
 
   # @lat: [[testimony-composition-size-limits#Three size bounds, one per layer (as the service stands today)]]
   MAX_ATTACHMENT_TEXT_CHARS = 500_000
@@ -690,6 +696,7 @@ class FetchHearingsService
     url_raw = raw["MatterAttachmentHyperlink"]
     url = url_raw.is_a?(::String) ? url_raw : nil
     coerced_id = coerce_attachment_id(raw["MatterAttachmentId"])
+    modified_at = raw["MatterAttachmentLastModifiedUtc"]
 
     if coerced_id.nil?
       return {
@@ -711,6 +718,7 @@ class FetchHearingsService
       "filename" => filename,
       "name" => name,
       "url" => url,
+      "upstream_modified_at" => modified_at.is_a?(::String) ? modified_at : nil,
       "source_endpoint" => entry[:source_endpoint],
       "event_id" => entry[:event_id],
       "event_item_id" => entry[:event_item_id],
@@ -798,8 +806,7 @@ class FetchHearingsService
     Legislation::ArtifactWriter.write(
       artifact_path,
       JSON.pretty_generate(payload),
-      stage: "fetch_hearings",
-      atomic: false
+      stage: "fetch_hearings"
     )
   end
 
@@ -835,14 +842,18 @@ class FetchHearingsService
   end
 
   # @lat: [[attachment-attempts#Attachment download attempts]]
-  def download_attachments!(records, sway_locale:, bill: @bill)
+  def download_attachments!(records, sway_locale:, bill: @bill, prior_downloads: {})
     # @lat: [[attachment-attempts#Attachment download attempts]]
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + DOWNLOAD_BUDGET_SECONDS
 
     records.each do |record|
       next unless record["download_status"] == DOWNLOAD_STATUS_PENDING
 
+      id = record["id"]
+      next if id && reuse_download!(record, prior_downloads[id], sway_locale: sway_locale)
+
       if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+        Legislation::Traffic.defer_download("legistar")
         record["download_status"] = DOWNLOAD_STATUS_SKIPPED_BUDGET
         record["error"] =
           "this bill's #{DOWNLOAD_BUDGET_SECONDS}s download budget was exhausted before " \
@@ -895,7 +906,8 @@ class FetchHearingsService
       # @lat: [[attachment-attempts#Attachment download attempts]]
       begin
         Legislation::Paths.attachment_dir(sway_locale: sway_locale).mkpath
-        File.binwrite(attachment_pdf_path(record, sway_locale: sway_locale), bytes)
+        path = attachment_pdf_path(record, sway_locale: sway_locale)
+        Legislation::AtomicWrite.write(path) { |tmp| File.binwrite(tmp, bytes) }
       rescue SystemCallError, IOError => e
         record["download_status"] = DOWNLOAD_STATUS_FAILED
         record["error"] = "write failed: #{e.class.name.demodulize}: #{e.message.to_s[0, 200]}"
@@ -904,9 +916,60 @@ class FetchHearingsService
       end
 
       record["download_status"] = DOWNLOAD_STATUS_SUCCEEDED
+      record["downloaded_at"] = Time.current.to_i
+      record["pdf_sha256"] = Digest::SHA256.hexdigest(bytes)
       record["error"] = nil
       record_download_attempt(record, bill: bill)
     end
+  end
+
+  # @lat: [[hearing-fetch-pipeline#Verified attachment downloads]]
+  def prior_attachment_downloads(bill, sway_locale:)
+    path = Legislation::Paths.hearings_file(bill.external_id, sway_locale: sway_locale)
+    return {} unless path.file?
+
+    artifact = JSON.parse(path.read)
+    attachments = artifact["attachments"] if artifact.is_a?(Hash)
+    return {} unless attachments.is_a?(Array)
+
+    attachments.each_with_object({}) do |attachment, downloads|
+      next unless attachment.is_a?(Hash)
+
+      id = attachment["id"]
+      downloads[id] = attachment if id.is_a?(Integer)
+    end
+  rescue JSON::ParserError, SystemCallError, IOError
+    {}
+  end
+
+  # @lat: [[hearing-fetch-pipeline#Verified attachment downloads]]
+  def reuse_download!(record, prior, sway_locale:)
+    return false unless prior && prior["download_status"] == DOWNLOAD_STATUS_SUCCEEDED
+    return false unless prior["url"] == record["url"] && prior["filename"] == record["filename"] &&
+      prior["upstream_modified_at"] == record["upstream_modified_at"] && Legistar::AttachmentUrl.allowed?(record["url"])
+
+    downloaded_at = prior["downloaded_at"]
+    return false unless downloaded_at.is_a?(Integer) && (0...ATTACHMENT_FRESHNESS_SECONDS).cover?(Time.current.to_i - downloaded_at)
+
+    digest = prior["pdf_sha256"]
+    return false unless digest.is_a?(String) && digest.match?(/\A[0-9a-f]{64}\z/)
+
+    path = attachment_pdf_path(record, sway_locale: sway_locale)
+    return false unless path.file?
+
+    size = path.size
+    return false if size > Legistar::AttachmentFetch::MAX_ATTACHMENT_BYTES
+
+    bytes = path.binread(size + 1).to_s
+    return false unless bytes.bytesize == size && bytes.start_with?(FetchBillsService::PDF_MAGIC_BYTES) && Digest::SHA256.hexdigest(bytes) == digest
+
+    record["download_status"] = DOWNLOAD_STATUS_SUCCEEDED
+    record["downloaded_at"] = downloaded_at
+    record["pdf_sha256"] = digest
+    Legislation::Traffic.cache_hit("legistar")
+    true
+  rescue SystemCallError, IOError
+    false
   end
 
   def record_download_attempt(record, bill: @bill)
