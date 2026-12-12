@@ -14,8 +14,10 @@ GET profiles built for the pipeline allow at most two retries, retaining any low
 
 ## Reusing public records
 
+Reusing a law corpus counts once, whether the source confirms it is unchanged or the pipeline uses a verified local copy during an outage.
+
 A cache hit represents a reused result or artifact. Its size can range from a single verified PDF to a complete catalog, so it cannot be converted directly into a count of avoided HTTP requests.
 
-[[app/services/legistar/client.rb]] shares successful collection reads across stages, keyed by origin, tenant, resource and parameters. The execution stores up to 16 MiB of serialized results and returns independent copies so filters in one stage cannot mutate later results.
+[[app/services/legistar/client.rb]] shares successful collection reads and hearing event details across stages, keyed by origin, tenant, resource and parameters. The execution stores up to 16 MiB of serialized results and returns independent copies so filters in one stage cannot mutate later results.
 
 [[app/services/legislation/docket_city.rb]] caches the complete validated Baltimore catalog for one hour. A failed page leaves no partial catalog. The next execution can retry once the provider is available. The mirror can lag behind official records as described in [[fetch-bills-service-overview#Baltimore discovery during outages]].

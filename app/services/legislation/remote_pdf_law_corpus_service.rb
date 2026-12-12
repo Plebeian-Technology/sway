@@ -29,7 +29,9 @@ module Legislation
       @law_root.mkpath
       File.open(@law_root.join(".configured-pdf-corpus.lock"), "w") do |lock|
         lock.flock(File::LOCK_EX)
-        call_locked(config, raw_root)
+        result = call_locked(config, raw_root)
+        Traffic.cache_hit(URI.parse(@base_url.to_s).host.to_s) if result == :unchanged || result == :cached_offline
+        result
       end
     rescue StageError
       raise

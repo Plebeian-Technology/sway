@@ -81,6 +81,7 @@ class FetchLawCorpusService
 
     if latest && unchanged?(latest) && corpus_present?
       SwayLogging.info("fetch_law_corpus.unchanged", run_id: @run&.id, sha: latest)
+      Legislation::Traffic.cache_hit(URI.parse(tarball_url).host.to_s)
       return :unchanged
     end
 
@@ -118,6 +119,7 @@ class FetchLawCorpusService
   def fallback_or_raise(reason)
     if corpus_present?
       SwayLogging.warn("fetch_law_corpus.cached_offline", run_id: @run&.id, reason: reason)
+      Legislation::Traffic.cache_hit(URI.parse(tarball_url).host.to_s)
       return :cached_offline
     end
 

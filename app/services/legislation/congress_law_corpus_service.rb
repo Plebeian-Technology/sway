@@ -31,6 +31,7 @@ module Legislation
         lock.flock(File::LOCK_EX)
         raw_root = @law_root.join("raw")
         if corpus_present?(raw_root)
+          Traffic.cache_hit(URI.parse(CATALOG_URL).host.to_s)
           yield raw_root
           next
         end

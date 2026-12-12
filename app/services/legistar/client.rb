@@ -47,9 +47,10 @@ module Legistar
       token = baltimore_token
       params["token"] = token if token
       traffic = Legislation::Traffic.current
-      if traffic && resource.end_with?("/Attachments", "/EventItems", "/Histories")
+      event = resource.match?(%r{\AEvents/[0-9]+\z})
+      if traffic && (event || resource.end_with?("/Attachments", "/EventItems", "/Histories"))
         key = Digest::SHA256.hexdigest([@conn.url_prefix.to_s, path, params.sort].to_json)
-        return traffic.collection(key) { request_json(path, params, token) }
+        return traffic.legistar_read(key, expected: event ? Hash : Array) { request_json(path, params, token) }
       end
       request_json(path, params, token)
     end

@@ -76,7 +76,7 @@ module Legislation
       SwayLogging.warn("pipeline.traffic_write_failed", error: e.class.name)
     end
 
-    def collection(key)
+    def legistar_read(key, expected:)
       cached = @cache[key]
       if cached
         record("legistar", :cache_hits)
@@ -84,7 +84,7 @@ module Legislation
       end
 
       rows = yield
-      if rows.is_a?(Array)
+      if rows.is_a?(expected)
         encoded = JSON.generate(rows)
         if @bytes + encoded.bytesize <= MAX_CACHE_BYTES
           @cache[key] = encoded

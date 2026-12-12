@@ -98,6 +98,7 @@ RSpec.describe Legislation::RemotePdfLawCorpusService do
   it "returns unchanged without downloading PDFs when the resolved manifest and verified cache match" do
     expect(service.call).to eq(:downloaded)
 
+    expect(Legislation::Traffic).to receive(:cache_hit).with("mgaleg.maryland.gov")
     expect(service.call).to eq(:unchanged)
 
     expect(WebMock).to have_requested(:get, catalog_url).with(query: {"enactments" => "true"}).twice

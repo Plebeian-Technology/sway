@@ -92,6 +92,7 @@ RSpec.describe "Congress corpus acquisition regressions" do
     FetchLawService.new(run: run).call
     expect(http).not_to receive(:get)
 
+    expect(Legislation::Traffic).to receive(:cache_hit).with("uscode.house.gov")
     expect { FetchLawService.new(run: run).call }.not_to change { LawSection.where(sway_locale: congress_locale).count }
   end
 

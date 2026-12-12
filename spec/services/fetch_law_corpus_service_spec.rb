@@ -101,6 +101,7 @@ RSpec.describe FetchLawCorpusService do
       allow(http).to receive(:get).with(service.commits_url)
         .and_return(instance_double(Faraday::Response, status: 200, body: {"sha" => "abc123"}.to_json))
 
+      expect(Legislation::Traffic).to receive(:cache_hit).with("github.com")
       expect(service.call).to eq(:unchanged)
       expect(http).not_to have_received(:get).with(service.tarball_url)
     end
