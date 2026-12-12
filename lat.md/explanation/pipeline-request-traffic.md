@@ -6,6 +6,14 @@
 
 The counters cover legislative source clients. LLM SDK requests are outside their scope.
 
+## Private HTTP proxy
+
+[[lib/sway/faraday_stack.rb]] applies the optional HTTP proxy to source connections for bills, hearings, attachments and law downloads. The same connections handle single imports and scheduled retries outside a tracked run.
+
+The [[legislation-proxy#Route legislation requests through Mullvad|Mullvad deployment guide]] covers enrollment and verification. An unset `LEGISLATION_HTTP_PROXY` preserves Faraday's ordinary routing. A configured address must be an HTTP origin without credentials. Faraday keeps the explicit proxy across redirects and retries. A failed proxy connection fails the request, including when discovery switches from Legistar to DocketCity. The existing provider limits still apply.
+
+The proxy belongs to the source client. It also covers other callers of the shared Legistar and Congress.gov profiles. Registration, language models, the local PDF extractor and unrelated background clients keep their own network settings. The application cannot verify the proxy's upstream route from its connection alone.
+
 ## Counting network attempts
 
 [[app/services/legislation/traffic_middleware.rb]] runs inside the retry and redirect handlers. Each attempt that reaches a transport counts once, including attempts that time out. A paused source can have zero attempts for the stage.

@@ -19,6 +19,7 @@ module Legislation
     def initialize(law_root:, http: nil)
       @law_root = law_root
       @http = http || Sway::FaradayStack.build(
+        legislation: true,
         base_url: CATALOG_URL,
         timeout_seconds: 120,
         retry_options: Sway::FaradayStack::OPEN_DATA_DEFAULTS

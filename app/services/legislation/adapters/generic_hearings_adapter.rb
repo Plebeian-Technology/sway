@@ -233,10 +233,7 @@ module Legislation
       end
 
       def default_connection
-        Faraday.new(url: @base_url) do |f|
-          f.use Legislation::TrafficMiddleware
-          f.adapter Faraday.default_adapter
-        end
+        Sway::FaradayStack.plain(base_url: @base_url)
       end
 
       # @lat: [[download-bounds#Download bounds]]

@@ -7,6 +7,9 @@ module Sway
       config_name "legislation"
       env_prefix ""
 
+      attr_config legislation_http_proxy: nil
+      coerce_types legislation_http_proxy: :string
+
       attr_config legislation_root: nil
       coerce_types legislation_root: :string
 

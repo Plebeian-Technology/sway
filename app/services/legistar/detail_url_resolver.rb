@@ -23,6 +23,7 @@ module Legistar
       @host = (host.presence || DEFAULT_HOST).to_s.strip.downcase
       @http_method = (http_method == :get) ? :get : :head
       @connection = connection || Sway::FaradayStack.build(
+        legislation: true,
         base_url: "https://#{@host}",
         timeout_seconds: 10,
         retry_options: RETRY_OPTIONS

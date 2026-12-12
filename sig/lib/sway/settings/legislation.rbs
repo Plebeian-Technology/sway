@@ -3,6 +3,8 @@
 # change.
 module Sway::Settings
   interface _LegislationConfig
+    def legislation_http_proxy: () -> String?
+    def legislation_http_proxy=: (String) -> void
     def legislation_root: () -> String?
     def legislation_root=: (String) -> void
     def legislation_bills_raw_root: () -> String?

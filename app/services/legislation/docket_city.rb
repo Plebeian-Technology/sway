@@ -11,6 +11,7 @@ module Legislation
 
     def initialize
       @connection = Sway::FaradayStack.build(
+        legislation: true,
         base_url: "https://www.docketcity.com",
         timeout_seconds: 10,
         retry_options: {max: 0, methods: [:get], retry_statuses: []}

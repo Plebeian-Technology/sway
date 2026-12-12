@@ -5,15 +5,11 @@ lat:
 
 # Design notes for the Legislation settings group
 
-`Sway::Settings::Legislation` (`lib/sway/settings/legislation.rb`) reads eight names.
-
-`Sway::Settings::Legislation` (`lib/sway/settings/legislation.rb`) reads eight names: seven filesystem roots for the legislation pipeline plus one tesseract data directory, all consumed by `Legislation::Paths` and `MupdfExtractor`.
+[[lib/sway/settings/legislation.rb]] groups pipeline paths, PDF extraction settings and the optional [[pipeline-request-traffic#Private HTTP proxy]].
 
 ## Why env_prefix is empty
 
-The class declares an empty `env_prefix` — bare-name mode — rather than `"LEGISLATION"`.
-
-Seven of the eight names already carry `LEGISLATION_` as part of their own attribute name, but the eighth, `tessdata_prefix` (`TESSDATA_PREFIX`), shares nothing with them. A group cannot declare a shared prefix that only seven of its eight names carry, so it reads each bare name instead. That is also why `TESSDATA_PREFIX` lives in this group rather than in `Ops`: its only reader is a pipeline stage, and bare-name mode makes that no different from living anywhere else — the same rule the `Llm` settings group uses for splitting `LLM_*` and `LLAMACPP_*` (see [[docs/explanation/llm-settings-group-design.md|llm-settings-group-design]]).
+The group uses bare environment names because the pipeline owns settings with several prefixes. The paths and proxy share the legislation prefix, while the extractor URL and Tesseract directory retain their own names.
 
 ## Why every attribute defaults to nil
 

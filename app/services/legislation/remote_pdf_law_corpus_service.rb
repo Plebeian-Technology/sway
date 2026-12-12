@@ -307,6 +307,7 @@ module Legislation
 
     def http_connection
       @http ||= Sway::FaradayStack.build(
+        legislation: true,
         base_url: @base_url.to_s,
         timeout_seconds: 120,
         retry_options: Sway::FaradayStack::OPEN_DATA_DEFAULTS

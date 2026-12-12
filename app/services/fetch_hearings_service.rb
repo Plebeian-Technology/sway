@@ -146,7 +146,7 @@ class FetchHearingsService
     elsif retrieval.to_s == "unavailable"
       Sway::FaradayStack.plain
     elsif base_url.present?
-      Sway::FaradayStack.build(base_url: base_url.to_s)
+      Sway::FaradayStack.build(legislation: true, base_url: base_url.to_s)
     else
       locale_name = locale&.name || "nil"
       raise StageError, "fetch_hearings: connection rules lack a valid retrieval strategy or base_url for #{locale_name}"

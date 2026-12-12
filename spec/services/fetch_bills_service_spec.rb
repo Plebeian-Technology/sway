@@ -2734,7 +2734,7 @@ RSpec.describe FetchBillsService do
       allow(Sway::FaradayStack).to receive(:build).and_call_original
 
       conn = service.send(:default_faraday_conn)
-      expect(Sway::FaradayStack).to have_received(:build).with(base_url: "https://api.custom-jurisdiction.gov")
+      expect(Sway::FaradayStack).to have_received(:build).with(legislation: true, base_url: "https://api.custom-jurisdiction.gov")
       expect(conn).to be_a(Faraday::Connection)
     end
 

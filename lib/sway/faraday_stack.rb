@@ -89,8 +89,22 @@ module Sway
     # @lat: [[faraday-stack-retry-and-connection-design#OpenRouter retries and upstream User-Agent headers]]
     NOMINATIM_USER_AGENT = "Sway/1.0 (civic-tech-app; https://sway.vote)"
 
-    def self.build(base_url:, timeout_seconds: 30, retry_options: LEGISTAR_DEFAULTS, gate_requests: false)
-      Faraday.new(url: base_url) do |conn|
+    # @lat: [[pipeline-request-traffic#Private HTTP proxy]]
+    def self.legislation_proxy
+      value = Sway::Settings.legislation.legislation_http_proxy
+      return if value.nil?
+
+      uri = URI.parse(value)
+      return value if uri.scheme == "http" && uri.host.present? && uri.port&.between?(1, 65_535) &&
+        !uri.userinfo && ["", "/"].include?(uri.path) && !uri.query && !uri.fragment
+
+      raise ArgumentError, "Invalid LEGISLATION_HTTP_PROXY"
+    rescue URI::Error
+      raise ArgumentError, "Invalid LEGISLATION_HTTP_PROXY", cause: nil
+    end
+
+    def self.build(base_url:, timeout_seconds: 30, retry_options: LEGISTAR_DEFAULTS, gate_requests: false, legislation: false)
+      Faraday.new(url: base_url, proxy: legislation ? legislation_proxy : nil) do |conn|
         if (gate_requests || Legislation::Traffic.current) && retry_options[:methods].include?(:get)
           retry_options = retry_options.merge(max: [retry_options[:max], 2].min,
             max_interval: 2, retry_statuses: retry_options[:retry_statuses] - [429])
@@ -104,7 +118,7 @@ module Sway
     end
 
     def self.plain(base_url: nil)
-      Faraday.new(url: base_url) do |conn|
+      Faraday.new(url: base_url, proxy: legislation_proxy) do |conn|
         conn.use Legislation::TrafficMiddleware
         conn.adapter(Faraday.default_adapter)
       end
@@ -113,6 +127,7 @@ module Sway
     # @lat: [[attachment-fetch-safety-checks#Why the Legistar Faraday connection does not auto-follow redirects]]
     def self.legistar
       build(
+        legislation: true,
         base_url: Sway::Settings.upstream.legistar_api_base_url
       )
     end
@@ -120,6 +135,7 @@ module Sway
     # @lat: [[download-bounds#Download bounds]]
     def self.legistar_attachment(timeout_seconds: 30)
       build(
+        legislation: true,
         base_url: Sway::Settings.upstream.legistar_api_base_url,
         timeout_seconds: timeout_seconds,
         retry_options: LEGISTAR_ATTACHMENT_DEFAULTS,
@@ -131,6 +147,7 @@ module Sway
     # @lat: [[legislation-pipeline#The legislation pipeline#Each upstream source gets its own connection profile]]
     def self.github(timeout_seconds: 60)
       build(
+        legislation: true,
         base_url: Sway::Settings.upstream.law_xml_github_base_url,
         timeout_seconds: timeout_seconds,
         retry_options: GITHUB_DEFAULTS
@@ -177,6 +194,7 @@ module Sway
     # @lat: [[faraday-stack-retry-and-connection-design#Migration history: replacing raw Faraday calls]]
     def self.congress_gov(timeout_seconds: 30)
       build(
+        legislation: true,
         base_url: Sway::Settings.upstream.congress_gov_api_base_url,
         timeout_seconds: timeout_seconds,
         retry_options: OPEN_DATA_DEFAULTS

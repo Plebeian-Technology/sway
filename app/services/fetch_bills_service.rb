@@ -447,7 +447,7 @@ class FetchBillsService
     elsif retrieval.to_s == "legistar"
       Sway::FaradayStack.legistar
     elsif base_url.present?
-      Sway::FaradayStack.build(base_url: base_url)
+      Sway::FaradayStack.build(legislation: true, base_url: base_url)
     else
       locale_name = sway_locale&.name || "nil"
       raise StageError, "fetch_bills: connection rules lack a valid retrieval strategy or base_url for #{locale_name}"
