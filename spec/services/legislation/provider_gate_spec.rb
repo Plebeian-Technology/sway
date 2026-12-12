@@ -5,7 +5,7 @@ require "tmpdir"
 
 module ProviderGateSpecHelpers
   def new_gate
-    Legislation::ProviderGate.new(directory: @directory, clock: -> { @now }, sleeper: ->(seconds) { @now += seconds })
+    Legislation::ProviderGate.new(directory: @directory, clock: -> { @now }, sleeper: ->(seconds) { @now += seconds }, jitter: -> { 0.25 })
   end
 
   def provider_response(status, retry_after: nil)
@@ -41,7 +41,7 @@ RSpec.describe Legislation::ProviderGate do
     end
 
     new_gate.call(:congress) do
-      expect(@now).to eq(first_start + 1)
+      expect(@now).to eq(first_start + 1.25)
       ok
     end
   end
@@ -84,6 +84,24 @@ RSpec.describe Legislation::ProviderGate do
     expect(gate.status(:congress)).to eq(health: "paused", retry_at: retry_at.iso8601)
   end
 
+  it "shares pacing and rate limits across Gateway and other Legistar requests" do
+    first_start = @now
+    gate.call(:legistar, gateway: true) { provider_response(401, retry_after: "2") }
+    expect(gate.status(:legistar)).to eq(health: "healthy", retry_at: nil)
+    expect { new_gate.call(:legistar, gateway: true) { raise "Gateway request sent during pause" } }
+      .to raise_error(described_class::Deferred)
+
+    new_gate.call(:legistar) do
+      expect(@now).to eq(first_start + 1.25)
+      provider_response(200)
+    end
+    @now += 1
+    new_gate.call(:legistar, gateway: true) { provider_response(429, retry_after: "45") }
+
+    expect(gate.status(:legistar)).to eq(health: "paused", retry_at: (@now + 45).iso8601)
+    expect { gate.call(:legistar) { raise "request sent during shared pause" } }.to raise_error(described_class::Deferred)
+  end
+
   it "honors Retry-After expressed as an HTTP date on a transient response" do
     retry_at = @now + 2.hours
     gate.call(:congress) { provider_response(503, retry_after: retry_at.httpdate) }
@@ -106,6 +124,37 @@ RSpec.describe Legislation::ProviderGate do
     new_gate.call(:congress) { provider_response(408) }
 
     expect(gate.status(:congress)).to eq(health: "paused", retry_at: (@now + 15.minutes).iso8601)
+  end
+
+  it "shares exponential backoff from the end of a failure and resets it after a response" do
+    first_start = @now
+    expect do
+      gate.call(:congress) do
+        @now += 30
+        raise Faraday::TimeoutError
+      end
+    end.to raise_error(Faraday::TimeoutError)
+
+    @now += 0.5
+    new_gate.call(:congress) do
+      expect(@now).to eq(first_start + 32.25)
+      provider_response(503)
+    end
+
+    new_gate.call(:congress) do
+      expect(@now).to eq(first_start + 36.5)
+      provider_response(200)
+    end
+
+    new_gate.call(:congress) do
+      expect(@now).to eq(first_start + 37.75)
+      provider_response(503)
+    end
+
+    new_gate.call(:congress) do
+      expect(@now).to eq(first_start + 40)
+      provider_response(200)
+    end
   end
 
   it "clears the failure streak when a request reaches a responsive provider" do

@@ -1,6 +1,9 @@
 module Legislation
   class TrafficMiddleware < Faraday::Middleware
     @app: Faraday::Middleware
+    @gate_requests: bool
+
+    def initialize: (Faraday::Middleware, ?gate_requests: bool) -> void
     def call: (Faraday::Env) -> Faraday::Response
   end
 end

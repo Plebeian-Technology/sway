@@ -38,6 +38,26 @@ RSpec.describe Pipeline::ArtifactPresence, type: :model do
       expect(described_class.present?("fetch-bills", bill: bill)).to eq(false)
     end
 
+    it "reports a missing current PDF even when an older file is present" do
+      pdf_dir = Legislation::Paths.bill_artifact_dir(bill.external_id, sway_locale: bill.sway_locale)
+      pdf_dir.mkpath
+      pdf_dir.join("older.pdf").write("%PDF-1.4 older")
+      pdf_dir.join("metadata.json").write({pdf_filename: "current.PDF"}.to_json)
+      small_batch = Bill.where(id: bill.id)
+      extra_bills = create_list(:bill, 10, sway_locale: bill.sway_locale, scheduled_release_date_utc: nil)
+      large_batch = Bill.where(id: [bill.id, *extra_bills.map(&:id)])
+
+      expect(described_class.present?("fetch-bills", bill: bill)).to be(false)
+      expect(described_class.batch_for(bills: small_batch).dig(bill.external_id, "fetch-bills")).to be(false)
+      expect(described_class.batch_for(bills: large_batch).dig(bill.external_id, "fetch-bills")).to be(false)
+
+      pdf_dir.join("current.PDF").write("%PDF-1.4 current")
+
+      expect(described_class.present?("fetch-bills", bill: bill)).to be(true)
+      expect(described_class.batch_for(bills: small_batch).dig(bill.external_id, "fetch-bills")).to be(true)
+      expect(described_class.batch_for(bills: large_batch).dig(bill.external_id, "fetch-bills")).to be(true)
+    end
+
     it "returns false when bill is nil" do
       expect(described_class.present?("fetch-bills", bill: nil)).to eq(false)
     end

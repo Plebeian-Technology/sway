@@ -132,6 +132,56 @@ RSpec.describe RetryFailedAttachmentsJob do
       expect(provisioning.extracted_testimony).to include("Recovered testimony text.")
     end
 
+    it "recovers after repeated provider deferrals without spending retries or adding pipeline traffic" do
+      create_attempt_entry(bill: bill, created_at: 29.hours.ago)
+      3.times do |index|
+        create_attempt_entry(bill: bill, error: "Legislation::ProviderGate::Deferred: legistar requests paused",
+          created_at: (28 - index).hours.ago)
+      end
+      request = stub_request(:get, download_url).to_return(status: 200, body: "%PDF-1.4 recovered")
+      extractor = instance_double(TestimonyTextExtractor, call: "Recovered testimony text.")
+      allow(TestimonyTextExtractor).to receive(:new).and_return(extractor)
+
+      allow(Legislation::ProviderGate).to receive(:call).with("legistar", gateway: false)
+        .and_raise(Legislation::ProviderGate::Deferred, "legistar requests paused")
+      expect(described_class.new.perform).to include(succeeded: 0)
+      expect(request).not_to have_been_requested
+      expect(PipelineActivityLogEntry.last.payload["error"]).to start_with("Legislation::ProviderGate::Deferred:")
+
+      allow(Legislation::ProviderGate).to receive(:call).and_call_original
+      expect { expect(described_class.new.perform).to include(succeeded: 1) }
+        .not_to change(PipelineRequestCount, :count)
+      expect(request).to have_been_requested.once
+      expect(bill.reload.bill_llm_provisioning.extracted_testimony).to include("Recovered testimony text.")
+    end
+
+    it "starts the wait window when a provider defers the retry after an HTTP 503" do
+      create_attempt_entry(bill: bill, created_at: 25.hours.ago)
+      request = stub_request(:get, download_url)
+        .to_return(status: 503, headers: {"Retry-After" => "1"}, body: "unavailable")
+
+      Dir.mktmpdir do |directory|
+        gate = Legislation::ProviderGate.new(directory: Pathname(directory), clock: -> { Time.utc(2026, 12, 12) })
+        allow(Legislation::ProviderGate).to receive(:call) do |provider, gateway:, &dispatch|
+          gate.call(provider, gateway: gateway, &dispatch)
+        end
+
+        expect(described_class.new.perform).to include(retried: 1, succeeded: 0)
+        expect(PipelineActivityLogEntry.last.payload["error"]).to start_with("Legistar::AttachmentFetch::DeferredAfterDispatch:")
+        expect(described_class.new.perform).to include(retried: 0)
+        expect(request).to have_been_requested.once
+      end
+    end
+
+    it "counts a provider deferral after dispatch toward the attempt limit" do
+      create_attempt_entry(bill: bill, created_at: 29.hours.ago)
+      create_attempt_entry(bill: bill, created_at: 28.hours.ago)
+      error = "Legistar::AttachmentFetch::DeferredAfterDispatch: legistar requests paused"
+      create_attempt_entry(bill: bill, error: error, created_at: 27.hours.ago)
+
+      expect(described_class.new.perform).to include(retried: 0)
+    end
+
     it "does NOT retry an attachment whose last attempt was a permanent rejection" do
       permanent_errors = [
         "blocked url: host=evil.com is not an allowed Legistar attachment host",

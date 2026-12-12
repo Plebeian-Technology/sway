@@ -102,6 +102,36 @@ RSpec.describe FetchBillsService do
       expect(a_request(:get, incremental_pdf_url)).to have_been_made.once
     end
 
+    it "reads a matching legacy Baltimore receipt without hashing the PDF" do
+      described_class.new(run: run).call
+      receipt = incremental_pdf_path.dirname.join(".bill-pdf.json")
+      old_receipt = JSON.parse(receipt.read).except("inode", "mtime")
+      incremental_pdf_path.dirname.join(".legistar-pdf.json").write(old_receipt.to_json)
+      receipt.delete
+      expect(Digest::SHA256).not_to receive(:file)
+
+      expect(Legislation::Paths.preferred_bill_pdf("26-0901", sway_locale: baltimore_locale)).to eq(incremental_pdf_path)
+    end
+
+    it "refreshes a single bill upstream and reuses its verified artifacts in the next bulk run" do
+      described_class.new(run: run).call
+      bill = baltimore_locale.bills.find_by!(external_id: "26-0901")
+      single_bill_run = create(:legislation_pipeline_run, bill: bill, sway_locale: baltimore_locale)
+      travel 1.hour
+      stub_request(:get, incremental_pdf_url).to_return(body: "%PDF-1.4 refreshed reader")
+
+      refreshed = described_class.new(run: single_bill_run).call.first
+      reused = described_class.new(run: create(:legislation_pipeline_run)).call.first
+
+      expect(refreshed.dig(:legistar_discovery, :checked_at)).to eq(Time.current.to_i)
+      expect(reused[:legistar_discovery]).to eq(refreshed[:legistar_discovery])
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.4 refreshed reader")
+      expect(a_request(:get, incremental_catalog_request)).to have_been_made.times(3)
+      expect(a_request(:get, incremental_attachments_request)).to have_been_made.twice
+      expect(a_request(:head, incremental_gateway_url).with(query: {"M" => "L", "ID" => "901"})).to have_been_made.twice
+      expect(a_request(:get, incremental_pdf_url)).to have_been_made.twice
+    end
+
     it "seeds new and updated catalog rows newest-first even after a prior run" do
       described_class.new(run: run).call
       revised = incremental_matter.merge("MatterTitle" => "Revised bill with the same matter ID")
@@ -118,16 +148,80 @@ RSpec.describe FetchBillsService do
       expect(a_request(:get, incremental_pdf_url)).to have_been_made.once
     end
 
+    it "uses successive daily budgets for unchecked and changed matters before rotating the oldest checks" do
+      newest = incremental_matter.merge("MatterId" => 903, "MatterFile" => "26-0903", "MatterIntroDate" => "2026-12-01")
+      middle = incremental_matter.merge("MatterId" => 902, "MatterFile" => "26-0902", "MatterIntroDate" => "2026-11-01")
+      stub_request(:get, incremental_catalog_request).to_return(body: [newest, middle, incremental_matter].to_json)
+      checks = []
+      stub_request(:get, %r{/Matters/90[123]/Attachments}).to_return do |request|
+        checks << request.uri.path.split("/")[-2]
+        travel 2.seconds
+        {body: "[]"}
+      end
+      stub_const("#{described_class}::DISCOVERY_BUDGET_SECONDS", 1)
+
+      described_class.new(run: run).call
+      2.times do
+        travel 1.day
+        described_class.new(run: create(:legislation_pipeline_run)).call
+      end
+
+      revised = incremental_matter.merge("MatterTitle" => "Changed older bill")
+      stub_request(:get, incremental_catalog_request).to_return(body: [newest, middle, revised].to_json)
+      travel 1.day
+      described_class.new(run: create(:legislation_pipeline_run)).call
+      travel 1.day
+      described_class.new(run: create(:legislation_pipeline_run)).call
+
+      expect(checks).to eq(%w[903 902 901 901 903])
+
+      travel 1.day
+      stub_const("#{described_class}::DISCOVERY_BUDGET_SECONDS", 60)
+      next_run = create(:legislation_pipeline_run)
+      expect(described_class.new(run: next_run).call.pluck(:external_id)).to eq(%w[26-0903 26-0902 26-0901])
+      expect(checks.last(3)).to eq(%w[902 901 903])
+      expect(next_run.pipeline_run_bills.order(:sort_order).pluck(:bill_external_id)).to eq(%w[26-0903 26-0902 26-0901])
+    end
+
+    it "retries a missing Gateway link without refreshing successful Attachments or the PDF" do
+      gateway = a_request(:head, incremental_gateway_url).with(query: {"M" => "L", "ID" => "901"})
+      stub_request(:head, incremental_gateway_url).with(query: {"M" => "L", "ID" => "901"}).to_return(
+        {status: 403},
+        {status: 302, headers: {"Location" => "/LegislationDetail.aspx?ID=9001&GUID=44D47DEC-EC78-4AD0-86B9-B02879001570"}}
+      )
+
+      original = described_class.new(run: run).call.first
+      expect(original[:link]).to be_nil
+      travel 1.hour
+      refreshed = described_class.new(run: create(:legislation_pipeline_run)).call.first
+
+      expect(refreshed[:link]).to include("/LegislationDetail.aspx?ID=9001")
+      expect(refreshed[:legistar_discovery]).to eq(original[:legistar_discovery])
+      expect(Bill.find_by!(external_id: "26-0901").link).to eq(refreshed[:link])
+      expect(gateway).to have_been_made.twice
+      expect(a_request(:get, incremental_attachments_request)).to have_been_made.once
+      expect(a_request(:get, incremental_pdf_url)).to have_been_made.once
+    end
+
     it "reconciles attachment-only changes even when the catalog row and PDF URL stay unchanged" do
       described_class.new(run: run).call
       travel 2.days
       changed = incremental_attachment.merge("MatterAttachmentLastModifiedUtc" => "2026-12-11T00:00:00")
       stub_request(:get, incremental_attachments_request).to_return(body: [changed].to_json)
+      stub_request(:get, incremental_pdf_url).to_return(status: 503)
+
+      next_run = create(:legislation_pipeline_run)
+      described_class.new(run: next_run).call
+
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.4 first reader")
+      expect(Legislation::Paths.preferred_bill_pdf("26-0901", sway_locale: baltimore_locale)).to be_nil
+
       stub_request(:get, incremental_pdf_url).to_return(body: "%PDF-1.4 revised reader")
 
-      described_class.new(run: create(:legislation_pipeline_run)).call
+      described_class.new(run: next_run, mode: :backfill_missing).call
 
       expect(incremental_pdf_path.binread).to eq("%PDF-1.4 revised reader")
+      expect(Legislation::Paths.preferred_bill_pdf("26-0901", sway_locale: baltimore_locale)).to eq(incremental_pdf_path)
       expect(a_request(:get, incremental_attachments_request)).to have_been_made.twice
     end
 
@@ -186,12 +280,15 @@ RSpec.describe FetchBillsService do
       metadata = JSON.parse(incremental_pdf_path.dirname.join("metadata.json").read)
       expect(metadata).to include("title" => "Revised bill", "pdf_url" => incremental_pdf_url, "link" => original[:link])
       expect(incremental_pdf_path.binread).to eq("%PDF-1.4 first reader")
+      expect(Legislation::Paths.preferred_bill_pdf("26-0901", sway_locale: baltimore_locale)).to eq(incremental_pdf_path)
       expect(a_request(:get, incremental_pdf_url)).to have_been_made.once
 
       stub_request(:get, incremental_attachments_request).to_return(body: "[]")
       described_class.new(run: create(:legislation_pipeline_run)).call
 
       expect(a_request(:get, incremental_attachments_request)).to have_been_made.times(3)
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.4 first reader")
+      expect(Legislation::Paths.preferred_bill_pdf("26-0901", sway_locale: baltimore_locale)).to be_nil
     end
   end
 
@@ -1978,6 +2075,68 @@ RSpec.describe FetchBillsService do
   describe "#call — non-Baltimore jurisdiction rules" do
     let(:maryland_loc) { create(:sway_locale, :maryland) }
     let(:maryland_run) { create(:legislation_pipeline_run, sway_locale: maryland_loc) }
+
+    it "reuses Maryland PDFs and spends later budgets on uncached bills even after expiry" do
+      travel_to(Time.zone.local(2026, 12, 10))
+      sponsor = SwayLocale::PipelineSponsorRegistry::DECLARATIONS.fetch(maryland_loc.name).fetch("house")
+      legislator = create(:legislator, sway_locale: maryland_loc, external_id: sponsor.fetch(:external_id))
+      create(:legislator_term, legislator: legislator,
+        district: create(:district, sway_locale: maryland_loc), title: sponsor.fetch(:term_title))
+      elapsed = 0
+      allow(Process).to receive(:clock_gettime).and_call_original
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC) { elapsed }
+      stub_const("#{described_class}::DOWNLOAD_BUDGET_SECONDS", 1)
+      base_url = "https://mgaleg.maryland.gov"
+      catalog = <<~HTML
+        <table id="billIndex"><tbody>
+          <tr><td><a>HB0001</a></td><td>Older bill</td></tr>
+          <tr><td><a>HB0002</a></td><td>Middle bill</td></tr>
+          <tr><td><a>HB0003</a></td><td>Newest bill</td></tr>
+        </tbody></table>
+      HTML
+      stub_request(:get, %r{#{Regexp.escape(base_url)}/mgawebsite/Legislation/Index}).to_return(body: catalog)
+      downloads = []
+      stub_request(:get, %r{#{Regexp.escape(base_url)}/[^/]+/bills/hb/}).to_return do |request|
+        downloads << request.uri.path
+        elapsed += 2
+        {body: "%PDF-1.4 Maryland bill text"}
+      end
+      run_discovery = lambda do |session|
+        pipeline = create(:legislation_pipeline_run, sway_locale: maryland_loc)
+        service = described_class.new(run: pipeline)
+        adapter = Legislation::Adapters::GenericLegislationAdapter.new(
+          {retrieval: :generic_html, base_url: base_url, session: session},
+          connection: Sway::FaradayStack.plain(base_url: base_url)
+        )
+        allow(service).to receive(:adapter_for).and_return(adapter)
+        expect(service.call.pluck(:external_id)).to eq(%w[HB0003 HB0002 HB0001])
+        expect(pipeline.pipeline_run_bills.order(:sort_order).pluck(:bill_external_id)).to eq(%w[HB0003 HB0002 HB0001])
+      end
+
+      2.times { run_discovery.call("2026RS") }
+      travel 8.days
+      run_discovery.call("2026RS")
+      legacy_dir = Legislation::Paths.bill_artifact_dir("HB0001", sway_locale: maryland_loc)
+      legacy_dir.join(".bill-pdf.json").delete
+      legacy_metadata_file = legacy_dir.join("metadata.json")
+      legacy_metadata = JSON.parse(legacy_metadata_file.read)
+      legacy_metadata.delete("pdf_cache_key")
+      legacy_metadata_file.write(legacy_metadata.to_json)
+      expect(Legislation::Paths.preferred_bill_pdf("HB0001", sway_locale: maryland_loc)).to eq(legacy_dir.join("hb0001f.pdf"))
+
+      run_discovery.call("2027RS")
+
+      expect(downloads).to eq(%w[
+        /2026RS/bills/hb/hb0003f.pdf
+        /2026RS/bills/hb/hb0002f.pdf
+        /2026RS/bills/hb/hb0001f.pdf
+        /2027RS/bills/hb/hb0003f.pdf
+      ])
+      expect(legacy_dir.join("hb0001f.pdf")).to exist
+      expect(Legislation::Paths.preferred_bill_pdf("HB0001", sway_locale: maryland_loc)).to be_nil
+      expect(Legislation::Paths.preferred_bill_pdf("HB0002", sway_locale: maryland_loc)).to be_nil
+      expect(Legislation::Paths.preferred_bill_pdf("HB0003", sway_locale: maryland_loc)).to exist
+    end
 
     it "routes discovery for Maryland through GenericLegislationAdapter and never contacts Legistar" do
       discovery_adapter = instance_double(Legislation::Adapters::GenericLegislationAdapter, discover: [])

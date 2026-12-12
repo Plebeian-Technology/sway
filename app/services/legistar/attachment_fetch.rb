@@ -14,6 +14,9 @@ module Legistar
     class TooSlow < Rejected
     end
 
+    class DeferredAfterDispatch < Legislation::ProviderGate::Deferred
+    end
+
     # @lat: [[outbound-fetch-safety#Every redirect hop is checked before it is followed]]
     MAX_REDIRECTS = 3
 
@@ -30,13 +33,14 @@ module Legistar
 
     def call(url)
       # @lat: [[outbound-fetch-safety#Every redirect hop is checked before it is followed]]
+      dispatched = false
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @max_elapsed
       current = AttachmentUrl.normalize(url)
       reject_disallowed!(current)
 
       (MAX_REDIRECTS + 1).times do
         check_deadline!(deadline)
-        response = get_bounded(current, deadline: deadline)
+        response = get_bounded(current, deadline: deadline) { dispatched = true }
         check_deadline!(deadline)
 
         unless REDIRECT_STATUSES.cover?(response.status)
@@ -48,6 +52,10 @@ module Legistar
       end
 
       raise Rejected, "too many redirects (limit #{MAX_REDIRECTS})"
+    rescue Legislation::ProviderGate::Deferred => e
+      raise unless dispatched
+
+      raise DeferredAfterDispatch, e.message
     rescue URI::Error => e
       # @lat: [[outbound-fetch-safety#Every redirect hop is checked before it is followed]]
       raise Rejected, "url could not be requested: #{e.class.name.demodulize}"
@@ -65,6 +73,12 @@ module Legistar
       )
 
       response = @connection.get(url) do |request|
+        request.options.context = (request.options.context || {}).merge(
+          legislation_before_dispatch: -> {
+            check_dispatch_deadline!(deadline)
+            yield
+          }
+        )
         request.options.on_data = proc do |chunk, overall_received_bytes, env|
           body.receive(chunk, overall_received_bytes, keep: !REDIRECT_STATUSES.cover?(env.status.to_i))
         end
@@ -76,6 +90,13 @@ module Legistar
       raise TooLarge, e.message
     rescue BoundedResponseBody::TimeoutTooSlow => e
       raise TooSlow, e.message
+    end
+
+    def check_dispatch_deadline!(deadline)
+      check_deadline!(deadline)
+    rescue TooSlow
+      Legislation::Traffic.defer_download("legistar")
+      raise
     end
 
     def check_deadline!(deadline)

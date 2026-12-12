@@ -75,22 +75,33 @@ module Legislation
     # @lat: [[legislation-fetch-time-budgets#Verified reuse of bill PDFs]]
     def self.preferred_bill_pdf(external_id, sway_locale:)
       dir = bill_artifact_dir(external_id, sway_locale: sway_locale)
-      named_bill_pdf(dir) || Pathname.glob(dir.join("*.pdf").to_s).first
+      metadata = read_bill_metadata(dir)
+      named_path = named_bill_pdf(dir, metadata&.[](:pdf_filename))
+      if metadata && (metadata.key?(:pdf_cache_key) || metadata[:legistar_discovery].is_a?(Hash))
+        key = metadata.fetch(:pdf_cache_key) { LegistarBillCache.pdf_key(metadata) }
+        return named_path if named_path && key.is_a?(String) && BillPdfCache.available?(named_path, key)
+
+        return nil
+      end
+      return named_path.file? ? named_path : nil if named_path
+
+      Pathname.glob(dir.join("*.pdf").to_s).find(&:file?)
     end
 
-    def self.named_bill_pdf(dir)
-      metadata = JSON.parse(dir.join("metadata.json").read)
-      return unless metadata.is_a?(Hash)
-
-      filename = upstream_file_name(metadata["pdf_filename"])
-      return unless filename && File.extname(filename).casecmp?(".pdf")
-
-      path = dir.join(filename)
-      path if path.file?
+    def self.read_bill_metadata(dir)
+      metadata = JSON.parse(dir.join("metadata.json").read, symbolize_names: true)
+      metadata if metadata.is_a?(Hash)
     rescue JSON::ParserError, SystemCallError, IOError
       nil
     end
-    private_class_method :named_bill_pdf
+
+    def self.named_bill_pdf(dir, value)
+      filename = upstream_file_name(value)
+      return unless filename && File.extname(filename).casecmp?(".pdf")
+
+      dir.join(filename)
+    end
+    private_class_method :named_bill_pdf, :read_bill_metadata
 
     def self.bill_metadata_file(external_id, sway_locale:)
       bill_artifact_dir(external_id, sway_locale: sway_locale).join("metadata.json")

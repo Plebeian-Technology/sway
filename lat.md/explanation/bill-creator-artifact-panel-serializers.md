@@ -47,7 +47,7 @@ Serializer transforming cached external API payloads and expiration metadata for
 
 `pdf` is missing from `TIER_TO_STAGE` on purpose.
 
-Fetching bills happens once per pipeline run, not once per bill, so it writes nothing into `PipelineRunBill.stage_results`. `build_row` handles the pdf row on its own by reading the modification time of the PDF that `FetchBillsService` drops at `legislation/bills/raw/<sway_locale>/<external_id>/*.pdf`, found with the same pattern `RunLegislationPipelineJob#locate_pdf` uses.
+Fetching bills writes files once per pipeline run. The PDF row reads the modification time of the [[app/services/legislation/paths.rb#Paths#preferred_bill_pdf|same selected file]] as extraction, so the cached date follows the PDF named in bill metadata.
 
 `spec/serializers/bill_creator/resource_cache_panel_serializer_spec.rb` checks that the props keep their shape: the React `ResourceCachePanel` still gets the same array of hashes it used to get from `BillArtifactMirror#to_builder_hash` — only the source of the data has changed, to `PipelineRunBill.stage_results`, `BillLlmProvisioning`, and (for the pdf row) the modification time of the PDF on disk. The pdf row's timestamp fixture points the legislation raw root at a temp folder through the `legislation` setting, the way `GenerateDiffsService::ResultWriter` does, so tests never write into a developer's workspace.
 

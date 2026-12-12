@@ -1168,6 +1168,49 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
           end
         end
       end
+
+      describe "a provider pause during bulk Congress discovery" do
+        it "keeps earlier details and stops requesting later bills" do
+          travel_to(Time.zone.local(2026, 6, 1)) do
+            bills = [4, 3, 2, 1].map do |number|
+              {"congress" => 119, "type" => "HR", "number" => number, "introducedDate" => "2026-05-0#{number}"}
+            end
+            stubs = Faraday::Adapter::Test::Stubs.new
+            stubs.get("/v3/bill/119") { [200, {}, {bills: bills}.to_json] }
+            stubs.get("/v3/bill/119/hr/4") do
+              detail = bills.fetch(0).merge("title" => "Bill 4", "originChamber" => "House", "textVersions" => {"count" => 1},
+                "sponsors" => [{"bioguideId" => "H000001"}])
+              [200, {}, {bill: detail}.to_json]
+            end
+            stubs.get("/v3/bill/119/hr/3") { raise Faraday::TimeoutError, "request timed out" }
+            stubs.get("/v3/bill/119/hr/2") { raise Legislation::ProviderGate::Deferred, "provider paused" }
+            conn = Faraday.new(url: "https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+            locale = create(:sway_locale, :congress)
+            adapter = described_class.new(locale, connection: conn)
+
+            expect(adapter.discover(sway_locale: locale).pluck(:external_id)).to eq(["119-hr-4"])
+            stubs.verify_stubbed_calls
+          end
+        end
+
+        it "propagates the transport failure if the pause occurs before any detail arrived" do
+          travel_to(Time.zone.local(2026, 6, 1)) do
+            bills = [2, 1].map do |number|
+              {"congress" => 119, "type" => "HR", "number" => number, "introducedDate" => "2026-05-0#{number}"}
+            end
+            stubs = Faraday::Adapter::Test::Stubs.new
+            stubs.get("/v3/bill/119") { [200, {}, {bills: bills}.to_json] }
+            stubs.get("/v3/bill/119/hr/2") { raise Faraday::TimeoutError, "request timed out" }
+            stubs.get("/v3/bill/119/hr/1") { raise Legislation::ProviderGate::Deferred, "provider paused" }
+            conn = Faraday.new(url: "https://api.congress.gov/v3") { |f| f.adapter :test, stubs }
+            locale = create(:sway_locale, :congress)
+            adapter = described_class.new(locale, connection: conn)
+
+            expect { adapter.discover(sway_locale: locale) }.to raise_error(Faraday::TimeoutError, "request timed out")
+            stubs.verify_stubbed_calls
+          end
+        end
+      end
     end
   end
 

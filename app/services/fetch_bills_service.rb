@@ -282,7 +282,7 @@ class FetchBillsService
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + DOWNLOAD_BUDGET_SECONDS
     budget_spent = false
 
-    metadatas.each_with_index do |metadata, index|
+    download_order(metadatas).each_with_index do |(metadata, checked_at), index|
       if !budget_spent && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
         budget_spent = true
         SwayLogging.warn(
@@ -293,8 +293,26 @@ class FetchBillsService
       end
 
       # @lat: [[legislation-fetch-time-budgets#Why the download loop keeps writing metadata.json after its budget is spent]]
-      persist(metadata, download: !budget_spent)
+      persist(metadata, download: !budget_spent, pdf_checked_at: checked_at)
     end
+  end
+
+  # @lat: [[legislation-fetch-time-budgets#Maryland bill PDF download order]]
+  def download_order(metadatas)
+    adapter = adapter_for(resolve_sway_locale)
+    return metadatas.map { |metadata| [metadata, nil] } unless adapter.respond_to?(:retrieval) && adapter.retrieval == :generic_html
+
+    entries = metadatas.map do |metadata|
+      segment = Legislation::Paths.external_id_segment(metadata[:external_id])
+      filename = Legislation::Paths.upstream_file_name(metadata[:pdf_filename])
+      checked_at = if segment && filename
+        dir = Legislation::Paths.bill_artifact_dir(segment, sway_locale: sway_locale_name)
+        key = Legislation::BillPdfCache.key(metadata, :generic_html)
+        Legislation::BillPdfCache.verified_at(dir, filename, key)
+      end
+      [metadata, checked_at]
+    end #: Array[[metadata, Integer?]]
+    entries.each_with_index.sort_by { |(_, checked_at), index| [checked_at || 0, index] }.map(&:first)
   end
 
   def select_primary_attachment(attachments, locale: nil)
@@ -319,7 +337,7 @@ class FetchBillsService
 
   # @lat: [[bill-external-id-validation#Validating external bill identifiers]]
   # @lat: [[bill-artifact-write-ordering#Persist protects the guarantee at the write itself]]
-  def persist(metadata, download: true)
+  def persist(metadata, download: true, pdf_checked_at: nil)
     segment = Legislation::Paths.external_id_segment(metadata[:external_id])
     if segment.nil?
       SwayLogging.warn(
@@ -335,8 +353,7 @@ class FetchBillsService
       return publish_fallback_metadata(dir, metadata)
     end
 
-    Legislation::AtomicWrite.write(dir.join("metadata.json")) { |tmp| tmp.write(JSON.pretty_generate(metadata)) }
-    persist_pdf(dir, metadata, download: download)
+    persist_artifacts(dir, metadata, download: download, checked_at: pdf_checked_at)
   rescue BillProcessingError => e
     SwayLogging.warn(
       "fetch_bills.persist_bill_processing_error",
@@ -377,16 +394,27 @@ class FetchBillsService
   end
 
   # @lat: [[legislation-fetch-time-budgets#Verified reuse of bill PDFs]]
-  def persist_pdf(dir, metadata, download:)
+  def persist_artifacts(dir, metadata, download:, checked_at:)
+    adapter = adapter_for(resolve_sway_locale)
+    retrieval = adapter.respond_to?(:retrieval) ? adapter.retrieval : :legistar
+    cache_key = Legislation::BillPdfCache.key(metadata, retrieval)
+    published = (retrieval == :generic_html) ? metadata.merge(pdf_cache_key: cache_key) : metadata
+    Legislation::AtomicWrite.write(dir.join("metadata.json")) { |tmp| tmp.write(JSON.pretty_generate(published)) }
+
     pdf_url = metadata[:pdf_url]
     filename = Legislation::Paths.upstream_file_name(metadata[:pdf_filename])
     return unless pdf_url.is_a?(String) && pdf_url.present? && filename
 
-    cache_key = Legislation::LegistarBillCache.pdf_key(metadata)
-    return if Legislation::LegistarBillCache.reusable_pdf?(dir, filename, cache_key)
+    force_refresh = retrieval == :legistar && @run&.bill_id && sway_locale_name == Legislation::LegistarBillCache::LOCALE
+    checked_at ||= Legislation::BillPdfCache.verified_at(dir, filename, cache_key) unless force_refresh
+    if !force_refresh && Legislation::BillPdfCache.fresh?(checked_at)
+      host = (retrieval == :legistar) ? "legistar" : URI.parse(pdf_url).host
+      Legislation::Traffic.cache_hit(host) if host
+      return
+    end
 
     if download
-      adapter_for(resolve_sway_locale).download_pdf(dir, pdf_url, filename, connection: conn, cache_key: cache_key)
+      adapter.download_pdf(dir, pdf_url, filename, connection: conn, cache_key: cache_key)
     else
       host = URI.parse(pdf_url).host
       Legislation::Traffic.defer_download(host) if host

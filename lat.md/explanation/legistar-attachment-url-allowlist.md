@@ -58,18 +58,11 @@ The `host` value that every security decision is made on is deliberately NOT tru
 
 A named constant documenting a limit the code doesn't enforce is worse than none, so every `rejection_reason` return now goes through `.bounded`, which applies this one cap. The caller's own `[0, 300]` still covers OTHER messages at that choke point — it isn't replaced by this one.
 
-## Why .allowed? is kept even though production never calls it
+## Why hearing attachment reuse needs a boolean URL check
 
-`.allowed?` is a pure pass-through to `.rejection_reason`, so two spellings can't drift apart. It has no production caller, and is deliberately kept while two other caller-less methods were deleted, for two reasons:
+[[app/services/legistar/attachment_url.rb#AttachmentUrl#allowed?]] applies the same URL rules as the download path. [[app/services/fetch_hearings_service.rb#FetchHearingsService#reuse_download!]] uses the verdict before accepting a cached attachment.
 
-- What a caller gives up by using it is the REASON string, which
-  `.rejection_reason` returns and `Legistar::AttachmentFetch` needs for the
-  admin status page — production always needs the reason, never just the
-  verdict.
-- It is not unused: `attachment_url_spec.rb` is written against it
-  throughout, and a boolean assertion reads better as
-  `expect(allowed?(url)).to be(false)` than a nil check — this class's
-  contract read as a spec.
+[[app/services/legistar/attachment_fetch.rb]] uses the rejection reason so the admin status page can show why a download was blocked.
 
 ## Why rejection_reason's message names the host but never the path or query
 

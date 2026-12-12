@@ -89,16 +89,16 @@ module Sway
     # @lat: [[faraday-stack-retry-and-connection-design#OpenRouter retries and upstream User-Agent headers]]
     NOMINATIM_USER_AGENT = "Sway/1.0 (civic-tech-app; https://sway.vote)"
 
-    def self.build(base_url:, timeout_seconds: 30, retry_options: LEGISTAR_DEFAULTS)
+    def self.build(base_url:, timeout_seconds: 30, retry_options: LEGISTAR_DEFAULTS, gate_requests: false)
       Faraday.new(url: base_url) do |conn|
-        if Legislation::Traffic.current && retry_options[:methods].include?(:get)
+        if (gate_requests || Legislation::Traffic.current) && retry_options[:methods].include?(:get)
           retry_options = retry_options.merge(max: [retry_options[:max], 2].min,
             max_interval: 2, retry_statuses: retry_options[:retry_statuses] - [429])
         end
         conn.request(:retry, retry_options)
         conn.options.timeout = timeout_seconds
         yield conn if block_given?
-        conn.use Legislation::TrafficMiddleware
+        conn.use Legislation::TrafficMiddleware, gate_requests: gate_requests
         conn.adapter(Faraday.default_adapter)
       end
     end
@@ -122,7 +122,8 @@ module Sway
       build(
         base_url: Sway::Settings.upstream.legistar_api_base_url,
         timeout_seconds: timeout_seconds,
-        retry_options: LEGISTAR_ATTACHMENT_DEFAULTS
+        retry_options: LEGISTAR_ATTACHMENT_DEFAULTS,
+        gate_requests: true
       )
     end
 

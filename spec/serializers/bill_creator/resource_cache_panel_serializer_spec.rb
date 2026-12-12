@@ -112,6 +112,18 @@ RSpec.describe BillCreator::ResourceCachePanelSerializer do
         expect(pdf_row[:version_id]).to be_nil
         expect(pdf_row[:source_artifact_id]).to be_nil
       end
+
+      it "uses the cached PDF named in metadata even when another PDF sorts first" do
+        current_pdf = pdf_path.dirname.join("current.pdf")
+        current_pdf.write("%PDF-1.4 current")
+        current_mtime = pdf_mtime + 1.day
+        File.utime(current_mtime, current_mtime, current_pdf)
+        pdf_path.dirname.join("metadata.json").write({pdf_filename: current_pdf.basename.to_s}.to_json)
+
+        pdf_row = described_class.call(bill).find { |row| row[:tier] == "pdf" }
+
+        expect(pdf_row[:last_generated_at]).to be_within(1.second).of(current_mtime)
+      end
     end
 
     context "without a PDF on disk" do

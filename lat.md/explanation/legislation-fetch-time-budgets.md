@@ -18,19 +18,25 @@ The two per-bill loops in Baltimore discovery have start-by deadlines.
 
 Every bulk run reads the full Matters catalog for the current two-calendar-year window. Matching local metadata saves the individual Attachments and Gateway requests.
 
-[[app/services/legislation/legistar_bill_cache.rb|The bill cache]] fingerprints the complete catalog row because older ordinances can change at any time. Metadata records the fingerprint, format version, and time of the last successful attachment lookup. A changed row refreshes immediately. After [[app/services/legislation/legistar_bill_cache.rb#LegistarBillCache#DISCOVERY_MAX_AGE|one day]], an unchanged row also refreshes so amendments and late attachments are picked up even when Matters does not reflect them. A valid empty attachment list can be reused until reconciliation.
+[[app/services/legislation/legistar_bill_cache.rb|The bill cache]] fingerprints the complete catalog row because older ordinances can change at any time. Metadata records the fingerprint, format version, and time of the last successful attachment lookup. [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#build_legistar_metadatas_within_budget|Discovery]] looks up unchecked and changed rows first, then starts with the oldest successful check among unchanged rows due for refresh. The order gives older bills a turn when a daily run cannot refresh the whole catalog. After [[app/services/legislation/legistar_bill_cache.rb#LegistarBillCache#DISCOVERY_MAX_AGE|one day]], unchanged rows become due so amendments and late attachments can be picked up even when Matters does not reflect them. A valid empty attachment list can be reused until reconciliation.
 
-An unavailable lookup preserves the previously known link or attachment for the same official file number and matter ID. Failed attachments stay eligible for a retry on the next run because the fingerprint and time still describe the previous successful lookup.
+An unavailable lookup preserves the previously known link or attachment for the same official file number and matter ID. Failed attachment lookups keep their previous fingerprint and timestamp. A missing detail link stays eligible for a Gateway lookup on the next run within the discovery budget, even when the attachment result is fresh. A link-only lookup preserves the attachment timestamp and PDF receipt.
 
-Cache hits still seed bills and run rows in newest-first order. Cached rows remain available after the discovery deadline. Each bill's reconciliation age starts when its lookup succeeds, so work deferred by a budget remains due on the next run. Exact imports and single-bill runs refresh from the source. [[fetch-bills-service-overview#Baltimore discovery during outages|Fallback metadata]] stays provisional.
+Bills and run rows stay newest-first. Fresh cached rows remain available after the discovery deadline. Each bill's reconciliation age starts when its lookup succeeds, so work deferred by a budget remains due on the next run. Exact imports and single-bill runs refresh from the source. A single-bill run records a discovery fingerprint after a successful attachment lookup and a PDF receipt after a successful download, so a later bulk run can reuse both artifacts. [[fetch-bills-service-overview#Baltimore discovery during outages|Fallback metadata]] stays provisional.
 
 ## Verified reuse of bill PDFs
 
 A cached PDF is reusable while the selected attachment and local file both match the recorded download.
 
-The receipt binds the matter and attachment data, requested URL and filename to the SHA-256 of the downloaded PDF. The existing file must begin with the PDF signature and match that digest. The receipt only advances after a successful atomic file replacement, so a deferred or rejected response leaves the download eligible for retry. After [[app/services/legislation/legistar_bill_cache.rb#LegistarBillCache#PDF_MAX_AGE|seven days]], the pipeline fetches the PDF again to catch bytes replaced at a stable URL with unchanged attachment metadata.
+[[app/services/legislation/bill_pdf_cache.rb#BillPdfCache]] binds the requested URL to the SHA-256 of the downloaded PDF. For Legistar, the key also incorporates the matter ID, filename and attachment fingerprint. The existing file must begin with the PDF signature and match the digest. The receipt advances after a successful atomic file replacement. After [[app/services/legislation/bill_pdf_cache.rb#BillPdfCache#MAX_AGE|seven days]], the PDF is eligible for a recheck to catch bytes replaced at a stable URL.
 
-When the selected attachment changes filenames, [[app/services/legislation/paths.rb#Paths#preferred_bill_pdf|the PDF reader]] prefers the current file named in metadata. The existing file lookup still works for legacy artifacts and while the selected file is pending.
+Maryland metadata records the selected PDF's cache key. Baltimore's successful attachment reconciliation records the selected attachment's fingerprint or the absence of a primary. [[app/services/legislation/paths.rb#Paths#preferred_bill_pdf|The PDF reader]] checks the receipt and file attributes for these selections, so deferred or failed downloads cannot expose earlier bytes under the same filename. An expired receipt can still establish the selected file's identity. Older receipts recorded the size and were written after the PDF, so a matching older receipt remains usable while the file modification time is at or before the receipt's. Legacy metadata can still name a local file, and the directory lookup supplies a PDF when legacy metadata has no valid filename.
+
+## Maryland bill PDF download order
+
+Maryland uses the session-specific PDF URL as its identity. Expired receipts still establish which PDFs were previously verified for that URL.
+
+The pipeline downloads missing or unverified PDFs first, followed by the oldest verified checks. Ties follow publication order, and the catalog and run grid remain newest-first. This order lets a later run spend its download budget on bills it deferred even after the first run's receipts have expired.
 
 ## Why stopping early is safe
 

@@ -11,7 +11,7 @@ lat:
 
 `batch_for` preloads `:sway_locale` and builds a `Set` of `(sway_locale, external_id)` keys to answer "does this bill have this artifact?" without scanning unrelated locales.
 
-For small batches (`<= 10` candidate keys), `batch_for` checks target bill PDF globs and hearing files directly; for larger batches, it scopes its PDF and hearing directory globs to the locales present in the batch. Both paths collect a `(sway_locale, external_id)` pair, never the `external_id` alone. Reading the id alone was wrong twice over: the glob was one directory too shallow (it matched nothing once artifacts gained a `sway_locale` segment); fixing only that would have restored a worse bug — bare ids would let Baltimore's `25-0064` PDF answer for Maryland's `25-0064`, skipping a stage that never ran for it. `Pipeline::ArtifactPresence.present?` builds one exact path per bill and was always right; the batched sweep was the other reader, and only it needed the fix.
+Both presence checks use [[legislation-fetch-time-budgets#Verified reuse of bill PDFs|the selected PDF lookup]] for each bill. The hearing check reads target paths for small batches of up to 10 candidate keys and scans the relevant locale directories for larger batches. The `(sway_locale, external_id)` key keeps a Baltimore `25-0064` artifact from satisfying the check for Maryland's `25-0064`.
 
 Building each bill's own lookup key uses the same coerced form `#present?` builds its path from, since the disk sweeps collect **basenames**. Otherwise a legacy padded id would report "present" in one code path and "absent" in the other.
 

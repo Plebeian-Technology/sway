@@ -10,6 +10,8 @@ class RetryFailedAttachmentsJob < ApplicationJob
 
   def self.retryable_outcome?: (outcome: String?, error: String?) -> bool
 
+  def self.provider_deferred?: (outcome: String?, error: String?) -> bool
+
   private
 
   def select_retry_candidates: () -> Array[Hash[Symbol, untyped]]

@@ -33,7 +33,7 @@ const PipelineRequestTraffic: React.FC<IProps> = ({ rows }) => {
     return (
         <Table>
             <TableCaption className="caption-top mt-0 text-left font-semibold text-foreground">
-                Outbound requests
+                Legislative source requests
             </TableCaption>
             <TableHeader>
                 <TableRow>

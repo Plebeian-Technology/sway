@@ -93,7 +93,7 @@ module BillCreator
       sway_locale_segment = Legislation::Paths.sway_locale_segment(bill.sway_locale&.name)
       return nil if sway_locale_segment.nil?
 
-      Pathname.glob(Legislation::Paths.bill_pdf_glob(segment, sway_locale: sway_locale_segment)).first
+      Legislation::Paths.preferred_bill_pdf(segment, sway_locale: sway_locale_segment)
     end
 
     def self.parse_time(value)

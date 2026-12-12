@@ -1,14 +1,18 @@
 # Pipeline request traffic
 
-[[app/services/legislation/traffic.rb#Legislation#Traffic]] groups outbound activity by pipeline run, stage and provider. The run owns its counts and deleting it removes them. Health reflects the provider's current state, even for an older run.
+[[app/services/legislation/traffic.rb#Legislation#Traffic]] groups legislative source activity by pipeline run, stage and provider. Deleting a run removes its counts. Health reflects the provider's current state.
 
 [[app/jobs/run_legislation_pipeline_job.rb#RunLegislationPipelineJob#execute_pipeline_run]] sets the stage before dispatch, including automatically selected stages. The context lives in [[app/models/pipeline/current.rb]] only for this execution. Its local cache disappears on failure, resume or completion. Counter increments persist immediately so a polling admin can see a long fetch in progress. A counter write failure logs the error class and lets the fetch continue.
+
+The counters cover legislative source clients. LLM SDK requests are outside their scope.
 
 ## Counting network attempts
 
 [[app/services/legislation/traffic_middleware.rb]] runs inside the retry and redirect handlers. Each attempt that reaches a transport counts once, including attempts that time out. A paused source can have zero attempts for the stage.
 
-The [[legislation-provider-gate#Legislation provider gate]] groups Legistar API, public site and attachment hosts together. DocketCity has an independent allowance. Other legislative sources use their hostname. No request path, query, credential or response body is stored in the counters.
+The [[legislation-provider-gate#Legislation provider gate]] groups Legistar API, public site and attachment hosts together. DocketCity has an independent allowance. Other legislative sources use their hostname. Grouping removes a trailing DNS dot and ignores case. No request path, query, credential or response body is stored in the counters.
+
+[[app/jobs/import_bill_and_run_pipeline_job.rb#ImportBillAndRunPipelineJob#import_under_locale_lock|The background import]] shares the provider gate during bill lookup. Its temporary context has no run ID, so these requests do not write run counters.
 
 GET profiles built for the pipeline allow at most two retries, retaining any lower profile limit. A 429 goes straight to the caller so the shared pause governs the next request. A blocked file transfer or a download skipped after its time budget contributes to deferred downloads. Failed requests that already reached the provider count as attempts.
 

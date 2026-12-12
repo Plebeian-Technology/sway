@@ -5,6 +5,13 @@ require "rails_helper"
 RSpec.describe Legislation::Traffic do
   let(:url) { "https://webapi.legistar.com/v1/baltimore/Matters/9/Attachments" }
 
+  it "groups fully qualified hostnames with their undotted provider" do
+    expect(described_class.provider("WebAPI.Legistar.com.")).to eq("legistar")
+    expect(described_class.provider("Baltimore.Legistar1.com.")).to eq("legistar")
+    expect(described_class.provider("www.DocketCity.com.")).to eq("docket_city")
+    expect(described_class.provider("MGALEG.Maryland.gov.")).to eq("mgaleg.maryland.gov")
+  end
+
   it "counts physical attempts and shares successful lookups across stages only within one run" do
     pipeline = create(:legislation_pipeline_run)
     stub_request(:get, url).to_return({status: 503}, {body: '[{"id":9}]'})
@@ -26,7 +33,7 @@ RSpec.describe Legislation::Traffic do
   it "stops repeat attempts across jobs and records the paused source even before sending" do
     Dir.mktmpdir do |dir|
       gate = Legislation::ProviderGate.new(directory: Pathname.new(dir))
-      allow(Legislation::ProviderGate).to receive(:call) { |provider, &block| gate.call(provider, &block) }
+      allow(Legislation::ProviderGate).to receive(:call) { |provider, gateway:, &block| gate.call(provider, gateway: gateway, &block) }
       allow(Legislation::ProviderGate).to receive(:status) { |provider| gate.status(provider) }
       request = stub_request(:get, url).to_return(status: 429, headers: {"Retry-After" => "90"})
       first = create(:legislation_pipeline_run)
@@ -40,6 +47,32 @@ RSpec.describe Legislation::Traffic do
       expect(request).to have_been_requested.once
       expect(described_class.rows(first)).to contain_exactly(include(health: "paused", requests: 1))
       expect(described_class.rows(second)).to contain_exactly(include(health: "paused", requests: 0, deferred_downloads: 1))
+    end
+  end
+
+  it "isolates a Gateway denial from official API and PDF requests" do
+    Dir.mktmpdir do |dir|
+      now = Time.current.utc
+      gate = Legislation::ProviderGate.new(directory: Pathname.new(dir), clock: -> { now }, sleeper: ->(seconds) { now += seconds })
+      allow(Legislation::ProviderGate).to receive(:call) { |provider, gateway:, &block| gate.call(provider, gateway: gateway, &block) }
+      allow(Legislation::ProviderGate).to receive(:status) { |provider| gate.status(provider) }
+      gateway = stub_request(:head, "https://baltimore.legistar.com/Gateway.aspx").with(query: hash_including({})).to_return(status: 403)
+      api = stub_request(:get, url).to_return(body: "[]")
+      pdf = stub_request(:get, "https://baltimore.legistar1.com/a.pdf").to_return(body: "%PDF-1.4 mock")
+      pipeline = create(:legislation_pipeline_run)
+
+      described_class.track(pipeline) do
+        resolver = Legistar::DetailUrlResolver.new
+        expect(resolver.resolve(9)).to be_nil
+        expect(Legistar::Client.new.matter_attachments(9)).to eq([])
+        expect(Sway::FaradayStack.legistar_attachment.get("https://baltimore.legistar1.com/a.pdf").status).to eq(200)
+        expect(resolver.resolve(10)).to be_nil
+      end
+
+      expect(gateway).to have_been_requested.once
+      expect(api).to have_been_requested.once
+      expect(pdf).to have_been_requested.once
+      expect(described_class.rows(pipeline)).to contain_exactly(include(health: "healthy", requests: 3))
     end
   end
 

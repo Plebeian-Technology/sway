@@ -26,6 +26,29 @@ RSpec.describe Legistar::AttachmentFetch do
     expect(attachment_fetcher.call(attachment_start_url).body).to eq("%PDF-1.4 moved")
   end
 
+  it "counts a dispatched redirect and a deferred download separately" do
+    hop = "https://baltimore.legistar1.com/cdn/1.pdf"
+    first_request = stub_request(:get, attachment_start_url).to_return(status: 302, headers: {"Location" => hop})
+    next_request = stub_request(:get, hop)
+    paused = false
+    allow(Legislation::ProviderGate).to receive(:call) do |provider, gateway:, &dispatch|
+      raise Legislation::ProviderGate::Deferred if paused
+
+      paused = true
+      dispatch.call
+    end
+    pipeline = create(:legislation_pipeline_run)
+
+    Legislation::Traffic.track(pipeline) do
+      expect { attachment_fetcher.call(attachment_start_url) }.to raise_error(described_class::DeferredAfterDispatch)
+    end
+
+    expect(first_request).to have_been_requested.once
+    expect(next_request).not_to have_been_requested
+    expect(Legislation::Traffic.rows(pipeline))
+      .to contain_exactly(include(provider: "legistar", requests: 1, deferred_downloads: 1))
+  end
+
   it "resolves a relative Location against the current hop" do
     stub_request(:get, attachment_start_url).to_return(status: 301, headers: {"Location" => "/baltimore/other.pdf"})
     stub_request(:get, "https://baltimore.legistar1.com/baltimore/other.pdf")
@@ -198,8 +221,54 @@ RSpec.describe Legistar::AttachmentFetch do
         {status: 200, body: "%PDF-1.4 slow dribble"}
       end
 
-      expect { attachment_fetcher.call(attachment_start_url) }
-        .to raise_error(described_class::TooSlow, /ceiling|elapsed/i)
+      pipeline = create(:legislation_pipeline_run)
+      Legislation::Traffic.track(pipeline) do
+        expect { attachment_fetcher.call(attachment_start_url) }
+          .to raise_error(described_class::TooSlow, /ceiling|elapsed/i)
+      end
+
+      expect(Legislation::Traffic.rows(pipeline))
+        .to contain_exactly(include(provider: "legistar", requests: 1, deferred_downloads: 0))
+    end
+
+    it "counts one deferred download when the provider wait exhausts the ceiling before dispatch" do
+      current_time = 1_000.0
+      allow(Process).to receive(:clock_gettime).and_call_original
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC) { current_time }
+      allow(Legislation::ProviderGate).to receive(:call) do |provider, gateway:, &dispatch|
+        current_time += 35.0
+        dispatch.call
+      end
+      request = stub_request(:get, attachment_start_url).to_return(body: "%PDF-1.4 skipped")
+      pipeline = create(:legislation_pipeline_run)
+
+      Legislation::Traffic.track(pipeline) do
+        expect { attachment_fetcher.call(attachment_start_url) }.to raise_error(described_class::TooSlow, /ceiling/)
+      end
+
+      expect(request).not_to have_been_requested
+      expect(Legislation::Traffic.rows(pipeline))
+        .to contain_exactly(include(provider: "legistar", requests: 0, deferred_downloads: 1))
+    end
+
+    it "counts one deferred download when the provider wait exhausts the ceiling before a retry" do
+      current_time = 1_000.0
+      allow(Process).to receive(:clock_gettime).and_call_original
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC) { current_time }
+      allow(Legislation::ProviderGate).to receive(:call) do |provider, gateway:, &dispatch|
+        current_time += 16.0
+        dispatch.call
+      end
+      request = stub_request(:get, attachment_start_url).to_raise(Faraday::TimeoutError)
+      pipeline = create(:legislation_pipeline_run)
+
+      Legislation::Traffic.track(pipeline) do
+        expect { attachment_fetcher.call(attachment_start_url) }.to raise_error(described_class::TooSlow, /ceiling/)
+      end
+
+      expect(request).to have_been_requested.once
+      expect(Legislation::Traffic.rows(pipeline))
+        .to contain_exactly(include(provider: "legistar", requests: 1, deferred_downloads: 1))
     end
 
     it "enforces the elapsed ceiling across the whole redirect walk rather than resetting per hop" do

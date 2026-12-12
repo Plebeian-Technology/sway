@@ -66,11 +66,13 @@ class RetryFailedAttachmentsJob < ApplicationJob
   def self.retryable_outcome?(outcome:, error:)
     return false if outcome == "succeeded"
     return true if outcome == "skipped_time_budget"
+    return true if provider_deferred?(outcome: outcome, error: error)
 
     if outcome == "failed"
       return false if permanent_rejection?(error)
 
       err = error.to_s.strip
+      return true if err.start_with?("#{Legistar::AttachmentFetch::DeferredAfterDispatch.name}:")
       return true if err.start_with?("Faraday::") || err.include?("Faraday::")
       return true if err.match?(/\AHTTP (?:429|5\d\d)\b/)
       return true if err.match?(/ceiling|timeout|timed out|TooSlow/i)
@@ -81,6 +83,10 @@ class RetryFailedAttachmentsJob < ApplicationJob
     end
 
     false
+  end
+
+  def self.provider_deferred?(outcome:, error:)
+    outcome == "failed" && error.to_s.start_with?("#{Legislation::ProviderGate::Deferred.name}:")
   end
 
   private
@@ -104,13 +110,17 @@ class RetryFailedAttachmentsJob < ApplicationJob
 
     groups.each do |(subject_id, att_id), group_entries|
       next if subject_id.blank? || att_id.blank?
-      next if group_entries.size >= MAX_ATTEMPTS
-      next if group_entries.first.created_at < cutoff
+      first_entry = group_entries.first
+      next if first_entry.created_at < cutoff
 
-      last_entry = group_entries.last
-      next if last_entry.created_at > wait_cutoff
+      attempts = group_entries.reject do |entry|
+        payload = entry.payload
+        payload.is_a?(Hash) && self.class.provider_deferred?(outcome: payload["outcome"] || payload["status"], error: payload["error"])
+      end
+      next if attempts.size >= MAX_ATTEMPTS
+      next if (attempts.last || first_entry).created_at > wait_cutoff
 
-      payload = last_entry.payload
+      payload = group_entries.last.payload
       next unless payload.is_a?(Hash)
 
       outcome = payload["outcome"] || payload["status"]

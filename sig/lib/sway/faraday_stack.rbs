@@ -52,7 +52,7 @@ module Sway
     GOOGLE_PLACES_DEFAULTS: retry_options
 
     def self.plain: (?base_url: String?) -> Faraday::Connection
-    def self.build: (base_url: String, ?timeout_seconds: Integer, ?retry_options: retry_options) ?{ (Faraday::Connection) -> void } -> Faraday::Connection
+    def self.build: (base_url: String, ?timeout_seconds: Integer, ?retry_options: retry_options, ?gate_requests: bool) ?{ (Faraday::Connection) -> void } -> Faraday::Connection
 
     def self.legistar: () -> Faraday::Connection
 

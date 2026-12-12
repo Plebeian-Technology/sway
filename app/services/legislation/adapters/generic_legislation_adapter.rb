@@ -108,7 +108,7 @@ module Legislation
         matter = rows.find { |row| row.is_a?(::Hash) && row["MatterFile"].to_s.strip.casecmp?(segment) }
         return nil if matter.nil?
 
-        build_legistar_metadata(matter, sway_locale)
+        build_legistar_metadata(matter, sway_locale, cache_discovery: sway_locale.name == LegistarBillCache::LOCALE)
       end
 
       def repair_missing_metadata(external_id, sway_locale, connection = nil)
@@ -124,7 +124,8 @@ module Legislation
 
         pdf_url = metadata[:pdf_url].to_s
         pdf_filename = metadata[:pdf_filename].presence || "#{external_id.downcase}.pdf"
-        download_pdf(dir, pdf_url, pdf_filename, connection: conn) if pdf_url.present?
+        cache_key = BillPdfCache.key(metadata, @retrieval)
+        download_pdf(dir, pdf_url, pdf_filename, connection: conn, cache_key: cache_key) if pdf_url.present?
 
         !Legislation::BillMetadata.matter_id(external_id, sway_locale: sway_locale&.name).nil?
       rescue Faraday::Error, Legistar::Client::Error
@@ -237,7 +238,9 @@ module Legislation
             primary = select_primary_attachment(attachments, bill.sway_locale)
             if primary
               metadata[:pdf_url] = primary["MatterAttachmentHyperlink"]
-              metadata[:pdf_filename] = primary["MatterAttachmentFileName"]
+              metadata[:pdf_filename] = Legislation::Paths.upstream_file_name(primary["MatterAttachmentFileName"])
+              discovery = metadata[:legistar_discovery]
+              discovery[:attachment] = LegistarBillCache.fingerprint(primary) if discovery.is_a?(Hash)
               Legislation::AtomicWrite.write(meta_file) { |tmp| File.write(tmp, JSON.pretty_generate(metadata)) }
             end
           end
@@ -245,7 +248,8 @@ module Legislation
           pdf_url = metadata[:pdf_url].to_s
           pdf_filename = metadata[:pdf_filename].presence || "#{bill.external_id.downcase}.pdf"
           conn = @connection || (svc.respond_to?(:conn, true) ? svc.send(:conn) : nil) || default_connection
-          download_pdf(dir, pdf_url, pdf_filename, connection: conn)
+          cache_key = BillPdfCache.key(metadata, @retrieval)
+          download_pdf(dir, pdf_url, pdf_filename, connection: conn, cache_key: cache_key)
           return
         end
 
@@ -277,14 +281,20 @@ module Legislation
         end
 
         FileUtils.mkdir_p(dir)
-        Legislation::AtomicWrite.write(meta_file) { |tmp| File.write(tmp, JSON.pretty_generate(metadata)) } unless meta_file.exist?
+        cache_key = BillPdfCache.key(metadata, @retrieval)
+        if @retrieval == :generic_html && metadata[:pdf_cache_key] != cache_key
+          metadata[:pdf_cache_key] = cache_key
+          Legislation::AtomicWrite.write(meta_file) { |tmp| File.write(tmp, JSON.pretty_generate(metadata)) }
+        elsif !meta_file.exist?
+          Legislation::AtomicWrite.write(meta_file) { |tmp| File.write(tmp, JSON.pretty_generate(metadata)) }
+        end
 
         conn = @connection || (svc.respond_to?(:conn, true) ? svc.send(:conn) : nil) || Sway::FaradayStack.plain
         pdf_url = metadata[:pdf_url].to_s
         pdf_filename = metadata[:pdf_filename].presence || "#{bill.external_id.downcase}.pdf"
 
         begin
-          download_pdf(dir, pdf_url, pdf_filename, connection: conn)
+          download_pdf(dir, pdf_url, pdf_filename, connection: conn, cache_key: cache_key)
         rescue BillProcessingError => e
           SwayLogging.warn(
             "fetch_bills.backfill_bill_processing_error",
@@ -305,6 +315,9 @@ module Legislation
         pdf_path = sanitized_filename ? dir.join(sanitized_filename) : nil
         matter_id = metadata[:matter_id] || self.class.matter_id_for(bill.external_id)
 
+        if @retrieval == :generic_html && cache_key
+          pdf_path = Legislation::Paths.preferred_bill_pdf(bill.external_id, sway_locale: locale_name)
+        end
         if pdf_path&.exist? && pdf_path.size > 0
           ready << [bill.external_id, locale_name, matter_id] if ready
         elsif undiscovered
@@ -366,9 +379,15 @@ module Legislation
         return nil unless pdf_response?(response)
 
         bytes = response.body.to_s
-        written = if @retrieval == :legistar
-          Legislation::AtomicWrite.write(path) { |tmp| tmp.binwrite(bytes) }
-          Legislation::LegistarBillCache.record_pdf(dir, cache_key, bytes) if cache_key && chosen_url == pdf_url
+        written = if @retrieval == :legistar || cache_key
+          stat = nil #: File::Stat?
+          Legislation::AtomicWrite.write(path) do |tmp|
+            tmp.binwrite(bytes)
+            stat = tmp.lstat if cache_key
+          end
+          if cache_key && chosen_url == pdf_url && stat.is_a?(File::Stat)
+            BillPdfCache.record(dir, cache_key, bytes, stat)
+          end
           bytes.bytesize
         else
           File.binwrite(path, bytes)
@@ -668,23 +687,39 @@ module Legislation
       def build_legistar_metadatas_within_budget(matters, sway_locale, start_time, budget_seconds, bulk:)
         budget_spent = false
         baltimore = sway_locale&.name == Legislation::LegistarBillCache::LOCALE
-        matters.filter_map.with_index do |matter, index|
+        reconcile = baltimore && bulk
+        entries = matters.map.with_index do |matter, index|
           previous = Legislation::LegistarBillCache.previous_metadata(matter) if baltimore
-          next previous if bulk && previous && Legislation::LegistarBillCache.reusable_metadata?(matter, previous)
+          checked_at = Legislation::LegistarBillCache.attachment_checked_at(matter, previous) if reconcile
+          [matter, index, previous, checked_at]
+        end
+        entries.sort_by! { |_, index, _, checked_at| [checked_at || 0, index] } if reconcile
+
+        results = Array.new(matters.length) #: Array[Hash[Symbol, untyped]?]
+        entries.each_with_index do |(matter, index, previous, checked_at), processed|
+          if previous && Legislation::LegistarBillCache.reusable_attachments?(checked_at)
+            if previous[:link].blank? && !budget_exceeded?(start_time, budget_seconds)
+              link = resolve_detail_url(matter["MatterId"])
+              previous = previous.merge(link: link) if link
+            end
+            results[index] = previous
+            next
+          end
 
           if budget_exceeded?(start_time, budget_seconds)
             unless budget_spent
               SwayLogging.warn(
                 "[GenericLegislationAdapter] discovery budget of #{budget_seconds}s used up after " \
-                "#{index} of #{matters.length} matters; uncached matters are left for the next run"
+                "#{processed} of #{matters.length} matters; uncached matters are left for the next run"
               )
               budget_spent = true
             end
             next
           end
 
-          build_legistar_metadata(matter, sway_locale, reconcile: baltimore && bulk, previous: previous)
+          results[index] = build_legistar_metadata(matter, sway_locale, cache_discovery: baltimore, previous: previous)
         end
+        results.compact
       end
 
       def legistar_attachments(matter_id, sway_locale)
@@ -698,7 +733,7 @@ module Legislation
         nil
       end
 
-      def build_legistar_metadata(matter, sway_locale, source: nil, reconcile: false, previous: nil)
+      def build_legistar_metadata(matter, sway_locale, source: nil, cache_discovery: false, previous: nil)
         matter_type = matter["MatterTypeName"].to_s
         types = accepted_matter_types(sway_locale)
         return nil if types.present? && !types.include?(matter_type)
@@ -735,7 +770,7 @@ module Legislation
           link: link,
           **(source ? {source: source} : {})
         }
-        if reconcile && attachments
+        if cache_discovery && attachments
           metadata[:legistar_discovery] = Legislation::LegistarBillCache.discovery(matter, primary)
         elsif attachments.nil? && previous&.[](:legistar_discovery)
           metadata[:legistar_discovery] = previous[:legistar_discovery]
@@ -917,6 +952,9 @@ module Legislation
             # @lat: [[legislation-pipeline#The legislation pipeline#Congress API paths and discovery failures]]
             begin
               detail = fetch_congress_bill_detail(conn, b["congress"].to_s, b["type"].to_s.downcase, b["number"].to_s)
+            rescue ProviderGate::Deferred => e
+              transport_failure ||= e
+              break
             rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
               transport_failure = e
               SwayLogging.warn(

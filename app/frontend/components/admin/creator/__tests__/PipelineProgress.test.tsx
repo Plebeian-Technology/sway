@@ -83,7 +83,7 @@ describe("PipelineProgress outbound requests", () => {
 
         render(<PipelineProgress run={run} pickedBillId="" onCancelRun={onCancelRun} />);
 
-        const table = within(screen.getByRole("table", { name: "Outbound requests" }));
+        const table = within(screen.getByRole("table", { name: "Legislative source requests" }));
         const row = within(table.getByRole("row", { name: /Legistar/ }));
         expect(row.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
             "Legistar",
@@ -100,7 +100,7 @@ describe("PipelineProgress outbound requests", () => {
     it("omits the outbound request table when the run has no recorded traffic", () => {
         render(<PipelineProgress run={baseRun} pickedBillId="" onCancelRun={onCancelRun} />);
 
-        expect(screen.queryByRole("table", { name: "Outbound requests" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("table", { name: "Legislative source requests" })).not.toBeInTheDocument();
     });
 });
 

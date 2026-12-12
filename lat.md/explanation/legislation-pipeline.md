@@ -670,6 +670,11 @@ only when no detail response arrived at all. In that case the API itself is
 unreachable, and the stage reports a network error rather than "no bills
 discovered". A skipped bill is picked up by the next run.
 
+If the [[legislation-provider-gate#Provider pauses|provider pauses]] during
+bulk detail discovery, the adapter stops asking for details and keeps the
+results already collected. When no detail arrived, it raises the preceding
+transport failure or the pause itself if the circuit was already open.
+
 ## Congress introduced text versions
 
 Congress discovery and missing-text fallback share the official introduced-version URL rule: House bills use `ih`, and Senate bills use `is`.

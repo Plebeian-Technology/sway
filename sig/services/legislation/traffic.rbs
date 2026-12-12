@@ -3,17 +3,17 @@ module Legislation
     type row = {stage: String, provider: String, requests: Integer, cache_hits: Integer, deferred_downloads: Integer, health: String, retry_at: String?}
     type counter = :requests | :cache_hits | :deferred_downloads | :blocked_requests
     MAX_CACHE_BYTES: Integer
-    @run_id: Integer
+    @run_id: Integer?
     @cache: Hash[String, String]
     @bytes: Integer
     attr_accessor stage: String
-    def self.track: [T] (LegislationPipelineRun) { (Traffic) -> T } -> T
+    def self.track: [T] (?LegislationPipelineRun?) { (Traffic) -> T } -> T
     def self.current: () -> Traffic?
     def self.provider: (String) -> String
     def self.cache_hit: (String) -> void
     def self.defer_download: (String) -> void
     def self.rows: (LegislationPipelineRun) -> Array[row]
-    def initialize: (LegislationPipelineRun) -> void
+    def initialize: (LegislationPipelineRun?) -> void
     def record: (String, counter) -> void
     def legistar_read: (String, expected: Class) { () -> Legistar::Client::response } -> Legistar::Client::response
   end

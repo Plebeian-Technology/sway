@@ -30,7 +30,7 @@ Two subtle implementation details in pipeline artifact layout: flat jurisdiction
 
 `batch_for` returns `Hash[bill_external_id => Hash[stage_key => bool]]` for the 6 per-bill stages. `fetch-law` is run-level and OMITTED — callers use `present?("fetch-law", bill: nil)` separately.
 
-`batch_for` eager-loads `:bill_llm_provisioning`, preloads `:sway_locale`, runs two grouped parse-sections queries, and checks target bill paths directly for small batches (`<= 10` candidate keys) or scopes its PDF and hearing directory globs to the locales present in the batch for larger sets.
+`batch_for` eager-loads `:bill_llm_provisioning`, preloads `:sway_locale`, and runs two grouped parse-sections queries. Its [[legislation-pipeline-external-id-ambiguity#Pipeline::ArtifactPresence.batch_for's disk sweeps|disk lookups]] use the locale and external ID together.
 
 ## Why present? takes a bill: keyword even for the one run-level stage
 

@@ -17,11 +17,12 @@ Attachment download attempts are recorded append-only in PipelineActivityLog wit
 
 Selection criteria governing when a failed attachment attempt recorded in PipelineActivityLog qualifies for scheduled re-download.
 
-- Candidate scope: `RetryFailedAttachmentsJob` loads all retained `PipelineActivityLogEntry` records where `event_type = 'attachment_download_attempt'`, groups by `[bill_external_id, attachment_id]`, and requires the first attempt in the group to fall within `LOOKBACK_WINDOW` (14 days).
-- Retryable outcomes: candidate qualifies if its most recent attempt failed with transient status `skipped_time_budget`, transport error (`Faraday::Error`, timeouts, connection failures), timeout ceiling (`Legistar::AttachmentFetch::TooSlow`), HTTP 429/5xx, or disk write failure (`write failed:`).
+- Candidate scope: `RetryFailedAttachmentsJob` loads all retained `PipelineActivityLogEntry` records where `event_type = 'attachment_download_attempt'`, groups by bill subject ID and attachment ID, and requires the first entry in the group to fall within `LOOKBACK_WINDOW` (14 days).
+- Retryable outcomes: candidate qualifies if its most recent outcome was `skipped_time_budget`, a provider pause before dispatch (`Legislation::ProviderGate::Deferred`) or after dispatch (`Legistar::AttachmentFetch::DeferredAfterDispatch`), a transport error (`Faraday::Error`, timeouts, connection failures), the timeout ceiling (`Legistar::AttachmentFetch::TooSlow`), HTTP 429/5xx, or a disk write failure (`write failed:`).
 - Permanent rejections: candidate is excluded if its most recent attempt failed due to host allowlist rejection (`Legistar::AttachmentFetch::Rejected`), redirect loop (`too many redirects`), missing URL (`attachment has no download url`), non-PDF magic bytes (`response body is not a PDF (magic-byte check failed)`), HTTP 4xx (except 429), or size limit (`TooLarge`).
-- Wait window: candidate is excluded if its most recent attempt occurred within `WAIT_WINDOW` (24 hours).
-- Attempt limit: candidate is excluded if total retained attempts for the attachment across the retention window reach `MAX_ATTEMPTS` (3 attempts).
+- Wait window: candidate is excluded if its latest counted attempt occurred within `WAIT_WINDOW` (24 hours). If every entry records a provider pause before dispatch, the first entry starts the wait.
+- Attempt limit: candidate is excluded when the retained entries reach `MAX_ATTEMPTS` (3 attempts), excluding provider pauses before the first dispatch for that attachment attempt.
+- Nightly retries use the [[legislation-provider-gate#Legislation provider gate|shared provider gate]]. Pipeline traffic counters require a pipeline run.
 - Authoritative mirror: successful retry writes to `BillLlmProvisioning#testimony_attachments` and disk solely through `FetchHearingsService#persist_testimony!`.
 - Unknown error handling: unclassified or unrecognized errors are refused and logged rather than retried.
 - Evidence: `app/jobs/retry_failed_attachments_job.rb`, `sig/jobs/retry_failed_attachments_job.rbs`, `spec/jobs/retry_failed_attachments_job_spec.rb`, and `config/recurring.yml`.

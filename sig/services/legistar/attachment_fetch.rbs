@@ -12,6 +12,9 @@ module Legistar
     class TooSlow < Rejected
     end
 
+    class DeferredAfterDispatch < Legislation::ProviderGate::Deferred
+    end
+
     MAX_REDIRECTS: Integer
     REDIRECT_STATUSES: Range[Integer]
     MAX_ATTACHMENT_BYTES: Integer
@@ -25,11 +28,12 @@ module Legistar
 
     private
 
+    def check_dispatch_deadline!: (Float deadline) -> void
     def check_deadline!: (Float deadline) -> void
     def reject_disallowed!: (String url) -> void
     def next_hop: (String current, Faraday::Response response) -> String
     def absolute_target: (String current, String location, Integer status) -> String
-    def get_bounded: (String url, deadline: Float) -> Faraday::Response
+    def get_bounded: (String url, deadline: Float) { () -> void } -> Faraday::Response
     def enforce_advertised_size!: (Faraday::Response response) -> void
   end
 end

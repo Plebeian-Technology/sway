@@ -14,7 +14,7 @@ module Legistar
     # @lat: [[legistar-attachment-url-allowlist#Why every rejection reason is length-capped through one constant]]
     MAX_REASON_LENGTH = 200
 
-    # @lat: [[legistar-attachment-url-allowlist#Why .allowed? is kept even though production never calls it]]
+    # @lat: [[legistar-attachment-url-allowlist#Why hearing attachment reuse needs a boolean URL check]]
     def self.allowed?(url)
       rejection_reason(url).nil?
     end

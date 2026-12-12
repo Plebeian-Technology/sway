@@ -28,6 +28,32 @@ RSpec.describe ImportBillAndRunPipelineJob, type: :job do
   end
 
   describe "#perform" do
+    it "uses the shared provider gate for an import and its mirror fallback before run admission" do
+      baltimore = create(:sway_locale, :baltimore)
+      president = create(:legislator, sway_locale: baltimore)
+      district = create(:district, sway_locale: baltimore, name: "at-large")
+      create(:legislator_term, legislator: president, district: district, title: "Council President")
+      docket_number = "26-0282"
+      matter = {
+        "file_no" => docket_number, "title" => "School loan", "type" => "Ordinance",
+        "status" => "In Committee", "intro_date" => "2026-12-10",
+        "source_url" => "https://baltimore.legistar.com/Gateway.aspx?M=L&ID=10755"
+      }
+      stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters\?}).to_return(status: 403)
+      stub_request(:get, "https://www.docketcity.com/api/v1/jurisdictions/md/baltimore/legislation")
+        .with(query: {"page" => "1", "limit" => "200"}).to_return(body: {results: [matter]}.to_json)
+      expect(Legislation::ProviderGate).to receive(:call).with("legistar", gateway: false).ordered.and_yield
+      expect(Legislation::ProviderGate).to receive(:call).with("docket_city", gateway: false).ordered.and_yield
+      expect(PipelineRequestCount).not_to receive(:insert)
+      expect(PipelineRequestCount).not_to receive(:upsert)
+
+      expect {
+        described_class.perform_now(docket_number, baltimore.id, import_job_stages, false)
+      }.to change(LegislationPipelineRun, :count).by(1)
+      expect(Bill.find_by!(external_id: docket_number, sway_locale: baltimore).title).to eq("School loan")
+      expect(Legislation::Traffic.current).to be_nil
+    end
+
     it "admits a single-bill pipeline run and enqueues RunLegislationPipelineJob after releasing the locale lock" do
       legislator = create(:legislator, sway_locale: import_job_locale)
       imported_bill = create(
@@ -126,6 +152,7 @@ RSpec.describe ImportBillAndRunPipelineJob, type: :job do
         )
       }.to raise_error(Faraday::TimeoutError, "request timed out")
 
+      expect(Legislation::Traffic.current).to be_nil
       expect(LegislationPipelineRun.count).to eq(0)
       expect(RunLegislationPipelineJob).not_to have_been_enqueued
       expect(enqueued_jobs).to be_empty

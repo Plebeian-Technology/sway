@@ -16,8 +16,8 @@ module Pipeline
         sway_locale_segment = Legislation::Paths.sway_locale_segment(bill.sway_locale&.name)
         return false if sway_locale_segment.nil?
 
-        pdf_glob = Legislation::Paths.bill_pdf_glob(segment, sway_locale: sway_locale_segment)
-        ::Bill.exists?(external_id: bill.external_id) && Pathname.glob(pdf_glob).any?
+        ::Bill.exists?(external_id: bill.external_id) &&
+          !Legislation::Paths.preferred_bill_pdf(segment, sway_locale: sway_locale_segment).nil?
       when "fetch-law"
         locale = sway_locale || bill&.sway_locale
         return false if locale.nil?
@@ -70,7 +70,6 @@ module Pipeline
       eager = bills.includes(:bill_llm_provisioning).to_a
       ActiveRecord::Associations::Preloader.new(records: eager, associations: :sway_locale).call
 
-      raw_root = Legislation::Paths.bills_raw
       hearings_root = Legislation::Paths.hearings
 
       candidate_keys = eager.filter_map do |bill|
@@ -80,12 +79,13 @@ module Pipeline
       end.uniq
 
       # @lat: [[legislation-pipeline-external-id-ambiguity#Pipeline::ArtifactPresence.batch_for's disk sweeps]]
+      pdf_present_keys = Set.new(
+        candidate_keys.select do |sway_locale_segment, segment|
+          Legislation::Paths.preferred_bill_pdf(segment, sway_locale: sway_locale_segment)
+        end
+      )
+
       if candidate_keys.size <= 10
-        pdf_present_keys = Set.new(
-          candidate_keys.select do |sway_locale_segment, segment|
-            Pathname.glob(Legislation::Paths.bill_pdf_glob(segment, sway_locale: sway_locale_segment)).any?
-          end
-        )
         hearings_present_keys = Set.new(
           candidate_keys.select do |sway_locale_segment, segment|
             Legislation::Paths.hearings_file(segment, sway_locale: sway_locale_segment).exist?
@@ -93,12 +93,6 @@ module Pipeline
         )
       else
         locale_segments = candidate_keys.map(&:first).uniq
-        pdf_present_keys = Set.new(
-          locale_segments.flat_map do |loc_seg|
-            Pathname.glob(raw_root.join(loc_seg, "*/*.pdf").to_s)
-              .map { |p| [loc_seg, p.dirname.basename.to_s] }
-          end
-        )
         hearings_present_keys = Set.new(
           locale_segments.flat_map do |loc_seg|
             Pathname.glob(hearings_root.join(loc_seg, "*.json").to_s)

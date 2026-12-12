@@ -1,0 +1,14 @@
+module Legislation
+  module BillPdfCache
+    VERSION: Integer
+    MAX_AGE: ActiveSupport::Duration
+
+    def self.key: (FetchBillsService::metadata | Hash[Symbol, LegistarBillCache::json_value] metadata, Symbol retrieval) -> String?
+    def self.verified_at: (Pathname dir, String filename, String? key) -> Integer?
+    def self.fresh?: (Integer? checked_at) -> bool?
+    def self.available?: (Pathname path, String key) -> bool
+    def self.record: (Pathname dir, String key, String bytes, File::Stat stat) -> void
+    def self.matching_receipt: (Pathname path, String? key) -> Hash[Symbol, LegistarBillCache::json_value]?
+    def self.read_receipt: (Pathname dir) -> [Hash[Symbol, LegistarBillCache::json_value], Time]?
+  end
+end

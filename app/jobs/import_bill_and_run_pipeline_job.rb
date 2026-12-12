@@ -25,7 +25,9 @@ class ImportBillAndRunPipelineJob < ApplicationJob
 
   def import_under_locale_lock(external_id, sway_locale, actor_id)
     bill = PipelineLocaleLock.with_locale(sway_locale.id, wait: false) do
-      FetchBillsService.import_bill(external_id: external_id, sway_locale: sway_locale)
+      Legislation::Traffic.track do
+        FetchBillsService.import_bill(external_id: external_id, sway_locale: sway_locale)
+      end
     end
     return bill if bill
 

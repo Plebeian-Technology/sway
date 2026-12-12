@@ -42,6 +42,9 @@ RSpec.describe Legislation::Paths do
           expect(described_class.preferred_bill_pdf("26-0901", sway_locale: locale)).to eq(revised)
 
           revised.delete
+          expect(described_class.preferred_bill_pdf("26-0901", sway_locale: locale)).to be_nil
+
+          metadata.write({pdf_filename: "bill.txt"}.to_json)
           expect(described_class.preferred_bill_pdf("26-0901", sway_locale: locale)).to eq(first)
 
           metadata.write("invalid JSON")

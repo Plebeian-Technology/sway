@@ -89,7 +89,7 @@ module Legislation
       def fetch_all_legistar_matters: (Faraday::Connection conn, SwayLocale? sway_locale) -> Array[Hash[String, untyped]]
       def build_legistar_metadatas_within_budget: (Array[Hash[String, untyped]] matters, SwayLocale? sway_locale, (Float | Time)? start_time, (Integer | Float)? budget_seconds, bulk: bool) -> Array[Hash[Symbol, untyped]]
       def legistar_attachments: (Integer | String matter_id, SwayLocale? sway_locale) -> Array[Hash[String, untyped]]?
-      def build_legistar_metadata: (Hash[String, untyped] matter, SwayLocale? sway_locale, ?source: String?, ?reconcile: bool, ?previous: Hash[Symbol, Legislation::LegistarBillCache::json_value]?) -> Hash[Symbol, untyped]?
+      def build_legistar_metadata: (Hash[String, untyped] matter, SwayLocale? sway_locale, ?source: String?, ?cache_discovery: bool, ?previous: Hash[Symbol, Legislation::LegistarBillCache::json_value]?) -> Hash[Symbol, untyped]?
       def discover_html_bills: (Faraday::Connection conn, SwayLocale sway_locale, ?start_time: (Float | Time)?, ?budget_seconds: (Integer | Float)?, ?run_bill: untyped?) -> Array[Hash[Symbol, untyped]]
       def determine_session: (SwayLocale? sway_locale) -> String?
       def discover_single_html_bill: (Faraday::Connection conn, untyped run_bill, session: String) -> Array[Hash[Symbol, untyped]]

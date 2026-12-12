@@ -7,7 +7,7 @@ module Legislation
 
     attr_accessor :stage
 
-    def self.track(run)
+    def self.track(run = nil)
       previous = current
       traffic = new(run)
       Pipeline::Current.traffic = traffic
@@ -21,10 +21,11 @@ module Legislation
     end
 
     def self.provider(host)
-      case host.downcase
+      hostname = host.downcase.chomp(".")
+      case hostname
       when /(?:\A|\.)legistar1?\.com\z/ then "legistar"
       when /(?:\A|\.)docketcity\.com\z/ then "docket_city"
-      else host.downcase
+      else hostname
       end
     end
 
@@ -47,15 +48,18 @@ module Legislation
     end
 
     def initialize(run)
-      @run_id = run.id
+      @run_id = run&.id
       @stage = "fetch-bills"
       @cache = {}
       @bytes = 0
     end
 
     def record(provider, counter)
+      run_id = @run_id
+      return unless run_id
+
       provider = Traffic.provider(provider)
-      identity = {legislation_pipeline_run_id: @run_id, stage: stage, provider: provider}
+      identity = {legislation_pipeline_run_id: run_id, stage: stage, provider: provider}
       if counter == :blocked_requests
         PipelineRequestCount.insert(identity)
         return
