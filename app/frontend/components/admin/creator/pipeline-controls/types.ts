@@ -37,6 +37,16 @@ export interface ISummaryBatchProgress {
     expires_at: string | null;
 }
 
+export interface IPipelineRequestTrafficRow {
+    provider: string;
+    stage: string;
+    requests: number;
+    cache_hits: number;
+    deferred_downloads: number;
+    health: "healthy" | "paused" | "probe_due";
+    retry_at: string | null;
+}
+
 export interface ILegislationPipelineRun {
     id: number;
     remote_run_id: string | null;
@@ -69,6 +79,7 @@ export interface ILegislationPipelineRun {
     // @lat: [[resume-stage-history-walk#The rest of the audit trail in to_builder]]
     pipeline_run_stages?: IPipelineRunStage[];
     pipeline_run_bills?: PipelineRunBill[];
+    request_traffic?: IPipelineRequestTrafficRow[];
     // @lat: [[llm-summaries#Batch summarisation#What the operator sees while a batch is outstanding]]
     summary_batch?: ISummaryBatchProgress | null;
 }

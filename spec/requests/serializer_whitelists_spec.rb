@@ -63,6 +63,39 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
     end
   end
 
+  describe "Bill Creator pipeline request traffic" do
+    it "ships the exact traffic row keys for the selected run" do
+      sway_locale, user = setup
+      sign_in(user)
+      bill = create(:bill, sway_locale:)
+      run = create(:legislation_pipeline_run, :completed, bill:)
+      active_run = create(:legislation_pipeline_run, bill:, status: "running")
+      retry_at = "2026-12-12T12:10:00Z"
+      PipelineRequestCount.create!(legislation_pipeline_run: run, provider: "legistar", stage: "fetch-bills",
+        requests: 4, cache_hits: 2, deferred_downloads: 1)
+      allow(Legislation::ProviderGate).to receive(:status).with("legistar").and_return(health: "paused", retry_at:)
+
+      get "/admin/bill_creator/#{bill.id}/pipeline",
+        params: {run_id: run.id},
+        headers: {
+          "X-Inertia" => "true",
+          "X-Inertia-Version" => InertiaRails.configuration.version.to_s
+        }
+
+      expect(response).to have_http_status(:ok)
+      props = response.parsed_body.fetch("props")
+      expect(props.fetch("legislation_pipeline_run")).to include(
+        "id" => run.id,
+        "request_traffic" => [
+          {"provider" => "legistar", "stage" => "fetch-bills", "requests" => 4, "cache_hits" => 2,
+           "deferred_downloads" => 1, "health" => "paused", "retry_at" => retry_at}
+        ]
+      )
+      expect(props.fetch("active_legislation_pipeline_run")).to include("id" => active_run.id)
+      expect(props.fetch("active_legislation_pipeline_run")).not_to have_key("request_traffic")
+    end
+  end
+
   describe "GET /user_votes (UserVoteResource)" do
     it "ships exactly id/bill_id/support per vote — no user_id, no timestamps" do
       sway_locale, user = setup

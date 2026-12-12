@@ -24,13 +24,13 @@ module LegislationPipelineRunSourcing
   #
   # @lat: [[legislation-pipeline#Which run the Bill Creator surfaces]]
   #
-  # legislation_pipeline_run / active_legislation_pipeline_run come from
+  # active_legislation_pipeline_run comes from
   # `LegislationPipelineRun#to_builder.attributes!` — Jbuilder, not
   # ApplicationRecord, so the return type is the Jbuilder shim's
   # `Hash[(String | Symbol), top]` (sig/shims/external_auth_libs.rbs), not
   # the `Hash[String, untyped]` an ActiveRecord #attributes would give.
   type pipeline_snapshot = {
-    legislation_pipeline_run: Hash[(String | Symbol), top]?,
+    surfaced_run: LegislationPipelineRun?,
     recent_pipeline_runs: Array[Hash[Symbol, untyped]],
     stale_pipeline_run_count: Integer,
     orphan_pipeline_run_count: Integer,
@@ -45,6 +45,7 @@ module LegislationPipelineRunSourcing
 
   def pipeline_share_snapshot: () -> pipeline_snapshot
   def compute_pipeline_share_snapshot: () -> pipeline_snapshot
+  def surfaced_pipeline_run_payload: (LegislationPipelineRun? run) -> Hash[(String | Symbol), top]?
 
   # Run-selection for DISPLAY (decoupled from recovery gating).
   # ?run_id= wins; else newest active; else newest run of ANY status.

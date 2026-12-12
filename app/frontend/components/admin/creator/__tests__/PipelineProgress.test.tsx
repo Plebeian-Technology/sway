@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Held as its own reference rather than read back off the mocked module, so the
@@ -26,6 +26,7 @@ import {
     PHASE_52_STAGE_STATUSES,
 } from "app/frontend/components/admin/creator/pipeline-controls/stages";
 import type { ILegislationPipelineRun } from "app/frontend/components/admin/creator/pipeline-controls/types";
+import { formatDateTime } from "app/frontend/sway_utils/datetimes";
 
 // The shell's cancel handler. Every render passes it, because the panel is not
 // allowed to send the DELETE itself — see the describe at the bottom of this
@@ -60,6 +61,48 @@ const baseRun: ILegislationPipelineRun = {
     parent_run_id: null,
     origin: null,
 };
+
+describe("PipelineProgress outbound requests", () => {
+    it("shows provider and stage counts, health, and retry time for a finished run", () => {
+        const retryAt = "2026-12-12T12:10:00Z";
+        const run: ILegislationPipelineRun = {
+            ...baseRun,
+            status: "partial",
+            request_traffic: [
+                {
+                    provider: "legistar",
+                    stage: "fetch-bills",
+                    requests: 4,
+                    cache_hits: 2,
+                    deferred_downloads: 1,
+                    health: "paused",
+                    retry_at: retryAt,
+                },
+            ],
+        };
+
+        render(<PipelineProgress run={run} pickedBillId="" onCancelRun={onCancelRun} />);
+
+        const table = within(screen.getByRole("table", { name: "Outbound requests" }));
+        const row = within(table.getByRole("row", { name: /Legistar/ }));
+        expect(row.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+            "Legistar",
+            "Fetch bills",
+            "4",
+            "2",
+            "1",
+            "Paused",
+            formatDateTime(retryAt),
+        ]);
+        expect(row.getByText(formatDateTime(retryAt))).toHaveAttribute("datetime", retryAt);
+    });
+
+    it("omits the outbound request table when the run has no recorded traffic", () => {
+        render(<PipelineProgress run={baseRun} pickedBillId="" onCancelRun={onCancelRun} />);
+
+        expect(screen.queryByRole("table", { name: "Outbound requests" })).not.toBeInTheDocument();
+    });
+});
 
 describe("PipelineProgress — cancellable predicate", () => {
     // @lat: [[partial-reload-poll-lists#Partial reload poll lists#What the run-conflict banner counts as finished]]

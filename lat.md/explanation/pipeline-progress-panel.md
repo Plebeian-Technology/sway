@@ -31,6 +31,12 @@ Panel showing pipeline run progress, updating live via PipelineRunChannel (throu
 
 Cancelling takes two taps: the first arms a 3-second window, a second tap inside it sends the DELETE.
 
+## Why outbound request traffic follows the displayed run
+
+The Pipeline tab reports requests, cache hits, and deferred downloads by provider and stage for the displayed run. Provider health and retry time reflect the current provider state.
+
+The rows arrive in `legislation_pipeline_run.request_traffic` through [[app/controllers/concerns/legislation_pipeline_run_sourcing.rb#LegislationPipelineRunSourcing#surfaced_pipeline_run_payload]], so they follow the same run selection and live refreshes as the stage details. A finished run retains its counts, while current provider health helps an operator decide when to retry. Runs with no recorded activity have no outbound requests table.
+
 ## Why the destructured run fields all have defaults
 
 The server sends only DB columns (status, stages, started_at, etc.); processed/total/phase/eta_seconds/errors/queued arrive later over PipelineRunChannel.

@@ -17,6 +17,7 @@ import PipelineProgressHeader from "app/frontend/components/admin/creator/pipeli
 import PipelineRunningDetail from "app/frontend/components/admin/creator/pipeline-progress/PipelineRunningDetail";
 import PipelineErrorsAccordion from "app/frontend/components/admin/creator/pipeline-progress/PipelineErrorsAccordion";
 import PipelineTerminalAlerts from "app/frontend/components/admin/creator/pipeline-progress/PipelineTerminalAlerts";
+import PipelineRequestTraffic from "app/frontend/components/admin/creator/pipeline-progress/PipelineRequestTraffic";
 
 interface IProps {
     run: ILegislationPipelineRun | null;
@@ -118,6 +119,8 @@ const PipelineProgress: React.FC<IProps> = ({ run, pickedBillId, subscription, o
                 phase={phase}
                 pickedBillId={pickedBillId}
             />
+
+            <PipelineRequestTraffic rows={run.request_traffic ?? []} />
 
             <div className="flex flex-wrap items-center gap-3">
                 {cancellable && (

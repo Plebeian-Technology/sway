@@ -1,0 +1,2 @@
+class LegislationPipelineRequestTrafficResource < ApplicationResource
+end

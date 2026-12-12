@@ -20,7 +20,7 @@ module LegislationPipelineRunSourcing
   # @lat: [[pipeline-run-pin-vs-active-run#Why the pinned run and the active run are two different props]]
   def legislation_pipeline_run_props
     {
-      legislation_pipeline_run: -> { pipeline_share_snapshot[:legislation_pipeline_run] },
+      legislation_pipeline_run: -> { surfaced_pipeline_run_payload(pipeline_share_snapshot[:surfaced_run]) },
       recent_pipeline_runs: -> { pipeline_share_snapshot[:recent_pipeline_runs] },
       stale_pipeline_run_count: -> { pipeline_share_snapshot[:stale_pipeline_run_count] },
       orphan_pipeline_run_count: -> { pipeline_share_snapshot[:orphan_pipeline_run_count] },
@@ -47,13 +47,21 @@ module LegislationPipelineRunSourcing
     abandoned_candidates = LegislationPipelineRun.abandoned_candidates.includes(:pipeline_run_summary_batches).to_a
     candidates = LegislationPipelineRun.orphan_age_candidates.to_a
     {
-      legislation_pipeline_run: surfaced_run&.to_builder&.attributes!,
+      surfaced_run: surfaced_run,
       recent_pipeline_runs: recent_pipeline_runs_summary,
       stale_pipeline_run_count: abandoned_candidates.count(&:abandoned?),
       orphan_pipeline_run_count: candidates.count(&:orphan?),
       # @lat: [[pipeline-run-pin-vs-active-run#Why the pinned run and the active run are two different props]]
       active_legislation_pipeline_run: active_runs.first&.to_builder&.attributes!
     }
+  end
+
+  # @lat: [[pipeline-progress-panel#Why outbound request traffic follows the displayed run]]
+  def surfaced_pipeline_run_payload(run)
+    return unless run
+
+    traffic = LegislationPipelineRequestTrafficResource.new(Legislation::Traffic.rows(run)).serializable_hash
+    run.to_builder.attributes!.merge("request_traffic" => traffic)
   end
 
   # @lat: [[legislation-pipeline-run-sourcing-concern#Why surfaced_pipeline_run falls back to successful runs]]
