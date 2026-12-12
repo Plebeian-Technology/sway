@@ -5,48 +5,43 @@ lat:
 
 # Legislation fetch time budgets
 
-Why `FetchBillsService` gives its two network loops a start-by deadline, and why a named Legistar lookup is cheaper than re-running discovery.
+Baltimore discovery uses a fresh Matters catalog, reuses verified local results, and bounds the per-bill network work that remains.
 
 ## The two unbounded loops
 
-`FetchBillsService#call_discover` (Baltimore's bill-fetch stage) has two loops that reach the network once per bill:
+The two per-bill loops in Baltimore discovery have start-by deadlines.
 
-- **Discovery** — one Attachments request per bill, to find each bill's PDF.
-- **Download** — up to four requests per bill (through
-  `Legistar::AttachmentFetch`) to pull the PDF bytes down.
+- **Discovery** queries Attachments to choose the primary bill PDF and the public Gateway to resolve the bill's detail link.
+- **Download** uses [[app/services/legistar/attachment_fetch.rb|AttachmentFetch]] to request the selected document and follow allowed redirects.
 
-Neither loop originally had a deadline. `FetchHearingsService` reached the same conclusion for its own loops first; `DISCOVERY_BUDGET_SECONDS` and `DOWNLOAD_BUDGET_SECONDS` in `FetchBillsService` are the sibling budgets for the loops that were left unbounded there.
+## Incremental Baltimore discovery
 
-## The arithmetic behind the numbers
+Every bulk run reads the full Matters catalog for the current two-calendar-year window. Matching local metadata saves the individual Attachments and Gateway requests.
 
-`Sway::FaradayStack.legistar` retries each request up to 4 times, at a 30 second timeout per try, with 0.5s, 1s, and 2s of backoff between tries.
+[[app/services/legislation/legistar_bill_cache.rb|The bill cache]] fingerprints the complete catalog row because older ordinances can change at any time. Metadata records the fingerprint, format version, and time of the last successful attachment lookup. A changed row refreshes immediately. After [[app/services/legislation/legistar_bill_cache.rb#LegistarBillCache#DISCOVERY_MAX_AGE|one day]], an unchanged row also refreshes so amendments and late attachments are picked up even when Matters does not reflect them. A valid empty attachment list can be reused until reconciliation.
 
-That means **one blackholed request costs about 123.5 seconds** — because the request times out rather than being refused outright, which is the ordinary way a CDN fails.
+An unavailable lookup preserves the previously known link or attachment for the same official file number and matter ID. Failed attachments stay eligible for a retry on the next run because the fingerprint and time still describe the previous successful lookup.
 
-Neither loop raises when that happens: the discovery loop records "no PDF" for that bill and carries on; the download loop swallows the error and carries on. With about 166 bills in a typical Baltimore run, that means:
+Cache hits still seed bills and run rows in newest-first order. Cached rows remain available after the discovery deadline. Each bill's reconciliation age starts when its lookup succeeds, so work deferred by a budget remains due on the next run. Exact imports and single-bill runs refresh from the source. [[fetch-bills-service-overview#Baltimore discovery during outages|Fallback metadata]] stays provisional.
 
-| Loop | Requests | Worst case per bill | Total worst case |
-|---|---|---|---|
-| Discovery | 1 Attachments request per bill | ~123.5s | ~5.7 hours |
-| Download | up to 4 requests per bill via `Legistar::AttachmentFetch` | ~494s | ~22.8 hours |
+## Verified reuse of bill PDFs
 
-Nothing above these loops has a watchdog. Without a budget, a run in this state simply never finishes, and the operator sees a pipeline stuck "running" with no error to read.
+A cached PDF is reusable while the selected attachment and local file both match the recorded download.
+
+The receipt binds the matter and attachment data, requested URL and filename to the SHA-256 of the downloaded PDF. The existing file must begin with the PDF signature and match that digest. The receipt only advances after a successful atomic file replacement, so a deferred or rejected response leaves the download eligible for retry. After [[app/services/legislation/legistar_bill_cache.rb#LegistarBillCache#PDF_MAX_AGE|seven days]], the pipeline fetches the PDF again to catch bytes replaced at a stable URL with unchanged attachment metadata.
+
+When the selected attachment changes filenames, [[app/services/legislation/paths.rb#Paths#preferred_bill_pdf|the PDF reader]] prefers the current file named in metadata. The existing file lookup still works for legacy artifacts and while the selected file is pending.
 
 ## Why stopping early is safe
 
-Nothing is lost when a budget is hit:
+Each budget leaves unfinished network work eligible for a later attempt.
 
-- A bill the discovery loop never reaches has no `metadata.json`, so the
-  next run discovers it fresh.
-- A bill the download loop never reaches already has its database row, and
-  the backfill mode (`mode: :backfill_missing`) exists precisely to fetch a
-  PDF for a bill that has none.
-
-Stopping early costs a second run. Not stopping costs the whole day.
+- A bill that still requires discovery appears in the next bulk catalog and has no fresh fingerprint for the current row.
+- A bill that misses the download budget already has its database row and metadata. The next bulk run retries the download, and backfill can fetch bill PDFs that are absent.
 
 ## Deadlines are start-by, not wall-clock ceilings
 
-Like the `FetchHearingsService` pair, both budgets are checked BEFORE each bill starts, not mid-request. That means each loop can overshoot its budget by up to one bill's worst case — it is a start-by deadline, not a hard ceiling.
+Like the `FetchHearingsService` pair, both budgets are checked before starting network work for each bill. An in-flight bill may finish after the deadline. [[pipeline-request-traffic#Pipeline request traffic]] describes the separate provider limits.
 
 ## Why repair_missing_metadata asks by name instead of re-running discovery
 
@@ -54,7 +49,7 @@ Backfill looks up a bill by file number when its metadata is missing or provisio
 
 [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#repair_missing_metadata|Metadata repair]] asks Legistar for that one bill by its file number (`MatterFile`). It verifies the returned file number before fetching attachments or replacing `metadata.json`. A failed lookup leaves any existing provisional artifact available for a retry.
 
-Re-running discovery is not a cheap fallback here: it costs about 45 minutes of budget (see the arithmetic above), and its `seed_ar_rows` step would grow the run past the bills the operator picked for this backfill — which would carry the paid summarize stage along with it, running (and billing for) work the operator never asked for.
+Running bulk discovery during backfill would repeat catalog and per-bill work across its full budgets. Its `seed_ar_rows` step would grow the run past the bills the operator picked, and the paid summarize stage would run for those additional bills.
 
 The named lookup is also careful about how it builds its filter: `Legislation::Paths::EXTERNAL_ID_PATTERN` admits no quote character, so the value it validates cannot break out of the OData filter string Legistar receives; `FetchBillsService#fetch_all_matters` builds its own filter the same way.
 

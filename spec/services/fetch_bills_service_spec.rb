@@ -65,6 +65,136 @@ RSpec.describe FetchBillsService do
     create(:legislation_pipeline_run)
   end
 
+  describe "incremental Baltimore discovery" do
+    let(:incremental_matter) do
+      {"MatterId" => 901, "MatterFile" => "26-0901", "MatterTitle" => "First draft",
+       "MatterIntroDate" => "2026-01-15T00:00:00", "MatterTypeName" => "Ordinance"}
+    end
+    let(:incremental_pdf_url) { "https://baltimore.legistar1.com/reader.pdf" }
+    let(:incremental_attachment) do
+      {"MatterAttachmentId" => 7001, "MatterAttachmentName" => "26-0901 1st Reader",
+       "MatterAttachmentFileName" => "reader.pdf", "MatterAttachmentHyperlink" => incremental_pdf_url,
+       "MatterAttachmentLastModifiedUtc" => "2026-01-16T00:00:00"}
+    end
+    let(:incremental_pdf_path) { Pathname.new(FetchBillsServiceSpecHelpers.bill_dir("26-0901")).join("reader.pdf") }
+    let(:incremental_catalog_request) { %r{webapi\.legistar\.com/v1/baltimore/Matters\?} }
+    let(:incremental_attachments_request) { %r{webapi\.legistar\.com/v1/baltimore/Matters/901/Attachments} }
+    let(:incremental_gateway_url) { "https://baltimore.legistar.com/Gateway.aspx" }
+
+    before do
+      travel_to(Time.zone.local(2026, 12, 10))
+      stub_request(:get, incremental_catalog_request).to_return(body: [incremental_matter].to_json)
+      stub_request(:get, incremental_attachments_request).to_return(body: [incremental_attachment].to_json)
+      stub_request(:get, incremental_pdf_url).to_return(body: "%PDF-1.4 first reader")
+      stub_request(:head, incremental_gateway_url).with(query: {"M" => "L", "ID" => "901"}).to_return(status: 302,
+        headers: {"Location" => "/LegislationDetail.aspx?ID=9001&GUID=44D47DEC-EC78-4AD0-86B9-B02879001570"})
+    end
+
+    it "polls Matters again and reuses unchanged documents and links in a new run" do
+      described_class.new(run: run).call
+      next_run = create(:legislation_pipeline_run)
+      expect(described_class.new(run: next_run).call.pluck(:external_id)).to eq(["26-0901"])
+
+      expect(next_run.pipeline_run_bills.pluck(:bill_external_id)).to eq(["26-0901"])
+      expect(a_request(:get, incremental_catalog_request)).to have_been_made.twice
+      expect(a_request(:get, incremental_attachments_request)).to have_been_made.once
+      expect(a_request(:head, incremental_gateway_url).with(query: {"M" => "L", "ID" => "901"})).to have_been_made.once
+      expect(a_request(:get, incremental_pdf_url)).to have_been_made.once
+    end
+
+    it "seeds new and updated catalog rows newest-first even after a prior run" do
+      described_class.new(run: run).call
+      revised = incremental_matter.merge("MatterTitle" => "Revised bill with the same matter ID")
+      newer = incremental_matter.merge("MatterId" => 903, "MatterFile" => "26-0903")
+      stub_request(:get, incremental_catalog_request).to_return(body: [revised, newer].to_json)
+      stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters/903/Attachments}).to_return(body: "[]")
+
+      next_run = create(:legislation_pipeline_run)
+      described_class.new(run: next_run).call
+
+      expect(next_run.pipeline_run_bills.order(:sort_order).pluck(:bill_external_id)).to eq(%w[26-0903 26-0901])
+      expect(Bill.find_by!(external_id: "26-0901").title).to eq("Revised bill with the same matter ID")
+      expect(a_request(:get, incremental_attachments_request)).to have_been_made.twice
+      expect(a_request(:get, incremental_pdf_url)).to have_been_made.once
+    end
+
+    it "reconciles attachment-only changes even when the catalog row and PDF URL stay unchanged" do
+      described_class.new(run: run).call
+      travel 2.days
+      changed = incremental_attachment.merge("MatterAttachmentLastModifiedUtc" => "2026-12-11T00:00:00")
+      stub_request(:get, incremental_attachments_request).to_return(body: [changed].to_json)
+      stub_request(:get, incremental_pdf_url).to_return(body: "%PDF-1.4 revised reader")
+
+      described_class.new(run: create(:legislation_pipeline_run)).call
+
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.4 revised reader")
+      expect(a_request(:get, incremental_attachments_request)).to have_been_made.twice
+    end
+
+    it "periodically refreshes the PDF bytes when all upstream identifiers stay the same" do
+      described_class.new(run: run).call
+      travel 8.days
+      stub_request(:get, incremental_pdf_url).to_return(body: "%PDF-1.4 silently replaced reader")
+
+      described_class.new(run: create(:legislation_pipeline_run)).call
+
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.4 silently replaced reader")
+    end
+
+    it "replaces changed local bytes even if they begin with the PDF signature" do
+      described_class.new(run: run).call
+      incremental_pdf_path.binwrite("%PDF-1.4 other reader")
+
+      described_class.new(run: create(:legislation_pipeline_run)).call
+
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.4 first reader")
+      expect(a_request(:get, incremental_attachments_request)).to have_been_made.once
+    end
+
+    it "fetches a missing PDF from cached attachment metadata after an earlier budget deferral" do
+      stub_const("#{described_class}::DOWNLOAD_BUDGET_SECONDS", 0)
+      described_class.new(run: run).call
+      expect(incremental_pdf_path).not_to exist
+
+      stub_const("#{described_class}::DOWNLOAD_BUDGET_SECONDS", 60)
+      described_class.new(run: create(:legislation_pipeline_run)).call
+
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.4 first reader")
+      expect(a_request(:get, incremental_attachments_request)).to have_been_made.once
+    end
+
+    it "retries an unsuccessful attachment lookup on the next run" do
+      stub_request(:get, incremental_attachments_request).to_return(status: 403)
+      described_class.new(run: run).call
+      expect(incremental_pdf_path).not_to exist
+
+      stub_request(:get, incremental_attachments_request).to_return(body: [incremental_attachment].to_json)
+      described_class.new(run: create(:legislation_pipeline_run)).call
+
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.4 first reader")
+    end
+
+    it "keeps the verified PDF and link through an unavailable refresh and retries discovery" do
+      original = described_class.new(run: run).call.first
+      revised = incremental_matter.merge("MatterTitle" => "Revised bill")
+      stub_request(:get, incremental_catalog_request).to_return(body: [revised].to_json)
+      stub_request(:get, incremental_attachments_request).to_return(status: 403)
+      stub_request(:head, incremental_gateway_url).with(query: {"M" => "L", "ID" => "901"}).to_return(status: 403)
+
+      described_class.new(run: create(:legislation_pipeline_run)).call
+
+      metadata = JSON.parse(incremental_pdf_path.dirname.join("metadata.json").read)
+      expect(metadata).to include("title" => "Revised bill", "pdf_url" => incremental_pdf_url, "link" => original[:link])
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.4 first reader")
+      expect(a_request(:get, incremental_pdf_url)).to have_been_made.once
+
+      stub_request(:get, incremental_attachments_request).to_return(body: "[]")
+      described_class.new(run: create(:legislation_pipeline_run)).call
+
+      expect(a_request(:get, incremental_attachments_request)).to have_been_made.times(3)
+    end
+  end
+
   describe "Baltimore discovery fallback" do
     let(:docket_number) { "26-0282" }
     let(:docket_feed) { "https://www.docketcity.com/api/v1/jurisdictions/md/baltimore/legislation" }

@@ -21,6 +21,7 @@ class FetchBillsService
     ?status: String?,
     ?link: String?,
     ?source: String?,
+    ?legistar_discovery: Legislation::LegistarBillCache::discovery,
   }
 
   PAGE_SIZE: Integer
@@ -75,7 +76,7 @@ class FetchBillsService
   def publish_fallback_metadata: (Pathname dir, metadata metadata) -> void
   def persist_within_budget: (Array[metadata] metadatas) -> void
 
-  def download_pdf: (Pathname dir, String? pdf_url, String? pdf_filename) -> void
+  def persist_pdf: (Pathname dir, metadata metadata, download: bool) -> void
 
   def resolve_sway_locale: () -> SwayLocale
   def resolve_default_sway_locale: () -> SwayLocale

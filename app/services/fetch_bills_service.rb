@@ -334,8 +334,9 @@ class FetchBillsService
     if metadata[:source] == "docket_city"
       return publish_fallback_metadata(dir, metadata)
     end
-    File.write(dir.join("metadata.json"), JSON.pretty_generate(metadata))
-    download_pdf(dir, metadata[:pdf_url], metadata[:pdf_filename]) if download
+
+    Legislation::AtomicWrite.write(dir.join("metadata.json")) { |tmp| tmp.write(JSON.pretty_generate(metadata)) }
+    persist_pdf(dir, metadata, download: download)
   rescue BillProcessingError => e
     SwayLogging.warn(
       "fetch_bills.persist_bill_processing_error",
@@ -375,12 +376,23 @@ class FetchBillsService
     end
   end
 
-  def download_pdf(dir, pdf_url, pdf_filename)
-    return unless pdf_url.is_a?(String) && !pdf_url.empty?
-    return unless pdf_filename.is_a?(String) && !pdf_filename.empty?
+  # @lat: [[legislation-fetch-time-budgets#Verified reuse of bill PDFs]]
+  def persist_pdf(dir, metadata, download:)
+    pdf_url = metadata[:pdf_url]
+    filename = Legislation::Paths.upstream_file_name(metadata[:pdf_filename])
+    return unless pdf_url.is_a?(String) && pdf_url.present? && filename
 
-    adapter = adapter_for(resolve_sway_locale)
-    adapter.download_pdf(dir, pdf_url, pdf_filename, connection: conn)
+    cache_key = Legislation::LegistarBillCache.pdf_key(metadata)
+    return if Legislation::LegistarBillCache.reusable_pdf?(dir, filename, cache_key)
+
+    if download
+      adapter_for(resolve_sway_locale).download_pdf(dir, pdf_url, filename, connection: conn, cache_key: cache_key)
+    else
+      host = URI.parse(pdf_url).host
+      Legislation::Traffic.defer_download(host) if host
+    end
+  rescue URI::Error
+    nil
   end
 
   def default_faraday_conn

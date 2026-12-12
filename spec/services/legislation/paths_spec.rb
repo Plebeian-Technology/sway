@@ -25,6 +25,32 @@ RSpec.describe Legislation::Paths do
     end
   end
 
+  describe ".preferred_bill_pdf" do
+    it "prefers the current reader beside an older one alphabetically ahead of it" do
+      Dir.mktmpdir do |root|
+        with_app_config(:legislation, legislation_bills_raw_root: root) do
+          locale = "baltimore-maryland-united_states"
+          dir = described_class.bill_artifact_dir("26-0901", sway_locale: locale)
+          dir.mkpath
+          first = dir.join("1st-reader.pdf")
+          revised = dir.join("2nd-reader.pdf")
+          first.write("%PDF-1.4 old")
+          revised.write("%PDF-1.4 revised")
+          metadata = dir.join("metadata.json")
+          metadata.write({pdf_filename: revised.basename.to_s}.to_json)
+
+          expect(described_class.preferred_bill_pdf("26-0901", sway_locale: locale)).to eq(revised)
+
+          revised.delete
+          expect(described_class.preferred_bill_pdf("26-0901", sway_locale: locale)).to eq(first)
+
+          metadata.write("invalid JSON")
+          expect(described_class.preferred_bill_pdf("26-0901", sway_locale: locale)).to eq(first)
+        end
+      end
+    end
+  end
+
   describe "default (no env) — repo-relative, dev/test parity" do
     it "roots every stage under Rails.root/legislation" do
       with_app_config(:legislation,

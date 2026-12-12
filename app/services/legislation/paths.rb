@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "json"
+
 # @lat: [[legislation-path-root-resolution#Test isolation]]
 # @lat: [[legislation-path-segment-safety#Why the locale is a name, not an id]]
 module Legislation
@@ -69,6 +71,26 @@ module Legislation
     def self.bill_pdf_glob(external_id, sway_locale:)
       bill_artifact_dir(external_id, sway_locale: sway_locale).join("*.pdf").to_s
     end
+
+    # @lat: [[legislation-fetch-time-budgets#Verified reuse of bill PDFs]]
+    def self.preferred_bill_pdf(external_id, sway_locale:)
+      dir = bill_artifact_dir(external_id, sway_locale: sway_locale)
+      named_bill_pdf(dir) || Pathname.glob(dir.join("*.pdf").to_s).first
+    end
+
+    def self.named_bill_pdf(dir)
+      metadata = JSON.parse(dir.join("metadata.json").read)
+      return unless metadata.is_a?(Hash)
+
+      filename = upstream_file_name(metadata["pdf_filename"])
+      return unless filename && File.extname(filename).casecmp?(".pdf")
+
+      path = dir.join(filename)
+      path if path.file?
+    rescue JSON::ParserError, SystemCallError, IOError
+      nil
+    end
+    private_class_method :named_bill_pdf
 
     def self.bill_metadata_file(external_id, sway_locale:)
       bill_artifact_dir(external_id, sway_locale: sway_locale).join("metadata.json")

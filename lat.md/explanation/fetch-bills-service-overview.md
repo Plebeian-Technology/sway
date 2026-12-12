@@ -49,12 +49,12 @@ The [public index](https://www.docketcity.com/api) supplies file numbers and ori
 
 ## Why attachment-fetch failures degrade instead of aborting discovery
 
-`#fetch_attachments_safely` is the discover path's safety net around the raw `#fetch_attachments`.
+One failed attachment lookup still leaves the bill available for backfill, and other bills continue through discovery.
 
-Only `#build_metadata` calls it, from the per-matter loop in `#call_discover`, so when one matter's Attachments endpoint drops the connection — after `Sway::FaradayStack`'s retries are used up — that single bill degrades to "no PDF" and can be backfilled later, instead of raising a `BillProcessingError` that aborts discovery of every other bill in the run. `mode: :backfill_missing` keeps calling the raw `#fetch_attachments` and keeps its own fail-hard behavior on purpose: a backfill run exists only to fetch the PDFs an operator picked, so there is no larger batch of bills its own network failure could protect.
+The discovery adapter treats attachment transport errors and non-array responses as unavailable. It still builds bill metadata from the Matters record. [[legislation-fetch-time-budgets#Incremental Baltimore discovery|Incremental discovery]] only records a fresh fingerprint when the attachment lookup succeeds.
 
 ## Why single-bill runs filter the fetched matter list down to one
 
 `RunLegislationPipelineJob` sets `@run.bill` when an operator clicks "Refresh pipeline for &lt;bill&gt;", or runs the pipeline for a single bill.
 
-`#scope_to_run_bill` filters the fetched metadata list down to that one bill's `external_id` before `#seed_ar_rows` runs. Without this filter, `#call_discover` would create `PipelineRunBill` rows for every Legistar matter, and every later per-bill stage would then walk all of them — which defeats the whole point of refreshing one bill.
+The adapter filters the Matters list to the requested external ID before fetching attachments, so unrelated bills cannot spend the discovery budget. `#scope_to_run_bill` also limits disk replay and the rows seeded for the run to that external ID.

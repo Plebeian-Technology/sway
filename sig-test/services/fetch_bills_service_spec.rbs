@@ -17,6 +17,13 @@ end
 
 # @lat: [[rbs-signatures#Why a spec's helpers are invisible to Steep]]
 class Object
+  def incremental_matter: () -> Hash[String, String | Integer]
+  def incremental_attachment: () -> Hash[String, String | Integer]
+  def incremental_pdf_url: () -> String
+  def incremental_pdf_path: () -> Pathname
+  def incremental_catalog_request: () -> Regexp
+  def incremental_attachments_request: () -> Regexp
+  def incremental_gateway_url: () -> String
   def docket_number: () -> String
   def docket_feed: () -> String
   def docket_row: () -> Hash[String, String]

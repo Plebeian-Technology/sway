@@ -71,6 +71,8 @@ module Legislation
     # A String rather than a Pathname because every caller hands it to
     # Pathname.glob.
     def self.bill_pdf_glob: (String? external_id, sway_locale: (SwayLocale | String)?) -> String
+    def self.preferred_bill_pdf: (String? external_id, sway_locale: (SwayLocale | String)?) -> Pathname?
+    def self.named_bill_pdf: (Pathname dir) -> Pathname?
     def self.bill_metadata_file: (String? external_id, sway_locale: (SwayLocale | String)?) -> Pathname
     def self.bill_text_file: (String? external_id, sway_locale: (SwayLocale | String)?) -> Pathname
     def self.hearings_file: (String? external_id, sway_locale: (SwayLocale | String)?) -> Pathname

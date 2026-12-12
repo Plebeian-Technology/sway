@@ -1,0 +1,28 @@
+module Legislation
+  module LegistarBillCache
+    type discovery = {
+      version: Integer,
+      checked_at: Integer,
+      matter: String,
+      attachment: String?,
+    }
+    type json_value = String | Integer | Float | bool | nil | Array[json_value] | Hash[String | Symbol, json_value]
+
+    LOCALE: String
+    VERSION: Integer
+    DISCOVERY_MAX_AGE: ActiveSupport::Duration
+    PDF_MAX_AGE: ActiveSupport::Duration
+
+    def self.previous_metadata: (Hash[String, json_value] matter) -> Hash[Symbol, json_value]?
+    def self.reusable_metadata?: (Hash[String, json_value] matter, Hash[Symbol, json_value]? metadata) -> bool
+    def self.discovery: (Hash[String, json_value] matter, Hash[String, json_value]? primary) -> discovery
+    def self.pdf_key: (FetchBillsService::metadata metadata) -> String?
+    def self.reusable_pdf?: (Pathname dir, String filename, String? key) -> bool
+    def self.record_pdf: (Pathname dir, String key, String bytes) -> void
+
+    def self.read_object: (Pathname path) -> Hash[Symbol, json_value]?
+    def self.fresh?: (json_value record, ActiveSupport::Duration max_age) -> bool
+    def self.fingerprint: [Key < String | Symbol] (Hash[Key, json_value] record) -> String
+    def self.pdf_receipt_path: (Pathname dir) -> Pathname
+  end
+end
