@@ -105,12 +105,15 @@ class RunLegislationPipelineJob < ApplicationJob
     auto_included_set = Pipeline::StageDeps.transitive_closure(run.stages.map(&:to_s)) - run.stages
 
     remaining_stages = stages_to_run(run, origin)
-    until remaining_stages.empty?
-      stage = remaining_stages.shift
-      auto_included = auto_included_set.include?(Pipeline::StageKeys.to_key(stage))
+    Legislation::Traffic.track(run) do |traffic|
+      until remaining_stages.empty?
+        stage = remaining_stages.shift
+        traffic.stage = Pipeline::StageKeys.to_key(stage)
+        auto_included = auto_included_set.include?(traffic.stage)
 
-      awaiting_batch = execute_stage!(run, stage, auto_included: auto_included)
-      break if awaiting_batch
+        awaiting_batch = execute_stage!(run, stage, auto_included: auto_included)
+        break if awaiting_batch
+      end
     end
 
     finalize_pipeline_run!(run)
@@ -679,7 +682,7 @@ class RunLegislationPipelineJob < ApplicationJob
 
   # @lat: [[run-legislation-pipeline-job-internals#Why locate_pdf calls the non-raising resolve_bill]]
   def locate_pdf(bill)
-    Pathname.glob(Legislation::Paths.bill_pdf_glob(bill.external_id, sway_locale: bill.sway_locale&.name)).first
+    Legislation::Paths.preferred_bill_pdf(bill.external_id, sway_locale: bill.sway_locale&.name)
   end
 
   # @lat: [[run-legislation-pipeline-job-internals#Inside run_bill_level_stage#Why the environment is preflighted before the per-bill loop]]

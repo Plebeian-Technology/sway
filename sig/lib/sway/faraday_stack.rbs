@@ -26,6 +26,7 @@ module Sway
     type retry_options = {
       max: Integer,
       ?interval: Float,
+      ?max_interval: Integer,
       ?backoff_factor: Integer,
       retry_statuses: Array[Integer],
       methods: Array[Symbol],
@@ -50,6 +51,7 @@ module Sway
     NOMINATIM_USER_AGENT: String
     GOOGLE_PLACES_DEFAULTS: retry_options
 
+    def self.plain: (?base_url: String?) -> Faraday::Connection
     def self.build: (base_url: String, ?timeout_seconds: Integer, ?retry_options: retry_options) ?{ (Faraday::Connection) -> void } -> Faraday::Connection
 
     def self.legistar: () -> Faraday::Connection

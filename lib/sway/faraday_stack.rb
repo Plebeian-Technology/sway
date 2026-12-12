@@ -91,9 +91,21 @@ module Sway
 
     def self.build(base_url:, timeout_seconds: 30, retry_options: LEGISTAR_DEFAULTS)
       Faraday.new(url: base_url) do |conn|
+        if Legislation::Traffic.current && retry_options[:methods].include?(:get)
+          retry_options = retry_options.merge(max: [retry_options[:max], 2].min,
+            max_interval: 2, retry_statuses: retry_options[:retry_statuses] - [429])
+        end
         conn.request(:retry, retry_options)
         conn.options.timeout = timeout_seconds
         yield conn if block_given?
+        conn.use Legislation::TrafficMiddleware
+        conn.adapter(Faraday.default_adapter)
+      end
+    end
+
+    def self.plain(base_url: nil)
+      Faraday.new(url: base_url) do |conn|
+        conn.use Legislation::TrafficMiddleware
         conn.adapter(Faraday.default_adapter)
       end
     end

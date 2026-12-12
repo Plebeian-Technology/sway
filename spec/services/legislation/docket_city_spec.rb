@@ -3,12 +3,29 @@
 require "rails_helper"
 
 RSpec.describe Legislation::DocketCity do
+  include ActiveSupport::Testing::TimeHelpers
+
   subject(:client) { described_class.new }
 
   url = "https://www.docketcity.com/api/v1/jurisdictions/md/baltimore/legislation"
   gateway = "https://baltimore.legistar.com/Gateway.aspx?M=L&ID="
   row = {"file_no" => "26-0072R", "title" => "Informational Hearing", "type" => "City Council Resolution",
          "status" => "In Committee", "intro_date" => "2026-12-10", "source_url" => "#{gateway}10757"}.freeze
+
+  it "reuses only a complete numbered catalog for an hour" do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    request = stub_request(:get, "#{url}?limit=200&page=1").to_return(
+      {body: "invalid"}, {body: {results: [row]}.to_json}
+    )
+    expect { client.matters }.to raise_error(described_class::Error)
+    expect(client.matters.first.fetch("MatterFile")).to eq("26-0072R")
+    expect(described_class.new.matters.first.fetch("MatterFile")).to eq("26-0072R")
+    expect(request).to have_been_requested.twice
+    travel 61.minutes do
+      client.matters
+      expect(request).to have_been_requested.times(3)
+    end
+  end
 
   it "maps Baltimore Legistar identities and fields, ignoring records with no file number" do
     stub_request(:get, "#{url}?limit=200&page=1").to_return(body: {results: [row, row.merge("file_no" => nil)]}.to_json)

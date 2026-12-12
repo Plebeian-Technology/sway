@@ -46,6 +46,15 @@ module Legistar
       params = odata_params(odata_hash)
       token = baltimore_token
       params["token"] = token if token
+      traffic = Legislation::Traffic.current
+      if traffic && resource.end_with?("/Attachments", "/EventItems", "/Histories")
+        key = Digest::SHA256.hexdigest([@conn.url_prefix.to_s, path, params.sort].to_json)
+        return traffic.collection(key) { request_json(path, params, token) }
+      end
+      request_json(path, params, token)
+    end
+
+    def request_json(path, params, token)
       response = @conn.get(path, params)
 
       raw = response.body
@@ -76,7 +85,10 @@ module Legistar
         "Legistar transport error for #{path}: #{e.class.name}: #{Sway::Utf8.scrub(e.message)[0, 300]}"
     end
 
+    private :request_json
+
     # @lat: [[legistar-client-design#Why only wrappers with real callers are kept]]
+
     def matters(**odata) = get("Matters", **odata)
 
     def matter_attachments(matter_id, **odata) = get("Matters/#{coerce_id!(matter_id)}/Attachments", **odata)

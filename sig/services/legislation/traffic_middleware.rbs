@@ -1,0 +1,6 @@
+module Legislation
+  class TrafficMiddleware < Faraday::Middleware
+    @app: Faraday::Middleware
+    def call: (Faraday::Env) -> Faraday::Response
+  end
+end

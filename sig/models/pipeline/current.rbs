@@ -12,6 +12,7 @@
 # `attr_accessor self.` so steep resolves the reader + writer call sites.
 module Pipeline
   class Current < ActiveSupport::CurrentAttributes
+    attr_accessor self.traffic: Legislation::Traffic?
     attr_accessor self.current_auto_include_context: Hash[Symbol, untyped]?
 
     # Inherited from ActiveSupport::CurrentAttributes — resets all attributes on

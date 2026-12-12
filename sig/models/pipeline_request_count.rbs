@@ -1,0 +1,10 @@
+class PipelineRequestCount < ApplicationRecord
+  def self.where: (legislation_pipeline_run_id: Integer) -> ActiveRecord::Relation
+  attr_reader stage: String
+  attr_reader provider: String
+  attr_reader requests: Integer
+  attr_reader cache_hits: Integer
+  attr_reader deferred_downloads: Integer
+  def self.insert: (Hash[Symbol, String | Integer]) -> void
+  def self.upsert: (Hash[Symbol, String | Integer], unique_by: Symbol, on_duplicate: Object) -> void
+end

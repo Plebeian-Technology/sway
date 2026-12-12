@@ -15,6 +15,7 @@ module Legislation
 
     private
 
+    def fetch_catalog: () ?{ () -> void } -> Array[matter]
     def fetch_page: (Integer page) -> Array[Hash[String, String]]
     def matter_id: (Object? source) -> Integer
     def matter: (Hash[String, String] row, Integer id) -> matter

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_171428) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_145000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -923,6 +923,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_171428) do
     t.index ["subject_type", "subject_id"], name: "index_activity_log_entries_on_subject_polymorphic"
   end
 
+  create_table "pipeline_request_counts", force: :cascade do |t|
+    t.integer "legislation_pipeline_run_id", null: false
+    t.string "stage", null: false
+    t.string "provider", null: false
+    t.integer "requests", default: 0, null: false
+    t.integer "cache_hits", default: 0, null: false
+    t.integer "deferred_downloads", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.index ["legislation_pipeline_run_id", "stage", "provider"], name: "index_pipeline_request_counts_by_source", unique: true
+  end
+
   create_table "push_notification_subscriptions", force: :cascade do |t|
     t.string "auth"
     t.datetime "created_at", null: false
@@ -1372,6 +1383,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_171428) do
   add_foreign_key "organizations", "sway_locales"
   add_foreign_key "passkeys", "users"
   add_foreign_key "pipeline_activity_log_entries", "users", column: "actor_user_id"
+  add_foreign_key "pipeline_request_counts", "legislation_pipeline_runs", on_delete: :cascade
   add_foreign_key "push_notification_subscriptions", "users"
   add_foreign_key "refresh_tokens", "users"
   add_foreign_key "registration_funnel_events", "users", on_delete: :nullify

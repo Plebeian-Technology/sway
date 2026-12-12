@@ -298,6 +298,26 @@ RSpec.describe RunLegislationPipelineJob do
   end
 
   describe "#perform — RUN_LEVEL stage dispatch" do
+    it "attributes each provider request to the executing stage and clears the context" do
+      pipeline = create(:legislation_pipeline_run, stages: %w[fetch-bills fetch-law])
+      bills = instance_double(FetchBillsService)
+      law = instance_double(FetchLawService)
+      allow(FetchBillsService).to receive(:new).and_return(bills)
+      allow(FetchLawService).to receive(:new).and_return(law)
+      stub_request(:get, "https://catalog.example.org/bills").to_return(body: "[]")
+      stub_request(:get, "https://codes.example.org/law").to_return(body: "[]")
+      allow(bills).to receive(:call) { Sway::FaradayStack.plain.get("https://catalog.example.org/bills") }
+      allow(law).to receive(:call) { Sway::FaradayStack.plain.get("https://codes.example.org/law") }
+
+      described_class.new.perform(pipeline.id)
+
+      expect(Legislation::Traffic.current).to be_nil
+      expect(Legislation::Traffic.rows(pipeline)).to contain_exactly(
+        include(stage: "fetch-bills", provider: "catalog.example.org", requests: 1),
+        include(stage: "fetch-law", provider: "codes.example.org", requests: 1)
+      )
+    end
+
     it "invokes FetchBillsService and FetchLawService with the run kwarg" do
       stub_bills = instance_double(FetchBillsService, call: [])
       stub_law = instance_double(FetchLawService, call: {"sections_upserted" => 0})

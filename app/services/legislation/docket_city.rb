@@ -17,7 +17,23 @@ module Legislation
       )
     end
 
-    def matters
+    # @lat: [[pipeline-request-traffic#Reusing public records]]
+    def matters(&deadline)
+      key = "legislation/docket-city/baltimore/v1"
+      cached = Rails.cache.read(key)
+      if cached
+        Traffic.cache_hit("docket_city")
+        return cached
+      end
+
+      catalog = fetch_catalog(&deadline)
+      Rails.cache.write(key, catalog, expires_in: 1.hour)
+      catalog
+    end
+
+    private
+
+    def fetch_catalog
       records = {} #: Hash[Integer, matter]
       files = Set.new #: Set[String]
       1.upto(MAX_PAGES) do |page|
@@ -41,8 +57,6 @@ module Legislation
       end
       raise Error, "DocketCity page limit exceeded"
     end
-
-    private
 
     def fetch_page(page)
       response = @connection.get("/api/v1/jurisdictions/md/baltimore/legislation", limit: PAGE_SIZE, page: page)

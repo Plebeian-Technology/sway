@@ -1,0 +1,21 @@
+# Pipeline request traffic
+
+[[app/services/legislation/traffic.rb#Legislation#Traffic]] groups outbound activity by pipeline run, stage and provider. The run owns its counts and deleting it removes them. Health reflects the provider's current state, even for an older run.
+
+[[app/jobs/run_legislation_pipeline_job.rb#RunLegislationPipelineJob#execute_pipeline_run]] sets the stage before dispatch, including automatically selected stages. The context lives in [[app/models/pipeline/current.rb]] only for this execution. Its local cache disappears on failure, resume or completion. Counter increments persist immediately so a polling admin can see a long fetch in progress. A counter write failure logs the error class and lets the fetch continue.
+
+## Counting network attempts
+
+[[app/services/legislation/traffic_middleware.rb]] runs inside the retry and redirect handlers. Each attempt that reaches a transport counts once, including attempts that time out. A paused source can have zero attempts for the stage.
+
+The [[legislation-provider-gate#Legislation provider gate]] groups Legistar API, public site and attachment hosts together. DocketCity has an independent allowance. Other legislative sources use their hostname. No request path, query, credential or response body is stored in the counters.
+
+GET profiles built for the pipeline allow at most two retries, retaining any lower profile limit. A 429 goes straight to the caller so the shared pause governs the next request. A blocked file transfer or a download skipped after its time budget contributes to deferred downloads. Failed requests that already reached the provider count as attempts.
+
+## Reusing public records
+
+A cache hit represents a reused result or artifact. Its size can range from a single verified PDF to a complete catalog, so it cannot be converted directly into a count of avoided HTTP requests.
+
+[[app/services/legistar/client.rb]] shares successful collection reads across stages, keyed by origin, tenant, resource and parameters. The execution stores up to 16 MiB of serialized results and returns independent copies so filters in one stage cannot mutate later results.
+
+[[app/services/legislation/docket_city.rb]] caches the complete validated Baltimore catalog for one hour. A failed page leaves no partial catalog. The next execution can retry once the provider is available. The mirror can lag behind official records as described in [[fetch-bills-service-overview#Baltimore discovery during outages]].
