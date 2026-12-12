@@ -99,15 +99,14 @@ module Legislation
 
         conn = @connection || default_connection
         rows = begin
-          legistar_client(sway_locale).get("Matters", filter: "MatterFile eq '#{segment}'", top: 1)
+          legistar_matters(sway_locale, filter: "MatterFile eq '#{segment}'", top: 1)
         rescue Legistar::Client::Error => e
           raise unless allow_fallback
 
           return fallback_metadata(e, sway_locale, conn, external_id: segment).first
         end
-        return nil unless rows.is_a?(Array)
 
-        matter = rows.find { |row| row.is_a?(::Hash) }
+        matter = rows.find { |row| row.is_a?(::Hash) && row["MatterFile"].to_s.strip.casecmp?(segment) }
         return nil if matter.nil?
 
         build_legistar_metadata(matter, sway_locale, conn)
@@ -122,7 +121,7 @@ module Legislation
         conn = connection || @connection || default_connection
         dir = Legislation::Paths.bill_artifact_dir(external_id, sway_locale: sway_locale&.name)
         FileUtils.mkdir_p(dir)
-        File.write(dir.join("metadata.json"), JSON.pretty_generate(metadata))
+        Legislation::AtomicWrite.write(dir.join("metadata.json")) { |tmp| File.write(tmp, JSON.pretty_generate(metadata)) }
 
         pdf_url = metadata[:pdf_url].to_s
         pdf_filename = metadata[:pdf_filename].presence || "#{external_id.downcase}.pdf"
@@ -233,7 +232,7 @@ module Legislation
           end
 
           metadata = load_metadata(meta_file, bill, locale_name)
-          if metadata.nil?
+          if metadata.nil? || metadata[:source] == "docket_city"
             undiscovered << [bill.external_id, locale_name] if undiscovered
             return
           end
@@ -577,22 +576,25 @@ module Legislation
       end
 
       def discover_legistar(conn, sway_locale, start_time: nil, budget_seconds: nil, run_bill: nil, svc: nil)
+        target_id = if run_bill.respond_to?(:external_id)
+          run_bill.external_id.to_s.strip
+        elsif run_bill.respond_to?(:bill_external_id)
+          run_bill.bill_external_id.to_s.strip
+        elsif run_bill
+          run_bill.to_s.strip
+        end
+
         metadatas = begin
           matters = fetch_all_legistar_matters(conn, sway_locale)
           ordered = Legislation::BillOrdering.sort_legistar_matters_newest_first(matters)
           build_legistar_metadatas_within_budget(ordered, sway_locale, conn, start_time, budget_seconds)
         rescue Legistar::Client::Error => e
-          fallback_metadata(e, sway_locale, conn, start_time: start_time, budget_seconds: budget_seconds)
+          fallback_metadata(e, sway_locale, conn, external_id: target_id, start_time: start_time, budget_seconds: budget_seconds)
         end
         if svc.respond_to?(:scope_to_run_bill, true)
           svc.send(:scope_to_run_bill, metadatas)
-        elsif run_bill
-          target_id = if run_bill.respond_to?(:external_id)
-            run_bill.external_id
-          else
-            (run_bill.respond_to?(:bill_external_id) ? run_bill.bill_external_id : run_bill.to_s)
-          end
-          metadatas.select { |m| m[:external_id].to_s.casecmp?(target_id.to_s) }
+        elsif target_id
+          metadatas.select { |m| m[:external_id].to_s.casecmp?(target_id) }
         else
           metadatas
         end
@@ -629,6 +631,13 @@ module Legislation
         raise BillProcessingError, "fetch_bills: #{error.class.name}: #{error.message[0, 220]} / DocketCity: #{e.message[0, 180]}"
       end
 
+      def legistar_matters(sway_locale, **options)
+        rows = legistar_client(sway_locale).get("Matters", **options)
+        return rows if rows.is_a?(Array)
+
+        raise Legistar::Client::ParseError, "Expected a Legistar Matters array"
+      end
+
       def fetch_all_legistar_matters(conn, sway_locale)
         years = [Time.current.year - 1, Time.current.year]
         min_year = years.min
@@ -647,13 +656,7 @@ module Legislation
         last_id = nil #: Integer?
         loop do
           page_filter = last_id ? "MatterId lt #{last_id} and #{filter_str}" : filter_str
-          page = legistar_client(sway_locale).get(
-            "Matters",
-            filter: page_filter,
-            orderby: "MatterId desc",
-            top: PAGE_SIZE
-          )
-          break unless page.is_a?(Array)
+          page = legistar_matters(sway_locale, filter: page_filter, orderby: "MatterId desc", top: PAGE_SIZE)
           break if page.empty?
 
           rows = page.select { |row| row.is_a?(Hash) }

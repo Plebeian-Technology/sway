@@ -130,6 +130,8 @@ This folds together a read that `FetchBillsService` and `FetchHearingsService` e
 
 `Legislation::BillMetadata.matter_id` reads the same `metadata.json` key covered above and does its own validation before handing a value back, separately from `#coerce_matter_id!`'s validation of the value it receives.
 
+An artifact marked `docket_city` returns `nil` at this boundary, because the mirror's matter ID has yet to be verified by Legistar. This applies to both hearings and the cached lookup used by Baltimore's link backfill.
+
 The `external_id` and `sway_locale` arguments are each run through `Legislation::Paths`'s non-raising `_segment` checks before the file is even opened. Returning `nil` rather than raising is the promise this method makes, so an `external_id` that cannot be used in a path gets the same answer as a missing file — the two callers, `FetchBillsService` (which skips the bill) and `FetchHearingsService` (which raises `BillProcessingError`), each supply their own meaning for "missing" on top of this shared `nil`.
 
 An operator can edit `metadata.json`, so the `matter_id` key could hold any JSON value. Handing it back unchecked would make the declared return type `(Integer | String)?` untrue. Narrowing right here, where the untrusted file is read, is what lets both this method's and its callers' type signatures stay specific — a `String` is still allowed through, since `#coerce_matter_id!` accepts a digits-only `String` on purpose.

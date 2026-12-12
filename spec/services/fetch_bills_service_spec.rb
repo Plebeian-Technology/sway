@@ -100,6 +100,20 @@ RSpec.describe FetchBillsService do
       expect(JSON.parse(File.read(file))).to include("matter_id" => 10755, "source" => "docket_city", "pdf_url" => nil)
     end
 
+    it "leaves no artifact after a failed fallback write and permits a retry" do
+      service = described_class.new(run: run)
+      metadata = {external_id: docket_number, source: "docket_city"}
+      dir = Pathname.new(FetchBillsServiceSpecHelpers.bill_dir(docket_number))
+      allow(JSON).to receive(:pretty_generate).and_call_original
+      allow(JSON).to receive(:pretty_generate).with(metadata).and_raise(IOError)
+      service.send(:persist, metadata)
+      expect(dir.children).to be_empty
+
+      allow(JSON).to receive(:pretty_generate).with(metadata).and_call_original
+      service.send(:persist, metadata)
+      expect(JSON.parse(dir.join("metadata.json").read)).to eq(metadata.stringify_keys)
+    end
+
     it "keeps existing bill and artifact data through a degraded run" do
       deny_legistar(503)
       docket_stub_feed(docket_row)
@@ -130,6 +144,20 @@ RSpec.describe FetchBillsService do
       expect(described_class.import_bill(external_id: docket_number, sway_locale: baltimore_locale)&.title).to eq("School loan")
     end
 
+    it "discovers an older exact import in its single-bill run during an outage" do
+      deny_legistar(401)
+      older_number = "24-0001"
+      docket_stub_feed(docket_row, docket_row.merge("file_no" => older_number, "intro_date" => "2024-12-31",
+        "source_url" => "https://baltimore.legistar.com/Gateway.aspx?M=L&ID=10001"))
+      bill = described_class.import_bill(external_id: older_number, sway_locale: baltimore_locale)
+      single_bill_run = create(:legislation_pipeline_run, bill: bill, sway_locale: baltimore_locale)
+
+      results = described_class.new(run: single_bill_run).call
+
+      expect(results).to contain_exactly(a_hash_including(external_id: older_number, source: "docket_city"))
+      expect(single_bill_run.pipeline_run_bills.pluck(:bill_external_id)).to eq([older_number])
+    end
+
     it "reports both failures without seeding partial results" do
       deny_legistar
       stub_request(:get, %r{www\.docketcity\.com/}).to_return(status: 503)
@@ -145,9 +173,35 @@ RSpec.describe FetchBillsService do
       expect(Bill.exists?(external_id: docket_number)).to be(false)
     end
 
+    it "discards earlier pages when Legistar returns an object instead of an array" do
+      stub_const("Legislation::Adapters::GenericLegislationAdapter::PAGE_SIZE", 1)
+      first_page = [{MatterId: 10756, MatterFile: "26-0283", MatterTypeName: "Ordinance", MatterTitle: "Partial"}]
+      stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters\?})
+        .to_return({body: first_page.to_json}, {body: '{"error":"unavailable"}'})
+      docket_stub_feed(docket_row)
+      expect(described_class.new(run: run).call.pluck(:external_id)).to eq([docket_number])
+    end
+
+    it "matches a padded mirror file number when an exact Legistar lookup returns an object" do
+      stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters\?}).to_return(body: "{}")
+      docket_stub_feed(docket_row.merge("file_no" => " #{docket_number} "))
+      bill = described_class.import_bill(external_id: docket_number, sway_locale: baltimore_locale)
+      expect(bill&.external_id).to eq(docket_number)
+    end
+
     it "keeps a successful empty search authoritative" do
       stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters\?}).to_return(body: "[]")
       expect { described_class.new(run: run).call }.to raise_error(EmptyStageError)
+    end
+
+    it "does not switch sources for a single-bill run with an empty Legistar result" do
+      stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters\?}).to_return(body: "[]")
+      mirror = docket_stub_feed(docket_row)
+      bill = create(:bill, external_id: docket_number, sway_locale: baltimore_locale)
+      single_bill_run = create(:legislation_pipeline_run, bill: bill, sway_locale: baltimore_locale)
+
+      expect { described_class.new(run: single_bill_run).call }.to raise_error(EmptyStageError)
+      expect(mirror).not_to have_been_requested
     end
 
     it "does not mask a bad query with a mirror" do
@@ -1503,6 +1557,57 @@ RSpec.describe FetchBillsService do
       # same temp root the presence check reads, and the top-level after hook
       # deletes it.
       File.binwrite(File.join(FetchBillsServiceSpecHelpers::ARTIFACT_ROOT, FetchBillsServiceSpecHelpers::SWAY_LOCALE, bill_with_pdf.external_id, "existing.pdf"), "%PDF-FAKE")
+    end
+
+    context "when a bill has provisional mirror metadata" do
+      let(:provisional_metadata_file) do
+        Pathname.new(FetchBillsServiceSpecHelpers.bill_dir(bill_without_pdf.external_id)).join("metadata.json")
+      end
+      let(:provisional_matter_lookup) do
+        stub_request(:get, "https://webapi.legistar.com/v1/baltimore/Matters")
+          .with(query: {"$filter" => "MatterFile eq '#{bill_without_pdf.external_id}'", "$top" => "1"})
+      end
+
+      before do
+        provisional_metadata_file.write({external_id: bill_without_pdf.external_id, matter_id: 1002, source: "docket_city"}.to_json)
+      end
+
+      it "downloads the PDF using the official matter resolved by file number" do
+        matter = {MatterId: 1003, MatterFile: bill_without_pdf.external_id,
+                  MatterTitle: "Official title", MatterTypeName: "Ordinance"}
+        provisional_matter_lookup.to_return(body: [matter].to_json)
+        pdf_url = "https://baltimore.legistar1.com/official-reader.pdf"
+        attachment = {MatterAttachmentName: "1st Reader", MatterAttachmentFileName: "official-reader.pdf",
+                      MatterAttachmentHyperlink: pdf_url}
+        stub_request(:get, "https://webapi.legistar.com/v1/baltimore/Matters/1003/Attachments")
+          .to_return(body: [attachment].to_json)
+        stub_request(:get, pdf_url).to_return(body: "%PDF-1.4 official")
+
+        described_class.new(run: run, mode: :backfill_missing).call
+
+        expect(JSON.parse(provisional_metadata_file.read)).to include("matter_id" => 1003, "title" => "Official title")
+        expect(Legislation::BillMetadata.matter_id(bill_without_pdf.external_id, sway_locale: baltimore_locale.name)).to eq(1003)
+        expect(provisional_metadata_file.dirname.join("official-reader.pdf").binread).to eq("%PDF-1.4 official")
+        expect(a_request(:get, %r{/Matters/1002/Attachments})).not_to have_been_made
+      end
+
+      it "keeps the provisional metadata when Legistar returns a different bill" do
+        provisional_matter_lookup.to_return(body: [{MatterId: 1003, MatterFile: "BFM-OTHER", MatterTypeName: "Ordinance"}].to_json)
+        original = provisional_metadata_file.read
+
+        expect { described_class.new(run: run, mode: :backfill_missing).call }.to raise_error(EmptyStageError)
+        expect(provisional_metadata_file.read).to eq(original)
+        expect(a_request(:get, %r{/Matters/\d+/Attachments})).not_to have_been_made
+      end
+
+      it "keeps the provisional metadata when the official lookup is unavailable" do
+        provisional_matter_lookup.to_return(status: 403)
+        original = provisional_metadata_file.read
+
+        expect { described_class.new(run: run, mode: :backfill_missing).call }.to raise_error(EmptyStageError)
+        expect(provisional_metadata_file.read).to eq(original)
+        expect(a_request(:get, %r{www\.docketcity\.com/})).not_to have_been_made
+      end
     end
 
     # @lat: [[legislation-pipeline#Runs, resume and restart#A stage that produced nothing is not a success]]

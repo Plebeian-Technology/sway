@@ -40,6 +40,12 @@ RSpec.describe Legislation::BillMetadata do
       expect(described_class.matter_id("25-0064", sway_locale: LegislationBillMetadataSpecHelpers::SWAY_LOCALE)).to eq(10122)
     end
 
+    it "does not return a provisional matter ID supplied by the mirror" do
+      LegislationBillMetadataSpecHelpers.write("25-0064", {matter_id: 10122, source: "docket_city"}.to_json)
+
+      expect(described_class.matter_id("25-0064", sway_locale: LegislationBillMetadataSpecHelpers::SWAY_LOCALE)).to be_nil
+    end
+
     it "returns nil when the file is absent" do
       expect(described_class.matter_id("25-0064", sway_locale: LegislationBillMetadataSpecHelpers::SWAY_LOCALE)).to be_nil
     end

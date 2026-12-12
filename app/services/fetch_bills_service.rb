@@ -3,6 +3,7 @@
 require "faraday"
 require "fileutils"
 require "json"
+require "tempfile"
 
 # @lat: [[bill-external-id-validation#Bill external ID validation]]
 # @lat: [[legislation-path-root-resolution#Where the root comes from]]
@@ -331,12 +332,7 @@ class FetchBillsService
     dir = Legislation::Paths.bill_artifact_dir(segment, sway_locale: sway_locale_name)
     FileUtils.mkdir_p(dir)
     if metadata[:source] == "docket_city"
-      begin
-        File.open(dir.join("metadata.json"), "wx") { |file| file.write(JSON.pretty_generate(metadata)) }
-      rescue Errno::EEXIST
-        return
-      end
-      return
+      return publish_fallback_metadata(dir, metadata)
     end
     File.write(dir.join("metadata.json"), JSON.pretty_generate(metadata))
     download_pdf(dir, metadata[:pdf_url], metadata[:pdf_filename]) if download
@@ -366,6 +362,17 @@ class FetchBillsService
         "mode: :backfill_missing pick it up): #{e.class.name}: #{e.message.to_s[0, 200]}"
     )
     nil
+  end
+
+  # @lat: [[fetch-bills-service-overview#Baltimore discovery during outages]]
+  def publish_fallback_metadata(dir, metadata)
+    Tempfile.create("metadata", dir.to_s) do |file|
+      file.write(JSON.pretty_generate(metadata))
+      file.close
+      File.link(file.path, dir.join("metadata.json"))
+    rescue Errno::EEXIST
+      nil
+    end
   end
 
   def download_pdf(dir, pdf_url, pdf_filename)

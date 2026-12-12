@@ -72,6 +72,7 @@ class FetchBillsService
   def scope_to_run_bill: (Array[metadata] metadatas) -> Array[metadata]
 
   def persist: (metadata metadata, ?download: bool) -> void
+  def publish_fallback_metadata: (Pathname dir, metadata metadata) -> void
   def persist_within_budget: (Array[metadata] metadatas) -> void
 
   def download_pdf: (Pathname dir, String? pdf_url, String? pdf_filename) -> void

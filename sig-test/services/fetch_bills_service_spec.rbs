@@ -21,6 +21,8 @@ class Object
   def docket_feed: () -> String
   def docket_row: () -> Hash[String, String]
   def deny_legistar: (?Integer status) -> void
-  def docket_stub_feed: (*Hash[String, String] rows) -> void
+  def docket_stub_feed: (*Hash[String, String] rows) -> WebMock::RequestStub
+  def provisional_metadata_file: () -> Pathname
+  def provisional_matter_lookup: () -> WebMock::RequestStub
   def escape_target: () -> Pathname
 end

@@ -85,6 +85,7 @@ module Legislation
       def discover_rest_bills: (Faraday::Connection conn, SwayLocale sway_locale, ?start_time: (Float | Time)?, ?budget_seconds: (Integer | Float)?, ?run_bill: untyped?) -> Array[Hash[Symbol, untyped]]
       def discover_legistar: (Faraday::Connection conn, SwayLocale sway_locale, ?start_time: (Float | Time)?, ?budget_seconds: (Integer | Float)?, ?run_bill: untyped?, ?svc: untyped?) -> Array[Hash[Symbol, untyped]]
       def fallback_metadata: (Legistar::Client::Error error, SwayLocale? locale, Faraday::Connection conn, ?external_id: String?, ?start_time: (Float | Time)?, ?budget_seconds: (Integer | Float)?) -> Array[Hash[Symbol, untyped]]
+      def legistar_matters: (SwayLocale? sway_locale, **Legistar::Client::odata_value options) -> Array[untyped]
       def fetch_all_legistar_matters: (Faraday::Connection conn, SwayLocale? sway_locale) -> Array[Hash[String, untyped]]
       def build_legistar_metadatas_within_budget: (Array[Hash[String, untyped]] matters, SwayLocale? sway_locale, Faraday::Connection conn, (Float | Time)? start_time, (Integer | Float)? budget_seconds) -> Array[Hash[Symbol, untyped]]
       def build_legistar_metadata: (Hash[String, untyped] matter, SwayLocale? sway_locale, Faraday::Connection conn, ?source: String?) -> Hash[Symbol, untyped]?

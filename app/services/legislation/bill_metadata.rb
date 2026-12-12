@@ -16,7 +16,7 @@ module Legislation
       return nil unless path.exist?
 
       parsed = JSON.parse(path.read)
-      return nil unless parsed.is_a?(Hash)
+      return nil unless parsed.is_a?(Hash) && parsed["source"] != "docket_city"
 
       matter_id = parsed["matter_id"]
 

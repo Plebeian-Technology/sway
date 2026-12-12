@@ -29,8 +29,10 @@ module Legislation
           id = matter_id(row["source_url"])
           raise Error, "Duplicate DocketCity matter #{id}" if records.key?(id)
 
-          records[id] = matter(row, id)
-          raise Error, "Duplicate DocketCity file number" unless files.add?(row.fetch("file_no"))
+          record = matter(row, id)
+          raise Error, "Duplicate DocketCity file number" unless files.add?(record.fetch("MatterFile").to_s)
+
+          records[id] = record
         end
         next if rows.size == PAGE_SIZE
         raise Error, "No numbered DocketCity matters" if records.empty?
@@ -72,7 +74,7 @@ module Legislation
       date = Date.iso8601(row.fetch("intro_date"))
       {
         "MatterId" => id,
-        "MatterFile" => row.fetch("file_no"),
+        "MatterFile" => row.fetch("file_no").strip.upcase(:ascii),
         "MatterTitle" => row.fetch("title"),
         "MatterTypeName" => row.fetch("type"),
         "MatterStatusName" => row.fetch("status"),

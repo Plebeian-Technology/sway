@@ -63,6 +63,14 @@ RSpec.describe Legislation::DocketCity do
     expect { client.matters }.to raise_error(described_class::Error)
   end
 
+  it "rejects conflicting file numbers regardless of padding and case across pages" do
+    stub_const("Legislation::DocketCity::PAGE_SIZE", 1)
+    duplicate = row.merge("file_no" => " 26-0072r ", "source_url" => "#{gateway}10756")
+    stub_request(:get, "#{url}?limit=1&page=1").to_return(body: {results: [row]}.to_json)
+    stub_request(:get, "#{url}?limit=1&page=2").to_return(body: {results: [duplicate]}.to_json)
+    expect { client.matters }.to raise_error(described_class::Error, /Duplicate DocketCity file number/)
+  end
+
   it "rejects oversized dates as feed errors" do
     stub_request(:get, "#{url}?limit=200&page=1").to_return(body: {results: [row.merge("intro_date" => "1" * 500)]}.to_json)
     expect { client.matters }.to raise_error(described_class::Error)

@@ -50,9 +50,9 @@ Like the `FetchHearingsService` pair, both budgets are checked BEFORE each bill 
 
 ## Why repair_missing_metadata asks by name instead of re-running discovery
 
-When backfill mode (`FetchBillsService#call_backfill_missing`) finds a bill with no `metadata.json` on disk.
+Backfill looks up a bill by file number when its metadata is missing or provisional.
 
-When backfill mode (`FetchBillsService#call_backfill_missing`) finds a bill with no `metadata.json` on disk, `#repair_missing_metadata` asks Legistar for that one bill by its file number (`MatterFile`), rather than re-running full discovery.
+[[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#repair_missing_metadata|Metadata repair]] asks Legistar for that one bill by its file number (`MatterFile`). It verifies the returned file number before fetching attachments or replacing `metadata.json`. A failed lookup leaves any existing provisional artifact available for a retry.
 
 Re-running discovery is not a cheap fallback here: it costs about 45 minutes of budget (see the arithmetic above), and its `seed_ar_rows` step would grow the run past the bills the operator picked for this backfill — which would carry the paid summarize stage along with it, running (and billing for) work the operator never asked for.
 
