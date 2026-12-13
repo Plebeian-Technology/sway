@@ -7,9 +7,23 @@ module Legislation
 
     PAGE_SIZE = 200
     MAX_PAGES = 20
-    GATEWAY = %r{\Ahttps://baltimore\.legistar\.com/Gateway\.aspx\?M=L&ID=([1-9][0-9]{0,9})\z}
+    SLUG = /\A[a-z0-9][a-z0-9_-]{0,199}\z/
 
-    def initialize
+    def self.direct?(config)
+      config[:docket_city_jurisdiction].present? && !Sway::Settings.legislation.legistar_enabled
+    end
+
+    def initialize(jurisdiction:, client:)
+      unless jurisdiction.is_a?(String) && jurisdiction.match?(%r{\A[a-z]{2}/[a-z0-9][a-z0-9-]{0,99}\z})
+        raise ArgumentError, "Invalid DocketCity jurisdiction"
+      end
+      unless client.is_a?(String) && client.match?(/\A[a-z0-9][a-z0-9-]{0,62}\z/)
+        raise ArgumentError, "Invalid DocketCity client"
+      end
+
+      @jurisdiction = jurisdiction
+      @cache_key = "legislation/docket-city/#{jurisdiction}/#{client}/v2"
+      @gateway = %r{\Ahttps://#{Regexp.escape(client)}\.legistar\.com/Gateway\.aspx\?M=L&ID=([1-9][0-9]{0,9})\z}
       @connection = Sway::FaradayStack.build(
         legislation: true,
         base_url: "https://www.docketcity.com",
@@ -20,16 +34,26 @@ module Legislation
 
     # @lat: [[pipeline-request-traffic#Reusing public records]]
     def matters(&deadline)
-      key = "legislation/docket-city/baltimore/v1"
-      cached = Rails.cache.read(key)
+      cached = Rails.cache.read(@cache_key)
       if cached
         Traffic.cache_hit("docket_city")
         return cached
       end
 
       catalog = fetch_catalog(&deadline)
-      Rails.cache.write(key, catalog, expires_in: 1.hour)
+      Rails.cache.write(@cache_key, catalog, expires_in: 1.hour)
       catalog
+    end
+
+    def legislation_page(slug)
+      raise Error, "Invalid DocketCity slug" unless SLUG.match?(slug)
+
+      response = @connection.get("/#{@jurisdiction}/legislation/#{slug}")
+      raise Error, "DocketCity HTTP #{response.status}" unless response.status == 200
+
+      response.body.to_s
+    rescue Faraday::Error => e
+      raise Error, "DocketCity detail request failed (#{e.class})"
     end
 
     private
@@ -60,7 +84,7 @@ module Legislation
     end
 
     def fetch_page(page)
-      response = @connection.get("/api/v1/jurisdictions/md/baltimore/legislation", limit: PAGE_SIZE, page: page)
+      response = @connection.get("/api/v1/jurisdictions/#{@jurisdiction}/legislation", limit: PAGE_SIZE, page: page)
       raise Error, "DocketCity HTTP #{response.status}" unless response.status == 200
 
       payload = JSON.parse(response.body.to_s)
@@ -75,8 +99,8 @@ module Legislation
     end
 
     def matter_id(source)
-      id = source[GATEWAY, 1] if source.is_a?(String)
-      raise Error, "Invalid Baltimore matter URL" unless id && id.to_i <= Legistar::Client::ID_MAX
+      id = source[@gateway, 1] if source.is_a?(String)
+      raise Error, "Invalid DocketCity matter URL" unless id && id.to_i <= Legistar::Client::ID_MAX
 
       id.to_i
     end
@@ -87,14 +111,17 @@ module Legislation
         raise Error, "Invalid DocketCity #{key}" unless value.is_a?(String) && value.present?
       end
       date = Date.iso8601(row.fetch("intro_date"))
-      {
+      result = {
         "MatterId" => id,
         "MatterFile" => row.fetch("file_no").strip.upcase(:ascii),
         "MatterTitle" => row.fetch("title"),
         "MatterTypeName" => row.fetch("type"),
         "MatterStatusName" => row.fetch("status"),
         "MatterIntroDate" => date.iso8601
-      }
+      } #: matter
+      slug = row["slug"]
+      result["DocketCitySlug"] = slug if slug.is_a?(String) && SLUG.match?(slug)
+      result
     rescue ArgumentError
       raise Error, "Invalid DocketCity introduction date"
     end

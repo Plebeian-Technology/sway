@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe Legislation::DocketCity do
   include ActiveSupport::Testing::TimeHelpers
 
-  subject(:client) { described_class.new }
+  subject(:client) { described_class.new(jurisdiction: "md/baltimore", client: "baltimore") }
 
   url = "https://www.docketcity.com/api/v1/jurisdictions/md/baltimore/legislation"
   gateway = "https://baltimore.legistar.com/Gateway.aspx?M=L&ID="
@@ -19,12 +19,52 @@ RSpec.describe Legislation::DocketCity do
     )
     expect { client.matters }.to raise_error(described_class::Error)
     expect(client.matters.first.fetch("MatterFile")).to eq("26-0072R")
-    expect(described_class.new.matters.first.fetch("MatterFile")).to eq("26-0072R")
+    expect(described_class.new(jurisdiction: "md/baltimore", client: "baltimore").matters.first.fetch("MatterFile")).to eq("26-0072R")
     expect(request).to have_been_requested.twice
     travel 61.minutes do
       client.matters
       expect(request).to have_been_requested.times(3)
     end
+  end
+
+  it "isolates catalogs by jurisdiction and configured Gateway client" do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    annapolis = described_class.new(jurisdiction: "md/annapolis", client: "annapolismd")
+    ordinance = row.merge("file_no" => "O-20-26", "source_url" => "#{gateway.sub("baltimore", "annapolismd")}100")
+    stub_request(:get, "#{url}?limit=200&page=1").to_return(body: {results: [row]}.to_json)
+    stub_request(:get, "#{url.sub("baltimore", "annapolis")}?limit=200&page=1").to_return(body: {results: [ordinance]}.to_json)
+
+    expect(client.matters.first.fetch("MatterFile")).to eq("26-0072R")
+    expect(annapolis.matters.first.fetch("MatterFile")).to eq("O-20-26")
+    mismatched = described_class.new(jurisdiction: "md/annapolis", client: "baltimore")
+    expect { mismatched.matters }.to raise_error(described_class::Error, /matter URL/)
+  end
+
+  it "rejects invalid tenant and catalog paths before fetching" do
+    ["", "md/../foreign", "md/city?limit=1", "//another.host", "md/city/extra"].each do |path|
+      expect { described_class.new(jurisdiction: path, client: "city") }.to raise_error(ArgumentError)
+    end
+    expect { described_class.new(jurisdiction: "md/city", client: "city.example") }.to raise_error(ArgumentError)
+  end
+
+  it "keeps a safe detail slug and ignores invalid detail paths" do
+    ["o-20-26", "../other", nil].each do |slug|
+      stub_request(:get, "#{url}?limit=200&page=1").to_return(body: {results: [row.merge("slug" => slug)]}.to_json)
+      expect(client.matters.first["DocketCitySlug"]).to eq((slug == "o-20-26") ? slug : nil)
+    end
+  end
+
+  it "reads the detail page only at the configured jurisdiction" do
+    stub_request(:get, "https://www.docketcity.com/md/baltimore/legislation/26-0001").to_return(body: "<html>Bill</html>")
+    expect(client.legislation_page("26-0001")).to eq("<html>Bill</html>")
+  end
+
+  it "rejects unsafe slugs and raises on redirects and transport failures" do
+    expect { client.legislation_page("../outside") }.to raise_error(described_class::Error)
+    request = stub_request(:get, "https://www.docketcity.com/md/baltimore/legislation/26-0001")
+    request.to_return(status: 302, headers: {"Location" => "https://example.org/other"}).then.to_timeout
+    expect { client.legislation_page("26-0001") }.to raise_error(described_class::Error, /302/)
+    expect { client.legislation_page("26-0001") }.to raise_error(described_class::Error, /failed/)
   end
 
   it "maps Baltimore Legistar identities and fields, ignoring records with no file number" do

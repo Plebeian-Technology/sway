@@ -32,7 +32,7 @@ RSpec.describe Sway::FaradayStack, "legislation HTTP proxy" do
           allow(http).to receive(:start).and_raise(Errno::ECONNREFUSED)
         end
       end
-    expect { Legislation::DocketCity.new.matters }.to raise_error(Legislation::DocketCity::Error, /ConnectionFailed/)
+    expect { Legislation::DocketCity.new(jurisdiction: "md/baltimore", client: "baltimore").matters }.to raise_error(Legislation::DocketCity::Error, /ConnectionFailed/)
   end
 
   context "when omitted" do

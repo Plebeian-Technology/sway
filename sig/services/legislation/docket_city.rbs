@@ -5,12 +5,17 @@ module Legislation
 
     PAGE_SIZE: Integer
     MAX_PAGES: Integer
-    GATEWAY: Regexp
+    SLUG: Regexp
 
     type matter = Hash[String, Integer | String]
     @connection: Faraday::Connection
+    @gateway: Regexp
+    @jurisdiction: String
+    @cache_key: String
 
-    def initialize: () -> void
+    def self.direct?: (Hash[Symbol, untyped] config) -> bool
+    def initialize: (jurisdiction: String, client: String) -> void
+    def legislation_page: (String slug) -> String
     def matters: () ?{ () -> void } -> Array[matter]
 
     private
