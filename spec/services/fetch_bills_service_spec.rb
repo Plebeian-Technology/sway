@@ -7,9 +7,6 @@ require "rails_helper"
 module FetchBillsServiceSpecHelpers
   ARTIFACT_ROOT = LegislationTestArtifacts.root_for("fetch_bills_service").freeze
 
-  # FetchBillsService fetches Baltimore only, so files land under one
-  # segment: <root>/<sway_locale>/<external_id>/, since a Bill is unique on
-  # (external_id, sway_locale_id) together.
   SWAY_LOCALE = "baltimore-maryland-united_states"
 
   # One bill's artifact directory.
@@ -312,6 +309,53 @@ RSpec.describe FetchBillsService do
     def docket_stub_feed(*rows)
       stub_request(:get, docket_feed).with(query: {"page" => "1", "limit" => "200"})
         .to_return(body: {results: rows}.to_json, headers: {"Content-Type" => "application/json"})
+    end
+
+    context "with DocketCity selected directly" do
+      around do |example|
+        with_app_config(:legislation, legistar_enabled: false, legislation_bills_raw_root: FetchBillsServiceSpecHelpers::ARTIFACT_ROOT) do
+          example.run
+        end
+      end
+
+      after { expect(a_request(:any, %r{https?://[^/]*\.legistar1?\.com/})).not_to have_been_made }
+
+      it "discovers and imports without a Legistar probe, including older exact matches" do
+        docket_stub_feed(docket_row, docket_row.merge("file_no" => "24-0001", "intro_date" => "2024-12-31",
+          "source_url" => "https://baltimore.legistar.com/Gateway.aspx?M=L&ID=10001"))
+        expect(described_class.new(run: run).call.pluck(:external_id)).to eq([docket_number])
+        bill = described_class.import_bill(external_id: "24-0001", sway_locale: baltimore_locale)
+        expect(bill&.external_id).to eq("24-0001")
+        single = create(:legislation_pipeline_run, bill: bill, sway_locale: baltimore_locale)
+        expect(described_class.new(run: single).call.pluck(:external_id)).to eq(["24-0001"])
+        expect(described_class.import_bill(external_id: "26-0001", sway_locale: baltimore_locale)).to be_nil
+      end
+
+      it "uses the selected municipality's catalog and declared Gateway client" do
+        locale = SwayLocale.find_or_create_by!(city: "annapolis", state: "maryland", country: "united_states")
+        row = docket_row.merge("file_no" => "O-39-26", "source_url" => "https://annapolismd.legistar.com/Gateway.aspx?M=L&ID=10002")
+        stub_request(:get, "https://www.docketcity.com/api/v1/jurisdictions/md/annapolis/legislation?limit=200&page=1")
+          .to_return(body: {results: [row]}.to_json)
+        adapter = Legislation::Adapters::GenericLegislationAdapter.new(locale)
+        expect(adapter.discover(sway_locale: locale))
+          .to contain_exactly(a_hash_including(external_id: "O-39-26", source: "docket_city", matter_id: 10002))
+      end
+
+      it "reports a DocketCity outage without querying another source" do
+        stub_request(:get, %r{www\.docketcity\.com/}).to_return(status: 503)
+        expect { described_class.new(run: run).call }.to raise_error(BillProcessingError, /DocketCity.*503/)
+      end
+
+      it "keeps official metadata intact during asset backfill" do
+        bill = create(:bill, sway_locale: baltimore_locale, external_id: docket_number)
+        create(:pipeline_run_bill, legislation_pipeline_run: run, bill_external_id: bill.external_id)
+        file = Pathname.new(FetchBillsServiceSpecHelpers.bill_dir(docket_number)).join("metadata.json")
+        file.dirname.mkpath
+        original = {external_id: docket_number, matter_id: 10755, pdf_url: "https://baltimore.legistar1.com/file.pdf"}.to_json
+        file.write(original)
+        described_class.new(run: run, mode: :backfill_missing).call
+        expect(file.read).to eq(original)
+      end
     end
 
     it "discovers only eligible ordinances and persists their source without requesting documents" do

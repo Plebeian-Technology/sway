@@ -96,13 +96,14 @@ module Legislation
 
         segment = Legislation::Paths.external_id_segment(external_id)
         return nil if segment.nil?
+        return docket_city_metadata(sway_locale, external_id: segment).first if Legislation::DocketCity.direct?(@config)
 
         rows = begin
           legistar_matters(sway_locale, filter: "MatterFile eq '#{segment}'", top: 1)
         rescue Legistar::Client::Error => e
           raise unless allow_fallback
 
-          return fallback_metadata(e, sway_locale, external_id: segment).first
+          return docket_city_metadata(sway_locale, external_id: segment, error: e).first
         end
 
         matter = rows.find { |row| row.is_a?(::Hash) && row["MatterFile"].to_s.strip.casecmp?(segment) }
@@ -113,6 +114,7 @@ module Legislation
 
       def repair_missing_metadata(external_id, sway_locale, connection = nil)
         return false unless @retrieval == :legistar
+        return false if Legislation::DocketCity.direct?(@config)
 
         metadata = legistar_metadata_for(external_id, sway_locale: sway_locale)
         return false if metadata.nil?
@@ -207,6 +209,8 @@ module Legislation
       end
 
       def backfill_bill(bill, ready: nil, undiscovered: nil, service: nil)
+        return if Legislation::DocketCity.direct?(@config)
+
         svc = service || @service
         locale_name = bill.sway_locale&.name
         dir = Legislation::Paths.bill_artifact_dir(bill.external_id, sway_locale: locale_name)
@@ -596,13 +600,17 @@ module Legislation
           run_bill.to_s.strip
         end
 
+        if Legislation::DocketCity.direct?(@config)
+          return docket_city_metadata(sway_locale, external_id: target_id, start_time: start_time, budget_seconds: budget_seconds)
+        end
+
         metadatas = begin
           matters = fetch_all_legistar_matters(conn, sway_locale)
           matters.select! { |matter| matter["MatterFile"].to_s.strip.casecmp?(target_id) } if target_id
           ordered = Legislation::BillOrdering.sort_legistar_matters_newest_first(matters)
           build_legistar_metadatas_within_budget(ordered, sway_locale, start_time, budget_seconds, bulk: target_id.nil?)
         rescue Legistar::Client::Error => e
-          fallback_metadata(e, sway_locale, external_id: target_id, start_time: start_time, budget_seconds: budget_seconds)
+          docket_city_metadata(sway_locale, error: e, external_id: target_id, start_time: start_time, budget_seconds: budget_seconds)
         end
         if svc.respond_to?(:scope_to_run_bill, true)
           svc.send(:scope_to_run_bill, metadatas)
@@ -616,14 +624,17 @@ module Legislation
       end
 
       # @lat: [[fetch-bills-service-overview#Baltimore discovery during outages]]
-      def fallback_metadata(error, locale, external_id: nil, start_time: nil, budget_seconds: nil)
-        raise error unless @config[:discovery_fallback] == "docket_city" &&
-          locale&.name == "baltimore-maryland-united_states" && legistar_client(locale).client == "baltimore"
+      def docket_city_metadata(locale, error: nil, external_id: nil, start_time: nil, budget_seconds: nil)
+        raise error if error && @config[:discovery_fallback] != "docket_city"
         if error.is_a?(Legistar::Client::HttpError)
           raise error unless [401, 403, 408, 429].include?(error.status) || error.status.between?(500, 599)
         end
 
-        rows = Legislation::DocketCity.new.matters do
+        client = Legislation::DocketCity.new(
+          jurisdiction: @config.fetch(:docket_city_jurisdiction),
+          client: @config.fetch(:docket_city_client)
+        )
+        rows = client.matters do
           raise Legislation::DocketCity::Error, "discovery budget exhausted" if budget_exceeded?(start_time, budget_seconds)
         end
         year = Time.current.year
@@ -635,13 +646,15 @@ module Legislation
           end
         end
         metadata = selected.filter_map { |row| build_legistar_metadata(row, locale, source: "docket_city") }
+        return metadata unless error
         raise Legislation::DocketCity::Error, "no matching bills" if metadata.empty?
 
         SwayLogging.warn("fetch_bills.discovery_fallback", source: "docket_city", reason: error.message[0, 160],
           newest_introduction: rows.map { |row| row["MatterIntroDate"].to_s }.max, bills: metadata.length)
         metadata
       rescue Legislation::DocketCity::Error => e
-        raise BillProcessingError, "fetch_bills: #{error.class.name}: #{error.message[0, 220]} / DocketCity: #{e.message[0, 180]}"
+        reason = "#{error.class.name}: #{error.message[0, 220]} / " if error
+        raise BillProcessingError, "fetch_bills: #{reason}DocketCity: #{e.message[0, 180]}"
       end
 
       def legistar_matters(sway_locale, **options)
