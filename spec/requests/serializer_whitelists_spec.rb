@@ -7,6 +7,15 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
   include_context "SessionDouble"
   include_context "Setup"
 
+  it "exposes only the proxy dashboard fields" do
+    sign_in(create(:user, :sway_admin))
+    allow(Sway::FaradayStack).to receive(:legislation_proxy).and_return(nil)
+    get "/admin/legislation_proxy", headers: {"X-Inertia" => "true", "X-Inertia-Version" => InertiaRails.configuration.version.to_s}
+    expect(response.parsed_body.dig("props", "proxy").keys).to match_array(%w[
+      state exit_id ipv4 ipv6 verified_at_4 verified_at_6 established rejected started_at last_established_at last_rejected_at
+    ])
+  end
+
   describe "Bill Creator picker rows" do
     # @lat: [[bill-creator-shell#The Bill Creator shell#Why the admin picker sorts by introduction date]]
     it "ships the exact picker keys and the latest of the three stored dates" do

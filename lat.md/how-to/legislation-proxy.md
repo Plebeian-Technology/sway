@@ -12,7 +12,8 @@ Use the optional [[config/deploy.yml|Kamal accessory]] to verify that [[pipeline
 4. If the app already deployed and only the proxy needs recovery, run `ruby scripts/deploy/image_builder.rb` followed by `ruby -r ./lib/sway/deploy/legislation_proxy_image -e 'exit Sway::Deploy::LegislationProxyImage.run(no_build: false)'`. After publication succeeds, run `kamal accessory boot legislation_proxy` for an absent container or `kamal accessory reboot legislation_proxy` for an existing one.
 5. On the Pi, run `docker exec -it sway-egress tailscale up --hostname=sway-egress --shields-up` for a new identity. Follow the sign-in link. Grant Mullvad access if desired. Keep the `sway-egress-state` volume private. It holds the device identity across restarts.
 6. Run `docker exec sway-egress tailscale status` and confirm an online exit. Compare `curl -4 -fsS https://api.ipify.org` on the Pi with `docker run --rm --network kamal curlimages/curl --fail --max-time 15 --proxy http://sway-egress:8080 https://api.ipify.org`. Repeat with `curl -6` and `https://api6.ipify.org` for IPv6. An unavailable address family must fail through the proxy. Check `docker logs --tail 30 sway-egress` if requests fail.
-7. Repeat the connection check after an exit change. Ordinary deployments reuse the identity in the named volume.
+7. Open **Admin → Data → Legislation Proxy** at `/admin/legislation_proxy`. Check the exit ID and the last verified outbound addresses. Compare the tunnel counts before and after a pipeline run. The page refreshes every 30 seconds while active. Counts include all clients and reset on accessory restart. If status is unavailable after upgrading, confirm that the accessory rebooted with the new guard.
+8. Repeat the connection check after an exit change. Ordinary deployments reuse the identity in the named volume.
 
 ## Change or disable the proxy
 

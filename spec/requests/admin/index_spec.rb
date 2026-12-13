@@ -80,6 +80,7 @@ RSpec.describe "Admin::Index", type: :request do
 
         tools = inertia.props[:tools]
         expect(tools).to be_an(Array)
+        expect(tools).to include(include(id: "legislation_proxy", group: "Data", path: "/admin/legislation_proxy", external: false))
         expect(tools.pluck(:id)).to include(
           "bill_creator", "llm_settings", "pipeline_runs", "system_prompts", "user_address_changes", "pdf_extraction"
         )

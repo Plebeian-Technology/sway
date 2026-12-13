@@ -86,6 +86,7 @@ interface ::_RbsRailsPathHelpers
   def admin_category_path: (*untyped) -> ::String
   def admin_bill_summary_reports_path: (*untyped) -> ::String
   def admin_bill_summary_report_path: (*untyped) -> ::String
+  def admin_legislation_proxy_path: (*untyped) -> ::String
   def admin_pdf_extraction_path: (*untyped) -> ::String
   def admin_registration_funnel_path: (*untyped) -> ::String
   def admin_partner_reports_path: (*untyped) -> ::String
@@ -264,6 +265,7 @@ interface ::_RbsRailsPathHelpers
   def admin_category_url: (*untyped) -> ::String
   def admin_bill_summary_reports_url: (*untyped) -> ::String
   def admin_bill_summary_report_url: (*untyped) -> ::String
+  def admin_legislation_proxy_url: (*untyped) -> ::String
   def admin_pdf_extraction_url: (*untyped) -> ::String
   def admin_registration_funnel_url: (*untyped) -> ::String
   def admin_partner_reports_url: (*untyped) -> ::String

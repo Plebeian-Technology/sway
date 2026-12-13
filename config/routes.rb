@@ -260,6 +260,7 @@ Rails.application.routes.draw do
     # @lat: [[bill-categories-spec#What the spec pins#Permanent removal follows deactivation]]
     resources :categories, only: %i[index create update destroy]
     resources :bill_summary_reports, only: %i[index show update]
+    get "/legislation_proxy", to: "legislation_proxy#index", as: :legislation_proxy
     get "/pdf_extraction", to: "pdf_extraction#index", as: :pdf_extraction
     get "/registration_funnel", to: "registration_funnel#index", as: :registration_funnel
     resources :partner_reports, only: %i[index show]

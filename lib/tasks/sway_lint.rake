@@ -29,6 +29,7 @@ namespace :sway do
         "app/controllers/admin/partner_reports_controller.rb",
         "app/controllers/admin/bill_news_articles_controller.rb",
         "app/controllers/admin/user_address_changes_controller.rb",
+        "app/controllers/admin/legislation_proxy_controller.rb",
         "app/controllers/admin/pdf_extraction_controller.rb"
       ]
       offenders = admin_controllers.reject do |path|

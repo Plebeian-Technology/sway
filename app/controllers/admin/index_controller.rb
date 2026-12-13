@@ -111,6 +111,14 @@ module Admin
           icon: "TrendingUp"
         },
         {
+          id: "legislation_proxy",
+          label: "Legislation Proxy",
+          description: "Check the active exit node, verified outbound IP addresses, and tunnel activity.",
+          path: admin_legislation_proxy_path,
+          group: "Data",
+          external: false
+        },
+        {
           id: "pdf_extraction",
           label: "PDF Extraction",
           description: "Inspect PDF text extraction and OCR durations, page counts, memory, and failures.",

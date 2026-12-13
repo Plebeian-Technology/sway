@@ -1,0 +1,18 @@
+class LegislationProxyStatus
+  class Snapshot < Struct[untyped]
+    def self.new: (**untyped) -> instance
+    attr_accessor state: String
+    attr_accessor exit_id: String?
+    attr_accessor ipv4: String?
+    attr_accessor ipv6: String?
+    attr_accessor verified_at_4: Integer?
+    attr_accessor verified_at_6: Integer?
+    attr_accessor established: Integer?
+    attr_accessor rejected: Integer?
+    attr_accessor started_at: Integer?
+    attr_accessor last_established_at: Integer?
+    attr_accessor last_rejected_at: Integer?
+  end
+  def self.call: () -> Snapshot
+  def self.valid?: (untyped data) -> bool
+end
