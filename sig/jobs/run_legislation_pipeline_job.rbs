@@ -12,6 +12,8 @@ class RunLegislationPipelineJob < ApplicationJob
   CONSECUTIVE_FAILURE_BUDGET: Integer
 
   @origin: String?
+  @repair_hearing_metadata: bool
+  @retry_missing_text: bool
 
   # What #run_bill_level_stage answers when the summarize stage
   # submitted batches instead of walking bills, so #perform transitions the run
@@ -42,10 +44,11 @@ class RunLegislationPipelineJob < ApplicationJob
   # via Pipeline::StageDeps.transitive_closure. See the method body for the
   # full contract.
   def stages_to_run: (LegislationPipelineRun run, String origin) -> Array[Symbol]
+  def needs_official_matter_id?: (Bill? bill, deferred: bool) -> bool
   def candidate_stage_set: (LegislationPipelineRun run) -> Set[Symbol]
 
   # @lat: [[legislation-pipeline#Runs, resume and restart]]
-  def succeeded_stage_names_before: (LegislationPipelineRun run) -> Set[String]
+  def succeeded_stage_names_before: (LegislationPipelineRun run) -> [Set[String], bool, bool]
   # FINDING-1: enumerate bill_external_ids triggering auto-include for a stage;
   # returns [] for run-level stages.
   def bills_triggering_auto_include: (LegislationPipelineRun run, Symbol stage_sym) -> Array[String]
@@ -70,7 +73,7 @@ class RunLegislationPipelineJob < ApplicationJob
   # value is forwarded to the caller for status-routing. `Symbol?` —
   # nil signals "no skip, treat as success"; :skipped_no_pdf signals
   # the no-PDF skip path. Other return values are ignored by callers.
-  def execute_bill_level_service: (LegislationPipelineRun run, Symbol stage, PipelineRunBill bill_run) -> Symbol?
+  def execute_bill_level_service: (LegislationPipelineRun run, Symbol stage, PipelineRunBill bill_run) -> (Symbol? | Legislation::DocketCityHearings::Coverage)
   def propagate_no_pdf_skip?: (LegislationPipelineRun run, Symbol stage, Bill bill, PipelineRunBill bill_run) -> bool
   def extract_text_result_for: (LegislationPipelineRun run, PipelineRunBill bill_run) -> Hash[String, untyped]?
   def execute_extract_text: (PipelineRunBill bill_run) -> Symbol?
@@ -84,7 +87,7 @@ class RunLegislationPipelineJob < ApplicationJob
   def resolve_bill!: (PipelineRunBill bill_run) -> Bill
   # Delegates to PipelineStageResult, which the batch ingest also
   # calls. The positional shape is kept for this job's own call sites.
-  def record_stage_result: (PipelineRunBill bill_run, Symbol stage, stage_status status, ?error: String?, ?reason: String?) -> void
+  def record_stage_result: (PipelineRunBill bill_run, Symbol stage, stage_status status, ?error: String?, ?reason: String?, ?meeting_summary: String?) -> void
   def record_bill_stage_failure: (PipelineRunBill bill_run, Symbol stage, Exception exception, ?recovery_label: String?) -> void
   def stage_already_succeeded?: (PipelineRunBill bill_run, Symbol stage) -> bool
   # Takes the RESOLVED bill: the PDF's path carries the bill's sway_locale, and

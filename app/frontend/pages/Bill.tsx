@@ -13,7 +13,7 @@ import { sway } from "sway";
 
 interface IProps {
     bill: sway.IBill;
-    sponsor: sway.ILegislator;
+    sponsor: sway.ILegislator | null;
     legislators?: sway.ILegislator[];
     organizations: sway.IBillOrganizationPosition[];
     legislator_votes: sway.ILegislatorVote[];

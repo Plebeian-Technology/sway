@@ -27,8 +27,7 @@ Resolution logic transforming requested stage identifiers into ordered executabl
   `BillProcessingError` inside the per-bill loop, which counts toward
   `CONSECUTIVE_FAILURE_BUDGET`.
 - Orders the candidate set by `DAG_ORDER`.
-- On resume, additionally drops stages whose `pipeline_run_stages` row is
-  already `"succeeded"`.
+- On resume, additionally drops [[resume-stage-history-walk#It walks the whole chain|reusable stage successes]] from the ancestor runs.
 
 ## Where the artifact-aware skip lives
 

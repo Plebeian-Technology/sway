@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_145000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -375,6 +375,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_145000) do
     t.datetime "updated_at", null: false
     t.integer "legislative_session_id"
     t.datetime "archived_at"
+    t.boolean "sponsor_provisional", default: false, null: false
     t.index ["amendment_source"], name: "idx_bills_on_amendment_source"
     t.index ["external_id", "sway_locale_id"], name: "index_bills_on_external_id_and_sway_locale_id", unique: true
     t.index ["legislative_session_id"], name: "index_bills_on_legislative_session_id"

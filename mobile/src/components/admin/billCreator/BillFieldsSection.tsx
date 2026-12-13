@@ -328,7 +328,13 @@ export default function BillFieldsSection({
             setFormMessage(LOCALE_MESSAGE);
             return;
         }
-        const requiredMessage = REQUIRED_FIELDS.find(([name]) => !fields[name])?.[1];
+        const { legislator_id, ...otherFields } = fields;
+        const sponsorId = Number(legislator_id);
+        // @lat: [[legislation-ingestion#Declared fallback associations]]
+        const sponsorOptional = billId !== null && bill?.id === billId && !bill.legislator_id;
+        const requiredMessage = REQUIRED_FIELDS.find(([name]) =>
+            name === "legislator_id" ? !sponsorOptional && !sponsorId : !fields[name],
+        )?.[1];
         if (requiredMessage) {
             setFormMessage(requiredMessage);
             return;
@@ -350,10 +356,10 @@ export default function BillFieldsSection({
             DATE_FIELDS.map((name) => [name, fields[name] === "" ? null : new Date(fields[name]).toISOString()]),
         );
         const response = await run({
-            ...fields,
+            ...otherFields,
             ...dates,
             sway_locale_id: Number(fields.sway_locale_id),
-            legislator_id: Number(fields.legislator_id),
+            ...(sponsorId ? { legislator_id: sponsorId } : {}),
             active: bill?.active ?? true,
             news_usage: newsUsage,
             source_uses: [],

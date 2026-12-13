@@ -19,6 +19,7 @@ class BillsController < ApplicationController
     # state spread (**pipeline_controls_state) on the same render.
     @pipeline_controls_state: {
       selected_stages: Array[String],
+      default_selected_stages: Array[String],
       bill_id: String,
       download_missing_assets: bool
     }?
@@ -259,6 +260,7 @@ class BillsController < ApplicationController
     # back to the frontend under `bill_id`.
     def pipeline_controls_state: -> {
       selected_stages: Array[String],
+      default_selected_stages: Array[String],
       bill_id: String,
       download_missing_assets: bool
     }
@@ -267,13 +269,16 @@ class BillsController < ApplicationController
     # naming only unrecognised ones, which yields an empty array.
     def requested_stage_names: -> Array[String]?
 
-    def selected_pipeline_stages: -> Array[String]
+    def selected_pipeline_stages: (Array[String] defaults) -> Array[String]
+
+    def default_pipeline_stages: -> Array[String]
 
     # CR-01 (Phase 55 review iter 1): per-request memoization helper.
     # Same return shape as `pipeline_controls_state`; the public method
     # `||=`s into the ivar so the param-parsing runs at most once per request.
     def compute_pipeline_controls_state: -> {
       selected_stages: Array[String],
+      default_selected_stages: Array[String],
       bill_id: String,
       download_missing_assets: bool
     }

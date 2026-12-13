@@ -60,7 +60,11 @@ module Legislation
       end
 
       def detail_url_resolver
-        @detail_url_resolver ||= Legistar::DetailUrlResolver.new
+        @detail_url_resolver ||= begin
+          client = @config[:docket_city_client]
+          host = client ? DocketCity.gateway_host(client) : Legistar::DetailUrlResolver::DEFAULT_HOST
+          Legistar::DetailUrlResolver.new(host: host)
+        end
       end
 
       def resolve_detail_url(matter_id)
@@ -106,12 +110,13 @@ module Legislation
           return docket_city_metadata(sway_locale, external_id: segment, error: e).first
         end
 
-        matter = rows.find { |row| row.is_a?(::Hash) && row["MatterFile"].to_s.strip.casecmp?(segment) }
+        matter = with_stored_file_numbers(rows.grep(::Hash), sway_locale, target_id: segment).first
         return nil if matter.nil?
 
         build_legistar_metadata(matter, sway_locale, cache_discovery: sway_locale.name == LegistarBillCache::LOCALE)
       end
 
+      # @lat: [[legislation-fetch-time-budgets#Why repair_missing_metadata asks by name instead of re-running discovery]]
       def repair_missing_metadata(external_id, sway_locale, connection = nil)
         return false unless @retrieval == :legistar
         return false if Legislation::DocketCity.direct?(@config)
@@ -119,17 +124,27 @@ module Legislation
         metadata = legistar_metadata_for(external_id, sway_locale: sway_locale)
         return false if metadata.nil?
 
-        conn = connection || @connection || default_connection
-        dir = Legislation::Paths.bill_artifact_dir(external_id, sway_locale: sway_locale&.name)
+        external_id = metadata.fetch(:external_id)
+        locale_name = sway_locale&.name
+        dir = Legislation::Paths.bill_artifact_dir(external_id, sway_locale: locale_name)
+        saved_pdf = Legislation::Paths.preferred_bill_pdf(external_id, sway_locale: locale_name)
+        if saved_pdf
+          saved_metadata = Legislation::Paths.read_bill_metadata(dir) || {}
+          cache_key = saved_metadata[:pdf_cache_key] || LegistarBillCache.pdf_key(saved_metadata)
+          metadata = metadata.except(:legistar_discovery).merge(pdf_filename: saved_pdf.basename.to_s, pdf_url: saved_metadata[:pdf_url])
+          metadata[:pdf_cache_key] = cache_key if cache_key
+        end
         FileUtils.mkdir_p(dir)
         Legislation::AtomicWrite.write(dir.join("metadata.json")) { |tmp| File.write(tmp, JSON.pretty_generate(metadata)) }
 
         pdf_url = metadata[:pdf_url].to_s
         pdf_filename = metadata[:pdf_filename].presence || "#{external_id.downcase}.pdf"
-        cache_key = BillPdfCache.key(metadata, @retrieval)
-        download_pdf(dir, pdf_url, pdf_filename, connection: conn, cache_key: cache_key) if pdf_url.present?
+        if !saved_pdf && pdf_url.present?
+          conn = connection || @connection || default_connection
+          download_pdf(dir, pdf_url, pdf_filename, connection: conn, cache_key: BillPdfCache.key(metadata, @retrieval))
+        end
 
-        !Legislation::BillMetadata.matter_id(external_id, sway_locale: sway_locale&.name).nil?
+        !Legislation::BillMetadata.matter_id(external_id, sway_locale: locale_name).nil?
       rescue Faraday::Error, Legistar::Client::Error
         false
       end
@@ -606,7 +621,7 @@ module Legislation
 
         metadatas = begin
           matters = fetch_all_legistar_matters(conn, sway_locale)
-          matters.select! { |matter| matter["MatterFile"].to_s.strip.casecmp?(target_id) } if target_id
+          matters = with_stored_file_numbers(matters, sway_locale, target_id: target_id)
           ordered = Legislation::BillOrdering.sort_legistar_matters_newest_first(matters)
           build_legistar_metadatas_within_budget(ordered, sway_locale, start_time, budget_seconds, bulk: target_id.nil?)
         rescue Legistar::Client::Error => e
@@ -638,14 +653,14 @@ module Legislation
           raise Legislation::DocketCity::Error, "discovery budget exhausted" if budget_exceeded?(start_time, budget_seconds)
         end
         year = Time.current.year
-        selected = rows.select do |row|
-          if external_id
-            row["MatterFile"].to_s.casecmp?(external_id)
-          else
-            row["MatterIntroDate"].to_s[0, 4].to_i.between?(year - 1, year)
-          end
+        selected = if external_id
+          rows
+        else
+          rows.select { |row| row["MatterIntroDate"].to_s[0, 4].to_i.between?(year - 1, year) }
         end
-        metadata = selected.filter_map { |row| build_legistar_metadata(row, locale, source: "docket_city") }
+        metadata = with_stored_file_numbers(selected, locale, target_id: external_id).filter_map do |matter|
+          build_legistar_metadata(matter, locale, source: "docket_city")
+        end
         return metadata unless error
         raise Legislation::DocketCity::Error, "no matching bills" if metadata.empty?
 
@@ -655,6 +670,34 @@ module Legislation
       rescue Legislation::DocketCity::Error => e
         reason = "#{error.class.name}: #{error.message[0, 220]} / " if error
         raise BillProcessingError, "fetch_bills: #{reason}DocketCity: #{e.message[0, 180]}"
+      end
+
+      # @lat: [[fetch-bills-service-overview#Direct municipal discovery]]
+      def with_stored_file_numbers(matters, locale, target_id: nil)
+        matters = target_matters(matters, target_id) if target_id
+        return matters if matters.empty? || !locale
+
+        counts = matters.map { |row| row["MatterFile"].to_s.strip.upcase(:ascii) }.tally
+        stored = Bill.unscoped.where(sway_locale: locale).where("UPPER(external_id) IN (?)", counts.keys)
+          .pluck(:external_id).group_by { |id| id.upcase(:ascii) }
+        matters.filter_map do |row|
+          upstream = row["MatterFile"].to_s.strip
+          normalized = upstream.upcase(:ascii)
+          candidates = stored.fetch(normalized, [])
+          preferred = target_id || upstream
+          if candidates.include?(preferred)
+            row.merge("MatterFile" => preferred)
+          elsif counts.fetch(normalized) == 1 && candidates.size <= 1
+            row.merge("MatterFile" => candidates.first || upstream)
+          end
+        end
+      end
+
+      def target_matters(matters, target_id)
+        matches = matters.select { |row| row["MatterFile"].to_s.strip.casecmp?(target_id) }
+        exact = matches.select { |row| row["MatterFile"].to_s.strip == target_id }
+        selected = exact.empty? ? matches : exact
+        selected.one? ? selected : []
       end
 
       def legistar_matters(sway_locale, **options)
@@ -783,6 +826,8 @@ module Legislation
           link: link,
           **(source ? {source: source} : {})
         }
+        passed_date = matter["DocketCityPassedDate"]
+        metadata[:docket_city_passed_date] = passed_date if source == "docket_city" && passed_date.is_a?(String)
         if cache_discovery && attachments
           metadata[:legistar_discovery] = Legislation::LegistarBillCache.discovery(matter, primary)
         elsif attachments.nil? && previous&.[](:legistar_discovery)
@@ -1077,7 +1122,7 @@ module Legislation
             introduction_date: bill.introduced_date_time_utc&.iso8601,
             bill_number: bill.external_id,
             matter_type: "Bill",
-            legislator_external_id: bill.legislator&.external_id,
+            legislator_external_id: bill.sponsor&.external_id,
             chamber: bill.chamber,
             pdf_url: nil,
             pdf_filename: "#{bill.external_id.downcase}.pdf"

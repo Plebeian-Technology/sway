@@ -1,0 +1,4 @@
+class Object
+  def municipal_bill: () -> Bill
+  def municipal_stages: () -> Array[String]
+end

@@ -311,6 +311,60 @@ RSpec.describe FetchBillsService do
         .to_return(body: {results: rows}.to_json, headers: {"Content-Type" => "application/json"})
     end
 
+    it "keeps a first-time official Annapolis import provisional without a published sponsor" do
+      locale = create(:sway_locale, city: "annapolis", state: "maryland", country: "united_states")
+      mayor = create(:legislator, sway_locale: locale, external_id: "annapolis-mayor")
+      create(:legislator_term, legislator: mayor, district: create(:district, sway_locale: locale), title: "Mayor")
+      matter = {MatterId: 10002, MatterFile: "O-39-26", MatterTypeName: "Ordinance", MatterTitle: "Ordinance"}
+      stub_request(:get, %r{webapi\.legistar\.com/v1/annapolismd/Matters\?}).to_return(body: [matter].to_json)
+      stub_request(:get, "https://webapi.legistar.com/v1/annapolismd/Matters/10002/Attachments").to_return(body: "[]")
+      stub_request(:head, "https://annapolismd.legistar.com/Gateway.aspx?M=L&ID=10002").to_return(status: 404)
+
+      bill = described_class.import_bill(external_id: "O-39-26", sway_locale: locale)
+
+      expect(bill).to have_attributes(legislator: mayor, sponsor: nil, sponsor_provisional: true)
+    end
+
+    it "marks a fallback from official disk metadata provisional and keeps a documented sponsor confirmed" do
+      documented_sponsor = create(:legislator, sway_locale: baltimore_locale)
+      without_sponsor = {external_id: "26-0282", matter_id: 10755, title: "Lease terms"}
+      with_sponsor = {external_id: "26-0283", matter_id: 10756, title: "Permit fees",
+                      legislator_external_id: documented_sponsor.external_id}
+      [without_sponsor, with_sponsor].each do |metadata|
+        path = Legislation::Paths.bill_metadata_file(metadata.fetch(:external_id).to_s, sway_locale: baltimore_locale.name)
+        path.dirname.mkpath
+        path.write(metadata.to_json)
+      end
+
+      expect(described_class.new(run: run).seed_from_disk).to eq(2)
+
+      expect(Bill.find_by!(external_id: "26-0282")).to have_attributes(legislator: council_president, sponsor: nil)
+      expect(Bill.find_by!(external_id: "26-0283")).to have_attributes(sponsor: documented_sponsor)
+    end
+
+    it "reuses the DocketCity spelling when Legistar returns a lowercase suffix" do
+      docket_stub_feed(docket_row.merge("file_no" => "26-0282a"))
+      with_app_config(:legislation, legistar_enabled: false) do
+        described_class.import_bill(external_id: "26-0282a", sway_locale: baltimore_locale)
+      end
+      existing = Bill.find_by!(sway_locale: baltimore_locale, external_id: "26-0282A")
+      create(:bill, sway_locale: create(:sway_locale, :maryland), external_id: "26-0282a")
+      matter = {MatterId: 10755, MatterFile: "26-0282a", MatterTypeName: "Ordinance", MatterTitle: "Verified"}
+      stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters\?}).to_return(body: [matter].to_json)
+      stub_request(:get, "https://webapi.legistar.com/v1/baltimore/Matters/10755/Attachments").to_return(body: "[]")
+      stub_request(:head, "https://baltimore.legistar.com/Gateway.aspx?M=L&ID=10755").to_return(status: 404)
+      expect(described_class.import_bill(external_id: "26-0282a", sway_locale: baltimore_locale)).to eq(existing)
+      single = create(:legislation_pipeline_run, bill: existing, sway_locale: baltimore_locale)
+      [single, run].each do |pipeline|
+        expect(described_class.new(run: pipeline).call.pluck(:external_id)).to eq(["26-0282A"])
+        expect(pipeline.pipeline_run_bills.pluck(:bill_external_id)).to eq(["26-0282A"])
+      end
+      expect(Dir.children(File.dirname(FetchBillsServiceSpecHelpers.bill_dir(existing.external_id)))).to eq(["26-0282A"])
+      existing.update_columns(archived_at: Time.current)
+      expect(described_class.import_bill(external_id: "26-0282a", sway_locale: baltimore_locale)).to be_nil
+      expect(Bill.where(sway_locale: baltimore_locale, external_id: "26-0282a")).to be_empty
+    end
+
     context "with DocketCity selected directly" do
       around do |example|
         with_app_config(:legislation, legistar_enabled: false, legislation_bills_raw_root: FetchBillsServiceSpecHelpers::ARTIFACT_ROOT) do
@@ -331,14 +385,93 @@ RSpec.describe FetchBillsService do
         expect(described_class.import_bill(external_id: "26-0001", sway_locale: baltimore_locale)).to be_nil
       end
 
-      it "uses the selected municipality's catalog and declared Gateway client" do
-        locale = SwayLocale.find_or_create_by!(city: "annapolis", state: "maryland", country: "united_states")
-        row = docket_row.merge("file_no" => "O-39-26", "source_url" => "https://annapolismd.legistar.com/Gateway.aspx?M=L&ID=10002")
+      it "imports new Annapolis ordinances in bulk and by number using the current mayor without inferring votes" do
+        locale = create(:sway_locale, city: "annapolis", state: "maryland", country: "united_states")
+        mayor = create(:legislator, sway_locale: locale, external_id: "annapolis-mayor")
+        create(:legislator_term, legislator: mayor, district: create(:district, sway_locale: locale), title: "Mayor")
+        row = docket_row.merge("file_no" => "O-39-26", "passed_date" => "2026-12-11",
+          "source_url" => "https://annapolismd.legistar.com/Gateway.aspx?M=L&ID=10002")
+        older = row.merge("file_no" => "O-11-24", "intro_date" => "2024-04-10", "passed_date" => "2024-02-30",
+          "source_url" => "https://annapolismd.legistar.com/Gateway.aspx?M=L&ID=10003")
         stub_request(:get, "https://www.docketcity.com/api/v1/jurisdictions/md/annapolis/legislation?limit=200&page=1")
-          .to_return(body: {results: [row]}.to_json)
-        adapter = Legislation::Adapters::GenericLegislationAdapter.new(locale)
-        expect(adapter.discover(sway_locale: locale))
+          .to_return(body: {results: [row, older]}.to_json)
+        municipal_run = create(:legislation_pipeline_run, sway_locale: locale)
+        expect(described_class.new(run: municipal_run).call)
           .to contain_exactly(a_hash_including(external_id: "O-39-26", source: "docket_city", matter_id: 10002))
+        bulk = Bill.find_by!(sway_locale: locale, external_id: "O-39-26")
+        exact = described_class.import_bill(external_id: "O-11-24", sway_locale: locale)
+        expect(exact).to have_attributes(external_id: "O-11-24", sway_locale: locale)
+        single = create(:legislation_pipeline_run, bill: exact, sway_locale: locale)
+        described_class.new(run: single).call
+        bulk_metadata = Legislation::Paths.bill_metadata_file(bulk.external_id, sway_locale: locale.name)
+        exact_metadata = Legislation::Paths.bill_metadata_file("O-11-24", sway_locale: locale.name)
+        expect(JSON.parse(bulk_metadata.read)).to include("docket_city_passed_date" => "2026-12-11")
+        expect(JSON.parse(exact_metadata.read)).not_to have_key("docket_city_passed_date")
+        [bulk, exact].each do |bill|
+          expect(bill).to have_attributes(legislator: mayor, chamber: "council", status: "committee")
+          expect(bill.vote_date_time_utc).to be_nil
+          expect(bill.legislator_votes).to be_empty
+          expect(bill.to_sway_json.fetch("legislator_id")).to be_nil
+        end
+      end
+
+      it "does not credit a fallback legislator until a sponsor is supplied" do
+        docket_stub_feed(docket_row)
+        described_class.new(run: run).call
+        bill = Bill.find_by!(sway_locale: baltimore_locale, external_id: docket_number)
+        GenericLegislatorVoteUpdateService.call(bill: bill)
+        expect(bill.legislator_votes).to be_empty
+        props = BillResource.page_props(bill, current_user: nil, current_sway_locale: baltimore_locale)
+        expect(props.fetch(:sponsor).call).to be_nil
+        expect(props.fetch(:bill).call.fetch("legislator_id")).to be_nil
+        LegislationIngestionService.new.upsert_bill_payload(
+          "sway_locale_external_id" => baltimore_locale.name, "external_id" => docket_number,
+          "legislator_external_id" => bill.legislator.external_id
+        )
+        described_class.import_bill(external_id: docket_number, sway_locale: baltimore_locale)
+        GenericLegislatorVoteUpdateService.call(bill: bill.reload)
+        expect(bill.legislator_votes.sole).to have_attributes(legislator_id: bill.legislator_id, inferred: true)
+      end
+
+      it "keeps the local file number spelling across exact, single and bulk imports" do
+        existing = create(:bill, sway_locale: baltimore_locale, external_id: "26-0282a", title: "Local title")
+        create(:bill, sway_locale: create(:sway_locale, :maryland), external_id: "26-0282A")
+        docket_stub_feed(docket_row.merge("file_no" => "26-0282A"))
+        expect(described_class.import_bill(external_id: "26-0282A", sway_locale: baltimore_locale)).to eq(existing)
+        single = create(:legislation_pipeline_run, bill: existing, sway_locale: baltimore_locale)
+        [single, run].each do |pipeline|
+          expect(described_class.new(run: pipeline).call.pluck(:external_id)).to eq(["26-0282a"])
+          expect(pipeline.pipeline_run_bills.pluck(:bill_external_id)).to eq(["26-0282a"])
+        end
+        expect(existing.reload.title).to eq("Local title")
+        expect(Bill.where(sway_locale: baltimore_locale, external_id: "26-0282A")).to be_empty
+        entries = Dir.children(File.dirname(FetchBillsServiceSpecHelpers.bill_dir(existing.external_id)))
+        expect(entries).to contain_exactly("26-0282a")
+      end
+
+      it "uses the requested spelling for single-bill discovery and imports with case-only local variants" do
+        uppercase = create(:bill, sway_locale: baltimore_locale, external_id: "26-0282A")
+        lowercase = create(:bill, sway_locale: baltimore_locale, external_id: "26-0282a")
+        docket_stub_feed(docket_row.merge("file_no" => uppercase.external_id))
+
+        expect(described_class.import_bill(external_id: uppercase.external_id, sway_locale: baltimore_locale)).to eq(uppercase)
+        expect(described_class.import_bill(external_id: lowercase.external_id, sway_locale: baltimore_locale)).to eq(lowercase)
+        single = create(:legislation_pipeline_run, bill: uppercase, sway_locale: baltimore_locale)
+        expect(described_class.new(run: single).call.pluck(:external_id)).to eq([uppercase.external_id])
+        expect(single.pipeline_run_bills.pluck(:bill_external_id)).to eq([uppercase.external_id])
+        expect(described_class.new(run: run).call.pluck(:external_id)).to eq([uppercase.external_id])
+      end
+
+      it "leaves ambiguous local variants untouched even when one is archived" do
+        archived = create(:bill, sway_locale: baltimore_locale, external_id: "26-0282Ab")
+        archived.update_columns(archived_at: Time.current)
+        surviving = create(:bill, sway_locale: baltimore_locale, external_id: "26-0282ab")
+        docket_stub_feed(docket_row.merge("file_no" => "26-0282AB"))
+
+        expect(described_class.import_bill(external_id: archived.external_id, sway_locale: baltimore_locale)).to be_nil
+        expect(described_class.import_bill(external_id: "26-0282aB", sway_locale: baltimore_locale)).to be_nil
+        expect { described_class.new(run: run).call }.to raise_error(EmptyStageError, /no bills were discovered/)
+        expect(Bill.where(sway_locale: baltimore_locale).pluck(:external_id)).to eq([surviving.external_id])
       end
 
       it "reports a DocketCity outage without querying another source" do
@@ -387,7 +520,7 @@ RSpec.describe FetchBillsService do
 
     it "keeps existing bill and artifact data through a degraded run" do
       deny_legistar(503)
-      docket_stub_feed(docket_row)
+      docket_stub_feed(docket_row.merge("passed_date" => "2026-12-11"))
       bill = create(:bill, sway_locale: baltimore_locale, external_id: docket_number, title: "Official title")
       file = Pathname.new(FetchBillsServiceSpecHelpers.bill_dir(docket_number)).join("metadata.json")
       file.dirname.mkpath

@@ -100,6 +100,13 @@ describe.each(ALL_THEMES)("bill layout for the %s theme", (themeId) => {
         );
     };
 
+    it("renders a bill without attributing a provisional sponsor", async () => {
+        renderLayout({ bill: { ...BILL, legislator_id: null }, sponsor: null });
+        await waitFor(() => expect(screen.getByTestId("bill-title")).toBeInTheDocument());
+        expect(screen.queryByText(SPONSOR.full_name)).toBeNull();
+        expect(screen.queryByText(/Sponsored by/i)).toBeNull();
+    });
+
     it("mounts and renders the bill without throwing", async () => {
         renderLayout();
 

@@ -6,5 +6,6 @@ class PipelineStageResult
     status: RunLegislationPipelineJob::stage_status,
     ?error: String?,
     ?reason: String?,
+    ?meeting_summary: String?,
   ) -> void
 end

@@ -47,11 +47,13 @@ An empty collection is only allowed to become an authoritative "no hearings, no 
 
 ## The shape of the per-bill artifact
 
-[[app/services/legislation/docket_city_hearings.rb|DocketCity discovery]] saves dated meeting links from the matching bill page in a separate `<external_id>.docket_city.json` file under the locale's hearings directory.
+[[app/services/legislation/docket_city_hearings.rb|DocketCity discovery]] saves dated meeting links from the matching bill page in `hearings/<locale>/docket_city/<external_id>.json`. The separate directory prevents collisions with official file numbers containing dots.
 
-The file records the committee, date and meeting URL. Missing or unreadable evidence leaves prior files intact. The linked documents require Legistar, so testimony remains [[pipeline-bill-stage-status-model#Deferred hearing coverage|deferred]] and the official file stays available.
+The file records the committee, date and meeting URL. It also keeps any listed `action` and `outcome` as evidence of the action taken at that meeting. Verified sources establish final passage and legislator votes. The run counts distinct meeting URLs because one meeting can have several actions.
 
-The per-bill artifact at `legislation/hearings/<external_id>.json` is `{events, attachments, attachment_discovery}` — not the bare event array it once was.
+Rows with invalid dates are skipped so other dated meetings can still be recorded. Missing or unreadable evidence leaves prior files intact. The linked documents require Legistar, so testimony remains [[pipeline-bill-stage-status-model#Deferred hearing coverage|deferred]] and the official file stays available.
+
+The official [[app/services/legislation/paths.rb|per-bill artifact]] at `hearings/<locale>/<external_id>.json` contains `{events, attachments, attachment_discovery}`.
 
 The `attachments` field is every candidate this run worked with, each carrying its own outcome: the ones whose text composed successfully, the ones whose download or extraction failed, and the ones stage 3 denied. It is a record of everything the run touched, not a list of contributors — read each entry's `extraction_status` for that, the same way the admin mirror does.
 

@@ -55,6 +55,8 @@ With Legistar enabled, backfill looks up a bill by file number when its metadata
 
 [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#repair_missing_metadata|Metadata repair]] asks Legistar for that one bill by its file number (`MatterFile`). It verifies the returned file number before fetching attachments or replacing `metadata.json`. A failed lookup leaves any existing provisional artifact available for a retry.
 
+For municipalities with a DocketCity catalog, automatic backfill repairs the matter ID when an upcoming Legistar hearing fetch needs it. The data needed to reuse a local PDF stays with the bill so hearing recovery keeps the same PDF available for text extraction.
+
 Running bulk discovery during backfill would repeat catalog and per-bill work across its full budgets. Its `seed_ar_rows` step would grow the run past the bills the operator picked, and the paid summarize stage would run for those additional bills.
 
 The named lookup is also careful about how it builds its filter: `Legislation::Paths::EXTERNAL_ID_PATTERN` admits no quote character, so the value it validates cannot break out of the OData filter string Legistar receives; `FetchBillsService#fetch_all_matters` builds its own filter the same way.

@@ -111,7 +111,7 @@ const BannerBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organizati
                                 {monogram(sponsor.full_name)}
                             </span>
                             Introduced by{" "}
-                            <BillSponsorLink legislatorId={bill.legislator_id} className="bn-link">
+                            <BillSponsorLink legislatorId={sponsor.id} className="bn-link">
                                 <b>{sponsor.full_name}</b>
                             </BillSponsorLink>
                         </span>

@@ -14,6 +14,7 @@ module Legislation
     @cache_key: String
 
     def self.direct?: (Hash[Symbol, untyped] config) -> bool
+    def self.gateway_host: (String client) -> String
     def initialize: (jurisdiction: String, client: String) -> void
     def legislation_page: (String slug) -> String
     def matters: () ?{ () -> void } -> Array[matter]
@@ -24,5 +25,6 @@ module Legislation
     def fetch_page: (Integer page) -> Array[Hash[String, String]]
     def matter_id: (Object? source) -> Integer
     def matter: (Hash[String, String] row, Integer id) -> matter
+    def optional_iso_date: (Object? value) -> String?
   end
 end

@@ -5,6 +5,11 @@
 # Zero untyped, per project memory feedback_rbs_avoid_untyped.
 module Legislation
   module PipelineBillLookup
+    class AmbiguousAlias < StandardError
+    end
+
+    def self.find_by_requested_id: (String external_id, sway_locale_id: Integer) -> Bill?
+
     # nil when there is no match OR more than one — external_id is not a key
     # (the bills unique index is (external_id, sway_locale_id)), and there is
     # no correct arbitrary winner because Legislation::Paths keys every

@@ -38,13 +38,14 @@ module BillCreator
           bills[:introduced_date_time_utc],
           bills[:house_vote_date_time_utc],
           bills[:senate_vote_date_time_utc],
+          bills[:sponsor_provisional],
           legislators[:first_name],
           legislators[:last_name],
           vote_tally,
           position_tally,
           latest_score_signals
         )
-        .map do |id, external_id, title, scheduled, status, chamber, category, introduced, house_vote, senate_vote, first_name, last_name, vote_count, position_count, signals_json|
+        .map do |id, external_id, title, scheduled, status, chamber, category, introduced, house_vote, senate_vote, sponsor_provisional, first_name, last_name, vote_count, position_count, signals_json|
           # @lat: [[bill-interesting-score#The bill interesting score#Picker reads]]
           signals = rules.nil? ? nil : parse_signals(signals_json, id)
           latest_action_date = latest_action_date_time(introduced, house_vote, senate_vote)
@@ -61,7 +62,7 @@ module BillCreator
             introduced_date_time_utc: introduced&.iso8601,
             # @lat: [[bill-creator-shell#The Bill Creator shell#Why the admin picker sorts by introduction date]]
             latest_action_date_time_utc: latest_action_date&.iso8601,
-            sponsor_name: "#{first_name} #{last_name}",
+            sponsor_name: sponsor_provisional ? "" : "#{first_name} #{last_name}",
             legislator_vote_count: vote_count,
             organization_position_count: position_count,
             interesting_score_normalized: interesting_score_normalized(signals, fresh, theoretical_max),

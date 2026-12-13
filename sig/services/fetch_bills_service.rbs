@@ -21,6 +21,7 @@ class FetchBillsService
     ?status: String?,
     ?link: String?,
     ?source: String?,
+    ?docket_city_passed_date: String,
     ?legistar_discovery: Legislation::LegistarBillCache::discovery,
   }
 
@@ -55,6 +56,7 @@ class FetchBillsService
 
   def call_discover: () -> Array[metadata]
   def call_backfill_missing: () -> nil
+  def repair_hearing_metadata?: (LegislationPipelineRun run) -> bool
 
   def refuse_when_nothing_was_produced: (
     Array[[String, String?, Integer | String]] ready,

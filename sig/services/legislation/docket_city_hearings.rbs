@@ -1,13 +1,20 @@
 module Legislation
   class DocketCityHearings
+    class Coverage
+      attr_reader summary: String?
+
+      def initialize: (summary: String?) -> void
+    end
+
     @jurisdiction: String
     @client: DocketCity
 
     def initialize: (Hash[Symbol, untyped] config) -> void
-    def call: (Bill bill) -> :docket_city_incomplete
+    def call: (Bill bill) -> Coverage
 
     private
 
+    def meeting_summary: (Array[Hash[String, String]] meetings) -> String?
     def events: (String html, String external_id) -> Array[Hash[String, String]]
   end
 end

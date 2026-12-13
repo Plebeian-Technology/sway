@@ -37,7 +37,7 @@ class BillPageResource < ApplicationResource
   end
 
   attribute :sponsor do |bill|
-    -> { BillPageLegislatorResource.new(bill.legislator).serializable_hash }
+    -> { bill.sponsor&.then { |sponsor| BillPageLegislatorResource.new(sponsor).serializable_hash } }
   end
 
   attribute :user_vote do |bill|

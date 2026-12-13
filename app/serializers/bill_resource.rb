@@ -27,9 +27,12 @@ class BillResource < ApplicationResource
     :introduced_date_time_utc,
     :house_vote_date_time_utc,
     :senate_vote_date_time_utc,
-    :legislator_id,
     :sway_locale_id,
     :created_at
+
+  attribute :legislator_id do |bill|
+    bill.sponsor_id
+  end
 
   attribute :summary_ai_unreviewed do |bill|
     bill.summary_ai_unreviewed?

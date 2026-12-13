@@ -1,0 +1,10 @@
+module MunicipalResumeSpecHelpers
+  def resume_hearings: (stages: Array[String], auto: bool) -> LegislationPipelineRun
+end
+
+class MunicipalResumeSpecContext
+  include MunicipalResumeSpecHelpers
+
+  def resume_run: () -> LegislationPipelineRun
+  def metadata_path: () -> Pathname
+end

@@ -64,6 +64,13 @@ class FetchBillsService
     case @mode
     when :discover
       call_discover
+    when :repair_metadata
+      bill = @run&.bill
+      locale = resolve_sway_locale
+      unless bill && adapter_for(locale).repair_missing_metadata(bill.external_id, locale)
+        raise EmptyStageError, "fetch_bills: could not verify the official matter ID for pending hearings"
+      end
+      nil
     when :backfill_missing
       call_backfill_missing
     else
@@ -134,16 +141,25 @@ class FetchBillsService
   def call_backfill_missing
     run = @run #: LegislationPipelineRun
     run_locale_id = run.effective_sway_locale&.id || run.sway_locale_id || run.bill&.sway_locale_id
+    repair_hearing_metadata = repair_hearing_metadata?(run)
     ready = [] #: Array[[String, String?, Integer | String]]
     undiscovered = [] #: Array[[String, String?]]
 
     run.each_pipeline_run_bill do |bill_run|
       bill = Legislation::PipelineBillLookup.find(bill_run.bill_external_id, sway_locale_id: run_locale_id)
       next if bill.nil?
-      next if Pipeline::ArtifactPresence.present?("fetch-bills", bill: bill)
 
-      adapter = adapter_for(bill.sway_locale)
-      adapter.backfill_bill(bill, ready: ready, undiscovered: undiscovered, service: self)
+      pdf_present = Pipeline::ArtifactPresence.present?("fetch-bills", bill: bill)
+      if repair_hearing_metadata && Legislation::BillMetadata.matter_id(bill.external_id, sway_locale: bill.sway_locale&.name).nil? &&
+          (run.stages.include?("fetch-hearings") || !Pipeline::ArtifactPresence.present?("fetch-hearings", bill: bill))
+        if pdf_present
+          adapter_for(bill.sway_locale).repair_missing_metadata(bill.external_id, bill.sway_locale)
+        else
+          undiscovered << [bill.external_id, bill.sway_locale&.name]
+        end
+      elsif !pdf_present
+        adapter_for(bill.sway_locale).backfill_bill(bill, ready: ready, undiscovered: undiscovered, service: self)
+      end
     end
 
     unrepaired = undiscovered.reject do |external_id, locale_name|
@@ -164,6 +180,16 @@ class FetchBillsService
       "fetch_bills (backfill) write failed: #{e.class.name.demodulize}: #{e.message.to_s[0, 300]}"
   rescue Legislation::Paths::UnsafeExternalIdError => e
     SwayLogging.warn("[FetchBillsService] backfill skipped unusable external_id: #{e.message}")
+  end
+
+  # @lat: [[legislation-fetch-time-budgets#Why repair_missing_metadata asks by name instead of re-running discovery]]
+  def repair_hearing_metadata?(run)
+    return false unless Sway::Settings.legislation.legistar_enabled
+
+    rules = run.effective_sway_locale&.declared_jurisdiction_rules
+    rules&.legislation_rules&.dig(:docket_city_jurisdiction).present? &&
+      rules&.hearings_retrieval == "legistar" &&
+      Pipeline::StageDeps.transitive_closure(run.stages.map(&:to_s)).include?("fetch-hearings")
   end
 
   # @lat: [[legislation-pipeline#Runs, resume and restart#A stage that produced nothing is not a success]]
@@ -257,7 +283,11 @@ class FetchBillsService
         chamber: raw["chamber"].is_a?(String) ? raw["chamber"] : nil,
         link: link
       } #: metadata
-      metadata[:source] = "docket_city" if raw["source"] == "docket_city"
+      if raw["source"] == "docket_city"
+        metadata[:source] = "docket_city"
+        passed_date = raw["docket_city_passed_date"]
+        metadata[:docket_city_passed_date] = passed_date if passed_date.is_a?(String)
+      end
       metadata
     rescue JSON::ParserError => e
       SwayLogging.warn("[FetchBillsService] skipping unparseable metadata.json at #{path}: #{e.message}")

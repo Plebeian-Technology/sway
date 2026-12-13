@@ -62,7 +62,7 @@ const MonochromeBillLayout: React.FC<BillLayoutProps> = ({
                 {bill.categories?.length ? <span>{bill.categories.join(" · ")}</span> : null}
                 <span>{dateStr}</span>
                 {sponsor && (
-                    <BillSponsorLink legislatorId={bill.legislator_id} className="underline">
+                    <BillSponsorLink legislatorId={sponsor.id} className="underline">
                         {sponsor.full_name}
                     </BillSponsorLink>
                 )}

@@ -4,6 +4,9 @@ class SwayLocale
   # @lat: [[legislation-ingestion#Declared fallback associations]]
   module PipelineSponsorRegistry
     DECLARATIONS = {
+      "annapolis-maryland-united_states" => {
+        "council" => {role: "Mayor", term_title: "Mayor", external_id: nil}.freeze
+      }.freeze,
       "baltimore-maryland-united_states" => {
         "council" => {role: "Council President", term_title: "Council President", external_id: nil}.freeze
       }.freeze,

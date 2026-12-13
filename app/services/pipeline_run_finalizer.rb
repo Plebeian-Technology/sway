@@ -3,6 +3,7 @@
 # @lat: [[llm-summaries#Batch summarisation#One finalizer for the job and the ingest]]
 class PipelineRunFinalizer
   INCOMPLETE_TESTIMONY = "DocketCity provides incomplete hearing coverage. Testimony could not be refreshed."
+  MISSING_BILL_TEXT = "DocketCity does not provide bill PDFs. Upload a PDF to extract the missing bill text."
 
   # @lat: [[llm-summaries#Batch summarisation#One finalizer for the job and the ingest]]
   def self.call(run:, origin: nil)
@@ -10,13 +11,20 @@ class PipelineRunFinalizer
       report_bills_nothing_ran_for(run, origin)
       failed_bills = count_failed_bills(run)
       deferred_count = count_deferred_hearings(run)
-      if failed_bills.positive? || deferred_count.positive?
-        run.error_message = INCOMPLETE_TESTIMONY if deferred_count.positive? && run.error_message.blank?
+      missing_text_count = count_missing_bill_text(run)
+      if failed_bills.positive? || deferred_count.positive? || missing_text_count.positive?
+        if deferred_count.positive? || missing_text_count.positive?
+          failure = "#{failed_bills} #{"bill".pluralize(failed_bills)} failed." if failed_bills.positive?
+          hearing_gap = hearing_coverage_message(run, deferred_count) if deferred_count.positive?
+          text_gap = MISSING_BILL_TEXT if missing_text_count.positive?
+          run.error_message = [run.error_message.presence, failure, hearing_gap, text_gap].compact.join(" ")
+        end
         SwayLogging.info(
           "run_legislation_pipeline.partial",
           run_id: run.id,
           failed_bills: failed_bills,
           deferred_hearings: deferred_count,
+          missing_bill_text: missing_text_count,
           total_bills: run.pipeline_run_bills.count
         )
         run.mark_partial!
@@ -37,6 +45,25 @@ class PipelineRunFinalizer
   # @lat: [[llm-summaries#Batch summarisation#One finalizer for the job and the ingest]]
   def self.count_deferred_hearings(run)
     run.pipeline_run_bills.where("json_extract(stage_results, '$.fetch_hearings.status') = 'deferred'").count
+  end
+
+  def self.incomplete_hearing_message(summary)
+    "#{summary || "No DocketCity meetings were recorded in this run."} #{INCOMPLETE_TESTIMONY}"
+  end
+
+  def self.hearing_coverage_message(run, deferred_count)
+    if run.bill_id.present?
+      summary = run.pipeline_run_bills.first&.stage_results&.dig("fetch_hearings", "meeting_summary")
+    else
+      covered = run.pipeline_run_bills.where("json_extract(stage_results, '$.fetch_hearings.meeting_summary') IS NOT NULL").count
+      summary = "DocketCity found meetings for #{covered} of #{deferred_count} #{"bill".pluralize(deferred_count)} checked."
+    end
+    incomplete_hearing_message(summary)
+  end
+  private_class_method :hearing_coverage_message
+
+  def self.count_missing_bill_text(run)
+    run.pipeline_run_bills.where("json_extract(stage_results, '$.extract_text.reason') = 'docket_city_no_pdf'").count
   end
 
   def self.count_failed_bills(run)

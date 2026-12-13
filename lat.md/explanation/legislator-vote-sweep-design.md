@@ -44,7 +44,7 @@ Re-fetching it daily anyway is what wrote a 2026 roll call onto a 2024 bill for 
 
 The non-inferred test is the deliberate half of the rule. A bill holding only sponsor-guess rows hasn't recorded its roll call yet, so it keeps being fetched — that's also how the wrong-year cleanup migration gets the bills it wiped re-fetched exactly once, with the right year. Bills voted *this* year keep being swept too, so late corrections still arrive.
 
-Only the sweep skips a settled bill. A fetch triggered by an admin edit (`Vote#after_create`, `Bill#after_commit`) still runs unconditionally.
+Only the sweep skips a settled bill. A fetch triggered by an admin edit still uses the [[legislator-vote-fetch-job-design#Why run_service_for exists as a shared class method|shared retrieval check]].
 
 ## Why force_refresh: is accepted but does nothing
 

@@ -85,6 +85,8 @@ module Legislation
       def discover_rest_bills: (Faraday::Connection conn, SwayLocale sway_locale, ?start_time: (Float | Time)?, ?budget_seconds: (Integer | Float)?, ?run_bill: untyped?) -> Array[Hash[Symbol, untyped]]
       def discover_legistar: (Faraday::Connection conn, SwayLocale sway_locale, ?start_time: (Float | Time)?, ?budget_seconds: (Integer | Float)?, ?run_bill: untyped?, ?svc: untyped?) -> Array[Hash[Symbol, untyped]]
       def docket_city_metadata: (SwayLocale? locale, ?error: Legistar::Client::Error?, ?external_id: String?, ?start_time: (Float | Time)?, ?budget_seconds: (Integer | Float)?) -> Array[Hash[Symbol, untyped]]
+      def with_stored_file_numbers: (Array[Hash[String, untyped]] matters, SwayLocale? locale, ?target_id: String?) -> Array[Hash[String, untyped]]
+      def target_matters: (Array[Hash[String, untyped]] matters, String target_id) -> Array[Hash[String, untyped]]
       def legistar_matters: (SwayLocale? sway_locale, **Legistar::Client::odata_value options) -> Array[untyped]
       def fetch_all_legistar_matters: (Faraday::Connection conn, SwayLocale? sway_locale) -> Array[Hash[String, untyped]]
       def build_legistar_metadatas_within_budget: (Array[Hash[String, untyped]] matters, SwayLocale? sway_locale, (Float | Time)? start_time, (Integer | Float)? budget_seconds, bulk: bool) -> Array[Hash[Symbol, untyped]]

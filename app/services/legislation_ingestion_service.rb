@@ -103,6 +103,8 @@ class LegislationIngestionService
     end
     if bill_data["legislator_external_id"].present? || bill.legislator.nil?
       bill.legislator = resolve_legislator(bill_data, sway_locale, bill.chamber)
+      bill.sponsor_provisional = bill.new_record? && bill_data["legislator_external_id"].blank? &&
+        sway_locale.declared_jurisdiction_rules&.legislation_rules&.dig(:docket_city_jurisdiction).present?
     end
 
     # @lat: [[legislation-ingestion#Required values]]

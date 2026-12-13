@@ -125,6 +125,34 @@ describe("BillFieldsSection", () => {
         expect(mockApiPost).not.toHaveBeenCalled();
     });
 
+    it("omits the sponsor key when updating a bill originally missing a sponsor", async () => {
+        const bill = { ...savedBill, legislator_id: null };
+        const updatedBill = { ...bill, title: "Updated title" };
+        const onSaved = jest.fn();
+        mockApiPatch.mockResolvedValue(updatedBill);
+        render(<BillFieldsSection billId={42} bill={bill} legislators={legislators} onSaved={onSaved} />);
+        typeInto("title", updatedBill.title);
+
+        fireEvent.press(screen.getByTestId("admin-bill-fields-save"));
+
+        await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updatedBill));
+        expect(mockApiPatch).toHaveBeenCalledWith("/bills/42", expect.objectContaining({ title: updatedBill.title }));
+        expect(mockApiPatch.mock.calls[0][1]).not.toHaveProperty("legislator_id");
+    });
+
+    it("submits an explicitly selected sponsor on an existing bill", async () => {
+        const bill = { ...savedBill, legislator_id: null };
+        const onSaved = jest.fn();
+        mockApiPatch.mockResolvedValue({ ...bill, legislator_id: 4 });
+        render(<BillFieldsSection billId={42} bill={bill} legislators={legislators} onSaved={onSaved} />);
+        choose("legislator_id", 4);
+
+        fireEvent.press(screen.getByTestId("admin-bill-fields-save"));
+
+        await waitFor(() => expect(onSaved).toHaveBeenCalled());
+        expect(mockApiPatch).toHaveBeenCalledWith("/bills/42", expect.objectContaining({ legislator_id: 4 }));
+    });
+
     it("refuses a date that is not written as YYYY-MM-DD", () => {
         render(<BillFieldsSection billId={42} bill={savedBill} legislators={legislators} onSaved={jest.fn()} />);
         typeInto("introduced_date_time_utc", "Jan 5");

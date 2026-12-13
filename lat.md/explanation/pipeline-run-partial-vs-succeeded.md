@@ -11,7 +11,7 @@ Explains why a legislation pipeline run can end as partial rather than succeeded
 
 `RunLegislationPipelineJob`'s DAG loop finishing without a raise means the run ended well — but "well" splits two ways.
 
-[[pipeline-bill-stage-status-model#Deferred hearing coverage]] also leads to a partial run. If any bill failed at least one stage while the run as a whole still produced output, the run is `:partial`, not `:succeeded`. `mark_succeeded!` used to fire unconditionally, so an operator saw a green run with no hint that some bills produced no summary; the `mark_partial` event existed in the `LegislationPipelineRun` state machine but was never called.
+A run that produces output while some bills fail ends as `:partial`. [[pipeline-bill-stage-status-model#Deferred hearing coverage]] also leads to a partial run. A direct DocketCity fetch followed by extraction can finish partial when a bill has neither a local PDF nor saved text. The extraction keeps its usual `no_pdf_uploaded` skip so later text stages handle it safely. The run message identifies the missing PDF alongside any hearing gap and bill failures, including in the single-bill view.
 
 And if the loop exits cleanly but the run is not in `:running`, the job must not silently bail. An earlier `return unless can_mark_succeeded?` left such runs orphaned in a per-stage status (`fetching_hearings`, etc.) forever — no `error_message`, no audit log, only a stale "in flight" banner. This happened when a dev machine slept mid-stage and a stage's `complete_X!` transition never ran.
 

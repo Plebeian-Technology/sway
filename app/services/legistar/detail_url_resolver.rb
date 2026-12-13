@@ -129,8 +129,7 @@ module Legistar
     def valid_destination_host?(host)
       return false if host.blank?
 
-      downcased = host.downcase
-      (downcased == @host) || valid_host?(downcased)
+      host.downcase == @host
     end
 
     def valid_detail_url?(url)

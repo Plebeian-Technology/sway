@@ -45,23 +45,25 @@ vi.mock("app/frontend/sway_utils", async (importOriginal) => {
     return { ...actual, notify: vi.fn<(options: Record<string, unknown>) => void>() };
 });
 
-// The submit path, the header and the field components are not what this file is
-// about. Only the auto-saved draft is.
-vi.mock("app/frontend/components/admin/creator/hooks/useBillFormSubmit", () => ({
-    useBillFormSubmit: () => ({ onSubmit: vi.fn<() => void>() }),
-}));
 vi.mock("app/frontend/components/admin/creator/BillCreatorFormHeader", () => ({ default: () => <div /> }));
 vi.mock("app/frontend/components/admin/creator/fields/DateField", () => ({ default: () => <div /> }));
 // A button stands in for the real dropdown; its click, not onBlur, marks a choice — the
 // trigger's blur fires when the dropdown opens, which is the C24-04 defect a blur-based mock
 // would hide.
 vi.mock("app/frontend/components/admin/creator/fields/SelectField", () => ({
-    default: ({ swayField, onStored }: { swayField: { name: string }; onStored?: (name: string) => void }) => (
+    default: ({
+        swayField,
+        onStored,
+    }: {
+        swayField: { name: string; isRequired?: boolean };
+        onStored?: (name: string) => void;
+    }) => (
         <button
             type="button"
             data-testid={`field-${swayField.name}`}
             name={swayField.name}
             aria-label={swayField.name}
+            data-required={swayField.isRequired}
             onClick={() => onStored?.(swayField.name)}
         />
     ),
@@ -120,6 +122,20 @@ vi.mock("app/frontend/components/admin/creator/fields/TextField", async () => {
 import BillCreatorBillForm from "app/frontend/components/admin/creator/BillCreatorBillForm";
 
 const BILL_KEY = SWAY_STORAGE.Local.BillCreator.Bill;
+
+describe("BillCreatorBillForm sponsor field", () => {
+    it.each([
+        { description: "a new bill", bill: {}, required: "true" },
+        { description: "a bill with a confirmed sponsor", bill: { id: 42, legislator_id: 12 }, required: "true" },
+        { description: "a bill with a provisional sponsor", bill: { id: 42, legislator_id: null }, required: "false" },
+    ])("marks the sponsor field required=$required on $description", ({ bill, required }) => {
+        localStorage.clear();
+        pagePropsRef.current = { bill };
+        render(<BillCreatorBillForm setCreatorDirty={vi.fn<Dispatch<SetStateAction<boolean>>>()} />);
+
+        expect(screen.getByTestId("field-legislator_id")).toHaveAttribute("data-required", required);
+    });
+});
 
 // bills.summary has two editors (this form and Summary tab's Save). The draft must record
 // which published summary it was written against, or Save Bill republishes stale text. (C22-04)

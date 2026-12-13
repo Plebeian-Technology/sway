@@ -500,6 +500,44 @@ RSpec.describe "Bill pipeline runs", type: :request do
       expect(URI.parse(response.location).path).to eq(pipeline_bill_creator_path(id: existing_bill.id))
     end
 
+    it "uses a live exact match even when a case variant is archived" do
+      create(:bill, sway_locale: sway_locale, external_id: "abcdef", archived_at: 1.day.ago)
+      exact_bill = create(:bill, sway_locale: sway_locale, external_id: "ABCDEF")
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {bill_external_id: "ABCDEF", sway_locale_id: sway_locale.id, stages: ["fetch-bills"]}
+      }.to change(LegislationPipelineRun, :count).by(1)
+
+      expect(LegislationPipelineRun.last!.bill_id).to eq(exact_bill.id)
+    end
+
+    it "blocks the exact archived match when a live case variant exists" do
+      create(:bill, sway_locale: sway_locale, external_id: "ABCDEF")
+      create(:bill, sway_locale: sway_locale, external_id: "abcdef", archived_at: 1.day.ago)
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {bill_external_id: "abcdef", sway_locale_id: sway_locale.id, stages: ["fetch-bills"]}
+      }.not_to have_enqueued_job
+
+      expect(LegislationPipelineRun.count).to eq(0)
+      expect(session[:inertia_errors].to_h.symbolize_keys[:pipeline].to_s).to match(/archived/i)
+    end
+
+    it "rejects an external ID when multiple case aliases match" do
+      create(:bill, sway_locale: sway_locale, external_id: "ABCDEF")
+      create(:bill, sway_locale: sway_locale, external_id: "abcdef")
+
+      expect {
+        post "/bills/run_pipeline",
+          params: {bill_external_id: "aBcDef", sway_locale_id: sway_locale.id, stages: ["fetch-bills"]}
+      }.not_to have_enqueued_job
+
+      expect(LegislationPipelineRun.count).to eq(0)
+      expect(session[:inertia_errors].to_h.symbolize_keys[:pipeline].to_s).to match(/ambiguous/i)
+    end
+
     it "does not match a live bill from another locale" do
       maryland_locale = create(:sway_locale, :maryland)
       create(:bill, sway_locale: sway_locale, external_id: "HB1234")

@@ -37,7 +37,7 @@ This demonstration proves that `Gateway.aspx?M=L&ID={MatterId}` reliably bridges
 
 The resolution workflow is encapsulated in a dedicated service object that performs redirect resolution with caching and host security validation.
 
-Sway encapsulates this resolution mechanism in `Legistar::DetailUrlResolver` (`app/services/legistar/detail_url_resolver.rb`). The service issues an HTTP HEAD request to `/Gateway.aspx`, parses the HTTP 302 redirect response, and validates that the destination URL points to `LegislationDetail.aspx` on an allowlisted Legistar host.
+Sway encapsulates this resolution mechanism in `Legistar::DetailUrlResolver` (`app/services/legistar/detail_url_resolver.rb`). The service issues an HTTP HEAD request to `/Gateway.aspx`, parses the HTTP 302 redirect response, and validates that the destination URL points to `LegislationDetail.aspx` on the same host. The [[fetch-bills-service-overview#Direct municipal discovery|configured Gateway tenant]] also determines the host after Legistar access returns. Matter IDs are local to each tenant, so a valid URL in another city can identify unrelated legislation.
 
 To minimize latency and network overhead, the resolver caches resolved URLs by matter ID for the lifetime of the resolver instance. If a matter cannot be resolved—because the gateway responds with HTTP 200 or 404, the redirect destination is invalid, or a network failure occurs—the resolver logs a diagnostic warning and returns `nil`.
 

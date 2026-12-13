@@ -34,7 +34,7 @@ module Legislation
         sway_locale: SwayLocale,
         ?faraday_conn: Faraday::Connection?,
         ?service: FetchHearingsService?
-      ) -> (Array[Hash[String, untyped]] | :docket_city_incomplete)
+      ) -> (Array[Hash[String, untyped]] | Legislation::DocketCityHearings::Coverage)
 
       def discover_legistar_hearings: (
         Bill bill,

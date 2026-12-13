@@ -60,7 +60,7 @@ When a vote is guessed from sponsorship, the answer is always FOR — a made up 
 
 All three vote-update services carried identical copies of this logic before it moved here.
 
-`bills.legislator_id` cannot be null in the database, so `@bill.legislator` is always present; the cosponsor list may be empty. The written rows are marked `inferred: true` so the scoring engine leaves them out of the party-defection and close-margin numbers.
+The [[legislation-ingestion#Declared fallback associations|required bill association]] can be provisional. Inference uses [[app/models/bill.rb#Bill#sponsor|the confirmed sponsor]] and any recorded cosponsors. Both can be absent. The written rows are marked `inferred: true` so the scoring engine leaves them out of the party-defection and close-margin numbers.
 
 ## Why service_source reads SERVICE_SOURCE through a method
 

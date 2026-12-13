@@ -29,6 +29,8 @@ There is no fallback arm. This used to ask the locale which KIND it was, so ever
 
 `run_service_for` is shared synchronous dispatch, used by both `#perform` and `lib/tasks/sway_legislator_votes.rake`. See [[docs/explanation/legislator-votes-update-rake-task.md|the rake task's own doc]] for why the rake task must call this instead of `perform_now`.
 
+The shared dispatcher skips `manual` and `unavailable` retrieval, matching the scheduled sweep. An edit that enqueues a fetch therefore leaves locally recorded votes alone. In Annapolis, it also prevents a fallback mayor association from being treated as evidence for an inferred vote.
+
 `force_refresh` is NOT forwarded to any of the vote services — the service rewrite made every Baltimore run a live Legistar lookup, so the cache-bypass kwarg was removed from the service. No caller passes `force_refresh` anymore either (see below for why `#perform`'s kwarg is still accepted).
 
 ## Why perform still accepts force_refresh: as a no-op

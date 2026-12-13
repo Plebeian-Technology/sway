@@ -25,8 +25,13 @@ class ImportBillAndRunPipelineJob < ApplicationJob
 
   def import_under_locale_lock(external_id, sway_locale, actor_id)
     bill = PipelineLocaleLock.with_locale(sway_locale.id, wait: false) do
-      Legislation::Traffic.track do
-        FetchBillsService.import_bill(external_id: external_id, sway_locale: sway_locale)
+      existing = Legislation::PipelineBillLookup.find_by_requested_id(external_id, sway_locale_id: sway_locale.id)
+      if existing
+        existing unless existing.archived_at
+      else
+        Legislation::Traffic.track do
+          FetchBillsService.import_bill(external_id: external_id, sway_locale: sway_locale)
+        end
       end
     end
     return bill if bill
@@ -37,6 +42,9 @@ class ImportBillAndRunPipelineJob < ApplicationJob
       sway_locale: sway_locale.name
     )
     log_ingestion_failure(external_id, "not found upstream or is archived", actor_id)
+    nil
+  rescue Legislation::PipelineBillLookup::AmbiguousAlias => e
+    log_ingestion_failure(external_id, e.message, actor_id)
     nil
   rescue PipelineLocaleLock::Busy
     log_ingestion_failure(

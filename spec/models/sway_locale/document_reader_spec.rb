@@ -597,10 +597,12 @@ RSpec.describe SwayLocale::DocumentReader do
       expect(annapolis.legislation_rules&.[](:parsing)).to eq("legistar")
       expect(annapolis.legislation_rules&.[](:engine)).to be_nil
       expect(annapolis.legislation_rules&.[](:client)).to be_nil
+      expect(annapolis.legislation_rules&.[](:jurisdiction)).to eq("annapolismd")
       expect(annapolis.hearings_rules&.[](:retrieval)).to eq("legistar")
       expect(annapolis.hearings_rules&.[](:parsing)).to eq("legistar")
       expect(annapolis.hearings_rules&.[](:engine)).to be_nil
       expect(annapolis.hearings_rules&.[](:client)).to be_nil
+      expect(annapolis.hearings_rules&.[](:jurisdiction)).to eq("annapolismd")
       expect(annapolis.vote_rules&.[](:retrieval)).to eq("manual")
       expect(annapolis.vote_rules&.[](:parsing)).to eq("manual")
       expect(annapolis.vote_rules&.[](:engine)).to be_nil

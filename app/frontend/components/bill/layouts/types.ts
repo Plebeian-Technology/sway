@@ -4,7 +4,7 @@ import type { sway } from "sway";
 // @lat: [[client-caches-and-identity#Bill refresh feedback]]
 export interface BillLayoutProps {
     bill: sway.IBill;
-    sponsor: sway.ILegislator;
+    sponsor: sway.ILegislator | null;
     organizations: sway.IBillOrganizationPosition[];
     user_vote?: sway.IUserVote;
     bill_score?: sway.IBillScore;

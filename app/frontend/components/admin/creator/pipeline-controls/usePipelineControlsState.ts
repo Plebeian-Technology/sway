@@ -15,10 +15,10 @@ const PIPELINE_CONTROLS_URL_PARAMS = [SELECTED_STAGES_PARAM, "stages", "download
 // @lat: [[bill-creator-pipeline-controls-panel#Why pipeline controls debounce URL updates]]
 const URL_PUSH_DEBOUNCE_MS = 250;
 
-const isDefaultStageSelection = (stages: readonly string[]): boolean => {
-    if (stages.length !== DEFAULT_STAGE_KEYS.length) return false;
+const isDefaultStageSelection = (stages: readonly string[], defaults: readonly string[]): boolean => {
+    if (stages.length !== defaults.length) return false;
     const stageSet = new Set(stages);
-    return stageSet.size === DEFAULT_STAGE_KEYS.length && DEFAULT_STAGE_KEYS.every((key) => stageSet.has(key));
+    return stageSet.size === defaults.length && defaults.every((key) => stageSet.has(key));
 };
 
 export interface PipelineControlsState {
@@ -32,7 +32,11 @@ export interface PipelineControlsState {
 export const usePipelineControlsState = (): PipelineControlsState => {
     const { props } = usePage<IPageProps>();
 
-    const propSelectedStages = useMemo(() => props.selected_stages ?? [...DEFAULT_STAGE_KEYS], [props.selected_stages]);
+    const defaultStages = props.default_selected_stages ?? DEFAULT_STAGE_KEYS;
+    const propSelectedStages = useMemo(
+        () => props.selected_stages ?? [...defaultStages],
+        [props.selected_stages, defaultStages],
+    );
     // @lat: [[bill-creator-pipeline-controls-panel#The page's control props follow URL precedence]]
     const propDownloadMissingAssets = props.download_missing_assets !== false;
 
@@ -90,7 +94,7 @@ export const usePipelineControlsState = (): PipelineControlsState => {
         let address = currentAddressWithout(PIPELINE_CONTROLS_URL_PARAMS);
 
         const data: Record<string, string[] | string> = {};
-        if (next.selected_stages.length > 0 && !isDefaultStageSelection(next.selected_stages)) {
+        if (next.selected_stages.length > 0 && !isDefaultStageSelection(next.selected_stages, defaultStages)) {
             data.selected_stages = next.selected_stages;
             const url = new URL(address, window.location.origin);
             url.searchParams.delete(SELECTED_STAGES_PARAM);
@@ -125,7 +129,7 @@ export const usePipelineControlsState = (): PipelineControlsState => {
             replace: true,
             async: true,
         });
-    }, []);
+    }, [defaultStages]);
 
     const schedulePush = useCallback(
         (overrides: Partial<{ selected_stages: string[]; download_missing_assets: boolean }>) => {

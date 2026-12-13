@@ -362,7 +362,7 @@ declare module "sway" {
             active: boolean;
             audio_bucket_path?: string;
             audio_by_line?: string;
-            legislator_id: number;
+            legislator_id: number | null;
             sway_locale_id: number;
             scheduled_release_date_utc: string;
         }
@@ -407,7 +407,7 @@ declare module "sway" {
             active: boolean;
             audio_bucket_path?: string;
             audio_by_line?: string;
-            legislator_id: number;
+            legislator_id: number | null;
             sway_locale_id: number;
             scheduled_release_date_utc: string;
             vote?: IVote;

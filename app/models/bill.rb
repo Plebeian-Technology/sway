@@ -24,6 +24,7 @@
 #  parsing_target_log         :string
 #  scheduled_release_date_utc :date
 #  senate_vote_date_time_utc  :datetime
+#  sponsor_provisional        :boolean          default(FALSE), not null
 #  status                     :string
 #  summary                    :text
 #  title                      :string           not null
@@ -394,6 +395,15 @@ class Bill < ApplicationRecord
     end
   end
 
+  # @lat: [[legislation-ingestion#Declared fallback associations]]
+  def sponsor
+    legislator unless sponsor_provisional?
+  end
+
+  def sponsor_id
+    legislator_id unless sponsor_provisional?
+  end
+
   def to_builder
     Jbuilder.new do |b|
       b.id id
@@ -422,7 +432,7 @@ class Bill < ApplicationRecord
       # @lat: [[query-plan-indexes#Index shapes the query planner can use#A query-cost guard measures growth, not a ceiling]]
       b.categories categories.select(&:active?).map(&:name)
 
-      b.legislator_id legislator_id
+      b.legislator_id sponsor_id
       b.sway_locale_id sway_locale_id
 
       b.created_at created_at

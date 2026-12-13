@@ -21,6 +21,71 @@ beforeEach(() => {
     notify.mockReset();
 });
 
+describe("useBillFormSubmit sponsor validation", () => {
+    const submit = (id: number | undefined, initialSponsor: number | null, selectedSponsor: string) => {
+        const bill = { id, legislator_id: initialSponsor };
+        const form = {
+            data: bill,
+            setData: vi.fn<(key: string, value: unknown) => void>(),
+            transform: vi.fn<(callback: (data: IApiBillCreator) => object) => void>(),
+            post: formPost,
+            put: formPut,
+        };
+        const { result } = renderHook(() =>
+            useBillFormSubmit({
+                form: form as unknown as InertiaFormProps<IApiBillCreator>,
+                bill,
+                swayLocaleId: 7,
+                onSaved: vi.fn<() => void>(),
+            }),
+        );
+        const formElement = document.createElement("form");
+        for (const [name, value] of Object.entries({
+            status: "committee",
+            chamber: "council",
+            legislator_id: selectedSponsor,
+        })) {
+            const input = document.createElement("input");
+            input.name = name;
+            input.value = value;
+            formElement.appendChild(input);
+        }
+        act(() =>
+            result.current.onSubmit({
+                preventDefault: vi.fn<() => void>(),
+                currentTarget: formElement,
+            } as unknown as React.SubmitEvent<HTMLFormElement>),
+        );
+        return form.transform.mock.calls[0]?.[0](form.data as IApiBillCreator);
+    };
+
+    it("omits the sponsor key when updating a bill originally missing a sponsor", () => {
+        const payload = submit(42, null, "");
+
+        expect(formPut).toHaveBeenCalledWith("/bills/42", expect.any(Object));
+        expect(payload).toEqual(expect.objectContaining({ chamber: "council" }));
+        expect(payload).not.toHaveProperty("legislator_id");
+    });
+
+    it("submits an explicitly selected sponsor on an existing bill", () => {
+        expect(submit(42, null, "12")).toHaveProperty("legislator_id", 12);
+        expect(formPut).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        [undefined, null],
+        [42, 12],
+    ])("requires a sponsor for bill %s with initial sponsor %s", (id, initialSponsor) => {
+        expect(submit(id, initialSponsor, "")).toBeUndefined();
+        expect(notify).toHaveBeenCalledWith({
+            level: "error",
+            title: "Please select the bill sponsor before saving.",
+        });
+        expect(formPost).not.toHaveBeenCalled();
+        expect(formPut).not.toHaveBeenCalled();
+    });
+});
+
 describe("useBillFormSubmit — a refused save must not look like a saved one", () => {
     const onSaved = vi.fn<() => void>();
 
@@ -40,17 +105,10 @@ describe("useBillFormSubmit — a refused save must not look like a saved one", 
             put: formPut,
         } as unknown as InertiaFormProps<IApiBillCreator>;
 
-        const initialValues = {
-            id: 42,
-            status: "introduced",
-            chamber: "house",
-            legislator_id: 1,
-        } as unknown as IApiBillCreator;
-
         const { result } = renderHook(() =>
             useBillFormSubmit({
                 form,
-                initialValues,
+                bill: { id: 42, legislator_id: 1 },
                 swayLocaleId: 7,
                 onSaved,
             }),
@@ -126,17 +184,10 @@ describe("useBillFormSubmit — a refused save must not look like a saved one", 
             put: formPut,
         } as unknown as InertiaFormProps<IApiBillCreator>;
 
-        const initialValues = {
-            id: 42,
-            status: "introduced",
-            chamber: "house",
-            legislator_id: 1,
-        } as unknown as IApiBillCreator;
-
         const { result } = renderHook(() =>
             useBillFormSubmit({
                 form,
-                initialValues,
+                bill: { id: 42, legislator_id: 1 },
                 swayLocaleId: 7,
                 onSaved,
             }),
@@ -188,12 +239,10 @@ describe("useBillFormSubmit — a refused save must not look like a saved one", 
             formState.data = { ...formState.data, [key]: value };
         });
         const form = formState as unknown as InertiaFormProps<IApiBillCreator>;
-        const initialValues = { ...formData, id: 42 };
-
         const { result, rerender } = renderHook(() =>
             useBillFormSubmit({
                 form,
-                initialValues,
+                bill: { id: 42, legislator_id: 1 },
                 swayLocaleId: 7,
                 onSaved,
             }),

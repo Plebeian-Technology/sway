@@ -3,12 +3,11 @@
 require "rails_helper"
 
 # @lat: [[pipeline-controls-state-url-contract#Query params this hook owns#usePipelineControlsState.test.ts notes on keeping the rest of the query string]]
-# Seven canonical stage keys now (fetch-law and summarize-bill joined the original five); download_missing_assets defaults to true.
 RSpec.describe BillsController, type: :request do
   include_context "SessionDouble"
 
   let(:admin) { create(:user, :sway_admin) }
-  let(:bill) { create(:bill) }
+  let(:bill) { create(:bill, sway_locale: create(:sway_locale, :baltimore)) }
 
   before do
     sign_in admin
@@ -24,8 +23,39 @@ RSpec.describe BillsController, type: :request do
       get "/admin/bill_creator/#{bill.id}/pipeline"
       expect(response).to have_http_status(:ok)
       expect(inertia).to render_component(Pages::BILL_CREATOR)
-      expect(inertia.props[:selected_stages]).to eq(%w[fetch-bills fetch-law extract-text parse-sections generate-diffs fetch-hearings clean-testimony])
-      expect(inertia.props[:selected_stages]).not_to include("summarize-bill")
+      stages = %w[fetch-bills fetch-law extract-text parse-sections generate-diffs fetch-hearings clean-testimony]
+      expect(inertia).to have_props(selected_stages: stages, default_selected_stages: stages)
+    end
+
+    context "when the municipality has no automated law corpus" do
+      let(:annapolis) { create(:sway_locale, city: "annapolis", state: "maryland", country: "united_states") }
+      let(:municipal_bill) { create(:bill, sway_locale: annapolis) }
+      let(:municipal_stages) { %w[fetch-bills extract-text fetch-hearings clean-testimony] }
+
+      it "uses the bill locale for the web pipeline defaults" do
+        get "/admin/bill_creator/#{municipal_bill.id}/pipeline"
+
+        expect(inertia).to have_props(selected_stages: municipal_stages, default_selected_stages: municipal_stages)
+      end
+
+      it "uses the selected locale for new runs" do
+        get "/admin/bill_creator/new", params: {sway_locale_id: annapolis.id}
+
+        expect(inertia).to have_props(selected_stages: municipal_stages)
+      end
+
+      it "returns the municipal defaults to the mobile pipeline tab" do
+        get "/admin/bill_creator/#{municipal_bill.id}/pipeline", headers: authenticate_as(admin)
+
+        expect(response).to have_http_status(:ok)
+        expect(json_body[:selected_stages]).to eq(municipal_stages)
+      end
+
+      it "preserves explicit law stage selections" do
+        get "/admin/bill_creator/#{municipal_bill.id}/pipeline", params: {selected_stages: %w[fetch-law parse-sections]}
+
+        expect(inertia).to have_props(selected_stages: %w[fetch-law parse-sections])
+      end
     end
 
     # @lat: [[admin-hub-and-tabs#Each Bill Creator tab has its own path]]

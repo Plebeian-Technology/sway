@@ -25,7 +25,7 @@ The parameters an operator can send when starting a pipeline run:
 
 ## External bill ID
 
-[[app/controllers/bills_controller.rb#BillsController#run_pipeline|BillsController#run_pipeline]] strips `bill_external_id` and delegates lookup or import to [[app/controllers/bills_controller.rb#BillsController#resolve_or_import_external_bill|resolve_or_import_external_bill]] when `bill_id` is blank.
+[[app/controllers/bills_controller.rb#BillsController#run_pipeline|BillsController#run_pipeline]] strips `bill_external_id` and delegates lookup to [[app/services/legislation/pipeline_bill_lookup.rb#PipelineBillLookup#find_by_requested_id|PipelineBillLookup]] when `bill_id` is blank.
 
 | Condition | Outcome |
 | --- | --- |
@@ -35,7 +35,9 @@ The parameters an operator can send when starting a pipeline run:
 | Unknown `sway_locale_id` | Replies with `pipeline` error `"Selected SwayLocale not found."` |
 | `Legislation::Paths.external_id_segment` returns `nil` | Replies with `pipeline` error naming the ID as unusable |
 | Empty filtered `stages` | Replies with `pipeline` error `"Select at least one stage."` |
-| Archived row in locale (`Bill.unscoped`, case-insensitive) | Replies with `pipeline` error naming the bill as archived |
-| Live `Bill` in locale (case-insensitive) | Sets `target_bill`, recomputes `back_path`, and starts a single-bill run |
+| Locale lookup | Prefers the exact external ID, then accepts a single case-insensitive alias across active and archived bills |
+| Multiple case-insensitive aliases and no exact match | Replies with a `pipeline` error asking for the exact spelling |
+| Archived match | Replies with a `pipeline` error naming the bill as archived |
+| Live match | Sets `target_bill`, recomputes `back_path`, and starts a single-bill run |
 | Active run present (`LegislationPipelineRun.active_any`) | Replies via `render_pipeline_duplicate_run` |
 | Otherwise | Enqueues [[app/jobs/import_bill_and_run_pipeline_job.rb#ImportBillAndRunPipelineJob]] with `download_missing_assets` forced to `true` and `current_user.id` |

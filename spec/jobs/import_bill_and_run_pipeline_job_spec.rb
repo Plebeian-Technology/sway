@@ -28,6 +28,27 @@ RSpec.describe ImportBillAndRunPipelineJob, type: :job do
   end
 
   describe "#perform" do
+    it "uses an exact live match created before the queued import starts" do
+      create(:bill, sway_locale: import_job_locale, external_id: "abcdef", archived_at: 1.day.ago)
+      bill = create(:bill, sway_locale: import_job_locale, external_id: "ABCDEF")
+      expect(FetchBillsService).not_to receive(:import_bill)
+
+      described_class.perform_now("ABCDEF", import_job_locale.id, import_job_stages, true)
+
+      expect(LegislationPipelineRun.last!.bill_id).to eq(bill.id)
+    end
+
+    it "logs ambiguity when case variants appear before the queued import starts" do
+      create(:bill, sway_locale: import_job_locale, external_id: "abcdef")
+      create(:bill, sway_locale: import_job_locale, external_id: "ABCDEF")
+      expect(FetchBillsService).not_to receive(:import_bill)
+
+      described_class.perform_now("aBcDef", import_job_locale.id, import_job_stages, true)
+
+      expect(LegislationPipelineRun.count).to eq(0)
+      expect(ingestion_entries_for("aBcDef").last&.payload&.dig("error_message")).to match(/ambiguous/i)
+    end
+
     it "uses the shared provider gate for an import and its mirror fallback before run admission" do
       baltimore = create(:sway_locale, :baltimore)
       president = create(:legislator, sway_locale: baltimore)
@@ -56,7 +77,7 @@ RSpec.describe ImportBillAndRunPipelineJob, type: :job do
 
     it "admits a single-bill pipeline run and enqueues RunLegislationPipelineJob after releasing the locale lock" do
       legislator = create(:legislator, sway_locale: import_job_locale)
-      imported_bill = create(
+      imported_bill = build(
         :bill,
         sway_locale: import_job_locale,
         legislator: legislator,
@@ -75,6 +96,7 @@ RSpec.describe ImportBillAndRunPipelineJob, type: :job do
             rescue PipelineLocaleLock::Busy
               true
             end
+            imported_bill.save!
             imported_bill
           end
 

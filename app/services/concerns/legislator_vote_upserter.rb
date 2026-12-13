@@ -11,7 +11,7 @@ module LegislatorVoteUpserter
 
   # @lat: [[legislator-vote-upserter-guard-rules#Why every caller shares one frozen SPONSOR_INFERENCE_VOTE object]]
   def infer_from_sponsors
-    legislators = ([@bill.legislator] + @bill.bill_cosponsors.map(&:legislator))
+    legislators = ([@bill.sponsor] + @bill.bill_cosponsors.map(&:legislator))
       .compact
       .uniq(&:id)
     legislators.each do |legislator|

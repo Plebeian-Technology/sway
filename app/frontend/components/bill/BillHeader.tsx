@@ -7,7 +7,7 @@ import { sway } from "sway";
 
 interface IProps {
     bill: sway.IBill;
-    sponsor: sway.ILegislator;
+    sponsor: sway.ILegislator | null;
     children?: React.ReactNode;
 }
 
@@ -52,7 +52,7 @@ const BillHeader: React.FC<IProps> = ({ bill, sponsor, children }) => {
                     <p className="text-base text-foreground">
                         Sponsored by{" "}
                         <BillSponsorLink
-                            legislatorId={bill.legislator_id}
+                            legislatorId={sponsor.id}
                             className="font-black text-primary underline-offset-4 hover:underline"
                         >
                             {sponsor.full_name}

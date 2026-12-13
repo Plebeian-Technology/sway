@@ -843,7 +843,6 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
         legislation_rules: {retrieval: "legistar", parsing: "legistar", client: "baltimore", accepted_matter_types: %w[Ordinance]},
         accepted_matter_types: %w[Ordinance]
       )
-      custom_locale = instance_double(SwayLocale, name: "baltimore-maryland-united_states", jurisdiction_rules: custom_rules)
       adapter = described_class.new(custom_rules)
       legistar_mock = instance_double(Legistar::Client)
       allow(Legistar::Client).to receive(:new).and_return(legistar_mock)
@@ -883,7 +882,7 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
         []
       end
 
-      results = adapter.discover(sway_locale: custom_locale)
+      results = adapter.discover(sway_locale: baltimore)
 
       expect(attachment_order).to eq([400, 500])
       expect(results.pluck(:external_id)).to eq(%w[26-0400 25-0500])

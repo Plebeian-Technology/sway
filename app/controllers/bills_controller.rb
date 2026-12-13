@@ -226,6 +226,7 @@ class BillsController < ApplicationController
         pipeline_preview: -> { pipeline_preview_for(@bill) },
         fetched_bills: -> { ::BillCreator::FetchedBillsPanelSerializer.call(current_sway_locale) },
         selected_stages: -> { pipeline_controls_state[:selected_stages] },
+        default_selected_stages: -> { pipeline_controls_state[:default_selected_stages] },
         bill_id: -> { pipeline_controls_state[:bill_id] },
         download_missing_assets: -> { pipeline_controls_state[:download_missing_assets] },
         news_articles: -> { [] },
@@ -256,6 +257,7 @@ class BillsController < ApplicationController
     b = Bill.new(**bill_params.except(*vote_params)) if b.nil?
 
     b.legislator = Legislator.find(bill_params[:legislator_id])
+    b.sponsor_provisional = false
 
     if b.save
       create_vote(b)
@@ -370,6 +372,7 @@ class BillsController < ApplicationController
       update_attrs = bill_params.except(*vote_params)
       update_attrs = update_attrs.except(:summary) if summary_changed
 
+      @bill.sponsor_provisional = false if update_attrs[:legislator_id].present?
       if @bill.update(update_attrs)
         create_vote(@bill)
         success = true
@@ -1068,21 +1071,12 @@ class BillsController < ApplicationController
       return nil
     end
 
-    archived = Bill.unscoped
-      .where(sway_locale_id: sway_locale.id)
-      .where.not(archived_at: nil)
-      .where("LOWER(external_id) = ?", bill_external_id.downcase)
-      .exists?
-    if archived
+    bill = Legislation::PipelineBillLookup.find_by_requested_id(bill_external_id, sway_locale_id: sway_locale.id)
+    if bill&.archived_at
       respond_after_write(back_path, errors: {pipeline: "Bill #{bill_external_id} in #{sway_locale.name} is archived."})
       return nil
     end
-
-    live_bill = Bill
-      .where(sway_locale_id: sway_locale.id)
-      .where("LOWER(external_id) = ?", bill_external_id.downcase)
-      .first
-    return live_bill if live_bill
+    return bill if bill
 
     existing = LegislationPipelineRun.active_any.first
     if existing
@@ -1102,6 +1096,9 @@ class BillsController < ApplicationController
       notice: "Fetching #{bill_external_id} from #{sway_locale.name}. " \
         "Its pipeline run starts once the bill is found; check the activity log if no run appears."
     )
+    nil
+  rescue Legislation::PipelineBillLookup::AmbiguousAlias => e
+    respond_after_write(back_path, errors: {pipeline: e.message})
     nil
   end
 
@@ -1438,16 +1435,26 @@ class BillsController < ApplicationController
   end
 
   # @lat: [[bill-creator-pipeline-controls-panel#BillCreatorPipelineControls mechanics#The page's control props follow URL precedence]]
-  def selected_pipeline_stages
+  def selected_pipeline_stages(defaults)
     named = requested_stage_names
-    return DEFAULT_PIPELINE_STAGE_KEYS.dup if named.nil?
+    return defaults if named.nil?
 
     named.select { |name| PIPELINE_STAGE_KEYS.include?(name) }
   end
 
-  def compute_pipeline_controls_state
-    selected = selected_pipeline_stages
+  # @lat: [[bill-creator-pipeline-controls-panel#The page's control props follow URL precedence]]
+  def default_pipeline_stages
+    locale = @bill&.sway_locale || current_sway_locale
+    rules = locale&.declared_jurisdiction_rules
+    if locale&.local? && rules && [nil, "unavailable"].include?(rules.law_retrieval)
+      return DEFAULT_PIPELINE_STAGE_KEYS - %w[fetch-law parse-sections generate-diffs]
+    end
 
+    DEFAULT_PIPELINE_STAGE_KEYS
+  end
+
+  def compute_pipeline_controls_state
+    defaults = default_pipeline_stages
     # @lat: [[bill-creator-pipeline-controls-panel#BillCreatorPipelineControls mechanics#The page's control props follow URL precedence]]
     bill_id = (params[:id].presence || params[:bill_id]).to_s
     # @lat: [[bill-creator-pipeline-controls-panel#BillCreatorPipelineControls mechanics#The page's control props follow URL precedence]]
@@ -1455,7 +1462,8 @@ class BillsController < ApplicationController
     dma = dma_raw.nil? || ActiveModel::Type::Boolean.new.cast(dma_raw)
     dma = true if dma.nil?
     {
-      selected_stages: selected,
+      selected_stages: selected_pipeline_stages(defaults),
+      default_selected_stages: defaults,
       bill_id: bill_id,
       download_missing_assets: dma
     }

@@ -4,6 +4,7 @@ import { buildBillCreatorBody } from "app/frontend/components/admin/creator/util
 import { notify } from "app/frontend/sway_utils";
 import { pageExpired } from "app/frontend/sway_utils/pageExpired";
 import { useCallback } from "react";
+import type { sway } from "sway";
 
 const REQUIRED_FIELDS: ReadonlyArray<[keyof IApiBillCreator, string]> = [
     ["status", "Please select the bill status before saving."],
@@ -13,7 +14,7 @@ const REQUIRED_FIELDS: ReadonlyArray<[keyof IApiBillCreator, string]> = [
 
 interface IUseBillFormSubmit {
     form: InertiaFormProps<IApiBillCreator>;
-    initialValues: IApiBillCreator;
+    bill?: Pick<sway.IApiBill, "id" | "legislator_id">;
     // @lat: [[bill-interesting-score#The bill interesting score#Why locale selection stays in the shell]]
     swayLocaleId?: number;
     onSaved: () => void;
@@ -21,13 +22,16 @@ interface IUseBillFormSubmit {
 
 export const useBillFormSubmit = ({
     form,
-    initialValues,
+    bill,
     swayLocaleId,
     onSaved,
 }: IUseBillFormSubmit): {
     onSubmit: React.SubmitEventHandler<HTMLFormElement>;
+    sponsorOptional: boolean;
 } => {
     const { setData, transform, post, put } = form;
+    const billId = bill?.id;
+    const sponsorOptional = Boolean(billId && !bill?.legislator_id);
 
     const onSubmit = useCallback<React.SubmitEventHandler<HTMLFormElement>>(
         (e) => {
@@ -43,18 +47,21 @@ export const useBillFormSubmit = ({
             const body = buildBillCreatorBody(rawData, form.data.summary ?? "", swayLocaleId);
 
             for (const [field, message] of REQUIRED_FIELDS) {
+                if (field === "legislator_id" && sponsorOptional) continue;
                 if (!body[field]) {
                     notify({ level: "error", title: message });
                     return;
                 }
             }
 
-            Object.keys(body).forEach((key) => {
-                setData(key as keyof IApiBillCreator, (body as unknown as Record<string, unknown>)[key] as never);
+            const { legislator_id, ...withoutSponsor } = body;
+            const changes = legislator_id ? body : withoutSponsor;
+            Object.entries(changes).forEach(([key, value]) => {
+                setData(key as keyof IApiBillCreator, value as never);
             });
 
-            const isUpdate = Boolean(initialValues.id);
-            transform((current) => ({ ...current, ...body, news_usage: body.news_usage ?? "none" }));
+            // @lat: [[legislation-ingestion#Declared fallback associations]]
+            transform(({ legislator_id: _, ...current }) => ({ ...current, ...changes }));
 
             const requestOptions: NonNullable<Parameters<typeof post>[1]> = {
                 preserveScroll: true,
@@ -72,14 +79,14 @@ export const useBillFormSubmit = ({
             };
 
             // @lat: [[bill-creator-shell#The Bill Creator shell#Why a bill save carries its own return tab]]
-            if (isUpdate) {
-                put(`/bills/${initialValues.id}`, requestOptions);
+            if (billId) {
+                put(`/bills/${billId}`, requestOptions);
             } else {
                 post("/bills", requestOptions);
             }
         },
-        [form.data.summary, setData, transform, post, put, swayLocaleId, initialValues.id, onSaved],
+        [form.data.summary, setData, transform, post, put, swayLocaleId, billId, sponsorOptional, onSaved],
     );
 
-    return { onSubmit };
+    return { onSubmit, sponsorOptional };
 };

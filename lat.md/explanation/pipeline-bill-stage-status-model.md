@@ -51,7 +51,11 @@ The same kind of harm survived one branch over, in `GenerateBillSummaryJob` itse
 
 [[app/jobs/run_legislation_pipeline_job.rb|The job]] records `deferred` with reason `docket_city_incomplete` for hearing discovery and its dependent testimony cleanup when only [[hearing-fetch-pipeline#The shape of the per-bill artifact|partial evidence]] is available.
 
-Deferral preserves existing testimony, keeps the stage retryable and counts as handled for the stage failure guard. [[app/services/pipeline_run_finalizer.rb|The finalizer]] marks the run partial even if every bill deferred. Web and mobile show the run explanation. Individual bills retain any earlier failure message.
+Deferral preserves existing testimony, keeps the stage retryable and counts as handled for the stage failure guard. [[app/services/pipeline_run_finalizer.rb|The finalizer]] marks the run partial even if every bill deferred. Web and mobile show the hearing gap alongside the number of bills that failed a stage, if any. Individual bills retain any earlier failure message.
+
+After the meeting artifact is written, the hearing stage records the current meeting count and latest listed meeting in the run's stage results. The bill message and single-bill partial alert include the date and a shortened committee name. The bulk alert counts deferred bills with meeting evidence from this run. Saved meeting files remain available when a fetch returns no evidence.
+
+A resumed run can reuse successful hearing and cleanup stages from a newer ancestor. An ancestor's deferral invalidates those successes from that run and from earlier runs because they predate the deferred refresh.
 
 ## Counting stage success
 

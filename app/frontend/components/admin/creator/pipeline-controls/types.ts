@@ -105,6 +105,7 @@ export interface IPageProps {
     pipeline_preview?: IPipelinePreview | null;
     // @lat: [[bill-creator-pipeline-controls-panel#The page's control props follow URL precedence]]
     selected_stages?: string[];
+    default_selected_stages?: string[];
     // @lat: [[bill-creator-pipeline-controls-panel#The page's control props follow URL precedence]]
     download_missing_assets?: boolean;
     [key: string]: unknown;

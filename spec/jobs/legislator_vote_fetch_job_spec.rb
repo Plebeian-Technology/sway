@@ -90,6 +90,28 @@ RSpec.describe LegislatorVoteFetchJob do
       end
     end
 
+    it "does not infer a vote for the Annapolis mayor after a bill status edit" do
+      locale = create(:sway_locale, city: "annapolis", state: "maryland", country: "united_states")
+      district = create(:district, sway_locale: locale)
+      mayor = create(:legislator, district: district, title: "Mayor")
+      create(:legislator_term, legislator: mayor, district: district, title: "Mayor")
+      ordinance = create(:bill, sway_locale: locale, legislator: mayor)
+
+      expect { ordinance.update!(status: Bill::Status::PASSED) }
+        .to have_enqueued_job(described_class).with(ordinance.id)
+      expect { described_class.run_service_for(ordinance.id) }.not_to change { ordinance.legislator_votes.count }
+    end
+
+    it "skips vote retrieval declared unavailable" do
+      rules = bill.sway_locale.jurisdiction_rules
+      allow(bill.sway_locale).to receive(:jurisdiction_rules).and_return(rules)
+      allow(rules).to receive(:vote_retrieval).and_return("unavailable")
+      allow(Bill).to receive(:find_by).with(id: bill.id).and_return(bill)
+
+      expect(Legislation::Adapters::GenericVoteAdapter).not_to receive(:new)
+      described_class.run_service_for(bill.id)
+    end
+
     context "when the bill is a Congress bill" do
       before do
         @congress_locale = create(:sway_locale, :congress)

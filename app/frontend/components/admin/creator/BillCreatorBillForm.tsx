@@ -23,7 +23,7 @@ interface IProps {
 }
 
 interface IPageProps {
-    bill?: { summary?: string | null };
+    bill?: Pick<sway.IApiBill, "id" | "legislator_id" | "summary">;
     [key: string]: unknown;
 }
 
@@ -32,7 +32,8 @@ const BillCreatorBillForm: React.FC<IProps> = ({ setCreatorDirty }) => {
     const [sway_locale] = useSwayLocale();
     const initialValues = useNewBillInitialValues();
     // @lat: [[bill-creator-form-state#Published summary and draft provenance are separate]]
-    const publishedSummary = usePage<IPageProps>().props.bill?.summary?.trim() ?? "";
+    const { bill } = usePage<IPageProps>().props;
+    const publishedSummary = bill?.summary?.trim() ?? "";
     const form = useForm<IApiBillCreator>(initialValues);
     const { processing, reset, setData } = form;
 
@@ -80,9 +81,9 @@ const BillCreatorBillForm: React.FC<IProps> = ({ setCreatorDirty }) => {
     }, [storage, setCreatorDirty]);
 
     // @lat: [[toasts#Flash toast dedupe]]
-    const { onSubmit } = useBillFormSubmit({
+    const { onSubmit, sponsorOptional } = useBillFormSubmit({
         form,
-        initialValues,
+        bill,
         swayLocaleId: sway_locale?.id,
         onSaved: onSaved,
     });
@@ -106,7 +107,10 @@ const BillCreatorBillForm: React.FC<IProps> = ({ setCreatorDirty }) => {
                     <TextField swayField={BILL_INPUTS.title} onBlur={onBlur} />
                     <TextField swayField={BILL_INPUTS.link} onBlur={onBlur} />
                     {/* @lat: [[bill-creator-form-state#Dropdown drafts are stored after selection]] */}
-                    <SelectField swayField={BILL_INPUTS.legislator_id} onStored={storeField} />
+                    <SelectField<IApiBillCreator>
+                        swayField={{ ...BILL_INPUTS.legislator_id, isRequired: !sponsorOptional }}
+                        onStored={storeField}
+                    />
                     <SelectField swayField={BILL_INPUTS.chamber} onStored={storeField} featureNote="creator.chamber" />
                     <SelectField swayField={BILL_INPUTS.status} onStored={storeField} />
                     <DateField swayField={BILL_INPUTS.introduced_date_time_utc} onBlur={onBlur} />

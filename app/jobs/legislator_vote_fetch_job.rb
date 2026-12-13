@@ -25,9 +25,10 @@ class LegislatorVoteFetchJob < ApplicationJob
     return unless bill
 
     rules = bill.sway_locale.jurisdiction_rules
-    if rules.vote_retrieval&.to_s == "congress_dot_gov" ||
-        rules.vote_rules&.dig("retrieval") == "congress_dot_gov" ||
-        rules.vote_rules&.dig(:retrieval) == "congress_dot_gov"
+    retrieval = rules.vote_retrieval
+    return if %w[manual unavailable].include?(retrieval)
+
+    if retrieval == "congress_dot_gov"
       CongressLegislatorVoteUpdateService.call(bill)
     else
       adapter = Legislation::Adapters::GenericVoteAdapter.new(rules.vote_rules || {})

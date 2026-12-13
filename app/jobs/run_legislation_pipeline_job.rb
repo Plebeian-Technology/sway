@@ -135,8 +135,30 @@ class RunLegislationPipelineJob < ApplicationJob
     ordered = DAG_ORDER.select { |sym| candidate_set.include?(sym) }
     return ordered if origin != "resume"
 
-    completed = succeeded_stage_names_before(run)
+    completed, deferred, @retry_missing_text = succeeded_stage_names_before(run)
+    @repair_hearing_metadata = candidate_set.include?(:fetch_hearings) && candidate_set.include?(:fetch_bills) &&
+      completed.include?("fetch_bills") && !completed.include?("fetch_hearings") &&
+      needs_official_matter_id?(run.bill, deferred: deferred)
+    if @repair_hearing_metadata || (@retry_missing_text && Sway::Settings.legislation.legistar_enabled && run.bill&.extracted_text.blank?)
+      completed.delete("fetch_bills")
+    end
     ordered.reject { |s| completed.include?(s.to_s) }
+  end
+
+  # @lat: [[resume-stage-history-walk#It walks the whole chain]]
+  def needs_official_matter_id?(bill, deferred:)
+    return false unless bill && Sway::Settings.legislation.legistar_enabled
+
+    locale = bill.sway_locale
+    return Legislation::BillMetadata.matter_id(bill.external_id, sway_locale: locale&.name).nil? if deferred
+    return false if locale&.declared_jurisdiction_rules&.legislation_rules&.dig(:docket_city_jurisdiction).blank?
+
+    external_id = Legislation::Paths.external_id_segment(bill.external_id)
+    locale_name = Legislation::Paths.sway_locale_segment(locale&.name)
+    return false unless external_id && locale_name
+
+    directory = Legislation::Paths.bill_artifact_dir(external_id, sway_locale: locale_name)
+    Legislation::Paths.read_bill_metadata(directory)&.[](:source) == "docket_city"
   end
 
   def candidate_stage_set(run)
@@ -152,6 +174,8 @@ class RunLegislationPipelineJob < ApplicationJob
 
   # @lat: [[resume-stage-history-walk#Why the "filters out stages the resumed run already finished" fixture puts the succeeded row on the PARENT run]]
   def succeeded_stage_names_before(run)
+    deferred = false
+    missing_text = false
     names = Set.new #: Set[String]
     seen = Set.new #: Set[Integer]
     # @type var current: LegislationPipelineRun?
@@ -160,14 +184,15 @@ class RunLegislationPipelineJob < ApplicationJob
     while current && !seen.include?(current.id)
       seen << current.id
       completed = current.pipeline_run_stages.where(status: "succeeded").pluck(:stage_name).map(&:to_s)
-      if PipelineRunFinalizer.count_deferred_hearings(current).positive?
-        completed -= %w[fetch_hearings clean_testimony]
-      end
+      deferred ||= PipelineRunFinalizer.count_deferred_hearings(current).positive?
+      completed -= %w[fetch_hearings clean_testimony] if deferred
+      missing_text ||= PipelineRunFinalizer.count_missing_bill_text(current).positive?
+      completed -= %w[extract_text parse_sections generate_diffs] if missing_text
       names.merge(completed)
       current = current.parent_run
     end
 
-    names
+    [names, deferred, missing_text && !names.include?("extract_text")]
   end
 
   # @lat: [[run-legislation-pipeline-job-internals#Why service_mode_for is a named method]]
@@ -179,6 +204,9 @@ class RunLegislationPipelineJob < ApplicationJob
 
   # @lat: [[run-legislation-pipeline-job-internals#Why service_mode_for is a named method]]
   def service_mode_for(auto_included)
+    return :backfill_missing if @retry_missing_text
+    return :repair_metadata if @repair_hearing_metadata
+
     auto_included ? :backfill_missing : :discover
   end
 
@@ -305,6 +333,8 @@ class RunLegislationPipelineJob < ApplicationJob
   # @lat: [[legislation-pipeline#Runs, resume and restart]]
   def prepare_pipeline_run!(run, origin: nil)
     @origin = origin.to_s
+    @repair_hearing_metadata = false
+    @retry_missing_text = false
     unless ORIGIN_VALUES.include?(origin.to_s)
       SwayLogging.warn(
         "run_legislation_pipeline.unknown_origin",
@@ -405,6 +435,8 @@ class RunLegislationPipelineJob < ApplicationJob
 
   def run_bill_level_stage(run, stage, auto_included: false)
     consecutive_failures = 0
+    docket_city_text_gap = stage == :extract_text && candidate_stage_set(run).include?(:fetch_bills) &&
+      (@retry_missing_text || Legislation::DocketCity.direct?(run.effective_sway_locale&.declared_jurisdiction_rules&.legislation_rules || {}))
 
     # @lat: [[run-legislation-pipeline-job-internals#Inside run_bill_level_stage#Why the environment is preflighted before the per-bill loop]]
     preflight_stage_environment!(stage)
@@ -455,11 +487,14 @@ class RunLegislationPipelineJob < ApplicationJob
 
         result = execute_bill_level_service(run, stage, bill_run)
         # @lat: [[pipeline-bill-stage-status-model#not_run: nothing was produced, but nothing failed]]
-        if result == :docket_city_incomplete
-          record_stage_result(bill_run, stage, "deferred", reason: "docket_city_incomplete")
-          bill_run.update_columns(error_message: PipelineRunFinalizer::INCOMPLETE_TESTIMONY) if bill_run.error_message.blank?
+        if result.is_a?(Legislation::DocketCityHearings::Coverage)
+          record_stage_result(bill_run, stage, "deferred", reason: "docket_city_incomplete", meeting_summary: result.summary)
+          if bill_run.error_message.blank? || bill_run.error_message&.end_with?(PipelineRunFinalizer::INCOMPLETE_TESTIMONY)
+            bill_run.update_columns(error_message: PipelineRunFinalizer.incomplete_hearing_message(result.summary))
+          end
         elsif result == :skipped_no_pdf
-          record_stage_result(bill_run, stage, "skipped", error: "no_pdf_uploaded")
+          reason = "docket_city_no_pdf" if docket_city_text_gap
+          record_stage_result(bill_run, stage, "skipped", error: "no_pdf_uploaded", reason: reason)
         elsif result == GenerateBillSummaryJob::STOOD_DOWN
           record_stage_result(bill_run, stage, "skipped", reason: "no_model_call_made")
         elsif result == GenerateBillSummaryJob::NOT_RUN
@@ -660,9 +695,9 @@ class RunLegislationPipelineJob < ApplicationJob
   end
 
   # @lat: [[llm-summaries#Batch summarisation#One stage-result writer for the job and the ingest]]
-  def record_stage_result(bill_run, stage, status, error: nil, reason: nil)
+  def record_stage_result(bill_run, stage, status, error: nil, reason: nil, meeting_summary: nil)
     PipelineStageResult.record(
-      bill_run: bill_run, stage: stage, status: status, error: error, reason: reason
+      bill_run: bill_run, stage: stage, status: status, error: error, reason: reason, meeting_summary: meeting_summary
     )
   end
 

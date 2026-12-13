@@ -13,17 +13,22 @@ module Legislation
       config[:docket_city_jurisdiction].present? && !Sway::Settings.legislation.legistar_enabled
     end
 
+    def self.gateway_host(client)
+      unless client.is_a?(String) && client.match?(/\A[a-z0-9][a-z0-9-]{0,62}\z/)
+        raise ArgumentError, "Invalid DocketCity client"
+      end
+      "#{client}.legistar.com"
+    end
+
     def initialize(jurisdiction:, client:)
       unless jurisdiction.is_a?(String) && jurisdiction.match?(%r{\A[a-z]{2}/[a-z0-9][a-z0-9-]{0,99}\z})
         raise ArgumentError, "Invalid DocketCity jurisdiction"
       end
-      unless client.is_a?(String) && client.match?(/\A[a-z0-9][a-z0-9-]{0,62}\z/)
-        raise ArgumentError, "Invalid DocketCity client"
-      end
+      host = self.class.gateway_host(client)
 
       @jurisdiction = jurisdiction
-      @cache_key = "legislation/docket-city/#{jurisdiction}/#{client}/v2"
-      @gateway = %r{\Ahttps://#{Regexp.escape(client)}\.legistar\.com/Gateway\.aspx\?M=L&ID=([1-9][0-9]{0,9})\z}
+      @cache_key = "legislation/docket-city/#{jurisdiction}/#{client}/v3"
+      @gateway = %r{\Ahttps://#{Regexp.escape(host)}/Gateway\.aspx\?M=L&ID=([1-9][0-9]{0,9})\z}
       @connection = Sway::FaradayStack.build(
         legislation: true,
         base_url: "https://www.docketcity.com",
@@ -121,9 +126,19 @@ module Legislation
       } #: matter
       slug = row["slug"]
       result["DocketCitySlug"] = slug if slug.is_a?(String) && SLUG.match?(slug)
+      passed_date = optional_iso_date(row["passed_date"])
+      result["DocketCityPassedDate"] = passed_date if passed_date
       result
     rescue ArgumentError
       raise Error, "Invalid DocketCity introduction date"
+    end
+
+    def optional_iso_date(value)
+      return unless value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+
+      Date.iso8601(value).iso8601
+    rescue ArgumentError
+      nil
     end
   end
 end

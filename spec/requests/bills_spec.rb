@@ -379,6 +379,19 @@ RSpec.describe "Bills LLM actions", type: :request do
       expect(first[:tier] || first["tier"]).to eq("summary")
     end
 
+    it "leaves a provisional sponsor unselected until an admin explicitly chooses the officeholder" do
+      bill.update!(sponsor_provisional: true)
+      get creator_bill_creator_path(bill)
+      expect(inertia.props.fetch(:bill).with_indifferent_access.fetch(:legislator_id)).to be_nil
+      row = inertia.props.fetch(:bills).find { |item| item.with_indifferent_access[:id] == bill.id }
+      expect(row.with_indifferent_access.fetch(:sponsor_name)).to be_blank
+      patch bill_path(bill), params: {title: "Corrected title"}
+      expect(bill.reload).to have_attributes(title: "Corrected title", sponsor_provisional: true)
+      patch bill_path(bill), params: {legislator_id: bill.legislator_id}
+      expect(bill.reload.sponsor_provisional?).to be(false)
+      expect(bill.to_sway_json.fetch("legislator_id")).to eq(bill.legislator_id)
+    end
+
     # @lat: [[picker-bills-serializer-design#BillPickerRow.test.tsx notes]]
     it "ships enriched picker `bills` rows with sponsor + vote/active-position tallies" do
       create(:legislator_vote, bill: bill, legislator: bill.legislator)
@@ -1476,6 +1489,12 @@ RSpec.describe "Bills LLM actions", type: :request do
 
       expect(response).to redirect_to(new_bill_creator_path)
       expect(Rails.cache.read(cache_key)).to be_nil
+    end
+
+    it "accepts a sponsor when the create form matches a provisional bill" do
+      bill.update!(sponsor_provisional: true)
+      post bills_path, params: {external_id: bill.external_id, sway_locale_id: bill.sway_locale_id, legislator_id: bill.legislator_id}
+      expect(bill.reload.sponsor_provisional?).to be(false)
     end
 
     it "evicts the cached featured bill on POST /bills" do

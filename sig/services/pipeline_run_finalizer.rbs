@@ -5,10 +5,14 @@
 # ingest passes, which has no operator origin to name.
 class PipelineRunFinalizer
   INCOMPLETE_TESTIMONY: String
+  MISSING_BILL_TEXT: String
 
   def self.call: (run: LegislationPipelineRun, ?origin: String?) -> void
 
   def self.count_deferred_hearings: (LegislationPipelineRun run) -> Integer
+  def self.incomplete_hearing_message: (String? summary) -> String
+  private def self.hearing_coverage_message: (LegislationPipelineRun run, Integer deferred_count) -> String
+  def self.count_missing_bill_text: (LegislationPipelineRun run) -> Integer
 
   # Reads failure from stage_results JSON, not the coarse status column: a bill
   # can fail a later stage after succeeding an earlier one.

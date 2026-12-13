@@ -5,7 +5,7 @@ lat:
 
 # Why succeeded_stage_names_before walks the whole resume chain
 
-`RunLegislationPipelineJob#succeeded_stage_names_before` returns every stage name that has already succeeded for the run a resume repeats.
+`RunLegislationPipelineJob#succeeded_stage_names_before` returns reusable stage successes from the runs a resume repeats.
 
 ## It reads the runs before this one, never this one
 
@@ -24,6 +24,12 @@ A resume of a resume has a parent that is itself a resume, and that parent only 
 read one level up would re-run 1 to 3 and pay again.
 
 The walk is bounded by the number of runs already visited, so a `parent_run_id` that points at itself, or a cycle written by hand, stops rather than looping.
+
+The walk starts with the newest ancestor so it can retain successful hearing retries across a [[pipeline-bill-stage-status-model#Deferred hearing coverage|deferral]].
+
+An intervening failure can leave hearing discovery pending before the job records a deferral. With Legistar enabled, a resumed run repeats the bill-fetch prerequisite when a successful ancestor fetch left provisional DocketCity matter metadata for that municipality.
+
+After a [[pipeline-bill-stage-status-model#skipped: a bill with no PDF attached|missing PDF skip]] marked `docket_city_no_pdf`, the walk disregards extraction, parsing and diff results from that run and earlier ones. Newer successes still count. This lets a resumed single-bill run use an uploaded PDF or [[run-legislation-pipeline-job-internals#Why service_mode_for is a named method|backfill a missing one]] after Legistar returns. If text remains unavailable, the resumed run retains the coverage warning.
 
 ## Why parent_run_id points backward at all
 

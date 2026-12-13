@@ -101,7 +101,7 @@ module Legislation
 
       dir.join(filename)
     end
-    private_class_method :named_bill_pdf, :read_bill_metadata
+    private_class_method :named_bill_pdf
 
     def self.bill_metadata_file(external_id, sway_locale:)
       bill_artifact_dir(external_id, sway_locale: sway_locale).join("metadata.json")
@@ -113,6 +113,10 @@ module Legislation
 
     def self.hearings_file(external_id, sway_locale:)
       hearings.join(sway_locale_segment!(sway_locale), "#{external_id_segment!(external_id)}.json")
+    end
+
+    def self.docket_city_hearings_file(external_id, sway_locale:)
+      hearings.join(sway_locale_segment!(sway_locale), "docket_city", "#{external_id_segment!(external_id)}.json")
     end
 
     def self.diff_json_file(external_id, sway_locale:)

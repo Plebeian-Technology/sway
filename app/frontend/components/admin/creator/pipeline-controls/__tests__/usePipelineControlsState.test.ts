@@ -57,6 +57,17 @@ describe("usePipelineControlsState", () => {
         expect(visitData().selected_stages).toEqual(["fetch-bills"]);
     });
 
+    it("preserves an explicit selection that differs from the locale's defaults", () => {
+        mockProps = {
+            default_selected_stages: ["fetch-bills", "extract-text", "fetch-hearings", "clean-testimony"],
+        };
+        const { result } = renderHook(() => usePipelineControlsState());
+        act(() => result.current.setSelectedStages([...DEFAULT_STAGE_KEYS]));
+        flushDebounce();
+
+        expect(visitData().selected_stages).toEqual(DEFAULT_STAGE_KEYS);
+    });
+
     // @lat: [[bill-creator-pipeline-controls-panel#Why an empty stage selection is spelled out on the wire]]
     it("says no stages in the address, where nothing can drop it", () => {
         at("/admin/bill_creator/12/pipeline?run_id=77");

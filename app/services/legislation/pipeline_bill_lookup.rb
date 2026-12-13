@@ -3,6 +3,20 @@
 module Legislation
   # @lat: [[legislation-pipeline-external-id-ambiguity#Legislation::PipelineBillLookup: the shared implementation]]
   module PipelineBillLookup
+    class AmbiguousAlias < StandardError; end
+
+    # @lat: [[run-pipeline-request-contract#External bill ID]]
+    def self.find_by_requested_id(external_id, sway_locale_id:)
+      scope = ::Bill.unscoped.where(sway_locale_id: sway_locale_id)
+      exact = scope.find_by(external_id: external_id)
+      return exact if exact
+
+      aliases = scope.where("UPPER(external_id) = ?", external_id.upcase(:ascii)).limit(2).to_a
+      raise AmbiguousAlias, "Bill external ID #{external_id.inspect} is ambiguous. Enter the exact spelling." if aliases.size > 1
+
+      aliases.first
+    end
+
     def self.find(external_id, sway_locale_id: nil)
       matches = scope_for([external_id], sway_locale_id).limit(2).to_a
       return matches.first if matches.size == 1

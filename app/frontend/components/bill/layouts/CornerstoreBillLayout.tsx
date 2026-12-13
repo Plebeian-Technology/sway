@@ -95,7 +95,7 @@ const CornerstoreBillLayout: React.FC<BillLayoutProps> = ({ bill, sponsor, organ
                     {sponsor && (
                         <div className="cs-card">
                             <h2 className="cs-card__title">Sponsor</h2>
-                            <BillSponsorLink legislatorId={bill.legislator_id} className="cs-sponsor">
+                            <BillSponsorLink legislatorId={sponsor.id} className="cs-sponsor">
                                 {sponsor.full_name}
                             </BillSponsorLink>
                             <p className="cs-note">

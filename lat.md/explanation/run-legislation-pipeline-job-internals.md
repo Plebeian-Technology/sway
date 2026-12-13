@@ -69,7 +69,11 @@ from the `start_running!` / `mark_succeeded!` calls at the top and bottom of `pe
 
 ## Why service_mode_for is a named method
 
-The dispatch rule — operator-checked -> `:discover`, auto-included -> `:backfill_missing` — lives in a named method, `service_mode_for`, so the rule is explicit and easy to find.
+[[app/jobs/run_legislation_pipeline_job.rb|The job]] normally uses discovery for an explicitly selected bill fetch and backfills missing PDFs when the stage is an automatic prerequisite.
+
+When a failed single-bill run has pending hearings and [[resume-stage-history-walk#It walks the whole chain|needs an official matter ID]], an eligible bill fetch repeats the [[legislation-fetch-time-budgets#Why repair_missing_metadata asks by name instead of re-running discovery|exact lookup]], even with a PDF on disk. This keeps older bills in scope wherever bill fetch is selected or automatically included.
+
+When [[resume-stage-history-walk#It walks the whole chain|a missing DocketCity PDF]] leaves extraction pending after Legistar returns, the job backfills missing assets even if the original fetch was explicit. Backfill honors an uploaded PDF and can repair a missing matter ID for a deferred hearing in the same pass.
 
 ## Why bills_triggering_auto_include returns an empty array for RUN_LEVEL stages
 
