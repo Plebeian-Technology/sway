@@ -1,0 +1,5 @@
+class EgressGuardSpecContext
+  def guard: () -> EgressGuard
+  def cache: () -> String
+  def state: () -> Hash[String, untyped]
+end

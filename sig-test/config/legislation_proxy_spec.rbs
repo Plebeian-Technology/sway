@@ -1,0 +1,4 @@
+class LegislationProxySpecContext
+  def node: () -> String
+  def deploy: () -> Hash[String, untyped]
+end

@@ -9,6 +9,7 @@ require_relative "first_deploy_seed"
 require_relative "image_builder"
 require_relative "kamal_deploy"
 require_relative "kamal_env"
+require_relative "legislation_proxy_image"
 require_relative "litestream_key"
 require_relative "pdf_extractor"
 require_relative "practice_guard"
@@ -186,6 +187,11 @@ module Sway
 
         builder_rc = ImageBuilder.run(out: @out)
         return builder_rc if builder_rc != 0
+
+        if args.target.empty?
+          proxy_rc = LegislationProxyImage.run(no_build: args.no_build?, out: @out)
+          return proxy_rc if proxy_rc != 0
+        end
 
         kamal_result = KamalDeploy.run(
           target: args.target,

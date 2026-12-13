@@ -10,9 +10,23 @@ The counters cover legislative source clients. LLM SDK requests are outside thei
 
 [[lib/sway/faraday_stack.rb]] applies the optional HTTP proxy to source connections for bills, hearings, attachments and law downloads. The same connections handle single imports and scheduled retries outside a tracked run.
 
-The [[legislation-proxy#Route legislation requests through Mullvad|Mullvad deployment guide]] covers enrollment and verification. An unset `LEGISLATION_HTTP_PROXY` preserves Faraday's ordinary routing. A configured address must be an HTTP origin without credentials. Faraday keeps the explicit proxy across redirects and retries. A failed proxy connection fails the request, including when discovery switches from Legistar to DocketCity. The existing provider limits still apply.
+The [[legislation-proxy#Route legislation requests through Tailscale|Tailscale deployment guide]] covers enrollment and verification. An unset `LEGISLATION_HTTP_PROXY` preserves Faraday's ordinary routing. A configured address must be an HTTP origin without credentials. Faraday keeps the explicit proxy across redirects and retries. A failed proxy connection fails the request, including when discovery switches from Legistar to DocketCity. The existing provider limits still apply.
 
-The proxy belongs to the source client. It also covers other callers of the shared Legistar and Congress.gov profiles. Registration, language models, the local PDF extractor and unrelated background clients keep their own network settings. The application cannot verify the proxy's upstream route from its connection alone.
+The proxy belongs to the source client. It also covers other callers of the shared Legistar and Congress.gov profiles. Registration, language models, the local PDF extractor and unrelated background clients keep their own network settings.
+
+[[deploy/egress/guard.rb]] accepts HTTPS tunnels on port 443. It resolves the destination locally, prefers IPv4 and gives Tailscale a numeric address to keep the tunnel on the verified family. Each new tunnel requires a running client and an online exit before and after connection. A fixed selector must also match the exit's Tailscale address.
+
+The guard shares the connection deadline between available address families. Each family gets one verification attempt before the guard divides its remaining time among distinct addresses. It can retry another IPv4 address or verify IPv6 separately when IPv4 fails. Either side closing the stream ends the tunnel.
+
+The stock Tailscale HTTP proxy can dial directly if the exit route disappears between checks. [[deploy/egress/Dockerfile]] connects only that listener to [[deploy/egress/proxy_dial.go]]. The dialer requires a userspace route and sends TCP connections exclusively through Tailscale's network stack. Control traffic keeps the daemon's usual dialer.
+
+[ipify](https://www.ipify.org/) sees a direct and a proxied lookup for the selected family. The guard rejects equal IPv4 addresses and IPv6 addresses sharing a /64. A missing route, timeout or invalid result blocks that family. The guard caches successful checks by exit ID and family for one minute without storing the public addresses.
+
+Only the worker holding the cache lock can update or clear it. A failed lookup leaves the other family's verification valid for the same exit. An offline or changed exit invalidates both families during verification.
+
+The [[deploy/legislation-proxy.sh|launcher]] disables subnet routes because a more specific route could send provider traffic through another router while ipify still sees the selected exit. The guard checks the effective preference at each exit check and blocks connections if policy enables subnet routes.
+
+The direct lookup measures the container's path to the internet. Split routing, changes between checks and already open tunnels limit what a comparison can prove. The exit operator and IP lookup service can observe connection metadata.
 
 ## Counting network attempts
 

@@ -2,22 +2,22 @@
 lat:
   mode: how-to
 ---
-# Route legislation requests through Mullvad
+# Route legislation requests through Tailscale
 
-Use the optional [[config/deploy.yml|Kamal accessory]] to send [[pipeline-request-traffic#Pipeline request traffic|legislation requests]] through a separate Tailscale identity. The Pi and Cloudflare Tunnel keep their existing routes.
+Use the optional [[config/deploy.yml|Kamal accessory]] to verify that [[pipeline-request-traffic#Private HTTP proxy|legislation requests]] leave through a different public address. The Pi and Cloudflare Tunnel retain their existing routes.
 
-1. On a Tailscale device with the [Mullvad add-on](https://tailscale.com/docs/features/exit-nodes/mullvad-exit-nodes), run `tailscale exit-node list`. Choose a Mullvad server and copy its Tailscale IPv4 address. Reserve a device slot for the proxy.
-2. On the deploy machine, set `SWAY_MULLVAD_EXIT_NODE` in `deploy/config/sway.env` to that address. See [[deploy/config/sway.env.example]]. Use the Tailscale address even if the server has a public IP.
-3. For an existing installation, run `kamal accessory boot legislation_proxy` from the repository root. Keep the Kamal Docker network limited to trusted containers. The proxy serves that network without authentication and publishes no host port.
-4. On the Pi, run `docker exec -it sway-egress tailscale up --hostname=sway-egress --shields-up`. Follow the sign-in link and grant the new device Mullvad access in the Tailscale admin console. Keep the `sway-egress-state` Docker volume private. It holds this device's identity across restarts.
-5. Run `docker exec sway-egress tailscale status` on the Pi. Allow ten seconds after authorization for [[deploy/legislation-proxy.sh|the accessory]] to select the configured exit node. If it stays unavailable, check `docker logs --tail 30 sway-egress` and `docker exec sway-egress tailscale exit-node list`.
-6. On the Pi, run `docker run --rm --network kamal curlimages/curl --fail --max-time 15 --proxy http://sway-egress:8080 https://am.i.mullvad.net/connected`. Confirm that Mullvad reports a VPN connection. Compare with `curl https://am.i.mullvad.net/connected` on the host.
-7. Run [[scripts/deploy.sh]] from the deploy machine. The web and job roles receive the private proxy URL. Repeat step 6 after the accessory restarts. During restarts, the proxy refuses new connections until Tailscale reports the configured exit online.
+1. Choose a trusted remote exit node or enable the [Mullvad add-on](https://tailscale.com/docs/features/exit-nodes/mullvad-exit-nodes) for the accessory. Keep the Kamal network limited to trusted containers. The listener has no authentication or published host port.
+2. Before enabling the proxy, check every exit eligible for automatic selection. Set `SWAY_MULLVAD_EXIT_NODE=auto:any` in `deploy/config/sway.env` only if every eligible exit is trusted and outside the home network. If any eligible exit is on the home network or you cannot verify all of them, pin a trusted remote exit by setting `SWAY_MULLVAD_EXIT_NODE` to its Tailscale IPv4 address from `tailscale exit-node list` before enabling the proxy. Tailscale CLI checks cannot bind in-flight packets to the exit they verified during automatic changes. A blank setting disables the proxy. See [[deploy/config/sway.env.example]] and [Tailscale's automatic exit node documentation](https://tailscale.com/docs/features/exit-nodes/auto-exit-nodes).
+3. Run `./scripts/deploy.sh --skip-file-upload` from the repository root. The deploy checks the [[deploy-configuration#Legislation proxy image|proxy image]], publishes it if missing and starts the accessory. Omit the flag to sync map and seed files too. Source downloads stay blocked until the accessory joins the tailnet.
+4. If the app already deployed and only the proxy needs recovery, run `ruby scripts/deploy/image_builder.rb` followed by `ruby -r ./lib/sway/deploy/legislation_proxy_image -e 'exit Sway::Deploy::LegislationProxyImage.run(no_build: false)'`. After publication succeeds, run `kamal accessory boot legislation_proxy` for an absent container or `kamal accessory reboot legislation_proxy` for an existing one.
+5. On the Pi, run `docker exec -it sway-egress tailscale up --hostname=sway-egress --shields-up` for a new identity. Follow the sign-in link. Grant Mullvad access if desired. Keep the `sway-egress-state` volume private. It holds the device identity across restarts.
+6. Run `docker exec sway-egress tailscale status` and confirm an online exit. Compare `curl -4 -fsS https://api.ipify.org` on the Pi with `docker run --rm --network kamal curlimages/curl --fail --max-time 15 --proxy http://sway-egress:8080 https://api.ipify.org`. Repeat with `curl -6` and `https://api6.ipify.org` for IPv6. An unavailable address family must fail through the proxy. Check `docker logs --tail 30 sway-egress` if requests fail.
+7. Repeat the connection check after an exit change. Ordinary deployments reuse the identity in the named volume.
 
 ## Change or disable the proxy
 
-Schedule these steps between pipeline runs. Disabling the proxy restores normal application routing, which can expose the host's public IP to providers.
+Schedule changes between pipeline runs. Disabling the proxy restores ordinary routing and can expose the host's public IP to providers.
 
-1. To select a different server, update the exit address in the same deploy file, run `kamal accessory reboot legislation_proxy` and repeat the connection check.
-2. To disable the proxy, clear the exit address and run [[scripts/deploy.sh]]. Verify that both application roles have rolled over before stopping the old accessory with `docker stop sway-egress` on the Pi.
-3. To retire the identity, remove the device in the Tailscale admin console and release its Mullvad slot.
+1. To change servers or switch modes, apply the exit selection criteria in step 2 before updating the setting. Run `kamal accessory reboot legislation_proxy` and repeat the connection check.
+2. To disable the proxy, clear the setting and run [[scripts/deploy.sh]]. Verify both application roles have rolled over before stopping the old accessory with `docker stop sway-egress` on the Pi.
+3. To retire the identity, remove the device in the Tailscale admin console and release any Mullvad slot.

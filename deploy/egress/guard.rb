@@ -1,0 +1,182 @@
+# frozen_string_literal: true
+
+require "ipaddr"
+require "json"
+require "net/http"
+require "openssl"
+require "socket"
+require "timeout"
+
+# @lat: [[legislation-proxy#Route legislation requests through Tailscale]]
+class EgressGuard
+  class Blocked < StandardError; end
+
+  TTL = 60
+  CONNECT_TIMEOUT = 9
+  PROXY = "127.0.0.1"
+  PORT = 8081
+  LOOKUP = {4 => "api.ipify.org", 6 => "api6.ipify.org"}.freeze
+
+  def initialize(selector, cache: "/tmp/verified-exit")
+    @selector = selector
+    @cache = cache
+  end
+
+  def tailscale(*args)
+    output = IO.popen(%w[timeout 3 tailscale] + args, in: File::NULL, &:read)
+    raise Blocked unless $?&.success?
+    JSON.parse(output)
+  end
+
+  def exit_id
+    raise Blocked unless tailscale("debug", "prefs")["RouteAll"] == false
+    state = tailscale("status", "--json", "--peers=false")
+    node = state["ExitNodeStatus"]
+    raise Blocked unless state["BackendState"] == "Running" && node && node["Online"] == true
+    raise Blocked unless @selector == "auto:any" || node.fetch("TailscaleIPs").include?("#{@selector}/32")
+
+    id = node.fetch("ID")
+    raise Blocked unless id.is_a?(String) && !id.empty?
+    id
+  end
+
+  def now
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+
+  def address(family, via_proxy)
+    client = Net::HTTP.new(LOOKUP.fetch(family), 443, via_proxy ? PROXY : nil, PORT)
+    client.use_ssl = true
+    client.max_retries = 0
+    client.open_timeout = client.read_timeout = 3
+    response = client.get("/")
+    raise Blocked unless response.code == "200"
+    response.body.strip
+  end
+
+  def public_ip(value)
+    raise Blocked if value.include?("/") || value.include?("%")
+    ip = IPAddr.new(value)
+    raise Blocked if ip.private? || ip.loopback? || ip.link_local?
+    if ip.ipv4?
+      raise Blocked if ip.to_i >> 24 == 0 || ip.to_i >> 24 >= 224 || IPAddr.new("100.64.0.0/10").include?(ip)
+    elsif !IPAddr.new("2000::/3").include?(ip)
+      raise Blocked
+    end
+    ip
+  rescue IPAddr::Error
+    raise Blocked
+  end
+
+  def cache_exit(file, expected = nil)
+    id = exit_id
+    raise Blocked if expected && id != expected
+    id
+  rescue
+    file.truncate(0)
+    raise
+  end
+
+  def verify!(family)
+    File.open(@cache, File::RDWR | File::CREAT, 0o600) do |file|
+      raise Blocked unless file.flock(File::LOCK_EX)
+      id = cache_exit(file)
+      key = family.to_s
+      record = JSON.parse(file.read) unless file.size.zero?
+      unless record && record["id"] == id
+        file.truncate(0)
+        record = {"id" => id}
+      end
+      return id if record.fetch(key, 0) > now
+
+      file.rewind
+      direct = public_ip(address(family, false))
+      routed = public_ip(address(family, true))
+      raise Blocked unless [direct, routed].all? { |ip| ip.ipv4? == (family == 4) }
+      raise Blocked if direct == routed || (family == 6 && direct.mask(64) == routed.mask(64))
+      cache_exit(file, id)
+
+      file.write(JSON.generate(record.merge(key => now + TTL)))
+      file.truncate(file.pos)
+      id
+    rescue JSON::ParserError
+      file.truncate(0)
+      raise
+    end
+  end
+
+  def connect(input)
+    deadline = now + CONNECT_TIMEOUT
+    header = input.gets("\r\n\r\n", 16_384)
+    raise Blocked unless header&.end_with?("\r\n\r\n")
+    match = /\ACONNECT (\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+):443 HTTP\/1\.[01]\r\n/.match(header)
+    raise Blocked unless match
+    host = match[1].delete_prefix("[").delete_suffix("]")
+    addresses = Addrinfo.getaddrinfo(host, 443, :UNSPEC, :STREAM).uniq(&:ip_address)
+    families = addresses.partition(&:ipv4?).reject(&:empty?)
+    families.each_with_index do |candidates, index|
+      remaining = families.length - index
+      budget = (deadline - now) / remaining
+      raise Blocked unless budget.positive?
+      begin
+        return Timeout.timeout(budget) { connect_family(candidates, now + budget) }
+      rescue Blocked, Timeout::Error, IOError, SystemCallError, SocketError, OpenSSL::SSL::SSLError
+        raise if remaining == 1
+      end
+    end
+    raise Blocked
+  end
+
+  def connect_family(candidates, deadline)
+    id = verify!(candidates.fetch(0).ipv4? ? 4 : 6)
+    candidates.each_with_index do |candidate, index|
+      budget = (deadline - now) / (candidates.length - index)
+      raise Blocked unless budget.positive?
+      raise Blocked if index.positive? && exit_id != id
+      begin
+        return Timeout.timeout(budget) { tunnel(public_ip(candidate.ip_address), id) }
+      rescue Blocked, Timeout::Error, IOError, SystemCallError
+        raise if index == candidates.length - 1
+      end
+    end
+    raise Blocked
+  end
+
+  def tunnel(ip, id)
+    target = ip.ipv4? ? "#{ip}:443" : "[#{ip}]:443"
+    socket = TCPSocket.new(PROXY, PORT)
+    socket.write("CONNECT #{target} HTTP/1.1\r\nHost: #{target}\r\n\r\n")
+    response = socket.gets("\r\n\r\n", 16_384)
+    established = response&.start_with?("HTTP/1.1 200 ") && response.end_with?("\r\n\r\n") && exit_id == id
+    raise Blocked unless established
+    socket
+  ensure
+    socket&.close unless established
+  end
+
+  def serve(input, output)
+    socket = Timeout.timeout(CONNECT_TIMEOUT) { connect(input) }
+    output.write("HTTP/1.1 200 Connection Established\r\n\r\n")
+    output.flush
+    loop do
+      IO.select([input, socket]).first.each do |source|
+        destination = (source == input) ? socket : output
+        destination.write(source.readpartial(16_384))
+        destination.flush
+      end
+    end
+  rescue EOFError
+    nil
+  ensure
+    socket&.close
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  begin
+    EgressGuard.new(ENV.fetch("SWAY_MULLVAD_EXIT_NODE")).serve($stdin, $stdout)
+  rescue => e
+    warn "Legislation proxy closed connection (#{e.class})"
+    exit 1
+  end
+end

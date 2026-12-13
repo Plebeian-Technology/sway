@@ -9,8 +9,8 @@
 # <% sway_host = SwayDeployConfig.fetch("SWAY_HOST") %>
 # <% require "ipaddr" %>
 # <% exit_node = SwayDeployConfig["SWAY_MULLVAD_EXIT_NODE"].to_s.strip %>
-# <% unless exit_node.empty? || (exit_node.match?(/\A[\d.]+\z/) && IPAddr.new("100.64.0.0/10").include?(exit_node)) %>
-# <% raise ArgumentError, "SWAY_MULLVAD_EXIT_NODE must be a Tailscale IPv4 address" %>
+# <% unless exit_node.empty? || exit_node == "auto:any" || (exit_node.match?(/\A[\d.]+\z/) && IPAddr.new("100.64.0.0/10").include?(exit_node)) %>
+# <% raise ArgumentError, "SWAY_MULLVAD_EXIT_NODE must be auto:any or a Tailscale IPv4 address" %>
 # <% end %>
 # <% sway_tailscale_ip = SwayDeployConfig["SWAY_TAILSCALE_IP"].to_s.strip; sway_tailscale_ip = nil if sway_tailscale_ip.empty? %>
 # <% sway_rails_pulse_enabled = SwayDeployConfig["RAILS_PULSE_ENABLED"].to_s.strip; sway_rails_pulse_enabled = "false" if sway_rails_pulse_enabled.empty? %>
@@ -285,14 +285,16 @@ logging:
         max-file: "3"
 
 accessories:
-    # @lat: [[legislation-proxy#Route legislation requests through Mullvad]]
+    # @lat: [[legislation-proxy#Route legislation requests through Tailscale]]
     # <% unless exit_node.empty? %>
+    # <% require sway_root.join("lib/sway/deploy/legislation_proxy_image.rb").to_s %>
     legislation_proxy:
         service: sway-egress
-        image: tailscale/tailscale:v1.106.5
+        image: <%= Sway::Deploy::LegislationProxyImage.image %>
         role: job
         files:
             - deploy/legislation-proxy.sh:/usr/local/bin/legislation-proxy:ro
+            - deploy/egress/guard.rb:/usr/local/bin/guard.rb:ro
         volumes:
             - sway-egress-state:/var/lib/tailscale
         cmd: sh /usr/local/bin/legislation-proxy

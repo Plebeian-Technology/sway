@@ -334,7 +334,7 @@ Once those checks pass, [[lib/sway/deploy/runner.rb#Runner#run|Runner#run]] reco
 12. [[lib/sway/deploy/litestream_key.rb#LitestreamKey|Sway::Deploy::LitestreamKey]] provisions the Litestream service-account keyfile on production.
 13. [[lib/sway/deploy/pdf_extractor.rb#PdfExtractor|Sway::Deploy::PdfExtractor]] cross-compiles, uploads, and health-checks `sway-pdf-extractor` on production.
 14. [[lib/sway/deploy/tailscale_mesh_ip.rb#TailscaleMeshIp|Sway::Deploy::TailscaleMeshIp]] probes and exports `SWAY_TAILSCALE_IP` when needed.
-15. [[lib/sway/deploy/image_builder.rb#ImageBuilder|Sway::Deploy::ImageBuilder]] ensures the local `docker-container` buildx builder exists.
+15. [[lib/sway/deploy/image_builder.rb#ImageBuilder|Sway::Deploy::ImageBuilder]] ensures the local `docker-container` buildx builder exists. Production runs then check and publish the [[deploy-configuration#Legislation proxy image|legislation proxy image]] when enabled.
 16. [[lib/sway/deploy/kamal_deploy.rb#KamalDeploy|Sway::Deploy::KamalDeploy]] runs `kamal deploy` or `kamal redeploy`. A `--target` practice run prints its completion banner and returns 0 here so production-only steps never touch the practice host.
 17. [[lib/sway/deploy/release_tag.rb#ReleaseTag|Sway::Deploy::ReleaseTag]] creates and pushes the `release-N` git tag unless `--no-build` is set.
 18. [[lib/sway/deploy/accessories.rb#Accessories|Sway::Deploy::Accessories]] reboots (or boots on `--initial-deploy`) each accessory in `config/deploy.yml`.

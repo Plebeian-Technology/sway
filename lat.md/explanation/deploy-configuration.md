@@ -234,3 +234,9 @@ Before Kamal deploys the Rails containers, [[lib/sway/deploy/pdf_extractor.rb#Pd
 Because the `docker-container` driver starts a separate BuildKit container with its own daemon, that daemon ignores Docker Desktop's `insecure-registries` setting. Without a baked-in `buildkitd.toml` entry marking `SWAY_REGISTRY` with `http = true` and `insecure = true`, pushing to a LAN registry over plain HTTP fails with an HTTPS protocol error that blames encryption for a missing permission.
 
 The setup step checks `docker buildx inspect kamal-local-docker-container` first and creates the builder only when it is absent. Recreating the builder on every deploy would wipe BuildKit cache mounts for Alpine packages, Bundler gems, and pnpm packages. Removing the named builder manually triggers a clean rebuild whenever the registry address changes.
+
+## Legislation proxy image
+
+[[lib/sway/deploy/legislation_proxy_image.rb|LegislationProxyImage]] and [[config/deploy.yml]] use the same tag derived from [[deploy/egress/Dockerfile]] and its Go inputs. Kamal mounts the guard and launcher separately, so changing either requires only an accessory reboot.
+
+An enabled production deploy checks for the image before the application rollout. A missing tag triggers an ARM64 build and push through the configured builder. Registry errors stop the deploy. With `--no-build`, a missing tag also stops the deploy. Practice runs skip this step. The asset upload flag has no effect on image publication.

@@ -1,0 +1,26 @@
+class EgressGuard
+  class Blocked < StandardError
+  end
+
+  CONNECT_TIMEOUT: Integer
+  TTL: Integer
+  PROXY: String
+  PORT: Integer
+  LOOKUP: Hash[Integer, String]
+
+  @selector: String
+  @cache: String
+
+  def initialize: (String selector, ?cache: String) -> void
+  def tailscale: (*String args) -> Hash[String, untyped]
+  def cache_exit: (File file, ?String? expected) -> String
+  def exit_id: () -> String
+  def now: () -> Float
+  def address: (Integer family, bool via_proxy) -> String
+  def public_ip: (String value) -> IPAddr
+  def verify!: (Integer family) -> String
+  def connect: (IO | StringIO input) -> TCPSocket
+  def connect_family: (Array[Addrinfo] candidates, Float deadline) -> TCPSocket
+  def tunnel: (IPAddr ip, String id) -> TCPSocket
+  def serve: (IO input, IO output) -> void
+end

@@ -276,6 +276,7 @@ RSpec.describe "Sway::Deploy::Runner" do
       expect(result.exit_status).to eq(0), "stdout:\n#{result.stdout}\nstderr:\n#{result.stderr}"
 
       events = File.readlines(event_log, chomp: true)
+      expect(events).not_to include(a_string_starting_with("cmd:docker buildx imagetools"))
       expected_sequence = [
         "cmd:bw unlock --raw kamal_env=from-kamal-env overwritten=new-value",
         "cmd:bw sync kamal_env=from-kamal-env overwritten=new-value",
@@ -430,6 +431,60 @@ RSpec.describe "Sway::Deploy::Runner" do
     end
   end
 
+  [
+    ["missing", false, 0, true],
+    ["published", false, 0, false],
+    ["unreachable", false, 1, false],
+    ["build-failed", false, 7, true],
+    ["missing", true, 1, false]
+  ].each do |scenario, no_build, expected_status, should_build|
+    it "handles a #{scenario} legislation proxy before rolling out the app (no-build=#{no_build})" do
+      Dir.mktmpdir("sway-proxy", deploy_tmp_dir) do |dir|
+        event_log = prepare_workspace.call(dir)
+        install_default_fakes.call(self)
+        write_fake("docker", <<~SH)
+          printf 'cmd:docker %s\\n' "$*" >> "$SWAY_TEST_EVENT_LOG"
+          case "$1 $2" in
+            "buildx inspect") exit 0 ;;
+            "buildx imagetools")
+              case "#{scenario}" in
+                published) exit 0 ;;
+                unreachable) echo "connection refused" >&2 ;;
+                *) echo "ERROR: $6: not found" >&2 ;;
+              esac
+              exit 1 ;;
+            "buildx build")
+              if [ "#{scenario}" = "build-failed" ]; then exit 7; fi
+              exit 0 ;;
+            *) exit 99 ;;
+          esac
+        SH
+        flags = ["--skip-preflight", "--skip-file-upload"]
+        flags << "--no-build" if no_build
+        result = run_deploy_entry_point(
+          "scripts/deploy/deploy.rb", *flags,
+          settings: base_settings.merge("SWAY_MULLVAD_EXIT_NODE" => "auto:any"),
+          env: {"SWAY_TEST_EVENT_LOG" => event_log, "BW_SESSION" => nil},
+          chdir: dir
+        )
+        expect(result.exit_status).to eq(expected_status), "#{result.stdout}\n#{result.stderr}"
+        events = File.readlines(event_log, chomp: true)
+        probe = events.find { |line| line.start_with?("cmd:docker buildx imagetools inspect ") }.to_s
+        reference = probe.split.last.to_s
+        expect(reference).to match(%r{\A127\.0\.0\.1:5000/sway-egress:[a-f0-9]{64}\z})
+        builds = events.grep(/cmd:docker buildx build /)
+        expect(builds.length).to eq(should_build ? 1 : 0)
+        expect(builds.first).to include("--platform linux/arm64 --push --tag #{reference} ") if should_build
+        rollout = events.index { |line| line.start_with?("cmd:kamal redeploy") }
+        if expected_status == 0
+          expect(rollout).to be > events.index(builds.first || probe)
+        else
+          expect(rollout).to be_nil
+        end
+      end
+    end
+  end
+
   it "stops after kamal deploy -d spare on a practice run without tag, litestream, pdf extractor, or accessories" do
     Dir.mktmpdir("sway-runner-practice", deploy_tmp_dir) do |dir|
       event_log = prepare_workspace.call(dir, spare_target: true)
@@ -439,7 +494,7 @@ RSpec.describe "Sway::Deploy::Runner" do
         "scripts/deploy/deploy.rb",
         "--target",
         "spare",
-        settings: base_settings,
+        settings: base_settings.merge("SWAY_MULLVAD_EXIT_NODE" => "auto:any"),
         env: {"SWAY_TEST_EVENT_LOG" => event_log, "BW_SESSION" => nil},
         chdir: dir
       )
@@ -447,6 +502,7 @@ RSpec.describe "Sway::Deploy::Runner" do
       expect(result.exit_status).to eq(0), "stdout:\n#{result.stdout}\nstderr:\n#{result.stderr}"
 
       events = File.readlines(event_log, chomp: true)
+      expect(events).not_to include(a_string_starting_with("cmd:docker buildx imagetools"))
       expect(events).to include("cmd:kamal:config-live")
       expect(events).to include("cmd:kamal:config-spare")
       expect(events.any? { |line| line.start_with?("cmd:kamal deploy -d spare --verbose|") }).to be(true)

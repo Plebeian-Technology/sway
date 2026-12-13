@@ -1,0 +1,9 @@
+module Sway
+  module Deploy
+    module LegislationProxyImage
+      CONTEXT: String
+      def self.image: () -> String
+      def self.run: (no_build: bool, ?out: Command::_EchoTarget) -> Integer
+    end
+  end
+end
