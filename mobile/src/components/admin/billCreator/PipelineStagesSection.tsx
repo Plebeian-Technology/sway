@@ -10,7 +10,7 @@ import { useBootstrap } from "../../../state/BootstrapContext";
 import { Pressable } from "../../ui/Pressable";
 
 const STAGES = [
-    { key: "fetch-bills", label: "Fetch bills", subtext: "Downloads bill metadata + PDFs from Legistar (network)" },
+    { key: "fetch-bills", label: "Fetch bills", subtext: "Downloads bill details and available PDFs" },
     { key: "fetch-law", label: "Fetch law", subtext: "Downloads/refreshes statutory law corpus (network)" },
     {
         key: "extract-text",
@@ -28,7 +28,7 @@ const STAGES = [
         label: "Generate diffs",
         subtext: "Computes added/removed/modified text between current bill and prior law",
     },
-    { key: "fetch-hearings", label: "Fetch hearings", subtext: "Hits Legistar for hearing schedules (network)" },
+    { key: "fetch-hearings", label: "Fetch hearings", subtext: "Checks for hearing dates and available testimony" },
     {
         key: "clean-testimony",
         label: "Process testimony",
@@ -204,7 +204,7 @@ export default function PipelineStagesSection({ billId, data, refresh }: BillCre
                             {reducedAutoIncluded.length === 1 ? "runs" : "run"} in reduced form — only filling in what
                             is missing, never redoing work already done.
                             {reducedAutoIncluded.includes("fetch-bills")
-                                ? " Fetch bills will not look for new bills in Legistar. It asks for a bill in this run by name only when that bill has nothing saved yet."
+                                ? " Fetch bills only checks bills already in this run."
                                 : ""}{" "}
                             Tick a stage yourself to run it in full.
                         </Text>

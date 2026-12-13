@@ -76,6 +76,16 @@ describe("PipelineTerminalAlerts", () => {
         expect(screen.getByTestId("pipeline-succeeded-alert")).toBeInTheDocument();
     });
 
+    it("explains incomplete hearing coverage on a partial run", () => {
+        const reason = "DocketCity provides incomplete hearing coverage. Testimony could not be refreshed.";
+        renderAlerts({ run: run({ status: "partial", error_message: reason }) });
+        const alert = screen.getByTestId("pipeline-partial-alert");
+        expect(alert).toHaveTextContent(
+            /DocketCity provides incomplete hearing coverage. Testimony could not be refreshed./,
+        );
+        expect(alert).not.toHaveTextContent(/failures/);
+    });
+
     it("renders the partial alert", () => {
         renderAlerts({ run: run({ status: "partial" }) });
         expect(screen.getByTestId("pipeline-partial-alert")).toBeInTheDocument();

@@ -318,8 +318,14 @@ export default function PipelineProgressSection({ billId, data, refresh }: BillC
             ) : null}
 
             {run.status === "partial" ? (
-                <Alert testID="admin-pipeline-partial-alert" tone="warning" title="Run completed with failures">
-                    <Text className={bodyText}>Some bills failed. See the summary above for details.</Text>
+                <Alert
+                    testID="admin-pipeline-partial-alert"
+                    tone="warning"
+                    title={run.error_message ? "Run partially completed" : "Run completed with failures"}
+                >
+                    <Text className={bodyText}>
+                        {run.error_message || "Some bills failed. See the summary above for details."}
+                    </Text>
                 </Alert>
             ) : null}
 

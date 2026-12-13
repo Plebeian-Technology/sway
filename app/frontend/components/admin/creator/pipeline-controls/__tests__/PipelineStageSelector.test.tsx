@@ -343,11 +343,10 @@ describe("PipelineStageSelector", () => {
             );
 
             const note = screen.getByTestId("pipeline-auto-include-reduced-note").textContent;
-            expect(note).toContain("Fetch bills will not look for new bills in Legistar.");
-            expect(note).toContain("asks for a bill in this run by name only when that bill has nothing saved yet");
+            expect(note).toContain("Fetch bills only checks bills already in this run.");
         });
 
-        it("leaves out the Legistar sentence when Fetch bills is not one of them", () => {
+        it("leaves out the Fetch bills sentence when Fetch bills is not one of them", () => {
             render(
                 <PipelineStageSelector
                     {...defaultProps({
@@ -356,7 +355,9 @@ describe("PipelineStageSelector", () => {
                 />,
             );
 
-            expect(screen.getByTestId("pipeline-auto-include-reduced-note").textContent).not.toContain("Legistar");
+            expect(screen.getByTestId("pipeline-auto-include-reduced-note").textContent).not.toContain(
+                "Fetch bills only checks",
+            );
         });
 
         // THE ONE THAT STOPS THE NOTE LYING. fetch-law takes no mode and has no

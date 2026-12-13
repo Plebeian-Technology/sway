@@ -10,7 +10,7 @@ export type StageKey =
     | "summarize-bill";
 
 export const STAGES: ReadonlyArray<{ key: StageKey; label: string; subtext: string }> = [
-    { key: "fetch-bills", label: "Fetch bills", subtext: "Downloads bill metadata + PDFs from Legistar (network)" },
+    { key: "fetch-bills", label: "Fetch bills", subtext: "Downloads bill details and available PDFs" },
     {
         key: "fetch-law",
         label: "Fetch law",
@@ -32,7 +32,7 @@ export const STAGES: ReadonlyArray<{ key: StageKey; label: string; subtext: stri
         label: "Generate diffs",
         subtext: "Computes added/removed/modified text between current bill and prior law",
     },
-    { key: "fetch-hearings", label: "Fetch hearings", subtext: "Hits Legistar for hearing schedules (network)" },
+    { key: "fetch-hearings", label: "Fetch hearings", subtext: "Checks for hearing dates and available testimony" },
     {
         key: "clean-testimony",
         label: "Process testimony",

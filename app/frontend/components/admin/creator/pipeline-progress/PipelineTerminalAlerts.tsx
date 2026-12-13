@@ -43,8 +43,12 @@ const PipelineTerminalAlerts: React.FC<IProps> = ({ run, processed, total, phase
 
             {status === "partial" && (
                 <Alert data-testid="pipeline-partial-alert" variant="warning">
-                    <AlertTitle>Run completed with failures</AlertTitle>
-                    <AlertDescription>Some bills failed. See the summary above for details.</AlertDescription>
+                    <AlertTitle>
+                        {run.error_message ? "Run partially completed" : "Run completed with failures"}
+                    </AlertTitle>
+                    <AlertDescription>
+                        {run.error_message || "Some bills failed. See the summary above for details."}
+                    </AlertDescription>
                 </Alert>
             )}
 

@@ -139,6 +139,16 @@ describe("PipelineProgressSection", () => {
         expect(screen.queryByTestId("admin-pipeline-progress-bar")).toBeNull();
     });
 
+    it("explains incomplete hearing coverage on a partial run", () => {
+        const reason = "DocketCity provides incomplete hearing coverage. Testimony could not be refreshed.";
+        renderSection(tabData(run({ status: "partial", error_message: reason })));
+        const alert = screen.getByTestId("admin-pipeline-partial-alert");
+        expect(alert).toHaveTextContent(
+            /DocketCity provides incomplete hearing coverage. Testimony could not be refreshed./,
+        );
+        expect(alert).not.toHaveTextContent(/failures/);
+    });
+
     it("shows the succeeded, partial and cancelled alerts", () => {
         const { refresh, rerender } = renderSection(tabData(run({ status: "succeeded" })));
         expect(screen.getByTestId("admin-pipeline-succeeded-alert")).toHaveTextContent(

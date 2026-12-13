@@ -142,7 +142,7 @@ const PipelineStageSelector: React.FC<IPipelineStageSelectorProps> = ({
                                 {reducedAutoIncluded.length === 1 ? "runs" : "run"} in reduced form — only filling in
                                 what is missing, never redoing work already done.
                                 {reducedAutoIncluded.includes("fetch-bills") &&
-                                    " Fetch bills will not look for new bills in Legistar. It asks for a bill in this run by name only when that bill has nothing saved yet."}{" "}
+                                    " Fetch bills only checks bills already in this run."}{" "}
                                 Tick a stage yourself to run it in full.
                             </p>
                         )}
