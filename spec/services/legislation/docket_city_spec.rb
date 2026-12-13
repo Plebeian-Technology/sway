@@ -133,9 +133,25 @@ RSpec.describe Legislation::DocketCity do
     expect { client.matters }.to raise_error(described_class::Error)
   end
 
+  it "retries a dropped proxy connection on the same page" do
+    request = stub_request(:get, "#{url}?limit=200&page=1")
+      .to_raise(EOFError).then.to_return(body: {results: [row]}.to_json)
+
+    expect(client.matters.first.fetch("MatterFile")).to eq("26-0072R")
+    expect(request).to have_been_requested.twice
+  end
+
+  it "stops after three failed connections" do
+    request = stub_request(:get, "#{url}?limit=200&page=1").to_raise(EOFError)
+
+    expect { client.matters }.to raise_error(described_class::Error, /ConnectionFailed/)
+    expect(request).to have_been_requested.times(3)
+  end
+
   it "rejects HTTP and transport failures" do
-    stub_request(:get, "#{url}?limit=200&page=1").to_return(status: 429)
+    limited = stub_request(:get, "#{url}?limit=200&page=1").to_return(status: 429)
     expect { client.matters }.to raise_error(described_class::Error, /429/)
+    expect(limited).to have_been_requested.once
     stub_request(:get, "#{url}?limit=200&page=1").to_timeout
     expect { client.matters }.to raise_error(described_class::Error)
   end

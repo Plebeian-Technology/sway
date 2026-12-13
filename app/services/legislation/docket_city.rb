@@ -33,7 +33,11 @@ module Legislation
         legislation: true,
         base_url: "https://www.docketcity.com",
         timeout_seconds: 10,
-        retry_options: {max: 0, methods: [:get], retry_statuses: []}
+        retry_options: {
+          max: 2, interval: 0.5, backoff_factor: 2,
+          methods: [:get], retry_statuses: [],
+          exceptions: Sway::FaradayStack::TRANSPORT_RETRY_EXCEPTIONS
+        }
       )
     end
 
