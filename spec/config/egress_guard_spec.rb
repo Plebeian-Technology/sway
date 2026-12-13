@@ -19,14 +19,16 @@ RSpec.describe EgressGuard do
     allow(guard).to receive(:address).with(4, true).and_return("1.1.1.1")
   end
 
-  after { FileUtils.rm_f([cache, "#{cache}.metrics", "#{cache}.lock"]) }
+  after { FileUtils.rm_f([cache, "#{cache}.metrics", "#{cache}.lock", "#{cache}.verify.lock"]) }
 
   it "reports only the current exit's verified addresses without probing or counting reads" do
     guard.verify!(4)
     expect(guard).not_to receive(:address)
     output = StringIO.new
     guard.serve(StringIO.new("GET /status HTTP/1.1\r\n\r\n"), output)
-    headers, body = output.string.split("\r\n\r\n")
+    response = output.string.split("\r\n\r\n", 2)
+    headers = response.fetch(0)
+    body = response.fetch(1)
     expect(headers).to include("200 OK", "Cache-Control: no-store")
     expect(JSON.parse(body)).to include("state" => "online", "exit_id" => "ordinary", "ipv4" => "1.1.1.1",
       "verified_at_4" => be_a(Integer), "established" => 0, "rejected" => 0)
@@ -35,6 +37,44 @@ RSpec.describe EgressGuard do
     expect(guard.status).to include("ipv4" => nil, "verified_at_4" => nil)
     state["ExitNodeStatus"]["Online"] = false
     expect(guard.status).to include("state" => "blocked", "exit_id" => nil, "ipv4" => nil)
+  end
+
+  it "reports the last verified address during an in-flight refresh for the same online exit" do
+    guard.verify!(4)
+    verified_at = guard.status.fetch("verified_at_4")
+    started = Queue.new
+    finish = Queue.new
+    allow(guard).to receive(:now).and_return(guard.now + 600)
+    allow(guard).to receive(:address).with(4, false) do
+      started << true
+      finish.pop
+      raise Net::ReadTimeout
+    end
+    worker = Thread.new do
+      guard.verify!(4)
+    rescue Net::ReadTimeout
+      nil
+    end
+    Timeout.timeout(2) do
+      started.pop
+      expect(guard.status).to include("ipv4" => "1.1.1.1", "verified_at_4" => verified_at)
+      state["ExitNodeStatus"]["ID"] = "other"
+      expect(guard.status).to include("ipv4" => nil, "verified_at_4" => nil)
+      state["ExitNodeStatus"]["Online"] = false
+      expect(guard.status).to include("state" => "blocked", "ipv4" => nil)
+      expect(guard).to have_received(:address).exactly(3).times
+    end
+  ensure
+    finish&.push(true)
+    worker&.value
+  end
+
+  it "counts malformed CONNECT attempts but skips empty probes and other methods" do
+    ["", "GET http://example.test/ HTTP/1.1\r\n\r\n", "CONNECTING\r\n\r\n",
+      "CONNECT example.test:80 HTTP/1.1\r\n\r\n", "CONNECT example.test:443"].each do |request|
+      expect { guard.serve(StringIO.new(request), StringIO.new) }.to raise_error(EgressGuard::Blocked)
+    end
+    expect(guard.status).to include("rejected" => 2, "established" => 0)
   end
 
   it "counts concurrent rejected attempts across workers" do
@@ -134,6 +174,33 @@ RSpec.describe EgressGuard do
     remote&.close
   end
 
+  it "relays an established tunnel while another worker holds the counter lock" do
+    input, client = Socket.pair(:UNIX, :STREAM, 0)
+    proxy, remote = Socket.pair(:UNIX, :STREAM, 0)
+    allow(guard).to receive(:connect_family).and_return(proxy)
+    allow(guard).to receive(:warn).with("Legislation proxy counters unavailable")
+    File.open("#{cache}.lock", "w") do |owner|
+      owner.flock(File::LOCK_EX)
+      worker = Thread.new { guard.serve(input, input) }
+      Timeout.timeout(2) do
+        client.write("CONNECT 1.1.1.1:443 HTTP/1.1\r\n\r\n")
+        expect(client.gets("\r\n\r\n")).to start_with("HTTP/1.1 200 ")
+        client.write("abc")
+        expect(remote.read(3)).to eq("abc")
+        client.close
+        worker.value
+      end
+      expect(guard).to have_received(:warn).with("Legislation proxy counters unavailable")
+    ensure
+      worker&.kill
+    end
+  ensure
+    input&.close
+    client&.close
+    proxy&.close
+    remote&.close
+  end
+
   it "does not connect when the selected family cannot be verified" do
     allow(guard).to receive(:address).with(6, false).and_raise(Errno::ENETUNREACH)
     expect(TCPSocket).not_to receive(:new)
@@ -166,10 +233,10 @@ RSpec.describe EgressGuard do
 
   it "leaves another worker's cache intact when waiting for the lock times out" do
     guard.verify!(4)
-    File.open(cache, "r+") do |owner|
+    File.open("#{cache}.verify.lock", "w") do |owner|
       owner.flock(File::LOCK_EX)
       expect { Timeout.timeout(0.1, Timeout::Error) { guard.verify!(4) } }.to raise_error(Timeout::Error)
-      expect(JSON.parse(owner.read)).to have_key("4")
+      expect(JSON.parse(File.read(cache))).to have_key("4")
     end
   end
 

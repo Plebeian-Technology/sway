@@ -11,7 +11,7 @@ lat:
 
 The push section of `NotificationPrefsScreen` MUST only offer its "Send test notification" button once the SERVER has confirmed registration, not merely because the operating system granted permission.
 
-Someone who has just said yes, while `PATCH /api/v1/devices/push_token` is still in flight or has failed, sits in `granted-pending-registration`; a test send then would come back 404 `no_device`, because the server holds no push token for that device yet.
+The screen shows registration progress while `PATCH /api/v1/devices/push_token` is in flight and offers a retry if it fails. A test send before confirmation can return `404 no_device` because the server needs the device's registered token to target the push.
 
 `usePushToken`, mounted at the top of the app, is what performs the PATCH. `DeviceRegistrationContext` EXPOSES the result, so the push section can read it through `useDeviceRegistration()`.
 

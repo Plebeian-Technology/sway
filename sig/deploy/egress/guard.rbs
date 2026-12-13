@@ -3,6 +3,7 @@ class EgressGuard
   end
 
   CONNECT_TIMEOUT: Integer
+  COUNTER_LOCK_TIMEOUT: Float
   TTL: Integer
   PROXY: String
   PORT: Integer
@@ -13,7 +14,10 @@ class EgressGuard
 
   def initialize: (String selector, ?cache: String) -> void
   def tailscale: (*String args) -> Hash[String, untyped]
-  def cache_exit: (File file, ?String? expected) -> String
+  def cache_exit: (?String? expected) -> String
+  def clear_cache: () -> void
+  def cache_record: () -> Hash[String, untyped]
+  def write_record: (String path, Hash[String, untyped] record) -> void
   def exit_id: () -> String
   def now: () -> Float
   def address: (Integer family, bool via_proxy) -> String
@@ -23,8 +27,7 @@ class EgressGuard
   def count: (String event) -> void
   def observations: (String? id) -> Hash[String, untyped]
   def status: () -> Hash[String, untyped]
-  def connect: (IO | StringIO input) { () -> nil } -> TCPSocket?
-             | (IO | StringIO input) -> TCPSocket
+  def connect: (IO | StringIO input) ?{ (String?) -> void } -> TCPSocket
   def connect_family: (Array[Addrinfo] candidates, Float deadline) -> TCPSocket
   def tunnel: (IPAddr ip, String id) -> TCPSocket
   def serve: (IO | StringIO input, IO | StringIO output) -> void

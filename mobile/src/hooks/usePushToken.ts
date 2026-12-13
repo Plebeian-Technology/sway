@@ -1,5 +1,5 @@
 // @lat: [[device-push-token-management#usePushToken, the mobile client hook]]
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
@@ -14,37 +14,6 @@ export function usePushToken(): void {
     // @lat: [[device-push-token-management#usePushToken, the mobile client hook]]
     const setRegistration = useDeviceRegistrationWriter();
 
-    const performRegistration = useCallback(
-        async (isCancelled?: () => boolean): Promise<void> => {
-            try {
-                // @lat: [[device-push-token-management#usePushToken, the mobile client hook]]
-                const current = await Notifications.getPermissionsAsync();
-                let status: string = current.status;
-                if (status !== "granted" && current.canAskAgain) {
-                    status = (await Notifications.requestPermissionsAsync()).status;
-                }
-                if (status !== "granted") return;
-                if (isCancelled?.()) return;
-
-                const deviceToken = await Notifications.getDevicePushTokenAsync();
-                if (isCancelled?.()) return;
-
-                setRegistration({ deviceToken: deviceToken.data, registrationStatus: "registering" });
-                await apiClient.patch(Routes.devicePushToken(), {
-                    push_token: deviceToken.data,
-                    platform: Platform.OS,
-                    app_version: Constants.expoConfig?.version,
-                });
-                if (isCancelled?.()) return;
-                setRegistration({ registrationStatus: "registered" });
-            } catch {
-                if (isCancelled?.()) return;
-                setRegistration({ registrationStatus: "failed" });
-            }
-        },
-        [setRegistration],
-    );
-
     useEffect(() => {
         if (!isAuthenticated) {
             setRegistration({ registrationStatus: "idle", deviceToken: null, registerPushToken: undefined });
@@ -52,31 +21,78 @@ export function usePushToken(): void {
         }
 
         let cancelled = false;
-        const isCancelled = () => cancelled;
+        let registration: Promise<void> | undefined;
+        let latestToken: string | undefined;
+        let tokenVersion = 0;
+        let tokenSave = Promise.resolve();
 
-        setRegistration({ registerPushToken: () => performRegistration(isCancelled) });
-        void performRegistration(isCancelled);
+        const saveToken = (token: string) => {
+            if (token === latestToken) return tokenSave;
+            latestToken = token;
+            const version = ++tokenVersion;
+            const isCurrent = () => !cancelled && version === tokenVersion;
+            setRegistration({ deviceToken: null, registrationStatus: "registering" });
 
-        const sub = Notifications.addPushTokenListener(async (newT) => {
-            if (cancelled) return;
-            setRegistration({ deviceToken: newT.data, registrationStatus: "registering" });
+            tokenSave = tokenSave.then(async () => {
+                if (!isCurrent()) return;
+                try {
+                    await apiClient.patch(Routes.devicePushToken(), {
+                        push_token: token,
+                        platform: Platform.OS,
+                        app_version: Constants.expoConfig?.version,
+                    });
+                    if (isCurrent()) setRegistration({ deviceToken: token, registrationStatus: "registered" });
+                } catch {
+                    if (isCurrent()) setRegistration({ registrationStatus: "failed" });
+                }
+            });
+            return tokenSave;
+        };
+
+        const performRegistration = async (askPermission: boolean) => {
+            const version = tokenVersion;
+            const isCurrent = () => !cancelled && version === tokenVersion;
             try {
-                await apiClient.patch(Routes.devicePushToken(), {
-                    push_token: newT.data,
-                    platform: Platform.OS,
-                });
-                if (cancelled) return;
-                setRegistration({ registrationStatus: "registered" });
+                // @lat: [[device-push-token-management#usePushToken, the mobile client hook]]
+                const current = await Notifications.getPermissionsAsync();
+                if (!isCurrent()) return;
+                let status: string = current.status;
+                if (askPermission && status !== "granted" && current.canAskAgain) {
+                    status = (await Notifications.requestPermissionsAsync()).status;
+                }
+                if (!isCurrent()) return;
+                if (status !== "granted") {
+                    setRegistration({ deviceToken: null, registrationStatus: "idle" });
+                    return;
+                }
+
+                latestToken = undefined;
+                setRegistration({ deviceToken: null, registrationStatus: "registering" });
+                const deviceToken = await Notifications.getDevicePushTokenAsync();
+                if (isCurrent()) await saveToken(deviceToken.data);
+                else await tokenSave;
             } catch {
-                if (cancelled) return;
-                setRegistration({ registrationStatus: "failed" });
+                if (isCurrent()) setRegistration({ deviceToken: null, registrationStatus: "failed" });
             }
+        };
+
+        const register = (askPermission = false) => {
+            if (cancelled) return Promise.resolve();
+            registration ??= performRegistration(askPermission).finally(() => {
+                registration = undefined;
+            });
+            return registration;
+        };
+
+        setRegistration({ registerPushToken: register });
+        void register(true);
+        const sub = Notifications.addPushTokenListener(async (token) => {
+            if (!cancelled) await saveToken(token.data);
         });
 
         return () => {
             cancelled = true;
             sub.remove();
         };
-        // oxlint-disable-next-line react-hooks/exhaustive-deps
-    }, [isAuthenticated]);
+    }, [isAuthenticated, setRegistration]);
 }

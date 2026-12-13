@@ -106,120 +106,6 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
             </View>
           </View>
           <View
-            accessibilityLabel="Legislator voted on a bill you voted on"
-            accessibilityRole="none"
-            className="bg-card-light dark:bg-card-dark border-b border-border-soft-light dark:border-border-soft-dark flex-row items-center justify-between px-4 py-3"
-            style={
-              {
-                "minHeight": 44,
-              }
-            }
-            testID="pref-toggle-legislator_voted"
-          >
-            <View
-              className="flex-row items-center gap-3 flex-1"
-            >
-              <View
-                className="flex-1"
-              >
-                <Text
-                  className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
-                >
-                  Legislator voted on a bill you voted on
-                </Text>
-                <Text
-                  className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
-                >
-                  Hear when one of your legislators casts a vote on a bill in your history.
-                </Text>
-              </View>
-            </View>
-            <View
-              className="flex-row items-center gap-2"
-            >
-              <View>
-                <RCTSwitch
-                  accessibilityLabel="Legislator voted on a bill you voted on"
-                  accessibilityRole="switch"
-                  accessibilityState={
-                    {
-                      "checked": false,
-                      "disabled": false,
-                    }
-                  }
-                  disabled={false}
-                  onChange={[Function]}
-                  onResponderTerminationRequest={[Function]}
-                  onStartShouldSetResponder={[Function]}
-                  style={
-                    {
-                      "alignSelf": "flex-start",
-                    }
-                  }
-                  testID="pref-switch-legislator_voted"
-                  value={false}
-                />
-              </View>
-            </View>
-          </View>
-          <View
-            accessibilityLabel="Vote window closing soon"
-            accessibilityRole="none"
-            className="bg-card-light dark:bg-card-dark border-b border-border-soft-light dark:border-border-soft-dark flex-row items-center justify-between px-4 py-3"
-            style={
-              {
-                "minHeight": 44,
-              }
-            }
-            testID="pref-toggle-vote_window_closing"
-          >
-            <View
-              className="flex-row items-center gap-3 flex-1"
-            >
-              <View
-                className="flex-1"
-              >
-                <Text
-                  className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
-                >
-                  Vote window closing soon
-                </Text>
-                <Text
-                  className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
-                >
-                  A reminder before voting closes on a bill you haven't voted on yet.
-                </Text>
-              </View>
-            </View>
-            <View
-              className="flex-row items-center gap-2"
-            >
-              <View>
-                <RCTSwitch
-                  accessibilityLabel="Vote window closing soon"
-                  accessibilityRole="switch"
-                  accessibilityState={
-                    {
-                      "checked": false,
-                      "disabled": false,
-                    }
-                  }
-                  disabled={false}
-                  onChange={[Function]}
-                  onResponderTerminationRequest={[Function]}
-                  onStartShouldSetResponder={[Function]}
-                  style={
-                    {
-                      "alignSelf": "flex-start",
-                    }
-                  }
-                  testID="pref-switch-vote_window_closing"
-                  value={false}
-                />
-              </View>
-            </View>
-          </View>
-          <View
             accessibilityLabel="Sway recorded a position from an organization you track"
             accessibilityRole="none"
             className="bg-card-light dark:bg-card-dark border-b border-border-soft-light dark:border-border-soft-dark flex-row items-center justify-between px-4 py-3"
@@ -397,6 +283,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
                       "disabled": false,
                     }
                   }
+                  disabled={false}
                   onChange={[Function]}
                   onResponderTerminationRequest={[Function]}
                   onStartShouldSetResponder={[Function]}
@@ -453,6 +340,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
                       "disabled": false,
                     }
                   }
+                  disabled={false}
                   onChange={[Function]}
                   onResponderTerminationRequest={[Function]}
                   onStartShouldSetResponder={[Function]}
@@ -509,6 +397,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
                       "disabled": false,
                     }
                   }
+                  disabled={false}
                   onChange={[Function]}
                   onResponderTerminationRequest={[Function]}
                   onStartShouldSetResponder={[Function]}
@@ -540,7 +429,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
                 {
                   "busy": undefined,
                   "checked": undefined,
-                  "disabled": undefined,
+                  "disabled": false,
                   "expanded": undefined,
                   "selected": true,
                 }
@@ -593,7 +482,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
                 {
                   "busy": undefined,
                   "checked": undefined,
-                  "disabled": undefined,
+                  "disabled": false,
                   "expanded": undefined,
                   "selected": false,
                 }
@@ -634,7 +523,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
                 {
                   "busy": undefined,
                   "checked": undefined,
-                  "disabled": undefined,
+                  "disabled": false,
                   "expanded": undefined,
                   "selected": false,
                 }
@@ -747,7 +636,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
 </View>
 `;
 
-exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) loaded state with 4 toggles + Push tab granted-and-registered 1`] = `
+exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) loaded preferences and registered push device 1`] = `
 <View
   className="flex-1 bg-dominant-light dark:bg-dominant-dark"
 >
@@ -848,120 +737,6 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
                   }
                   testID="pref-switch-botm_announcement"
                   value={true}
-                />
-              </View>
-            </View>
-          </View>
-          <View
-            accessibilityLabel="Legislator voted on a bill you voted on"
-            accessibilityRole="none"
-            className="bg-card-light dark:bg-card-dark border-b border-border-soft-light dark:border-border-soft-dark flex-row items-center justify-between px-4 py-3"
-            style={
-              {
-                "minHeight": 44,
-              }
-            }
-            testID="pref-toggle-legislator_voted"
-          >
-            <View
-              className="flex-row items-center gap-3 flex-1"
-            >
-              <View
-                className="flex-1"
-              >
-                <Text
-                  className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
-                >
-                  Legislator voted on a bill you voted on
-                </Text>
-                <Text
-                  className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
-                >
-                  Hear when one of your legislators casts a vote on a bill in your history.
-                </Text>
-              </View>
-            </View>
-            <View
-              className="flex-row items-center gap-2"
-            >
-              <View>
-                <RCTSwitch
-                  accessibilityLabel="Legislator voted on a bill you voted on"
-                  accessibilityRole="switch"
-                  accessibilityState={
-                    {
-                      "checked": false,
-                      "disabled": false,
-                    }
-                  }
-                  disabled={false}
-                  onChange={[Function]}
-                  onResponderTerminationRequest={[Function]}
-                  onStartShouldSetResponder={[Function]}
-                  style={
-                    {
-                      "alignSelf": "flex-start",
-                    }
-                  }
-                  testID="pref-switch-legislator_voted"
-                  value={false}
-                />
-              </View>
-            </View>
-          </View>
-          <View
-            accessibilityLabel="Vote window closing soon"
-            accessibilityRole="none"
-            className="bg-card-light dark:bg-card-dark border-b border-border-soft-light dark:border-border-soft-dark flex-row items-center justify-between px-4 py-3"
-            style={
-              {
-                "minHeight": 44,
-              }
-            }
-            testID="pref-toggle-vote_window_closing"
-          >
-            <View
-              className="flex-row items-center gap-3 flex-1"
-            >
-              <View
-                className="flex-1"
-              >
-                <Text
-                  className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
-                >
-                  Vote window closing soon
-                </Text>
-                <Text
-                  className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
-                >
-                  A reminder before voting closes on a bill you haven't voted on yet.
-                </Text>
-              </View>
-            </View>
-            <View
-              className="flex-row items-center gap-2"
-            >
-              <View>
-                <RCTSwitch
-                  accessibilityLabel="Vote window closing soon"
-                  accessibilityRole="switch"
-                  accessibilityState={
-                    {
-                      "checked": false,
-                      "disabled": false,
-                    }
-                  }
-                  disabled={false}
-                  onChange={[Function]}
-                  onResponderTerminationRequest={[Function]}
-                  onStartShouldSetResponder={[Function]}
-                  style={
-                    {
-                      "alignSelf": "flex-start",
-                    }
-                  }
-                  testID="pref-switch-vote_window_closing"
-                  value={false}
                 />
               </View>
             </View>
@@ -1204,6 +979,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
                       "disabled": false,
                     }
                   }
+                  disabled={false}
                   onChange={[Function]}
                   onResponderTerminationRequest={[Function]}
                   onStartShouldSetResponder={[Function]}
@@ -1260,6 +1036,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
                       "disabled": false,
                     }
                   }
+                  disabled={false}
                   onChange={[Function]}
                   onResponderTerminationRequest={[Function]}
                   onStartShouldSetResponder={[Function]}
@@ -1316,6 +1093,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
                       "disabled": false,
                     }
                   }
+                  disabled={false}
                   onChange={[Function]}
                   onResponderTerminationRequest={[Function]}
                   onStartShouldSetResponder={[Function]}
@@ -1347,7 +1125,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
                 {
                   "busy": undefined,
                   "checked": undefined,
-                  "disabled": undefined,
+                  "disabled": false,
                   "expanded": undefined,
                   "selected": true,
                 }
@@ -1400,7 +1178,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
                 {
                   "busy": undefined,
                   "checked": undefined,
-                  "disabled": undefined,
+                  "disabled": false,
                   "expanded": undefined,
                   "selected": false,
                 }
@@ -1441,7 +1219,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
                 {
                   "busy": undefined,
                   "checked": undefined,
-                  "disabled": undefined,
+                  "disabled": false,
                   "expanded": undefined,
                   "selected": false,
                 }

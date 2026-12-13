@@ -78,21 +78,20 @@ export function useNotificationPrefs(): UseNotificationPrefsResult {
         refresh();
     }, [refresh]);
 
-    const toggle = useCallback(async (key: NotificationPrefKey, next: boolean) => {
-        // @lat: [[surfaces#Delivery surfaces#The /api/v1 mobile API]]
-        let prevValue = false;
-        setPrefs((curr) => {
-            const found = curr.find((p) => p.key === key);
-            prevValue = found?.enabled ?? false;
-            return curr.map((p) => (p.key === key ? { ...p, enabled: next } : p));
-        });
-        try {
-            await apiClient.patch(Routes.notificationPreference(key), { enabled: next });
-        } catch (err) {
-            setPrefs((curr) => curr.map((p) => (p.key === key ? { ...p, enabled: prevValue } : p)));
-            throw err;
-        }
-    }, []);
+    const toggle = useCallback(
+        async (key: NotificationPrefKey, next: boolean) => {
+            // @lat: [[surfaces#Delivery surfaces#The /api/v1 mobile API]]
+            const prevValue = prefs.find((p) => p.key === key)?.enabled ?? false;
+            setPrefs((curr) => curr.map((p) => (p.key === key ? { ...p, enabled: next } : p)));
+            try {
+                await apiClient.patch(Routes.notificationPreference(key), { enabled: next });
+            } catch (err) {
+                setPrefs((curr) => curr.map((p) => (p.key === key ? { ...p, enabled: prevValue } : p)));
+                throw err;
+            }
+        },
+        [prefs],
+    );
 
     return { prefs, loading, error, toggle, refresh };
 }

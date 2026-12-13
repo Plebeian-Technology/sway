@@ -61,8 +61,10 @@ When it starts for a signed-in user:
    Firebase Cloud Messaging registration token; on iOS it is an Apple Push
    Notification service device token, written in hex.
 3. It sends the address to the server via `PATCH /api/v1/devices/push_token` with `{
-   push_token, platform, app_version }`. If the request fails, the hook records `registrationStatus: "failed"` and awaits the next launch or token rotation.
+   push_token, platform, app_version }`. If the request fails, the hook records `registrationStatus: "failed"` so Push settings can offer a retry.
 4. It listens for the phone replacing that address and sends the new one.
+
+Expo can report the same iOS token through both the registration promise and the token listener. The hook coalesces those callbacks into one server write and lets a user retry a failed registration.
 
 It never requests an Expo push token: Sway's own server talks straight to Firebase and to Apple, with no Expo relay in between. The test at `__tests__/hooks/usePushToken.test.ts` checks that the Expo token method is never called.
 
@@ -70,4 +72,4 @@ The Authorization header and the push token itself are stripped out of the trail
 
 The hook checks what permission it already has before asking for it. Once someone has said no, the phone will not show the prompt again — but they may have since turned notifications on in Settings, in which case permission is already granted and the hook carries on without prompting. It only asks when the phone says asking is still allowed.
 
-`useDeviceRegistrationWriter` reports how sign-up went, so the Push settings tab can keep its "Send test" button switched off until the server has confirmed the device, not merely until the phone granted permission. Because `setRegistration` has a stable identity across renders, the effect depends only on `isAuthenticated`. Outside the provider this writer does nothing, so the hook is safe to use before the provider exists, or without it.
+`useDeviceRegistrationWriter` publishes the registration status and the token the server confirmed. Push settings uses both to offer the test action. When the user returns from iOS Settings after granting permission, the screen can ask the hook to register without opening another system prompt.

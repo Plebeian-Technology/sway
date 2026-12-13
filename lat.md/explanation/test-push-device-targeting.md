@@ -27,11 +27,11 @@ Test notifications execute with `kind: "test_push"` to bypass preference filteri
 
 `SendNativePushJob` evaluates an explicit `kind: "test_push"` bypass before enforcing notification preference filters. This prevents test notifications from being silently discarded when users have disabled standard notification categories.
 
+The HTTP response acknowledges that the job entered the queue. The mobile screen reports that status because the worker contacts the push provider after the HTTP request completes.
+
 ## Mobile: only usePushToken sends the token to the server
 
-Device push token registration is restricted to `usePushToken` while preference screens only read tokens for test dispatches.
+`usePushToken` obtains the native device token and registers it with the server. The preferences screen reads the token and registration status from `useDeviceRegistration`.
 
-`NotificationPrefsScreen` (`mobile/src/screens/NotificationPrefsScreen.tsx`) avoids calling `getExpoPushTokenAsync`. It invokes `Notifications.getDevicePushTokenAsync` solely after permission grant to retrieve the token for test-push requests. `usePushToken`, mounted at the application root, serves as the exclusive mechanism that submits device tokens to backend endpoints.
-
-`PushTab` queries `useDeviceRegistration` to verify server registration state. `usePushToken` manages transmission while `PushTab` reads status and renders the action trigger.
+The screen uses the token whose registration succeeded for the test request. This keeps a native token change from sending a test request for a token that the server has yet to confirm.
 

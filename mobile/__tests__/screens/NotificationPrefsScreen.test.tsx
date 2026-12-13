@@ -54,7 +54,7 @@ jest.mock("../../src/api/client", () => ({
 // Watch react-native's Linking.openSettings without replacing the whole react-native
 // module — replacing it breaks the css-interop JSX runtime. Instead we swap out the
 // live module's openSettings property and put the original back afterwards.
-import { AccessibilityInfo, Linking as RNLinking } from "react-native";
+import { AccessibilityInfo, AppState, type AppStateStatus, Linking as RNLinking } from "react-native";
 const mockOpenSettings = jest.fn();
 const originalOpenSettings = RNLinking.openSettings;
 RNLinking.openSettings = (...args: unknown[]) => {
@@ -77,7 +77,15 @@ import { ApiRequestError, GENERIC_ERROR_MESSAGE } from "../../src/api/errors";
 const wrap = (ui: React.ReactElement) => render(<ThemeProvider initialMode="light">{ui}</ThemeProvider>);
 
 describe("NotificationPrefsScreen", () => {
+    let changeAppState: (state: AppStateStatus) => void = () => {};
+    const removeAppStateListener = jest.fn();
+
     beforeEach(() => {
+        removeAppStateListener.mockClear();
+        jest.spyOn(AppState, "addEventListener").mockImplementation((_event, handler) => {
+            changeAppState = handler as (state: AppStateStatus) => void;
+            return { remove: removeAppStateListener };
+        });
         mockToggle.mockReset();
         mockToggle.mockResolvedValue(undefined);
         mockRefresh.mockReset();
@@ -92,6 +100,7 @@ describe("NotificationPrefsScreen", () => {
         ];
         mockRegistrationStatus = "registered";
         mockDeviceToken = "calling-token";
+        mockRegisterPushToken.mockClear();
         mockApiPost.mockReset();
         mockApiPost.mockResolvedValue({ sent: true });
         mockApiGet.mockReset();
@@ -112,7 +121,9 @@ describe("NotificationPrefsScreen", () => {
             .mockResolvedValue({ status: "granted", canAskAgain: true });
     });
 
-    test("loaded state — renders heading, lead, and 4 D-37 toggles inside a Card", () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    test("shows only preferences supported by mobile delivery", () => {
         wrap(<NotificationPrefsScreen />);
 
         expect(screen.getByText(PARITY_COPY.notifications.title)).toBeTruthy();
@@ -121,31 +132,45 @@ describe("NotificationPrefsScreen", () => {
         expect(screen.getByTestId("notification-prefs-card")).toBeTruthy();
 
         expect(screen.getByTestId("pref-toggle-botm_announcement")).toBeTruthy();
-        expect(screen.getByTestId("pref-toggle-legislator_voted")).toBeTruthy();
-        expect(screen.getByTestId("pref-toggle-vote_window_closing")).toBeTruthy();
+        expect(screen.queryByTestId("pref-toggle-legislator_voted")).toBeNull();
+        expect(screen.queryByTestId("pref-toggle-vote_window_closing")).toBeNull();
         expect(screen.getByTestId("pref-toggle-org_position_taken")).toBeTruthy();
 
         expect(screen.getByText(PARITY_COPY.notifications.botmAnnouncement.label)).toBeTruthy();
         expect(screen.getByText(PARITY_COPY.notifications.botmAnnouncement.description)).toBeTruthy();
         expect(screen.getByText("Bill of the Month announcements")).toBeTruthy();
         expect(screen.getByText("We'll let you know when a new Bill of the Month is released.")).toBeTruthy();
-        expect(screen.getByText(PARITY_COPY.notifications.legislatorVoted.label)).toBeTruthy();
-        expect(screen.getByText(PARITY_COPY.notifications.voteWindowClosing.label)).toBeTruthy();
         expect(screen.getByText(PARITY_COPY.notifications.orgPositionTaken.label)).toBeTruthy();
     });
 
-    test("loading state — shows ActivityIndicator with accessibility label", () => {
+    test("disables preference switches until loading completes", () => {
         mockLoading = true;
-        wrap(<NotificationPrefsScreen />);
+        const tree = wrap(<NotificationPrefsScreen />);
         expect(screen.getByLabelText("Loading preferences")).toBeTruthy();
+        const switchId = "pref-switch-botm_announcement";
+        expect(screen.getByTestId(switchId)).toBeDisabled();
+        fireEvent(screen.getByTestId(switchId), "valueChange", false);
+        expect(mockToggle).not.toHaveBeenCalled();
+
+        mockLoading = false;
+        tree.rerender(
+            <ThemeProvider initialMode="light">
+                <NotificationPrefsScreen />
+            </ThemeProvider>,
+        );
+        expect(screen.getByTestId(switchId)).toBeEnabled();
     });
 
-    test("error state — renders PARITY_COPY.notifications.errorSave inline", () => {
+    test("keeps switches disabled after a load error and offers a retry", () => {
         mockError = new Error("boom");
         wrap(<NotificationPrefsScreen />);
-        const errorNode = screen.getByTestId("notification-prefs-error");
-        expect(errorNode).toBeTruthy();
-        expect(screen.getByText(PARITY_COPY.notifications.errorSave)).toBeTruthy();
+        expect(screen.getByTestId("notification-prefs-error")).toHaveTextContent(PARITY_COPY.notifications.errorLoad);
+        const toggle = screen.getByTestId("pref-switch-botm_announcement");
+        expect(toggle).toBeDisabled();
+        fireEvent(toggle, "valueChange", false);
+        expect(mockToggle).not.toHaveBeenCalled();
+        fireEvent.press(screen.getByTestId("notification-prefs-retry"));
+        expect(mockRefresh).toHaveBeenCalledTimes(1);
     });
 
     test("calls toggle on switch press with the verified D-37 key + next value", () => {
@@ -154,6 +179,37 @@ describe("NotificationPrefsScreen", () => {
         // tappable. Only the Switch reports valueChange, so fire the event on pref-switch-{key}.
         fireEvent(screen.getByTestId("pref-switch-botm_announcement"), "valueChange", false);
         expect(mockToggle).toHaveBeenCalledWith("botm_announcement", false);
+    });
+
+    test("keeps overlapping preference saves disabled independently", async () => {
+        let finishBill = () => {};
+        let finishOrg = () => {};
+        mockToggle
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        finishBill = resolve;
+                    }),
+            )
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        finishOrg = resolve;
+                    }),
+            );
+        wrap(<NotificationPrefsScreen />);
+        const billSwitch = "pref-switch-botm_announcement";
+        const orgSwitch = "pref-switch-org_position_taken";
+        fireEvent(screen.getByTestId(billSwitch), "valueChange", false);
+        fireEvent(screen.getByTestId(orgSwitch), "valueChange", true);
+
+        expect(screen.getByTestId(billSwitch)).toBeDisabled();
+        expect(screen.getByTestId(orgSwitch)).toBeDisabled();
+        await act(async () => finishOrg());
+        expect(screen.getByTestId(billSwitch)).toBeDisabled();
+        expect(screen.getByTestId(orgSwitch)).toBeEnabled();
+        await act(async () => finishBill());
+        expect(screen.getByTestId(billSwitch)).toBeEnabled();
     });
 
     describe("Push tab", () => {
@@ -180,6 +236,7 @@ describe("NotificationPrefsScreen", () => {
                 status: "undetermined",
                 canAskAgain: true,
             });
+            mockRegistrationStatus = "idle";
             wrap(<NotificationPrefsScreen />);
             const cta = await screen.findByTestId("push-enable-cta");
             expect(cta).toBeTruthy();
@@ -187,6 +244,7 @@ describe("NotificationPrefsScreen", () => {
             // The send-test button must be hidden while push permission is not granted.
             expect(screen.queryByTestId("push-test-cta")).toBeNull();
 
+            (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted" });
             fireEvent.press(cta);
             await waitFor(() => expect(Notifications.requestPermissionsAsync).toHaveBeenCalled());
             await waitFor(() => expect(mockRegisterPushToken).toHaveBeenCalled());
@@ -222,6 +280,86 @@ describe("NotificationPrefsScreen", () => {
             expect(screen.queryByTestId("push-test-cta")).toBeNull();
         });
 
+        test("foreground grants and regrants wait for confirmation before enabling tests", async () => {
+            mockRegistrationStatus = "idle";
+            const getPermissions = Notifications.getPermissionsAsync as jest.Mock;
+            getPermissions.mockResolvedValue({ status: "denied", canAskAgain: false });
+            const tree = wrap(<NotificationPrefsScreen />);
+            await screen.findByTestId("push-settings-cta");
+
+            getPermissions.mockResolvedValue({ status: "granted" });
+            await act(async () => changeAppState("background"));
+            expect(mockRegisterPushToken).not.toHaveBeenCalled();
+            await act(async () => changeAppState("active"));
+            expect(mockRegisterPushToken).toHaveBeenCalledTimes(1);
+            expect(screen.queryByTestId("push-test-cta")).toBeNull();
+            await act(async () => changeAppState("active"));
+            expect(mockRegisterPushToken).toHaveBeenCalledTimes(1);
+
+            mockRegistrationStatus = "registered";
+            tree.rerender(
+                <ThemeProvider initialMode="light">
+                    <NotificationPrefsScreen />
+                </ThemeProvider>,
+            );
+            await screen.findByTestId("push-test-cta");
+            await act(async () => changeAppState("active"));
+            expect(mockRegisterPushToken).toHaveBeenCalledTimes(1);
+
+            getPermissions.mockResolvedValue({ status: "denied", canAskAgain: false });
+            await act(async () => changeAppState("active"));
+            expect(screen.getByTestId("push-settings-cta")).toBeTruthy();
+            expect(screen.queryByTestId("push-test-cta")).toBeNull();
+            expect(screen.queryByText(PARITY_COPY.notifications.push.subscribedCopy)).toBeNull();
+
+            let finishRegistration: () => void = () => {};
+            mockRegisterPushToken.mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        finishRegistration = resolve;
+                    }),
+            );
+            getPermissions.mockResolvedValue({ status: "granted" });
+            await act(async () => changeAppState("active"));
+            expect(mockRegisterPushToken).toHaveBeenCalledTimes(2);
+            expect(screen.getByTestId("push-registering-status")).toBeTruthy();
+            expect(screen.queryByTestId("push-test-cta")).toBeNull();
+            await act(async () => finishRegistration());
+            expect(screen.getByTestId("push-test-cta")).toBeTruthy();
+
+            tree.unmount();
+            expect(removeAppStateListener).toHaveBeenCalled();
+        });
+
+        test("offers retry for a failed registration and waits for server confirmation", async () => {
+            mockRegistrationStatus = "failed";
+            const tree = wrap(<NotificationPrefsScreen />);
+            const retry = await screen.findByTestId("push-retry-cta");
+            expect(screen.getByText(PARITY_COPY.notifications.push.registrationErrorCopy)).toBeTruthy();
+            expect(screen.queryByTestId("push-registering-status")).toBeNull();
+            expect(screen.queryByTestId("push-test-cta")).toBeNull();
+            expect(mockRegisterPushToken).not.toHaveBeenCalled();
+
+            fireEvent.press(retry);
+            expect(mockRegisterPushToken).toHaveBeenCalledTimes(1);
+            mockRegistrationStatus = "registering";
+            tree.rerender(
+                <ThemeProvider initialMode="light">
+                    <NotificationPrefsScreen />
+                </ThemeProvider>,
+            );
+            expect(screen.queryByTestId("push-retry-cta")).toBeNull();
+            expect(screen.queryByTestId("push-test-cta")).toBeNull();
+
+            mockRegistrationStatus = "registered";
+            tree.rerender(
+                <ThemeProvider initialMode="light">
+                    <NotificationPrefsScreen />
+                </ThemeProvider>,
+            );
+            expect(await screen.findByTestId("push-test-cta")).toBeTruthy();
+        });
+
         test("granted-and-registered state — shows subscribed copy + Send test CTA enabled", async () => {
             (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({
                 status: "granted",
@@ -237,14 +375,13 @@ describe("NotificationPrefsScreen", () => {
             expect(screen.queryByTestId("push-registering-status")).toBeNull();
         });
 
-        test("test-send POSTs to /api/v1/notifications/test_push with calling device's push_token (HIGH 3a)", async () => {
+        test("queues a test for the server-confirmed device token", async () => {
             (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({
                 status: "granted",
                 canAskAgain: true,
             });
-            (Notifications.getDevicePushTokenAsync as jest.Mock).mockResolvedValue({ data: "calling-token" });
             mockRegistrationStatus = "registered";
-            mockDeviceToken = "calling-token";
+            mockDeviceToken = "confirmed-token";
             wrap(<NotificationPrefsScreen />);
             const testCta = await screen.findByTestId("push-test-cta");
 
@@ -253,9 +390,51 @@ describe("NotificationPrefsScreen", () => {
 
             const [path, body] = mockApiPost.mock.calls[0];
             expect(path).toBe("/api/v1/notifications/test_push");
-            expect(body).toEqual({ push_token: "calling-token" });
+            expect(body).toEqual({ push_token: "confirmed-token" });
+            expect(Notifications.getDevicePushTokenAsync).not.toHaveBeenCalled();
 
-            await waitFor(() => expect(screen.getByText(PARITY_COPY.notifications.push.testSentCopy)).toBeTruthy());
+            expect(await screen.findByText("Test notification queued.")).toBeTruthy();
+        });
+
+        test("keeps one test send in flight during presses and device token changes", async () => {
+            let resolvePost!: (result: { sent: boolean }) => void;
+            mockApiPost.mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolvePost = resolve;
+                }),
+            );
+            const tree = wrap(<NotificationPrefsScreen />);
+            const testCta = await screen.findByTestId("push-test-cta");
+
+            act(() => {
+                fireEvent.press(testCta);
+                fireEvent.press(testCta);
+            });
+            expect(mockApiPost).toHaveBeenCalledTimes(1);
+            expect(testCta).toBeDisabled();
+            expect(testCta).toBeBusy();
+
+            mockDeviceToken = "rotated-token";
+            tree.rerender(
+                <ThemeProvider initialMode="light">
+                    <NotificationPrefsScreen />
+                </ThemeProvider>,
+            );
+            expect(screen.getByTestId("push-test-cta")).toBeDisabled();
+            expect(screen.queryByText(PARITY_COPY.notifications.push.testQueuedCopy)).toBeNull();
+
+            await act(async () => resolvePost({ sent: true }));
+
+            const rotatedTestCta = screen.getByTestId("push-test-cta");
+            expect(rotatedTestCta).toBeEnabled();
+            expect(rotatedTestCta).not.toBeBusy();
+            expect(screen.queryByText(PARITY_COPY.notifications.push.testQueuedCopy)).toBeNull();
+
+            fireEvent.press(rotatedTestCta);
+            expect(mockApiPost).toHaveBeenLastCalledWith("/api/v1/notifications/test_push", {
+                push_token: "rotated-token",
+            });
+            expect(await screen.findByText(PARITY_COPY.notifications.push.testQueuedCopy)).toBeTruthy();
         });
 
         test("test-send-error state — POST failure renders error copy", async () => {
@@ -273,6 +452,7 @@ describe("NotificationPrefsScreen", () => {
             await waitFor(() =>
                 expect(screen.getByText(PARITY_COPY.notifications.push.testSendErrorCopy)).toBeTruthy(),
             );
+            expect(testCta).toBeEnabled();
         });
 
         test("H2 invariant — Push tab does NOT call getExpoPushTokenAsync", async () => {
@@ -439,7 +619,7 @@ describe("NotificationPrefsScreen", () => {
             expect(mockApiPatch).not.toHaveBeenCalled();
         });
 
-        test("the button is busy and disabled while the request is in flight, so a second tap sends nothing", async () => {
+        test("locks the organization controls and Save button while saving the displayed choices", async () => {
             let finish: () => void = () => {};
             mockApiPatch.mockImplementationOnce(
                 () =>
@@ -460,16 +640,42 @@ describe("NotificationPrefsScreen", () => {
             fireEvent.press(screen.getByTestId("org-defaults-save"));
             expect(mockApiPatch).toHaveBeenCalledTimes(1);
 
+            const switchIds = [
+                "pref-switch-notify_on_new_position_default",
+                "pref-switch-notify_on_support_change_default",
+                "pref-switch-notify_on_summary_change_default",
+            ];
+            for (const id of switchIds) {
+                const toggle = screen.getByTestId(id);
+                expect(toggle).toBeDisabled();
+                fireEvent(toggle, "valueChange", false);
+                expect(toggle.props.value).toBe(true);
+            }
+            const weekly = screen.getByTestId("org-defaults-cadence-weekly");
+            expect(weekly).toBeDisabled();
+            fireEvent.press(weekly);
+            expect(screen.getByTestId("org-defaults-cadence-every_change").props.accessibilityState.selected).toBe(
+                true,
+            );
+            expect(mockApiPatch.mock.calls[0][1]).toEqual({
+                notify_on_new_position_default: true,
+                notify_on_support_change_default: true,
+                notify_on_summary_change_default: true,
+                org_position_cadence_default: "every_change",
+            });
+
             await act(async () => {
                 finish();
             });
             await screen.findByTestId("notification-prefs-save-status");
             expect(screen.getByTestId("org-defaults-save").props.accessibilityState.disabled).toBe(false);
+            expect(screen.getByTestId(switchIds[0])).toBeEnabled();
+            expect(screen.getByTestId("org-defaults-cadence-weekly")).toBeEnabled();
         });
     });
 
     describe("snapshots (Phase 37 Plan 06 evidence pack)", () => {
-        test("loaded state with 4 toggles + Push tab granted-and-registered", async () => {
+        test("loaded preferences and registered push device", async () => {
             (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({
                 status: "granted",
                 canAskAgain: true,

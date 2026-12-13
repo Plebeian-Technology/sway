@@ -5,29 +5,24 @@ lat:
 
 # NotificationPrefsScreen
 
-`NotificationPrefsScreen` (`mobile/src/screens/NotificationPrefsScreen.tsx`) is everything a user can turn on or off about notifications.
+`NotificationPrefsScreen` (`mobile/src/screens/NotificationPrefsScreen.tsx`) shows mobile notification preferences, device push registration, and organization defaults.
 
 - The top of the screen:
 
 - heading and intro text from `PARITY_COPY.notifications.{title,lead}`
-- four switches inside a Card
+- two switches inside a Card. They become editable after preferences load. The error state offers a retry when loading fails.
 - each switch's label and description come from
-  `PARITY_COPY.notifications.{botmAnnouncement,legislatorVoted,
-  voteWindowClosing,orgPositionTaken}`
+  `PARITY_COPY.notifications.{botmAnnouncement,orgPositionTaken}`
 - `PreferenceToggle` is a `ListRow` with a native `Switch` on it
+- The API retains `legislator_voted` and `vote_window_closing` for existing clients. The mobile screen omits those switches because the corresponding delivery paths do not read them.
 
-- The push section has six states. Having permission is not the same thing as being registered with the server:
+- The push section refreshes iOS permission when returning from Settings and starts registration if permission was granted while away. The screen offers a test only after the server confirms registration:
 
-1. `loading` — the first `getPermissionsAsync()` call is still running
-2. `undetermined` — an "Enable push notifications" button
-3. `denied` — the denied message plus a "Go to Settings" button
-4. `granted-pending-registration` — the user said yes, but the server has
-   not confirmed the device push token yet, so the send-test button stays
-   HIDDEN
-5. `granted-and-registered` — permission given AND the server confirmed;
-   "Send test notification" is available
-6. `test-sent` / `test-send-error` — what happened after that button was
-   pressed
+1. The first permission check shows a spinner.
+2. When permission can be requested, the screen shows "Enable push notifications".
+3. When permission was denied and the OS will not prompt again, the screen shows "Go to Settings".
+4. Registration in progress shows "Registering this device…". A failed registration offers "Retry registration".
+5. Confirmed registration enables "Send test notification". The button stays disabled while the request is pending, then the screen shows whether the test was queued for the current device.
 
 - Below the switches sits an "Organization position updates" card — see [[docs/explanation/org-notification-cascade-and-defaults.md|org-notification-cascade-and-defaults.md]] for what it fetches and the asymmetric on/off cascade.
 
@@ -41,6 +36,6 @@ The "Save preferences" button for the organization defaults card is pinned in a 
 
 - The footer (`notification-prefs-footer`) is a sibling of the scroll view, padded by the larger of the bottom safe-area inset and 12pt.
 - The form state lives in `useOrgDefaultsForm`; the card only renders the fields, and the footer owns the button.
-- While the PATCH is in flight, while the defaults are still loading, or after they failed to load, the button is disabled with `busy` set and reads "Saving…"; a ref also blocks a second request.
+- Save is disabled while the defaults load and after a load failure. During a save, the switches, cadence picker, and button are disabled, and the button reads "Saving…". A ref also blocks a second request.
 - Success shows `PARITY_COPY.notifications.saved` (the web flash wording) in a polite live region, announces it with `AccessibilityInfo`, and clears after four seconds or on the next edit.
 - Failure shows an alert in the footer and keeps every chosen value so the user can retry. A 4xx `ApiRequestError` message is shown as is; a network, 5xx or bare "HTTP nnn" message falls back to `PARITY_COPY.notifications.saveError`.

@@ -13,6 +13,7 @@ class EgressGuard
 
   TTL = 60
   CONNECT_TIMEOUT = 9
+  COUNTER_LOCK_TIMEOUT = 0.1
   PROXY = "127.0.0.1"
   PORT = 8081
   LOOKUP = {4 => "api.ipify.org", 6 => "api6.ipify.org"}.freeze
@@ -68,39 +69,56 @@ class EgressGuard
     raise Blocked
   end
 
-  def cache_exit(file, expected = nil)
+  def cache_exit(expected = nil)
     id = exit_id
     raise Blocked if expected && id != expected
     id
   rescue
-    file.truncate(0)
+    clear_cache
     raise
   end
 
+  def clear_cache
+    File.write(@cache, "", perm: 0o600)
+  end
+
+  def cache_record
+    contents = File.read(@cache)
+    return {} if contents.empty?
+
+    JSON.parse(contents) || {}
+  rescue Errno::ENOENT
+    {}
+  end
+
+  def write_record(path, record)
+    File.write("#{path}.new", JSON.generate(record), perm: 0o600)
+    File.rename("#{path}.new", path)
+  end
+
   def verify!(family)
-    File.open(@cache, File::RDWR | File::CREAT, 0o600) do |file|
-      raise Blocked unless file.flock(File::LOCK_EX)
-      id = cache_exit(file)
+    File.open("#{@cache}.verify.lock", "w", 0o600) do |lock|
+      raise Blocked unless lock.flock(File::LOCK_EX)
+      id = cache_exit
       key = family.to_s
-      record = JSON.parse(file.read) unless file.size.zero?
-      unless record && record["id"] == id
-        file.truncate(0)
+      record = cache_record
+      unless record["id"] == id
+        clear_cache
         record = {"id" => id}
       end
-      return id if record.fetch(key, 0) > now
+      expires_at = record[key]
+      return id if expires_at && expires_at > now
 
-      file.rewind
       direct = public_ip(address(family, false))
       routed = public_ip(address(family, true))
       raise Blocked unless [direct, routed].all? { |ip| ip.ipv4? == (family == 4) }
       raise Blocked if direct == routed || (family == 6 && direct.mask(64) == routed.mask(64))
-      cache_exit(file, id)
+      cache_exit(id)
 
-      file.write(JSON.generate(record.merge(key => now + TTL, "ipv#{key}" => routed.to_s, "verified_at_#{key}" => Time.now.to_i)))
-      file.truncate(file.pos)
+      write_record(@cache, record.merge(key => now + TTL, "ipv#{key}" => routed.to_s, "verified_at_#{key}" => Time.now.to_i))
       id
     rescue JSON::ParserError
-      file.truncate(0)
+      clear_cache
       raise
     end
   end
@@ -114,26 +132,26 @@ class EgressGuard
 
   def count(event)
     File.open("#{@cache}.lock", "w", 0o600) do |lock|
-      next unless lock.flock(File::LOCK_EX)
+      deadline = now + COUNTER_LOCK_TIMEOUT
+      until lock.flock(File::LOCK_EX | File::LOCK_NB)
+        remaining = deadline - now
+        raise Timeout::Error unless remaining.positive?
+        sleep [remaining, 0.005].min
+      end
       data = metrics
       data[event] += 1
       data["last_#{event}_at"] = Time.now.to_i
-      File.write("#{@cache}.new", JSON.generate(data), perm: 0o600)
-      File.rename("#{@cache}.new", "#{@cache}.metrics")
+      write_record("#{@cache}.metrics", data)
     end
-  rescue IOError, SystemCallError, JSON::ParserError
+  rescue IOError, SystemCallError, JSON::ParserError, Timeout::Error
     warn "Legislation proxy counters unavailable"
   end
 
   def observations(id)
     return {} unless id
-    File.open(@cache) do |file|
-      return {} unless file.flock(File::LOCK_SH | File::LOCK_NB) && !file.size.zero?
-      record = JSON.parse(file.read)
-      return record if record["id"] == id
-    end
-    {}
-  rescue Errno::ENOENT, JSON::ParserError
+    record = cache_record
+    (record["id"] == id) ? record : {}
+  rescue JSON::ParserError
     {}
   end
 
@@ -152,8 +170,8 @@ class EgressGuard
   def connect(input)
     deadline = now + CONNECT_TIMEOUT
     header = input.gets("\r\n\r\n", 16_384)
+    yield header if block_given?
     raise Blocked unless header&.end_with?("\r\n\r\n")
-    return yield if block_given? && header.match?(/\AGET \/status HTTP\/1\.[01]\r\n/)
     match = /\ACONNECT (\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+):443 HTTP\/1\.[01]\r\n/.match(header)
     raise Blocked unless match
     host = match[1].delete_prefix("[").delete_suffix("]")
@@ -200,18 +218,19 @@ class EgressGuard
   end
 
   def serve(input, output)
-    checking = false
+    connect_attempt = false
     socket = Timeout.timeout(CONNECT_TIMEOUT) do
-      connect(input) do
-        checking = true
+      connect(input) do |header|
+        connect_attempt = header&.match?(/\ACONNECT(?:[ \t\r\n]|\z)/)
+        next unless header&.end_with?("\r\n\r\n") && header.match?(/\AGET \/status HTTP\/1\.[01]\r\n/)
+
         body = JSON.generate(status)
         output.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n" \
           "Content-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
         output.flush
-        nil
+        return
       end
     end
-    return unless socket
     output.write("HTTP/1.1 200 Connection Established\r\n\r\n")
     output.flush
     established = true
@@ -227,7 +246,7 @@ class EgressGuard
     nil
   ensure
     socket&.close
-    count("rejected") unless checking || established
+    count("rejected") if connect_attempt && !established
   end
 end
 

@@ -22,10 +22,12 @@ jest.mock("../../src/hooks/useNotificationPrefs", () => {
 
 let mockRegistrationStatus: "idle" | "registering" | "registered" | "failed" = "registered";
 let mockDeviceToken: string | null = "calling-token";
+const mockRegisterPushToken = jest.fn(async () => {});
 jest.mock("../../src/state/DeviceRegistrationContext", () => ({
     useDeviceRegistration: () => ({
         registrationStatus: mockRegistrationStatus,
         deviceToken: mockDeviceToken,
+        registerPushToken: mockRegisterPushToken,
     }),
     useDeviceRegistrationWriter: () => () => {},
     DeviceRegistrationProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -87,11 +89,11 @@ describe("NotificationPrefsScreen - Empirical Adversarial Challenge", () => {
         expect(screen.getByTestId("pref-toggle-botm_announcement")).toBeTruthy();
         expect(screen.getByTestId("pref-switch-botm_announcement")).toBeTruthy();
 
-        expect(screen.getByTestId("pref-toggle-legislator_voted")).toBeTruthy();
-        expect(screen.getByTestId("pref-switch-legislator_voted")).toBeTruthy();
+        expect(screen.queryByTestId("pref-toggle-legislator_voted")).toBeNull();
+        expect(screen.queryByTestId("pref-switch-legislator_voted")).toBeNull();
 
-        expect(screen.getByTestId("pref-toggle-vote_window_closing")).toBeTruthy();
-        expect(screen.getByTestId("pref-switch-vote_window_closing")).toBeTruthy();
+        expect(screen.queryByTestId("pref-toggle-vote_window_closing")).toBeNull();
+        expect(screen.queryByTestId("pref-switch-vote_window_closing")).toBeNull();
 
         expect(screen.getByTestId("pref-toggle-org_position_taken")).toBeTruthy();
         expect(screen.getByTestId("pref-switch-org_position_taken")).toBeTruthy();

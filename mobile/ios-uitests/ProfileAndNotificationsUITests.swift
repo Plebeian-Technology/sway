@@ -22,8 +22,9 @@ final class ProfileAndNotificationsUITests: SwayUITestCase {
         waitForElement("notification-prefs-screen")
         waitForElement("org-defaults-cadence-daily")
 
-        let botmSwitch = app.switches["pref-switch-botm_announcement"].firstMatch
-        XCTAssertTrue(botmSwitch.waitForExistence(timeout: 10), "Expected pref-switch-botm_announcement to exist")
+        let botmSwitch = app.switches.matching(identifier: "pref-switch-botm_announcement")
+            .matching(NSPredicate(format: "enabled == true")).firstMatch
+        XCTAssertTrue(botmSwitch.waitForExistence(timeout: 10), "Expected the Bill of the Month switch to be enabled")
         botmSwitch.tap()
 
         let prefReq = server.waitForRequest(
