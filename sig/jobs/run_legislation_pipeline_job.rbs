@@ -1,26 +1,8 @@
 # RBS signature for RunLegislationPipelineJob (Phase 52 Plan 07).
 # Zero `untyped` per project memory feedback_rbs_avoid_untyped.
 class RunLegislationPipelineJob < ApplicationJob
-  # THE FOUR VALUES #record_stage_result WRITES, and the alias is USED by that
-  # method's signature rather than left beside it. It listed two of the four
-  # and was referenced nowhere, so Steep reported nothing while "skipped" and
-  # then "not_run" were added to the code — and the first signature that did
-  # use it would have inherited a two-value status and a missing "reason" key.
-  # Now a fifth status is a type error at the call site, which is the only
-  # place the constraint can bite. (BE25-04)
-  #
-  # The `stage_outcome` and `stage_results_payload` aliases beside it are gone.
-  # They were referenced only by each other, so nothing checked them, and the
-  # content had already drifted: #record_stage_result writes "error" and
-  # "reason" only when present, which is `?"error" => String`, not
-  # `"error" => String?`. A signature that ever consumed the alias would have
-  # rejected an ordinary {"status" =>, "at" =>} entry. There is no natural
-  # consumer to wire them to either — PipelineRunBill#stage_results is `untyped`
-  # in the rbs_rails-generated file — so they are deleted rather than corrected
-  # into a second dead claim. (BE26-07)
-  #
   # @lat: [[llm-summaries#Batch summarisation#Why a submitted item is a verdict, not a silence]]
-  type stage_status = "succeeded" | "failed" | "skipped" | "not_run" | "awaiting_batch"
+  type stage_status = "succeeded" | "failed" | "skipped" | "not_run" | "awaiting_batch" | "deferred"
 
   STAGE_SERVICES: Hash[Symbol, String?]
   RUN_LEVEL_STAGES: Array[Symbol]

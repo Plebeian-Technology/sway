@@ -159,9 +159,11 @@ class RunLegislationPipelineJob < ApplicationJob
 
     while current && !seen.include?(current.id)
       seen << current.id
-      names.merge(
-        current.pipeline_run_stages.where(status: "succeeded").pluck(:stage_name).map(&:to_s)
-      )
+      completed = current.pipeline_run_stages.where(status: "succeeded").pluck(:stage_name).map(&:to_s)
+      if PipelineRunFinalizer.count_deferred_hearings(current).positive?
+        completed -= %w[fetch_hearings clean_testimony]
+      end
+      names.merge(completed)
       current = current.parent_run
     end
 
@@ -424,6 +426,11 @@ class RunLegislationPipelineJob < ApplicationJob
 
       next if stage_already_succeeded?(bill_run, stage)
 
+      if stage == :clean_testimony && bill_run.stage_results&.dig("fetch_hearings", "status") == "deferred"
+        record_stage_result(bill_run, stage, "deferred", reason: "docket_city_incomplete")
+        next
+      end
+
       # @lat: [[run-legislation-pipeline-job-internals#Inside run_bill_level_stage#Why the artifact-aware skip gate only applies to auto-included stages]]
       if auto_included
         bill = resolve_bill(bill_run)
@@ -448,7 +455,10 @@ class RunLegislationPipelineJob < ApplicationJob
 
         result = execute_bill_level_service(run, stage, bill_run)
         # @lat: [[pipeline-bill-stage-status-model#not_run: nothing was produced, but nothing failed]]
-        if result == :skipped_no_pdf
+        if result == :docket_city_incomplete
+          record_stage_result(bill_run, stage, "deferred", reason: "docket_city_incomplete")
+          bill_run.update_columns(error_message: PipelineRunFinalizer::INCOMPLETE_TESTIMONY) if bill_run.error_message.blank?
+        elsif result == :skipped_no_pdf
           record_stage_result(bill_run, stage, "skipped", error: "no_pdf_uploaded")
         elsif result == GenerateBillSummaryJob::STOOD_DOWN
           record_stage_result(bill_run, stage, "skipped", reason: "no_model_call_made")
@@ -500,8 +510,8 @@ class RunLegislationPipelineJob < ApplicationJob
     # @lat: [[llm-summaries#Batch summarisation#Why a submitted item is a verdict, not a silence]]
     stage_succeeded_count = run.pipeline_run_bills
       .where(
-        "json_extract(stage_results, ?) IN (?, ?, ?, ?)",
-        "$.#{stage}.status", "succeeded", "skipped", "not_run", "awaiting_batch"
+        "json_extract(stage_results, ?) IN (?, ?, ?, ?, ?)",
+        "$.#{stage}.status", "succeeded", "skipped", "not_run", "awaiting_batch", "deferred"
       )
       .count
     raise StageError, "all bills failed in stage #{stage} (stage-local success = 0)" if stage_succeeded_count.zero?

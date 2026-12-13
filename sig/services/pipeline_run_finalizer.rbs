@@ -4,7 +4,11 @@
 # `origin` is carried only into the bills_not_run log line; nil is what the
 # ingest passes, which has no operator origin to name.
 class PipelineRunFinalizer
+  INCOMPLETE_TESTIMONY: String
+
   def self.call: (run: LegislationPipelineRun, ?origin: String?) -> void
+
+  def self.count_deferred_hearings: (LegislationPipelineRun run) -> Integer
 
   # Reads failure from stage_results JSON, not the coarse status column: a bill
   # can fail a later stage after succeeding an earlier one.

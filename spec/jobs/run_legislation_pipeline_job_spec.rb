@@ -1057,6 +1057,63 @@ RSpec.describe RunLegislationPipelineJob do
     end
   end
 
+  describe "incomplete DocketCity testimony" do
+    let(:run) do
+      create(:legislation_pipeline_run, sway_locale: sway_locale,
+        stages: %w[fetch-hearings clean-testimony], download_missing_assets: false)
+    end
+
+    before do
+      allow(FetchHearingsService).to receive(:new).and_return(instance_double(FetchHearingsService, call: :docket_city_incomplete))
+    end
+
+    it "preserves prior testimony, records the gap on every bill and finishes partial" do
+      bills = create_list(:bill, 6, sway_locale: sway_locale, scheduled_release_date_utc: nil)
+      rows = bills.map.with_index do |bill, index|
+        create(:pipeline_run_bill, legislation_pipeline_run: run, sort_order: index, bill_external_id: bill.external_id)
+      end
+      expect(Testimony::CleanAndGroupService).not_to receive(:new)
+
+      described_class.new.perform(run.id)
+
+      expect(run.reload.status).to eq("partial")
+      expect(run.error_message).to include("DocketCity")
+      rows.each do |row|
+        expect(row.reload.error_message).to include("DocketCity")
+        %w[fetch_hearings clean_testimony].each do |stage|
+          expect(row.stage_results.fetch(stage)).to include("status" => "deferred", "reason" => "docket_city_incomplete")
+        end
+      end
+    end
+
+    it "retries deferred stages when a later failure makes the run resumable" do
+      parent = create(:legislation_pipeline_run, status: "failed", sway_locale: sway_locale)
+      %w[fetch_hearings clean_testimony].each do |stage|
+        PipelineRunStage.create!(legislation_pipeline_run: parent, stage_name: stage, status: "succeeded")
+      end
+      create(:pipeline_run_bill, legislation_pipeline_run: parent, stage_results: {
+        "fetch_hearings" => {"status" => "deferred"},
+        "clean_testimony" => {"status" => "deferred"}
+      })
+      run.update!(parent_run: parent)
+      expect(described_class.new.send(:stages_to_run, run, "resume")).to eq([:fetch_hearings, :clean_testimony])
+    end
+
+    it "defers cleanup after auto-included hearing discovery returns incomplete coverage" do
+      bill = create(:bill, sway_locale: sway_locale)
+      single = create(:legislation_pipeline_run, sway_locale: sway_locale, bill: bill,
+        stages: %w[clean-testimony], download_missing_assets: true)
+      allow(FetchBillsService).to receive(:new).and_return(instance_double(FetchBillsService, call: []))
+      allow(Pipeline::ArtifactPresence).to receive(:present?).and_return(false)
+      expect(Testimony::CleanAndGroupService).not_to receive(:new)
+
+      described_class.new.perform(single.id)
+
+      expect(single.reload.status).to eq("partial")
+      expect(single.pipeline_run_bills.first.stage_results.dig("clean_testimony", "status")).to eq("deferred")
+    end
+  end
+
   describe "#perform — 5-consecutive-failure budget" do
     let!(:bill_runs) do
       (1..6).map do |i|

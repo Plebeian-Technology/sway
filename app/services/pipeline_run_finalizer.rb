@@ -2,16 +2,21 @@
 
 # @lat: [[llm-summaries#Batch summarisation#One finalizer for the job and the ingest]]
 class PipelineRunFinalizer
+  INCOMPLETE_TESTIMONY = "DocketCity provides incomplete hearing coverage. Testimony could not be refreshed."
+
   # @lat: [[llm-summaries#Batch summarisation#One finalizer for the job and the ingest]]
   def self.call(run:, origin: nil)
     if run.can_mark_succeeded?
       report_bills_nothing_ran_for(run, origin)
       failed_bills = count_failed_bills(run)
-      if failed_bills.positive?
+      deferred_count = count_deferred_hearings(run)
+      if failed_bills.positive? || deferred_count.positive?
+        run.error_message = INCOMPLETE_TESTIMONY if deferred_count.positive? && run.error_message.blank?
         SwayLogging.info(
           "run_legislation_pipeline.partial",
           run_id: run.id,
           failed_bills: failed_bills,
+          deferred_hearings: deferred_count,
           total_bills: run.pipeline_run_bills.count
         )
         run.mark_partial!
@@ -30,6 +35,10 @@ class PipelineRunFinalizer
   end
 
   # @lat: [[llm-summaries#Batch summarisation#One finalizer for the job and the ingest]]
+  def self.count_deferred_hearings(run)
+    run.pipeline_run_bills.where("json_extract(stage_results, '$.fetch_hearings.status') = 'deferred'").count
+  end
+
   def self.count_failed_bills(run)
     failed_clause = RunLegislationPipelineJob::BILL_LEVEL_STAGES
       .map { |stage| "json_extract(stage_results, '$.#{stage}.status') = 'failed'" }
