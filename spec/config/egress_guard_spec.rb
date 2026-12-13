@@ -19,7 +19,35 @@ RSpec.describe EgressGuard do
     allow(guard).to receive(:address).with(4, true).and_return("1.1.1.1")
   end
 
-  after { FileUtils.rm_f(cache) }
+  after { FileUtils.rm_f([cache, "#{cache}.metrics", "#{cache}.lock"]) }
+
+  it "reports only the current exit's verified addresses without probing or counting reads" do
+    guard.verify!(4)
+    expect(guard).not_to receive(:address)
+    output = StringIO.new
+    guard.serve(StringIO.new("GET /status HTTP/1.1\r\n\r\n"), output)
+    headers, body = output.string.split("\r\n\r\n")
+    expect(headers).to include("200 OK", "Cache-Control: no-store")
+    expect(JSON.parse(body)).to include("state" => "online", "exit_id" => "ordinary", "ipv4" => "1.1.1.1",
+      "verified_at_4" => be_a(Integer), "established" => 0, "rejected" => 0)
+    expect(output.string + File.read(cache)).not_to include("8.8.8.8")
+    state["ExitNodeStatus"]["ID"] = "other"
+    expect(guard.status).to include("ipv4" => nil, "verified_at_4" => nil)
+    state["ExitNodeStatus"]["Online"] = false
+    expect(guard.status).to include("state" => "blocked", "exit_id" => nil, "ipv4" => nil)
+  end
+
+  it "counts concurrent rejected attempts across workers" do
+    Array.new(8) do
+      Thread.new do
+        worker = described_class.new("auto:any", cache: cache)
+        worker.serve(StringIO.new("CONNECT example.test:80 HTTP/1.1\r\n\r\n"), StringIO.new)
+      rescue EgressGuard::Blocked
+        nil
+      end
+    end.each(&:value)
+    expect(guard.status).to include("rejected" => 8, "last_rejected_at" => be_a(Integer), "established" => 0)
+  end
 
   it "uses direct TLS and the loopback proxy explicitly for both address families" do
     client = described_class.new("auto:any", cache: cache)
@@ -96,6 +124,7 @@ RSpec.describe EgressGuard do
       client.close
       expect(remote.read(1)).to be_nil
       worker.value
+      expect(guard.status).to include("established" => 1, "rejected" => 0)
     end
   ensure
     worker&.kill

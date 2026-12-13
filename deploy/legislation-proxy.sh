@@ -3,7 +3,9 @@
 set -eu
 : "${SWAY_MULLVAD_EXIT_NODE:?missing exit node}"
 
-rm -f /tmp/verified-exit
+rm -f /tmp/verified-exit /tmp/verified-exit.metrics
+SWAY_PROXY_STARTED_AT=$(date +%s)
+export SWAY_PROXY_STARTED_AT
 (
     until tailscale status >/dev/null 2>&1 && tailscale set --shields-up --accept-routes=false --exit-node="$SWAY_MULLVAD_EXIT_NODE"; do
         sleep 10

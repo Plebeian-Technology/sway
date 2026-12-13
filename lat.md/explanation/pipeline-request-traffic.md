@@ -20,11 +20,15 @@ The guard shares the connection deadline between available address families. Eac
 
 The stock Tailscale HTTP proxy can dial directly if the exit route disappears between checks. [[deploy/egress/Dockerfile]] connects only that listener to [[deploy/egress/proxy_dial.go]]. The dialer requires a userspace route and sends TCP connections exclusively through Tailscale's network stack. Control traffic keeps the daemon's usual dialer.
 
-[ipify](https://www.ipify.org/) sees a direct and a proxied lookup for the selected family. The guard rejects equal IPv4 addresses and IPv6 addresses sharing a /64. A missing route, timeout or invalid result blocks that family. The guard caches successful checks by exit ID and family for one minute without storing the public addresses.
+[ipify](https://www.ipify.org/) sees a direct and a proxied lookup for the selected family. The guard rejects equal IPv4 addresses and IPv6 addresses sharing a /64. A missing route, timeout or invalid result blocks that family. The guard caches successful checks by exit ID and family for one minute and retains the last verified routed address and time per family for the current exit. The direct address never enters the cache.
 
 Only the worker holding the cache lock can update or clear it. A failed lookup leaves the other family's verification valid for the same exit. An offline or changed exit invalidates both families during verification.
 
 The [[deploy/legislation-proxy.sh|launcher]] disables subnet routes because a more specific route could send provider traffic through another router while ipify still sees the selected exit. The guard checks the effective preference at each exit check and blocks connections if policy enables subnet routes.
+
+The private listener answers `GET /status` for [[app/services/legislation_proxy_status.rb]]. It checks local Tailscale status and reports cached observations only for the same online exit. The timestamps describe previous checks, even after the one-minute authorization expires. Polling neither authorizes tunnels nor calls providers or ipify.
+
+The guard counts established tunnels and failed connection attempts across clients since the launcher started. A lock and atomic file replacement preserve concurrent increments. Status reads and disconnects after establishment have no effect on these counters. Tunnel counts cannot identify the caller or measure provider responses.
 
 The direct lookup measures the container's path to the internet. Split routing, changes between checks and already open tunnels limit what a comparison can prove. The exit operator and IP lookup service can observe connection metadata.
 

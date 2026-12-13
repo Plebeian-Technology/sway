@@ -19,8 +19,13 @@ class EgressGuard
   def address: (Integer family, bool via_proxy) -> String
   def public_ip: (String value) -> IPAddr
   def verify!: (Integer family) -> String
-  def connect: (IO | StringIO input) -> TCPSocket
+  def metrics: () -> Hash[String, untyped]
+  def count: (String event) -> void
+  def observations: (String? id) -> Hash[String, untyped]
+  def status: () -> Hash[String, untyped]
+  def connect: (IO | StringIO input) { () -> nil } -> TCPSocket?
+             | (IO | StringIO input) -> TCPSocket
   def connect_family: (Array[Addrinfo] candidates, Float deadline) -> TCPSocket
   def tunnel: (IPAddr ip, String id) -> TCPSocket
-  def serve: (IO input, IO output) -> void
+  def serve: (IO | StringIO input, IO | StringIO output) -> void
 end
