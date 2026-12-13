@@ -25,7 +25,7 @@ That was wrong: the other pass that supposedly did the extraction only ever look
 
 `FetchHearingsService` is invoked once per `pipeline_run_bill` — a BILL-LEVEL pipeline stage.
 
-A failure fails only that one bill: the service raises `BillProcessingError`, never `StageError`, because `StageError` would stop the whole pipeline run. It writes the per-bill artifact to `legislation/hearings/<external_id>.json`.
+The service reports bill failures through `BillProcessingError`. [[app/jobs/run_legislation_pipeline_job.rb|The job]] aborts a stage after five consecutive failures. It writes the per-bill artifact to `legislation/hearings/<external_id>.json`.
 
 Three stages run per bill, in this order, all inside `#call_discover`:
 
@@ -46,6 +46,10 @@ THE EVIDENCE GATE.
 An empty collection is only allowed to become an authoritative "no hearings, no testimony" artifact once the matter is known to exist upstream. It sits BEFORE `#discover_attachments` so that `Matters/<id>/Attachments` — which also answers `200 []` for a bogus id — can never be reached with an unverified `matter_id` either.
 
 ## The shape of the per-bill artifact
+
+[[app/services/legislation/docket_city_hearings.rb|DocketCity discovery]] saves dated meeting links from the matching bill page in a separate `<external_id>.docket_city.json` file under the locale's hearings directory.
+
+The file records the committee, date and meeting URL. Missing or unreadable evidence leaves prior files intact. The linked documents require Legistar, so testimony remains [[pipeline-bill-stage-status-model#Deferred hearing coverage|deferred]] and the official file stays available.
 
 The per-bill artifact at `legislation/hearings/<external_id>.json` is `{events, attachments, attachment_discovery}` — not the bare event array it once was.
 

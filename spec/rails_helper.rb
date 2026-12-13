@@ -1,6 +1,8 @@
 require "spec_helper"
 
 ENV["RAILS_ENV"] = "test"
+# @lat: [[fetch-bills-service-overview#Direct municipal discovery]]
+ENV["LEGISTAR_ENABLED"] ||= "true"
 puts "RAILS_ENV is #{ENV["RAILS_ENV"]}"
 
 require "active_support/core_ext/object/blank"

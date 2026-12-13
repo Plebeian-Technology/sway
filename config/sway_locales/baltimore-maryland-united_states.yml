@@ -86,6 +86,8 @@ source_rules:
         discovery_fallback: docket_city
         parsing: legistar
         jurisdiction: baltimore
+        docket_city_jurisdiction: md/baltimore
+        docket_city_client: baltimore
         base_url: "https://webapi.legistar.com/v1"
         legacy_path_fallback: true
         accepted_matter_types:
@@ -103,6 +105,8 @@ source_rules:
         retrieval: legistar
         parsing: legistar
         jurisdiction: baltimore
+        docket_city_jurisdiction: md/baltimore
+        docket_city_client: baltimore
         base_url: "https://webapi.legistar.com/v1"
     vote_rules:
         retrieval: legistar

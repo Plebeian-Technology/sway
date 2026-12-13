@@ -3,6 +3,9 @@
 # change.
 module Sway::Settings
   interface _LegislationConfig
+    def legistar_enabled: () -> bool?
+    def legistar_enabled=: (bool) -> void
+    def legistar_enabled?: () -> bool?
     def legislation_http_proxy: () -> String?
     def legislation_http_proxy=: (String) -> void
     def legislation_root: () -> String?

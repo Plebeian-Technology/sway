@@ -163,6 +163,7 @@ env:
         # <% end %>
         # @lat: [[deploy-configuration#What the deploy file decides#Why exactly one host runs jobs]]
         RAILS_ENV: "production"
+        LEGISTAR_ENABLED: "<%= SwayDeployConfig['LEGISTAR_ENABLED'].to_s.strip == 'true' %>"
         RAILS_LOG_LEVEL: "info"
         BUNDLE_WITHOUT: "development:test"
         # @lat: [[deploy-configuration#What the deploy file decides#Why the CPU ceilings stayed where they were]]

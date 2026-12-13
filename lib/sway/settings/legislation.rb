@@ -2,10 +2,13 @@
 
 module Sway
   module Settings
-    # @lat: [[legislation-settings-group-design#Why every attribute defaults to nil]]
+    # @lat: [[legislation-settings-group-design#Why path settings default to nil]]
     class Legislation < Base
       config_name "legislation"
       env_prefix ""
+
+      attr_config legistar_enabled: false
+      coerce_types legistar_enabled: :boolean
 
       attr_config legislation_http_proxy: nil
       coerce_types legislation_http_proxy: :string

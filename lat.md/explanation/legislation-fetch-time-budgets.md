@@ -16,7 +16,7 @@ The two per-bill loops in Baltimore discovery have start-by deadlines.
 
 ## Incremental Baltimore discovery
 
-Every bulk run reads the full Matters catalog for the current two-calendar-year window. Matching local metadata saves the individual Attachments and Gateway requests.
+With Legistar enabled, each bulk run reads the full Matters catalog for the current two-calendar-year window. Matching local metadata saves the individual Attachments and Gateway requests.
 
 [[app/services/legislation/legistar_bill_cache.rb|The bill cache]] fingerprints the complete catalog row because older ordinances can change at any time. Metadata records the fingerprint, format version, and time of the last successful attachment lookup. [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#build_legistar_metadatas_within_budget|Discovery]] looks up unchecked and changed rows first, then starts with the oldest successful check among unchanged rows due for refresh. The order gives older bills a turn when a daily run cannot refresh the whole catalog. After [[app/services/legislation/legistar_bill_cache.rb#LegistarBillCache#DISCOVERY_MAX_AGE|one day]], unchanged rows become due so amendments and late attachments can be picked up even when Matters does not reflect them. A valid empty attachment list can be reused until reconciliation.
 
@@ -51,7 +51,7 @@ Like the `FetchHearingsService` pair, both budgets are checked before starting n
 
 ## Why repair_missing_metadata asks by name instead of re-running discovery
 
-Backfill looks up a bill by file number when its metadata is missing or provisional.
+With Legistar enabled, backfill looks up a bill by file number when its metadata is missing or provisional. [[fetch-bills-service-overview#Direct municipal discovery]] preserves those artifacts while access is disabled.
 
 [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#repair_missing_metadata|Metadata repair]] asks Legistar for that one bill by its file number (`MatterFile`). It verifies the returned file number before fetching attachments or replacing `metadata.json`. A failed lookup leaves any existing provisional artifact available for a retry.
 

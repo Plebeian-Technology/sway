@@ -9,6 +9,11 @@ module Legislation
     end
 
     def call(env)
+      provider = Traffic.provider(env.url.host.to_s)
+      if provider == "legistar" && !Sway::Settings.legislation.legistar_enabled
+        raise ProviderGate::Deferred, "Legistar is disabled"
+      end
+
       traffic = Traffic.current
       before_dispatch = env.request.context&.fetch(:legislation_before_dispatch, nil)
       unless traffic || @gate_requests
@@ -16,7 +21,6 @@ module Legislation
         return @app.call(env)
       end
 
-      provider = Traffic.provider(env.url.host.to_s)
       gateway = provider == "legistar" && env.url.path.to_s == Legistar::DetailUrlResolver::GATEWAY_PATH
       begin
         ProviderGate.call(provider, gateway: gateway) do

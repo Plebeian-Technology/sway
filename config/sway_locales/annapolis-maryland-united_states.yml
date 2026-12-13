@@ -67,6 +67,8 @@ source_rules:
         retrieval: legistar
         parsing: legistar
         jurisdiction: annapolis
+        docket_city_jurisdiction: md/annapolis
+        docket_city_client: annapolismd
         base_url: "https://webapi.legistar.com/v1"
         generic_portal_urls: []
         metadata_mapping:
@@ -77,6 +79,8 @@ source_rules:
         retrieval: legistar
         parsing: legistar
         jurisdiction: annapolis
+        docket_city_jurisdiction: md/annapolis
+        docket_city_client: annapolismd
         base_url: "https://webapi.legistar.com/v1"
     vote_rules:
         retrieval: manual

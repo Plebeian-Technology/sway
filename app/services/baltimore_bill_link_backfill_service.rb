@@ -48,6 +48,8 @@ class BaltimoreBillLinkBackfillService
       return stats
     end
 
+    return stats unless Sway::Settings.legislation.legistar_enabled
+
     scope = Bill.where(sway_locale: @sway_locale, link: GENERIC_SEARCH_URL).order(:id)
     stats[:total] = scope.count
 

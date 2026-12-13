@@ -37,15 +37,21 @@ See [[docs/explanation/bill-artifact-write-ordering.md|Bill artifact write order
 
 Discovery needs a usable list of bills. A failed attachment download leaves one bill available for backfill. If every configured listing source fails, the run fails before seeding any rows from that attempt.
 
+## Direct municipal discovery
+
+[[app/services/legislation/docket_city.rb|DocketCity]] supplies municipal bill discovery and exact imports by default. The same source selection applies to [[hearing-fetch-pipeline#The shape of the per-bill artifact|meeting evidence]].
+
+[[config/sway_locales/baltimore-maryland-united_states.yml|Baltimore]] and [[config/sway_locales/annapolis-maryland-united_states.yml|Annapolis]] declare the DocketCity jurisdiction and Gateway tenant in their legislation and hearing rules. The jurisdiction scopes the catalog and detail paths. The tenant verifies the source URL locally, so a record from another city cannot supply the matter ID. Each catalog cache key includes both identifiers.
+
+[[lib/sway/settings/legislation.rb|LEGISTAR_ENABLED]] defaults to false. [[app/services/legislation/traffic_middleware.rb|The transport]] blocks Legistar API, Gateway and attachment hosts even outside a tracked run. Link repair, PDF backfill and final passage lookups wait for access. [[config/deploy.yml|Deployment]] reads `LEGISTAR_ENABLED=true` from the deploy configuration to restore Legistar for all configured municipalities on the next rollout. [[legistar-client-design#Baltimore API access]] covers authentication.
+
+The [[app/services/legislation/adapters/generic_legislation_adapter.rb|adapter]] applies the local matter filter and current and previous calendar years for bulk discovery. Exact imports search all years by normalized file number. [[app/services/fetch_bills_service.rb|Bill fetch]] preserves existing metadata, documents and bill attributes. New provisional records retain their source. Their IDs support sorting and disk replay, while [[hearing-attachment-discovery-internals#Legislation::BillMetadata.matter_id's own validation|official ID lookup]] and [[legislation-fetch-time-budgets#Why repair_missing_metadata asks by name instead of re-running discovery|PDF repair]] require verification.
+
 ## Baltimore discovery during outages
 
-[[config/sway_locales/baltimore-maryland-united_states.yml]] explicitly enables [[app/services/legislation/docket_city.rb|DocketCity]] for Baltimore bill discovery and exact imports. The mirror also depends on Legistar and can lag behind it.
+With Legistar enabled, Baltimore also declares DocketCity as its fallback for denied, timed out, rate limited, unavailable or unreadable catalog responses.
 
-[[app/services/legislation/adapters/generic_legislation_adapter.rb|The adapter]] tries the mirror on denied, timed out, rate limited, unavailable or unreadable Legistar responses. Every Matters page must be an array. A different response shape invalidates earlier pages, even with HTTP 200. An empty array or a bad query does not switch sources. Bulk discovery keeps the two-calendar-year window. Exact imports and single-bill discovery during an outage match the requested file number across all years. The ordinance filter applies in each case.
-
-The [public index](https://www.docketcity.com/api) supplies file numbers and original matter IDs through Baltimore Gateway links. File numbers are trimmed and uppercased before comparison. A failed page or two matter IDs sharing a normalized file number invalidates the batch. The fallback warning includes the newest introduction date, which measures coverage and cannot establish the last successful sync.
-
-[[app/services/fetch_bills_service.rb|The fetch stage]] preserves existing bills and metadata during a fallback. The fallback links a complete temporary file into place only when the destination is absent. A failed write leaves the path available for a retry. New artifacts identify the mirror so disk replay also preserves authoritative records. Normal Legistar discovery can replace these provisional records. Mirror matter IDs support sorting and disk replay. [[hearing-attachment-discovery-internals#Legislation::BillMetadata.matter_id's own validation|Matter ID lookup]] for hearings and links requires official metadata. [[legislation-fetch-time-budgets#Why repair_missing_metadata asks by name instead of re-running discovery|PDF backfill]] verifies the file number against Legistar before replacing a provisional artifact or fetching attachments.
+An invalid Matters page discards earlier pages even on HTTP 200. An empty array or a bad query keeps the original source. The [[fetch-bills-service-overview#Direct municipal discovery|same catalog validation]] rejects duplicate matter IDs and normalized file numbers. The newest introduction date in the warning indicates coverage, which can lag behind the official source.
 
 ## Why attachment-fetch failures degrade instead of aborting discovery
 

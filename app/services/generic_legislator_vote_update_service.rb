@@ -426,6 +426,8 @@ class GenericLegislatorVoteUpdateService
   end
 
   def apply_legistar_final_passage
+    return unless Sway::Settings.legislation.legistar_enabled
+
     bill = @bill
     return if bill.nil?
 

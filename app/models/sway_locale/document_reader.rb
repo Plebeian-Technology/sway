@@ -438,6 +438,8 @@ class SwayLocale
       curated_readiness_check
       legacy_path_fallback
       discovery_fallback
+      docket_city_jurisdiction
+      docket_city_client
       enable_classification
       generic_portal_urls
       evidence_publisher

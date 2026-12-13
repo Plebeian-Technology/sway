@@ -66,7 +66,7 @@ module Sway
         instances[:rate_limits] = RateLimits.new
       end
 
-      # @lat: [[legislation-settings-group-design#Why every attribute defaults to nil]]
+      # @lat: [[legislation-settings-group-design#Why path settings default to nil]]
       def legislation
         cached = instances[:legislation]
         return cached if cached.is_a?(Legislation)

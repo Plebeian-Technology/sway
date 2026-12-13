@@ -50,4 +50,4 @@ A cache hit represents a reused result or artifact. Its size can range from a si
 
 [[app/services/legistar/client.rb]] shares successful collection reads and hearing event details across stages, keyed by origin, tenant, resource and parameters. The execution stores up to 16 MiB of serialized results and returns independent copies so filters in one stage cannot mutate later results.
 
-[[app/services/legislation/docket_city.rb]] caches the complete validated Baltimore catalog for one hour. A failed page leaves no partial catalog. The next execution can retry once the provider is available. The mirror can lag behind official records as described in [[fetch-bills-service-overview#Baltimore discovery during outages]].
+[[app/services/legislation/docket_city.rb]] caches each municipality's complete validated catalog for one hour. A failed page leaves no partial catalog. The next execution can retry once the provider is available. The mirror can lag behind official records as described in [[fetch-bills-service-overview#Direct municipal discovery]].

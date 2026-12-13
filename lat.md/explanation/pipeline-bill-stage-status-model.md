@@ -47,6 +47,12 @@ The same kind of harm survived one branch over, in `GenerateBillSummaryJob` itse
 
 `:not_run` is carried out of `GenerateBillSummaryJob` and turned into a `"not_run"` stage result by the caller, which `#stage_already_succeeded?` does not accept — so resume comes back for the bill instead of skipping it forever.
 
+## Deferred hearing coverage
+
+[[app/jobs/run_legislation_pipeline_job.rb|The job]] records `deferred` with reason `docket_city_incomplete` for hearing discovery and its dependent testimony cleanup when only [[hearing-fetch-pipeline#The shape of the per-bill artifact|partial evidence]] is available.
+
+Deferral preserves existing testimony, keeps the stage retryable and counts as handled for the stage failure guard. [[app/services/pipeline_run_finalizer.rb|The finalizer]] marks the run partial even if every bill deferred. Web and mobile show the run explanation. Individual bills retain any earlier failure message.
+
 ## Counting stage success
 
 `RunLegislationPipelineJob#run_bill_level_stage` counts how many bills got through a stage using SQLite's `json_extract` to read the `stage_results` JSON.
