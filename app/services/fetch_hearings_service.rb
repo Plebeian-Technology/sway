@@ -51,6 +51,7 @@ class FetchHearingsService
     target_bill = @bill
     raise ArgumentError, "FetchHearingsService#retry_single_attachment! requires a bill" if target_bill.nil?
     return false unless target_bill
+    return false if Legislation::DocketCity.direct?(adapter.config)
 
     coerced_id = coerce_attachment_id(attachment_id)
     raise ArgumentError, "FetchHearingsService#retry_single_attachment! invalid attachment_id: #{attachment_id.inspect}" if coerced_id.nil?
@@ -269,7 +270,7 @@ class FetchHearingsService
     retrieval = hearings_rules&.dig(:retrieval) || hearings_rules&.dig("retrieval") ||
       hearings_rules&.dig(:retrieval_strategy) || hearings_rules&.dig("retrieval_strategy") ||
       hearings_rules&.dig(:engine) || hearings_rules&.dig("engine")
-    retrieval.to_s == "legistar"
+    retrieval.to_s == "legistar" && !Legislation::DocketCity.direct?(hearings_rules || {})
   end
 
   # @lat: [[hearing-attachment-discovery-internals#matter_id: why it is coerced strictly, twice]]

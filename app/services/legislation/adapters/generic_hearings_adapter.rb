@@ -27,6 +27,7 @@ module Legislation
 
       def discover_hearings(bill:, sway_locale:, faraday_conn: nil, service: nil)
         return [] if @retrieval == :unavailable || @engine == :unavailable
+        return Legislation::DocketCityHearings.new(@config).call(bill) if Legislation::DocketCity.direct?(@config)
 
         conn = faraday_conn || @connection || (service.respond_to?(:conn, true) ? service.send(:conn) : nil) || default_connection
 

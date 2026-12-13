@@ -221,7 +221,7 @@ class FetchHearingsService
   ) -> void
 
   # @raise [StageError] on an unknown @mode.
-  def call: () -> Array[hearing_hash]?
+  def call: () -> (Array[hearing_hash]? | :docket_city_incomplete)
 
   def retry_single_attachment!: (attachment_id: Integer | String, url: String?, filename: String) -> bool
 
@@ -234,7 +234,7 @@ class FetchHearingsService
   # attachment hyperlink is an absolute url that overrides the connection's
   # url_prefix, while the API seam builds relative paths under it.
   def attachment_fetch: () -> Legistar::AttachmentFetch
-  def call_discover: () -> Array[hearing_hash]
+  def call_discover: () -> (Array[hearing_hash] | :docket_city_incomplete)
   # A1-IN-02: legistar_event, not Object. #fetch_hearing_event returns
   # legistar_event? and the caller's #filter_map drops the nils, so `Object`
   # was keeping an unreachable non-Hash guard alive inside the method.
