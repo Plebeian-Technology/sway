@@ -1,15 +1,20 @@
 import React from "react";
 import { Text } from "react-native";
+import * as SecureStore from "expo-secure-store";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import BillSectionTabs from "../../src/components/BillSectionTabs";
+import { ThemeProvider } from "../../src/theme/ThemeProvider";
+import { designs } from "../../src/theme/design";
 
-const renderTabs = () =>
+const renderTabs = (mode?: "light" | "dark") =>
     render(
-        <BillSectionTabs
-            bill={<Text>Bill content</Text>}
-            votes={<Text>Votes content</Text>}
-            summaries={<Text>Summaries content</Text>}
-        />,
+        <ThemeProvider initialMode={mode}>
+            <BillSectionTabs
+                bill={<Text>Bill content</Text>}
+                votes={<Text>Votes content</Text>}
+                summaries={<Text>Summaries content</Text>}
+            />
+        </ThemeProvider>,
     );
 
 describe("BillSectionTabs", () => {
@@ -18,6 +23,35 @@ describe("BillSectionTabs", () => {
         expect(screen.getByRole("tab", { name: "Bill" })).toBeTruthy();
         expect(screen.getByRole("tab", { name: "Votes" })).toBeTruthy();
         expect(screen.getByRole("tab", { name: "Summaries" })).toBeTruthy();
+    });
+
+    test.each([
+        ["sway", "light"],
+        ["sway", "dark"],
+        ["protocol", "light"],
+        ["protocol", "dark"],
+    ] as const)("makes the tabs distinct controls in %s %s mode", (theme, mode) => {
+        jest.mocked(SecureStore.getItem).mockReturnValueOnce(theme);
+        renderTabs(mode);
+        const { palette, fonts } = designs[theme];
+        const colors = palette[mode];
+
+        expect(screen.getByRole("tab", { name: "Bill", selected: true })).toHaveStyle({
+            minHeight: 56,
+            backgroundColor: colors.primary,
+        });
+        expect(screen.getByText("Bill")).toHaveStyle({ color: colors.primaryForeground, fontSize: 16 });
+        expect(screen.getByRole("tab", { name: "Summaries", selected: false })).toHaveStyle({
+            minHeight: 56,
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.borderStrong,
+        });
+        expect(screen.getByText("Summaries")).toHaveStyle({
+            color: colors.cardForeground,
+            fontSize: 16,
+            fontFamily: fonts.emphasis,
+        });
     });
 
     test("shows only the Bill content by default", () => {

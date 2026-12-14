@@ -14,6 +14,7 @@ export interface BroadsideTabStripProps {
     tabs: TabItem[];
     activeKey: string;
     onChange: (key: string) => void;
+    variant?: "default" | "prominent";
     testID?: string;
 }
 
@@ -25,8 +26,13 @@ const tapHaptic = (): void => {
     } catch {}
 };
 
-export function BroadsideTabStrip({ tabs, activeKey, onChange, testID }: BroadsideTabStripProps) {
+export function BroadsideTabStrip({ tabs, activeKey, onChange, variant = "default", testID }: BroadsideTabStripProps) {
     const { protocol, radii, colors: t, fonts, colorScheme } = useThemeStyles();
+    const prominent = variant === "prominent";
+    const activeBackground = prominent ? t.primary : colorScheme === "dark" ? t.surface2 : t.card;
+    const inactiveBackground = prominent ? t.card : "transparent";
+    const activeColor = prominent ? t.primaryForeground : t.primary;
+    const inactiveColor = prominent ? t.cardForeground : t.mutedForeground;
 
     return (
         <View
@@ -59,20 +65,18 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, testID }: Broadsi
                         style={({ pressed }) => [
                             {
                                 flex: 1,
-                                minHeight: 44,
+                                minHeight: prominent ? 56 : 44,
                                 alignItems: "center",
                                 justifyContent: "center",
                                 borderRadius: radii.chip,
                                 borderCurve: "continuous",
-                                paddingHorizontal: 8,
-                                backgroundColor: isActive
-                                    ? colorScheme === "dark"
-                                        ? t.surface2
-                                        : t.card
-                                    : "transparent",
-                                opacity: !isActive && pressed ? 0.7 : 1,
+                                paddingHorizontal: prominent ? 4 : 8,
+                                borderWidth: prominent ? 1 : 0,
+                                borderColor: isActive ? t.primary : t.borderStrong,
+                                backgroundColor: isActive ? activeBackground : inactiveBackground,
+                                opacity: pressed && (prominent || !isActive) ? 0.7 : 1,
                             },
-                            isActive && !protocol
+                            isActive && !prominent && !protocol
                                 ? {
                                       shadowColor: "#000000",
                                       shadowOffset: { width: 0, height: 1 },
@@ -90,9 +94,9 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, testID }: Broadsi
                             adjustsFontSizeToFit
                             minimumFontScale={0.75}
                             style={{
-                                fontFamily: isActive ? fonts.emphasis : fonts.regular,
-                                fontSize: 14,
-                                color: isActive ? t.primary : t.mutedForeground,
+                                fontFamily: isActive || prominent ? fonts.emphasis : fonts.regular,
+                                fontSize: prominent ? 16 : 14,
+                                color: isActive ? activeColor : inactiveColor,
                             }}
                         >
                             {tab.label}

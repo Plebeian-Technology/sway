@@ -21,7 +21,7 @@ const BillSectionTabs: React.FC<IProps> = ({ bill, votes, summaries, testID }) =
     const sections: Record<string, React.ReactNode> = { bill, votes, summaries };
     return (
         <View testID={testID}>
-            <BroadsideTabStrip tabs={TABS} activeKey={activeKey} onChange={setActiveKey} />
+            <BroadsideTabStrip tabs={TABS} activeKey={activeKey} onChange={setActiveKey} variant="prominent" />
             {sections[activeKey]}
         </View>
     );
