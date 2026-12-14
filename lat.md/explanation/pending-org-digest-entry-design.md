@@ -34,7 +34,9 @@ Deleting claimed rows during dispatch acts as the completion marker. Omitting a 
 
 Pending rows are transactionally deleted before notifications are dispatched to external notification fanouts.
 
-Delivery enqueues jobs into a separate Solid Queue database, preventing two-phase transactional commit. Claiming records prior to delivery guarantees at-most-once delivery and eliminates duplicate notifications across concurrent runs or retries.
+Delivery enqueues jobs into a separate Solid Queue database. Claims commit before delivery, so a retry cannot include an entry already dispatched.
+
+SQLite's immediate transaction holds the write lock while dispatch reads the IDs still pending and deletes those rows. The digest uses only those IDs, so concurrent runs with partially overlapping batches cannot report the same entry twice.
 
 ## Why the master gate is re-checked at dispatch
 
