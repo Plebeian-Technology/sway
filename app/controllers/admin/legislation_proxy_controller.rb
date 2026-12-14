@@ -6,8 +6,10 @@ module Admin
 
     def index
       response.headers["Cache-Control"] = "private, no-store"
-      render inertia: Pages::ADMIN_LEGISLATION_PROXY,
+      render_inertia_or_json(
+        page: Pages::ADMIN_LEGISLATION_PROXY,
         props: {proxy: LegislationProxyStatusResource.new(LegislationProxyStatus.call).serializable_hash}
+      )
     end
   end
 end

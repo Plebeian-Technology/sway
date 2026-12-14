@@ -270,8 +270,10 @@ describe("FeedScreen", () => {
         expect(screen.getByText(PARITY_COPY.feed.dateHeadings.today)).toBeTruthy();
         expect(screen.getByText(PARITY_COPY.feed.dateHeadings.yesterday)).toBeTruthy();
 
-        expect(screen.getAllByTestId("feed-locale-flag").map((flag) => flag.props.accessibilityLabel)).toContain(
-            "https://app.sway.vote/images/flags/baltimore-maryland-united_states.svg",
+        const flags = screen.getAllByTestId("feed-locale-flag");
+        expect(flags.some((flag) => flag.props.source)).toBe(true);
+        expect(flags.map((flag) => flag.props.accessibilityLabel)).toContain(
+            "https://app.sway.vote/images/flags/maryland-maryland-united_states.svg",
         );
         expect(screen.queryByText("BAL")).toBeNull();
         expect(screen.getByText(/Baltimore/)).toBeTruthy();

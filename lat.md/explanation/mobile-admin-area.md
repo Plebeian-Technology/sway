@@ -159,6 +159,12 @@ Top Friction Points ranks the transitions by lost users or by drop-off rate, swi
 
 The tool id `pipeline_runs` maps to the `AdminPipelineRuns` route. [[mobile/src/hooks/admin/usePipelineRuns.ts#usePipelineRuns]] fetches `GET /pipeline_runs`, which [[app/controllers/pipeline_runs_controller.rb]] already answered as `{ runs: [...] }` to a mobile request, so the backend is unchanged. Each card shows the run number, the status (coloured by the web page's tone table), the kind ("single" or "all bills"), the bill's external id, the started and completed times, the succeeded, failed and total bill counts, and the failing stage; a missing value shows a dash. A time reads as relative age plus the exact ISO value, which replaces the web page's hover tooltip. The screen is read-only: force fail and orphan cleanup stay with the bill creator. The web page's ActionCable subscription and poll become pull to refresh. An empty list shows "No pipeline runs yet.", and a failed request shows the server's message in an `EmptyState`.
 
+## The legislation proxy screen
+
+The Legislation Proxy tool in the Admin hub shows the exit state, the last verified outbound IPv4 and IPv6 addresses, and tunnel activity.
+
+[[mobile/src/hooks/admin/useLegislationProxy.ts#useLegislationProxy]] reads `GET /admin/legislation_proxy` on focus, every 30 seconds while focused and on pull to refresh. The existing admin gate protects both formats, and the JSON response uses the web page's serialized snapshot with caching disabled. Its addresses and tunnel counts come from the [[pipeline-request-traffic#Private HTTP proxy|private proxy status endpoint]]. Refreshing reads the snapshot without opening a tunnel or checking the outbound address.
+
 ## The bill creator
 
 The tool id `bill_creator` maps to the `AdminBillPicker` route, which opens the bill picker and then the bill creator for one bill.

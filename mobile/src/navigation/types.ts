@@ -86,6 +86,7 @@ export type AdminStackParamList = {
     AdminPartnerReport: { partnerSlug: string };
     AdminRegistrationFunnel: undefined;
     AdminPipelineRuns: undefined;
+    AdminLegislationProxy: undefined;
     AdminBillPicker: undefined;
     AdminBillCreator: { billId: number | null };
 };

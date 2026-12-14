@@ -7,6 +7,26 @@ RSpec.describe "Admin legislation proxy", type: :request do
 
   include_examples "requires sway admin", verb: :get, path: "/admin/legislation_proxy"
 
+  # @lat: [[mobile-admin-area#The legislation proxy screen]]
+  it "returns a private proxy snapshot to a bearer admin" do
+    token = SecureRandom.hex(32)
+    ApiKey.create!(bearer: create(:user, :sway_admin), token:)
+    stub_request(:get, "http://sway-egress:8080/status").to_return(body: {
+      state: "online", exit_id: "exit1", ipv4: "1.1.1.1", established: 12, rejected: 0, started_at: 100
+    }.to_json)
+
+    with_app_config(:legislation, legislation_http_proxy: "http://sway-egress:8080") do
+      get "/admin/legislation_proxy", headers: {"Authorization" => "Bearer #{token}", "Accept" => "application/json"}
+    end
+
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq("application/json")
+    expect(response.headers["Cache-Control"]).to include("private", "no-store")
+    expect(response.parsed_body.fetch("proxy")).to include(
+      "state" => "online", "exit_id" => "exit1", "ipv4" => "1.1.1.1", "established" => 12, "rejected" => 0
+    )
+  end
+
   context "as an admin" do
     before { sign_in(create(:user, :sway_admin)) }
 

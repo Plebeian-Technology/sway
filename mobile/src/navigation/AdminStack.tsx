@@ -8,6 +8,7 @@ import BillPickerScreen from "../screens/admin/billCreator/BillPickerScreen";
 import BillSummaryReportScreen from "../screens/admin/BillSummaryReportScreen";
 import BillSummaryReportsScreen from "../screens/admin/BillSummaryReportsScreen";
 import CategoriesScreen from "../screens/admin/CategoriesScreen";
+import LegislationProxyScreen from "../screens/admin/LegislationProxyScreen";
 import LlmSettingsScreen from "../screens/admin/LlmSettingsScreen";
 import LocalesScreen from "../screens/admin/LocalesScreen";
 import PartnerReportScreen from "../screens/admin/PartnerReportScreen";
@@ -49,6 +50,7 @@ export default function AdminStack() {
             />
             <Stack.Screen name="AdminRegistrationFunnel" component={RegistrationFunnelScreen} options={fromHub} />
             <Stack.Screen name="AdminPipelineRuns" component={PipelineRunsScreen} options={fromHub} />
+            <Stack.Screen name="AdminLegislationProxy" component={LegislationProxyScreen} options={fromHub} />
             <Stack.Screen name="AdminBillPicker" component={BillPickerScreen} options={fromHub} />
             <Stack.Screen
                 name="AdminBillCreator"

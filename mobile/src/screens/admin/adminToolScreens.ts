@@ -12,5 +12,6 @@ export const adminToolScreens: Record<string, Exclude<keyof AdminStackParamList,
     partner_reports: "AdminPartnerReports",
     registration_funnel: "AdminRegistrationFunnel",
     pipeline_runs: "AdminPipelineRuns",
+    legislation_proxy: "AdminLegislationProxy",
     bill_creator: "AdminBillPicker",
 };

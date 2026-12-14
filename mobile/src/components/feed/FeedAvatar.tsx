@@ -7,6 +7,8 @@ import { getApiBaseUrl } from "../../constants/api";
 import { useThemeStyles } from "../../theme/useThemeStyles";
 import type { IFeedLegislator } from "./types";
 
+const BALTIMORE_FLAG = require("../../../assets/flags/baltimore-maryland-united_states.png");
+
 interface IProps {
     kind: "locale" | "legislator" | "organization";
     localeName?: string;
@@ -46,7 +48,14 @@ const FeedAvatar: React.FC<IProps> = ({ kind, localeName = "", localeSlug, legis
                     padding: 4,
                 }}
             >
-                {localeSlug ? (
+                {localeSlug === "baltimore-maryland-united_states" ? (
+                    <Image
+                        testID="feed-locale-flag"
+                        source={BALTIMORE_FLAG}
+                        resizeMode="contain"
+                        style={{ width: "100%", height: "100%" }}
+                    />
+                ) : localeSlug ? (
                     <SvgUri
                         testID="feed-locale-flag"
                         uri={`${getApiBaseUrl()}/images/flags/${localeSlug}.svg`}

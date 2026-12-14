@@ -47,6 +47,7 @@ export const Routes = {
         (attributionKey === null ? "" : `&attribution_key=${encodeURIComponent(attributionKey)}`) +
         (traffic === "humans" ? "" : `&traffic=${traffic}`),
     adminPipelineRuns: () => "/pipeline_runs",
+    adminLegislationProxy: () => "/admin/legislation_proxy",
     adminPartnerReports: () => "/admin/partner_reports",
     adminPartnerReport: (partnerSlug: string) => `/admin/partner_reports/${encodeURIComponent(partnerSlug)}`,
     adminBillSummaryReport: (id: number) => `/admin/bill_summary_reports/${id}`,
