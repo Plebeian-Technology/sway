@@ -22,6 +22,7 @@
 #  parsing_target_log         :string
 #  scheduled_release_date_utc :date
 #  senate_vote_date_time_utc  :datetime
+#  sponsor_provisional        :boolean          default(FALSE), not null
 #  status                     :string
 #  summary                    :text
 #  title                      :string           not null
