@@ -1,0 +1,4 @@
+class ConsolidateHouseOrganizationSpecContext
+  def canonical: () -> Organization
+  def source: () -> Organization
+end

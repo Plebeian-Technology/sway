@@ -34,6 +34,8 @@ class Organizations::BaseController < ApplicationController
 
     private
 
+    def resolve_merged_organization: () -> void
+
     def organization_tab_param: -> untyped
 
     def verify_is_organization_admin!: () -> void

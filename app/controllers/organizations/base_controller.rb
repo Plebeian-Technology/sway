@@ -1,4 +1,6 @@
 class Organizations::BaseController < ApplicationController
+  before_action :resolve_merged_organization
+
   inertia_share do
     # @type self: Organizations::BaseController
     {
@@ -50,6 +52,16 @@ class Organizations::BaseController < ApplicationController
   end
 
   private
+
+  def resolve_merged_organization
+    merge = OrganizationMerge.find_by(former_organization_id: params[:organization_id])
+    return unless merge
+
+    params[:organization_id] = merge.organization_id.to_s
+    if controller_name == "memberships" || (controller_name == "membership_invites" && action_name == "accept")
+      params[:id] = merge.membership_ids.fetch(params[:id].to_s, params[:id]).to_s
+    end
+  end
 
   # @lat: [[query-parameter-namespaces#Backward compatibility and dual-reading]]
   def organization_tab_param

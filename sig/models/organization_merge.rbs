@@ -1,0 +1,12 @@
+class OrganizationMerge < ApplicationRecord
+  def self.resolve: (Integer) -> Integer
+                  | (String) -> (Integer | String)
+  def self.find_by: (former_organization_id: Integer | String) -> OrganizationMerge?
+  def self.find_by!: (former_organization_id: Integer) -> OrganizationMerge
+  def self.where: (organization_id: Integer, former_organization_id: Array[Integer]) -> ActiveRecord::Relation
+  def self.exists?: (organization_id: Array[Integer]) -> bool
+  def self.create!: (**untyped) -> OrganizationMerge
+  def self.count: () -> Integer
+  attr_reader organization_id: Integer
+  attr_reader membership_ids: Hash[String, Integer]
+end

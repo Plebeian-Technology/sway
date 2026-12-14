@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000002) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -836,6 +836,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000001) do
     t.index ["user_id", "organization_id"], name: "idx_organization_follows_on_user_and_organization", unique: true
   end
 
+  create_table "organization_merges", force: :cascade do |t|
+    t.integer "former_organization_id", null: false
+    t.integer "organization_id", null: false
+    t.json "membership_ids", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["former_organization_id"], name: "index_organization_merges_on_former_organization_id", unique: true
+    t.index ["organization_id"], name: "index_organization_merges_on_organization_id"
+  end
+
   create_table "organization_notification_deliveries", force: :cascade do |t|
     t.string "change_type", null: false
     t.datetime "created_at", null: false
@@ -1383,6 +1393,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000001) do
   add_foreign_key "organization_bill_positions", "organizations"
   add_foreign_key "organization_follows", "organizations"
   add_foreign_key "organization_follows", "users"
+  add_foreign_key "organization_merges", "organizations"
   add_foreign_key "organizations", "sway_locales"
   add_foreign_key "passkeys", "users"
   add_foreign_key "pipeline_activity_log_entries", "users", column: "actor_user_id"

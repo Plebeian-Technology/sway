@@ -6,7 +6,7 @@ class OrganizationFollowsController < ApplicationController
 
   # @lat: [[organization-follows-controller-access-model#Why create is idempotent and combines follow + preferences]]
   def create
-    org_id = params.require(:organization_id)
+    org_id = OrganizationMerge.resolve(params.require(:organization_id))
     follow = current_user.organization_follows
       .find_or_create_by!(organization_id: org_id) do |f|
         f.assign_attributes(OrganizationFollow.seed_attrs_from(current_user))
