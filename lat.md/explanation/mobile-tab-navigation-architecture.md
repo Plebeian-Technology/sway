@@ -11,7 +11,7 @@ Why the mobile app's drawer items each own a native stack, why some screens are 
 
 `AppDrawer` ([[mobile/src/navigation/AppDrawer.tsx]]) is a left drawer with six items for every user, and a seventh, Admin, for Sway admins ([[mobile-admin-area#The drawer entry]]). Each one holds its own set of screens: Feed, Home, Bills, Legislators, Organizations, Profile and, for admins, the admin hub.
 
-Up to seven labelled items fit in a drawer at any screen size, where a bottom bar on a small phone such as the iPhone SE clips its labels against the bottom of the screen.
+The drawer links scroll on small screens, so the labels have room to remain readable.
 
 Deep links and calls such as `navigate("Legislators")` address the items by their route names: `Feed`, `Home`, `Bills`, `Legislators`, `Orgs` and `Profile`. The `Home` route keeps its name for those links, but its drawer label is "Bill of the Month", the same label and bookmark icon the web navigation uses.
 
@@ -24,6 +24,12 @@ The drawer's own header is hidden. Each top level screen renders [[mobile/src/co
 A view in the brand band colour, as tall as the top inset, covers the top edge, and `SafeAreaView` guards the other three. Nothing else in the layout leaves room for the home indicator. See [[mobile-chrome-and-scroll-layout#The brand band runs up under the status bar]].
 
 The drawer library stays on 7.13, and an override in [[mobile/pnpm-workspace.yaml]] holds its shared header package at 2.9.40, the release the native stack already uses. Later releases of both declare a newer navigation core than the app's 7.3 as a peer, and drawer 7.14 crashed on mount from that mismatch.
+
+### Sign Out stays below the drawer links
+
+The signed-in drawer keeps Sign Out visible in a footer while the navigation links scroll above it.
+
+The footer calls the same current-device sign-out as [[mobile-profile-and-delete-account-screens#ProfileScreen]]. It disables the action while [[mobile-session-hook#useSession hook]] clears the session. RootNavigator returns to the sign-in screen when that session ends.
 
 ### The drawer opens on Feed
 

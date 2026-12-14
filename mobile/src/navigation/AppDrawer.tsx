@@ -1,5 +1,5 @@
-import React from "react";
-import { Text, View } from "react-native";
+import React, { useState } from "react";
+import { Alert, Text, View } from "react-native";
 import {
     createDrawerNavigator,
     DrawerContentScrollView,
@@ -7,17 +7,19 @@ import {
     type DrawerContentComponentProps,
 } from "@react-navigation/drawer";
 import { getFocusedRouteNameFromRoute, type RouteProp } from "@react-navigation/native";
-import { Bookmark, FileText, Newspaper, Users, Building2, ShieldCheck, User } from "lucide-react-native";
+import { Bookmark, FileText, Newspaper, Users, Building2, ShieldCheck, User, LogOut } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { useOptionalBootstrap } from "../hooks/useBootstrap";
+import { useSession } from "../hooks/useSession";
 import { useUserProfile } from "../hooks/useUserProfile";
 import { useThemeStyles } from "../theme/useThemeStyles";
 import { chromeColors } from "../theme/chrome";
 import DrawerBrandBlock from "../components/DrawerBrandBlock";
 import { SwayLocalePickerSheet } from "../components/SwayLocalePickerSheet";
+import { Pressable } from "../components/ui/Pressable";
 import type { AppDrawerParamList } from "./types";
 import FeedStack from "./FeedStack";
 import HomeStack from "./HomeStack";
@@ -56,6 +58,9 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
     const focusedRoute = props.state.routes[props.state.index];
     const focusedOptions = props.descriptors[focusedRoute.key]?.options;
     const { user } = useUserProfile();
+    const { signOut } = useSession();
+    const { colors, fonts, radii } = useThemeStyles();
+    const [signingOut, setSigningOut] = useState(false);
     const bootstrapCtx = useOptionalBootstrap();
     const locales = bootstrapCtx?.bootstrap?.sway_locales ?? [];
     const currentLocale =
@@ -65,28 +70,68 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
         bootstrapCtx?.bootstrap?.locale ??
         null;
 
+    const onSignOut = async () => {
+        if (signingOut) return;
+        setSigningOut(true);
+        try {
+            await signOut();
+        } catch {
+            Alert.alert("Sign out incomplete", "Please try again.");
+        } finally {
+            setSigningOut(false);
+        }
+    };
+
     return (
-        <DrawerContentScrollView {...props} contentContainerStyle={focusedOptions?.drawerContentContainerStyle}>
-            <DrawerBrandBlock />
-            {user?.is_sway_admin === true && locales.length > 0 ? (
-                <View className="mb-3" testID="drawer-admin-locale-picker">
-                    <Text className="mb-1 px-1 text-xs font-open-sans-semibold uppercase text-muted-foreground-light dark:text-muted-foreground-dark">
-                        Sway Locale
+        <View style={{ flex: 1 }}>
+            <DrawerContentScrollView {...props} contentContainerStyle={focusedOptions?.drawerContentContainerStyle}>
+                <DrawerBrandBlock />
+                {user?.is_sway_admin === true && locales.length > 0 ? (
+                    <View className="mb-3" testID="drawer-admin-locale-picker">
+                        <Text className="mb-1 px-1 text-xs font-open-sans-semibold uppercase text-muted-foreground-light dark:text-muted-foreground-dark">
+                            Sway Locale
+                        </Text>
+                        <SwayLocalePickerSheet
+                            locales={locales}
+                            currentLocale={currentLocale}
+                            onSelect={(id) => {
+                                void bootstrapCtx?.refetch(id);
+                                props.navigation.closeDrawer();
+                            }}
+                            testID="drawer-locale-picker-trigger"
+                            withHoriztonalMargin={false}
+                        />
+                    </View>
+                ) : null}
+                <DrawerItemList {...props} />
+            </DrawerContentScrollView>
+            {/* @lat: [[mobile-tab-navigation-architecture#AppDrawer#Sign Out stays below the drawer links]] */}
+            <View
+                style={{
+                    borderTopWidth: 1,
+                    borderTopColor: colors.border,
+                    padding: DRAWER_CONTENT_SPACING,
+                }}
+            >
+                <Pressable
+                    variant="ghost"
+                    size="lg"
+                    className="flex-row gap-3"
+                    style={{ borderRadius: radii.drawer, justifyContent: "flex-start" }}
+                    testID="drawer-sign-out"
+                    accessibilityLabel={PARITY_COPY.profile.rows.signOut}
+                    accessibilityHint="Signs out of this device"
+                    accessibilityState={{ busy: signingOut }}
+                    disabled={signingOut}
+                    onPress={onSignOut}
+                >
+                    <LogOut size={24} color={colors.foreground} />
+                    <Text style={{ color: colors.foreground, fontFamily: fonts.emphasis, fontSize: 16, flexShrink: 1 }}>
+                        {signingOut ? "Signing out…" : PARITY_COPY.profile.rows.signOut}
                     </Text>
-                    <SwayLocalePickerSheet
-                        locales={locales}
-                        currentLocale={currentLocale}
-                        onSelect={(id) => {
-                            void bootstrapCtx?.refetch(id);
-                            props.navigation.closeDrawer();
-                        }}
-                        testID="drawer-locale-picker-trigger"
-                        withHoriztonalMargin={false}
-                    />
-                </View>
-            ) : null}
-            <DrawerItemList {...props} />
-        </DrawerContentScrollView>
+                </Pressable>
+            </View>
+        </View>
     );
 };
 

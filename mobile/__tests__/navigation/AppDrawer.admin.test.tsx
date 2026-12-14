@@ -1,11 +1,17 @@
 import React from "react";
 import { ActionSheetIOS, Platform } from "react-native";
-import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { NavigationContainer } from "@react-navigation/native";
 
 let mockUser: Record<string, unknown> = { id: 1 };
 jest.mock("../../src/hooks/useUserProfile", () => ({
     useUserProfile: () => ({ user: mockUser, loading: false, refresh: jest.fn() }),
+}));
+
+const mockSignOut = jest.fn<Promise<void>, []>();
+const mockSignOutAll = jest.fn();
+jest.mock("../../src/hooks/useSession", () => ({
+    useSession: () => ({ signOut: mockSignOut, signOutAll: mockSignOutAll }),
 }));
 
 const mockRefetch = jest.fn(async () => true);
@@ -73,6 +79,36 @@ const renderDrawer = () =>
             <AppDrawer />
         </NavigationContainer>,
     );
+
+// @lat: [[mobile-tab-navigation-architecture#AppDrawer#Sign Out stays below the drawer links]]
+it("signs out of the current device from the drawer and disables the action while it runs", async () => {
+    mockUser = { id: 1 };
+    let finishSignOut!: () => void;
+    mockSignOut.mockImplementationOnce(
+        () =>
+            new Promise((resolve) => {
+                finishSignOut = resolve;
+            }),
+    );
+    renderDrawer();
+    const button = () => screen.getByTestId("drawer-sign-out", { includeHiddenElements: true });
+    expect(button().props).toEqual(
+        expect.objectContaining({ accessibilityRole: "button", accessibilityLabel: "Sign Out" }),
+    );
+
+    fireEvent.press(button());
+
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockSignOutAll).not.toHaveBeenCalled();
+    expect(button()).toBeDisabled();
+    expect(button().props.accessibilityState.busy).toBe(true);
+
+    fireEvent.press(button());
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+
+    await act(async () => finishSignOut());
+    expect(button()).toBeEnabled();
+});
 
 // @lat: [[mobile-admin-area#The drawer entry]]
 // @lat: [[mobile-admin-area#The drawer locale switcher]]
