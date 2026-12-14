@@ -59,7 +59,12 @@ const CampaignOrganizationLink: React.FC<IProps> = ({ billId, campaign, candidat
 
     const slug = `campaign-organization-${campaign.id}`;
 
-    const submit = (payload: { decision: string; organization_id?: string; organization_name?: string }) => {
+    const submit = (payload: {
+        decision: string;
+        organization_id?: string;
+        organization_name?: string;
+        organization_scope?: "local";
+    }) => {
         setSubmitting(true);
         router.post(`/bills/${billId}/campaigns/${campaign.id}/link_organization`, payload, {
             preserveScroll: true,
@@ -77,6 +82,9 @@ const CampaignOrganizationLink: React.FC<IProps> = ({ billId, campaign, candidat
             onFinish: () => setSubmitting(false),
         });
     };
+
+    const submitNewName = () =>
+        submit({ decision: "linked", organization_name: trimmedNewName, organization_scope: "local" });
 
     const linkedOrgMissingFromCandidates =
         campaign.organization_id !== null &&
@@ -162,7 +170,7 @@ const CampaignOrganizationLink: React.FC<IProps> = ({ billId, campaign, candidat
 
             <div className="flex flex-col gap-1">
                 <Label htmlFor={`${slug}-new-name`}>
-                    {candidates.length === 0 ? "Create an organization" : "Or create a new organization"}
+                    {candidates.length === 0 ? "Create a local organization" : "Or create a local organization"}
                 </Label>
                 <Input
                     id={`${slug}-new-name`}
@@ -182,7 +190,7 @@ const CampaignOrganizationLink: React.FC<IProps> = ({ billId, campaign, candidat
                     onKeyDown={(e) => {
                         if (e.key === "Enter" && trimmedNewName !== "" && !submitting && !runInFlight) {
                             e.preventDefault();
-                            submit({ decision: "linked", organization_name: trimmedNewName });
+                            submitNewName();
                         }
                     }}
                     data-testid="input-create-campaign-organization"
@@ -196,11 +204,9 @@ const CampaignOrganizationLink: React.FC<IProps> = ({ billId, campaign, candidat
                     variant="default"
                     disabled={submitting || runInFlight || (choice === "" && trimmedNewName === "")}
                     onClick={() =>
-                        submit(
-                            trimmedNewName !== ""
-                                ? { decision: "linked", organization_name: trimmedNewName }
-                                : { decision: "linked", organization_id: choice },
-                        )
+                        trimmedNewName !== ""
+                            ? submitNewName()
+                            : submit({ decision: "linked", organization_id: choice })
                     }
                     data-testid="btn-link-campaign-organization"
                 >

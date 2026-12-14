@@ -15,6 +15,21 @@ RSpec.describe SeedSwayOrganization do
       expect { described_class.run }.not_to change(Organization, :count)
     end
 
+    it "reuses the same house identity after a rename" do
+      organization = described_class.run
+      organization.update!(name: "New Name")
+
+      expect { expect(described_class.run).to eq(organization) }.not_to change(Organization, :count)
+      expect(organization.reload.name).to eq("New Name")
+    end
+
+    it "adopts an existing global record with the historical house name" do
+      organization = create(:organization, name: "sway", sway_locale: nil)
+
+      expect { expect(described_class.run).to eq(organization) }.not_to change(Organization, :count)
+      expect(organization.reload.house?).to be(true)
+    end
+
     it "defers creation if a local record needs review" do
       local = create(:organization, name: described_class::NAME)
 

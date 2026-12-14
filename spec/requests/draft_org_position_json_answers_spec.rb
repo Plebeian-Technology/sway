@@ -58,6 +58,43 @@ RSpec.describe "Draft organization position writes for a bearer request", type: 
       expect(response.parsed_body).to eq({})
     end
 
+    it "returns matching organization IDs and approves the chosen scope with the draft token" do
+      global = create(:organization, name: "Org B", sway_locale: nil)
+      local = create(:organization, name: "Org B", sway_locale: bill.sway_locale)
+      foreign = create(:organization, name: "Org B", sway_locale: create(:sway_locale))
+      unrelated = create(:organization, name: "Other Org", sway_locale: bill.sway_locale)
+      token = BillLlmProvisioning.draft_token(provisioning.draft_org_positions.fetch(0))
+      params = {org_name: "Org B", support: "support", summary: "Supports.", index: 0, draft_token: token}
+
+      post "/bills/#{bill.id}/approve_org_position", params: params, headers: json_headers
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig("error", "details", "org_position_candidate_ids")).to contain_exactly(global.id, local.id)
+
+      [foreign.id, unrelated.id, [local.id]].each do |invalid_id|
+        post "/bills/#{bill.id}/approve_org_position", params: params.merge(organization_id: invalid_id), headers: json_headers
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body.dig("error", "details", "org_position")).to match(/does not match/)
+        expect(draft_org_names).to eq(["Org B", "Org C"])
+      end
+
+      create(:user_organization_membership, organization: global)
+      post "/bills/#{bill.id}/approve_org_position", params: params.merge(organization_id: global.id), headers: json_headers
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig("error", "details", "org_position")).to match(/manages its own positions/)
+      expect(bill.organization_bill_positions).to be_empty
+
+      post "/bills/#{bill.id}/approve_org_position", params: params.merge(organization_id: local.id, draft_token: "stale"), headers: json_headers
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig("error", "details", "org_position")).to eq(DraftOrgPositionRefusals::LIST_CHANGED)
+
+      post "/bills/#{bill.id}/approve_org_position", params: params.merge(organization_id: local.id), headers: json_headers
+      expect(response).to have_http_status(:ok)
+      expect(bill.organization_bill_positions.reload.sole).to have_attributes(
+        organization_id: local.id, source_kind: "hearing_testimony"
+      )
+      expect(draft_org_names).to eq(["Org C"])
+    end
+
     it "answers a refusal with 422 and the reason under org_position" do
       post "/bills/#{bill.id}/approve_org_position",
         params: {org_name: "Org B", support: "support", summary: "Supports.", index: 1, draft_org_name: "Org B"},

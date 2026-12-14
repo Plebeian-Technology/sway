@@ -162,6 +162,7 @@ describe("CampaignOrganizationLink", () => {
                 expect(mockApiPost).toHaveBeenCalledWith(linkPath, {
                     decision: "linked",
                     organization_name: "Harford Road Neighbors",
+                    organization_scope: "local",
                 }),
             );
         });
@@ -177,6 +178,7 @@ describe("CampaignOrganizationLink", () => {
                 expect(mockApiPost).toHaveBeenCalledWith(linkPath, {
                     decision: "linked",
                     organization_name: "Lauraville Improvement Association",
+                    organization_scope: "local",
                 }),
             );
         });

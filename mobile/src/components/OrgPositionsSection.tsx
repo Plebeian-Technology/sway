@@ -5,14 +5,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "./ui/Card";
 import { Markdown } from "./Markdown";
 import { NewsArticleTestimony } from "./NewsArticleTestimony";
 import { PositionSourceLine } from "./PositionSourceLine";
-import { organizationPositionTag } from "../../../app/frontend/sway_utils/organizationPositionLabels";
+import {
+    labelPositionOrganizations,
+    organizationPositionTag,
+} from "../../../app/frontend/sway_utils/organizationPositionLabels";
 import type { NewsArticleTestimony as NewsArticleTestimonyType } from "../types/bill";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
 export interface OrgPosition {
     id: number;
     support: "FOR" | "AGAINST";
-    organization?: { name: string };
+    organization?: { name: string; sway_locale_id?: number | null };
     summary?: string | null;
     summary_ai_unreviewed?: boolean;
     // @lat: [[news-org-position-persistence#Position origin and affiliation]]
@@ -107,7 +110,7 @@ function StanceCard({
 }
 
 export function OrgPositionsSection({ positions = [], newsTestimonies, onOpenUrl, testID }: OrgPositionsSectionProps) {
-    const summarised = positions.filter((p) => p.summary);
+    const summarised = labelPositionOrganizations(positions.filter((p) => p.summary));
     const supporting = summarised.filter((p) => p.support === "FOR");
     const opposing = summarised.filter((p) => p.support === "AGAINST");
 

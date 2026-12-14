@@ -120,7 +120,7 @@ stays on screen, so a no-op that says nothing simply reads as "click it again".
 
 A rename applies to every bill linked to the same organization. For global organizations this includes bills across locales, so [[organizations-controller#Editing a shared organization]] requires explicit confirmation.
 
-[[app/services/approve_org_position_service.rb#ApproveOrgPositionService#find_or_create_organization]] looks for eligible names across both scopes, ignoring case and extra spaces. Approval refuses ambiguous matches and limits fuzzy matching to local organizations as described in [[news-article-evidence#Grounding decisions]].
+[[app/services/approve_org_position_service.rb#ApproveOrgPositionService#find_or_create_organization]] looks for eligible names across both scopes using [[news-article-evidence#Grounding decisions]]. When the name is ambiguous, the draft or claimed-affiliation card labels each candidate Global or Local. Choosing one retries the same approval with its organization ID and the original evidence reference, so the source and approval guards still apply.
 
 ## Removal is recorded where the other decisions are
 
@@ -152,7 +152,7 @@ Two controls that look like the same action but only one of which reaches the se
 
 The bill payload nests each active position's organization so the reader can label the stance without a second lookup.
 
-[[app/models/organization_bill_position.rb#OrganizationBillPosition#to_builder]] builds the position data used in the bill's `organizations` prop, including the organization object. The frontend type extends the shared position shape with that nested organization, while the summary and AI-review flag remain position fields.
+[[app/models/organization_bill_position.rb#OrganizationBillPosition#to_builder]] builds the position data used in the bill's `organizations` prop, including the organization object. [[app/frontend/sway_utils/organizationPositionLabels.ts#labelPositionOrganizations]] compares names across both sides of the bill before the web layouts and mobile reader split the rows by stance. When names coincide, Global and Local labels distinguish the two organizations in headings and attribution.
 
 ## Position lookup stays within the organization
 
@@ -170,7 +170,7 @@ The public bill and organization views use active positions only. Returning draf
 
 The positions API keeps its established body shape when a requested row is missing or a batch contains no changes.
 
-`show` returns JSON `null` with HTTP 200 when no position matches; successful results pass through [[app/serializers/organization_bill_position_resource.rb#OrganizationBillPositionResource]], with the whitelist rationale owned by [[system-shape#One process, two languages#Why a payload goes through a resource rather than the record]]. An empty batch returns 204 with no body, while failures use [[app/controllers/concerns/json_error_renderable.rb#JsonErrorRenderable#render_error]]'s standard envelope.
+Organization-scoped reads resolve [[public-organizations-endpoint#Former organization URLs use the surviving identity|former organization IDs]]. The index returns `[]` when no positions match. `show` returns JSON `null` with HTTP 200 when no position matches; successful results pass through [[app/serializers/organization_bill_position_resource.rb#OrganizationBillPositionResource]], with the whitelist rationale owned by [[system-shape#One process, two languages#Why a payload goes through a resource rather than the record]]. An empty batch returns 204 with no body, while failures use [[app/controllers/concerns/json_error_renderable.rb#JsonErrorRenderable#render_error]]'s standard envelope.
 
 ## Bulk position writes stay behind the service boundary
 

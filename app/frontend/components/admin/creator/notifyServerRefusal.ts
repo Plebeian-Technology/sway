@@ -29,3 +29,8 @@ export const notifyServerRefusal = (errors: unknown, key: TRefusalKey, fallback:
 // @lat: [[private-individual-guard-override]]
 export const isPrivateIndividualRefusal = (errors: unknown): boolean =>
     (errors as Record<string, unknown> | null | undefined)?.private_individual_refusal === true;
+
+export const organizationApprovalCandidateIds = (errors: unknown): number[] => {
+    const ids = (errors as Record<string, unknown> | null | undefined)?.org_position_candidate_ids;
+    return Array.isArray(ids) ? ids.filter((id): id is number => Number.isInteger(id)) : [];
+};

@@ -16,7 +16,7 @@ import SummaryAudioSection, {
 import type { BillCreatorTabProps } from "../../../../hooks/admin/useBillCreator";
 import type { AdminStackParamList } from "../../../../navigation/types";
 
-export default function CreatorTab({ billId, data, refresh }: BillCreatorTabProps) {
+export default function CreatorTab({ billId, data, refresh, refreshing }: BillCreatorTabProps) {
     const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList, "AdminBillCreator">>();
 
     const legislators = (data.legislators ?? []) as CreatorVoteLegislator[];
@@ -44,7 +44,7 @@ export default function CreatorTab({ billId, data, refresh }: BillCreatorTabProp
                 refreshedAt={(data.legislator_votes_refreshed_at ?? null) as string | null}
                 source={(data.legislator_votes_source ?? null) as string | null}
             />
-            <OrganizationsSection billId={billId} data={data} refresh={refresh} />
+            <OrganizationsSection billId={billId} data={data} refresh={refresh} refreshing={refreshing} />
         </>
     );
 }

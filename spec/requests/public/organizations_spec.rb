@@ -77,6 +77,13 @@ RSpec.describe "Public::OrganizationsController", type: :request do
         expect(org_names_for(org_search: "HOUS")).to contain_exactly("Housing Coalition", "Lighthouse Fund")
       end
 
+      it "matches accented names by case and keeps accents significant" do
+        create(:organization, name: "ÉCOLE Civic", sway_locale:)
+        create(:organization, name: "Ecole Civic", sway_locale:)
+
+        expect(org_names_for(org_search: "éco")).to contain_exactly("ÉCOLE Civic")
+      end
+
       it "intersects with the locale filter" do
         create(:organization, name: "Housing Baltimore", sway_locale: sway_locale)
         create(:organization, name: "Housing Annapolis", sway_locale: other_locale)

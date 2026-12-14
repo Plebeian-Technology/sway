@@ -86,6 +86,39 @@ RSpec.describe "Organizations::MembershipsController", type: :request do
       }
     end
 
+    it "identifies the legacy local house organization until a global house organization exists" do
+      locale, user = setup
+      local = create(:organization, name: "sway", sway_locale: locale)
+      local_membership = create(:user_organization_membership, user: user, organization: local, role: :admin)
+
+      get organization_membership_path(local, local_membership)
+      expect(inertia.props[:membership][:house_organization]).to eq(true)
+
+      global = create(:organization, name: "Sway", sway_locale: nil)
+      global_membership = create(:user_organization_membership, user: user, organization: global, role: :admin)
+
+      get organization_membership_path(local, local_membership), headers: {"Accept" => "application/json"}
+      expect(response.parsed_body.dig("membership", "house_organization")).to eq(false)
+
+      get organization_membership_path(global, global_membership), headers: {"Accept" => "application/json"}
+      expect(response.parsed_body.dig("membership", "house_organization")).to eq(true)
+    end
+
+    it "keeps the house layout for the renamed canonical membership" do
+      locale, user = setup
+      global = create(:organization, name: "Sway", sway_locale: nil, house: true)
+      global.update!(name: "New Name")
+      local = create(:organization, name: "Sway", sway_locale: locale)
+      global_membership = create(:user_organization_membership, user: user, organization: global, role: :admin)
+      local_membership = create(:user_organization_membership, user: user, organization: local, role: :admin)
+
+      get organization_membership_path(global, global_membership)
+      expect(inertia.props[:membership][:house_organization]).to eq(true)
+
+      get organization_membership_path(local, local_membership), headers: {"Accept" => "application/json"}
+      expect(response.parsed_body.dig("membership", "house_organization")).to eq(false)
+    end
+
     it "sends each position's source kind so the page can say who wrote it" do
       _, user = setup
       membership = create(:user_organization_membership, user: user, organization: organization)

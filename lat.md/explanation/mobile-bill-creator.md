@@ -135,9 +135,11 @@ Save posts the bill id, row identity, position, summary and any explicit icon ed
 
 The create action answers both branches through `respond_after_write` ([[surfaces#Dual-rendered JSON]]). Success answers 200 JSON and the section shows "Supporting/Opposing Arguments Saved". A refusal rolls back every row and answers 422 with the web's alert as the message and the row errors under `details.organizations`, one hash per row in the order sent ([[organizations-controller#Create errors retain their row and field shape]]). The section shows the message below the rows and each row's label, icon and summary errors on that row. The web keeps its redirect, flash and Inertia errors.
 
+The editor locks search, row edits and Save through the post-save refresh, including when a newer request replaces that refresh. A successful save reloads the rows from the bill, replacing temporary organization IDs before the admin can edit or remove the newly saved rows.
+
 Saved rows offer an editor for the name and scope. [[organizations-controller#Editing a shared organization]] explains why a global rename or scope change requires a confirmation prompt. The prompt shows the number of linked bills, memberships and people tracking the organization. Server refusals leave the editor open with the message.
 
-Removal asks first, because the web's button acts at once and a phone press is easier to mistake. Confirming sends `DELETE /organization_bill_positions/:id?bill_creator_tab=<tab_key>`, which unpublishes the position ([[organization-position-removal#Removal deactivates, it does not delete]]); the organization stays. The position id comes from the latest `bill.organizations`, not from the row, so a row saved in this session can be removed after `refresh` has reread it. A row with no saved position drops locally with no request, as on the web. A refusal leaves the row and shows the message on it.
+Removal asks first, because the web's button acts at once and a phone press is easier to mistake. Confirming sends `DELETE /organization_bill_positions/:id?bill_creator_tab=<tab_key>`, which unpublishes the position ([[organization-position-removal#Removal deactivates, it does not delete]]); the organization stays. The position id comes from the latest `bill.organizations` so a row saved in this session can be removed after `refresh` has reread it. The removal refresh preserves drafts in the other rows. A row with no saved position drops locally with no request, as on the web. A refusal leaves the row and shows the message on it.
 
 [[app/controllers/organizations_controller.rb#OrganizationsController#update]] and [[app/controllers/organization_bill_positions_controller.rb#OrganizationBillPositionsController#destroy]] answer through `respond_after_write` ([[surfaces#Dual-rendered JSON]]). Success is 200 JSON. A refused or unknown organization answers 422 with the web's alert as the message and no field errors. The web keeps its redirects and flash.
 
@@ -595,9 +597,9 @@ Both conditions end on their own, so the poll stops with them. A finished run re
 
 #### The organizations section on this tab
 
-The Positions tab renders [[mobile-bill-creator#Sections#The organizations section]] below a "Supporting / opposing arguments" heading, keyed on the bill id and the sorted ids of the bill's organizations.
+The Positions tab renders [[mobile-bill-creator#Sections#The organizations section]] below a "Supporting / opposing arguments" heading. Both tabs key the editor on the bill id so drafts belong to that bill.
 
-The section seeds its rows from `bill.organizations` once, at mount. An approval adds an organization to the bill, and without the key the reload would never reach the rows, so the new position would stay off the list. The key changes only when the set of organizations changes, so a poll that returns the same set keeps any summary typed and not yet saved ([[bill-creator-summary-tab#Why the organizations panel carries a remount key]]). Removing a published position uses that section's own Remove.
+During an ordinary refresh, a row still shared with the previous bill snapshot follows the server. Local edits and additions have their own row objects and keep their text and order. A newly approved position appears alongside those drafts. Removing a published position uses that section's own Remove.
 
 #### What the phone leaves out
 
@@ -654,15 +656,15 @@ An approved card carries a second approval, the organization behind the campaign
 
 [[mobile/src/components/admin/billCreator/CampaignOrganizationLink.tsx#CampaignOrganizationLink]] draws one stamp for the four states ([[campaign-organization-link#Why there are four states and not two]]): the linked organization's name (LINKED when the name is missing), NO ORGANIZATION, NOT DETERMINABLE YET and NOT DECIDED. The section hands it the campaign's `organization_link_decision`, `organization_id` and `organization_name` from `campaigns`, and the candidates from `campaign_organization_candidates`, keyed by campaign id. Both props are already in the Positions tab's list. The section also hands it the card's run-in-flight check.
 
-Each candidate is a radio option reading "name, then the evidence": "12 letters signed off as "X"", "12 letters named this organization" or "Already holds a position on this bill" ([[campaign-organization-link#How candidates are proposed, and why the evidence travels with them]]). A linked organization the candidates lack is added as "Linked to this campaign". With no candidates the card says no organization matches, and still offers the two answers that name none.
+Each candidate is a radio option reading "name, then the evidence": "12 letters signed off as "X"", "12 letters named this organization" or "Already holds a position on this bill" ([[campaign-organization-link#How candidates are proposed, and why the evidence travels with them]]). A linked organization the candidates lack is added as "Linked to this campaign". The eligible organizations from the bill’s admin picker supply Local and Global labels and allow linking an existing organization by id even when no letters name it. Each id appears once, with evidence when available.
 
-A text field creates an organization. Typing a name clears the selection, and clearing the field restores the server's choice. The return key submits a typed name unless a write or a run is in flight. The buttons follow the web:
+A text field creates an organization in the bill's locale. Typing a name clears the selection, and clearing the field restores the server's choice. The return key submits a typed name unless a write or a run is in flight. The buttons follow the web:
 
 - The link button reads "Create and link organization" with a typed name, "Change the organization" when the campaign already has a link, else "Link this organization". It stays off until an option is chosen or a name typed.
 - "None of these" and "Can't tell yet" record the two answers that name no organization.
 - Every button and the field stay off while a write or a summary or clean-testimony run is in flight.
 
-A link posts `decision: "linked"` with `organization_id` or the trimmed `organization_name`, and the other two post `decision` alone, to `/bills/:id/campaigns/:id/link_organization`. A success reloads the tab and shows the server's notice. It also empties the name field, clears the selection after "none" or "undetermined", and otherwise keeps the choice. A refusal shows `details.campaign_organization`, else the server's message ([[mobile-bill-creator#Sections#The campaign drafts section#Answering campaign writes in JSON]]).
+A link posts `decision: "linked"` with `organization_id` for a selected organization, or the trimmed `organization_name` and local creation scope for a typed name ([[campaign-organization-link#Creating an organization when none of the candidates match]]). The other two actions post `decision` alone. All three use `/bills/:id/campaigns/:id/link_organization`. A success reloads the tab and shows the server's notice. It also empties the name field, clears the selection after "none" or "undetermined", and otherwise keeps the choice. A refusal shows `details.campaign_organization`, else the server's message ([[mobile-bill-creator#Sections#The campaign drafts section#Answering campaign writes in JSON]]).
 
 The phone leaves out the info popover beside the title, the stamp colours and the web's "Saving the organization failed." fallback, because the phone always has the server's or the client's message. A radio list replaces the web's dropdown.
 

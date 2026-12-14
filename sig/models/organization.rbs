@@ -13,9 +13,14 @@
 # Phase 61 D-14 — notifiable_follower_set_for (NOTIFY set with mute filtering
 # + member-no-row defaults).
 class Organization < ApplicationRecord
+  HOUSE_NAME: String
   PUBLIC_FIELDS: Array[Symbol]
 
   def self.normalize_name: (String? name) -> String
+  def self.name_key_for: (String? name) -> String
+  def set_name_key: () -> void
+  def unique_name_in_scope: () -> void
+  def house_organization?: () -> bool
   def eligible_for_locale?: (Integer? locale_id) -> bool
   def linked_bills_match_locale: () -> void
 

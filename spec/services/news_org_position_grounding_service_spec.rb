@@ -151,7 +151,17 @@ RSpec.describe NewsOrgPositionGroundingService do
     it "matches a global organization exactly and avoids fuzzy cross-scope links" do
       global = create(:organization, sway_locale: nil, name: "Maryland Food Bank")
       expect(described_class.match_existing_organization(bill, "MARYLAND  Food Bank")).to eq(global)
+      expect(described_class.match_existing_organization(bill, "The Maryland Food Bank, Inc.")).to eq(global)
       expect(described_class.match_existing_organization(bill, "Maryland Food Banks")).to be_nil
+    end
+
+    it "refuses an ambiguous deterministic normalization across eligible scopes" do
+      create(:organization, sway_locale: nil, name: "Maryland Food Bank")
+      create(:organization, sway_locale: sway_locale, name: "Maryland Food Bank LLC")
+
+      expect {
+        described_class.match_existing_organization(bill, "The Maryland Food Bank, Inc.")
+      }.to raise_error(described_class::AmbiguousOrganization)
     end
 
     it "matches exactly by normalized name" do
@@ -303,21 +313,29 @@ RSpec.describe NewsOrgPositionGroundingService do
         expect(results.pluck("org_name")).to contain_exactly("Maryland Food Bank", "ACLU of Maryland")
       end
 
-      it "drops ambiguous global and local matches before canonicalizing drafts" do
-        create(:organization, sway_locale: nil, name: "Maryland Food Bank")
-        create(:organization, sway_locale: sway_locale, name: "Maryland Food Bank")
-        drafts = [{"org_name" => "Maryland Food Bank", "stance" => "support", "summary" => "Agrees"}]
+      it "retains the testimony draft's name and evidence while any ambiguous match is unmanaged" do
+        global = create(:organization, sway_locale: nil, name: "Maryland Food Bank")
+        local = create(:organization, sway_locale: sway_locale, name: "Maryland Food Bank")
+        drafts = [{"org_name" => "MARYLAND Food Bank", "stance" => "support", "summary" => "Agrees"}]
+        create(:user_organization_membership, organization: global, user: user)
+        create(:user_organization_membership, organization: global)
+
+        expect(described_class.filter_draft_positions(
+          bill: bill, raw_positions: drafts, hearing_testimony_present: true
+        )).to eq(drafts)
+
+        create(:user_organization_membership, organization: local, user: user)
         expect(described_class.filter_draft_positions(
           bill: bill, raw_positions: drafts, hearing_testimony_present: true
         )).to be_empty
       end
 
       it "drops hearing drafts if the matched organization has user memberships" do
-        org = create(:organization, sway_locale: sway_locale, name: "Maryland Food Bank")
+        org = create(:organization, sway_locale: nil, name: "Maryland Food Bank")
         create(:user_organization_membership, organization: org, user: user)
 
         hearing_draft = {
-          "org_name" => "Maryland Food Bank",
+          "org_name" => "The Maryland Food Bank, Inc.",
           "stance" => "support",
           "summary" => "Testified in favor at the hearing."
         }
@@ -390,6 +408,27 @@ RSpec.describe NewsOrgPositionGroundingService do
     end
 
     context "news draft validation and enrichment" do
+      it "retains ambiguous news evidence after verifying the source and speaker" do
+        create(:organization, sway_locale: nil, name: "ACLU of Maryland")
+        create(:organization, sway_locale: sway_locale, name: "ACLU of Maryland")
+        draft = {
+          "org_name" => "ACLU OF MARYLAND",
+          "stance" => "support",
+          "bill_news_article_id" => bna.id,
+          "text_version_id" => text_version.id,
+          "evidence_excerpt" => "We strongly support this legislation to safeguard fair housing for all tenants",
+          "speaker_name" => "Jane Doe",
+          "speaker_role" => "Executive Director"
+        }
+        unauthorized = draft.merge("speaker_role" => "Member of ACLU of Maryland")
+        invented = draft.merge("evidence_excerpt" => "This quotation does not appear in the article")
+
+        results = described_class.filter_draft_positions(bill: bill, raw_positions: [unauthorized, invented, draft])
+
+        expect(results.sole).to include(draft.merge("source_url" => news_article.canonical_url))
+        expect(results.sole).not_to have_key("organization_id")
+      end
+
       it "enriches valid news drafts with metadata, offsets, paragraphs, and formatted summary" do
         valid_news_draft = {
           "org_name" => "ACLU of Maryland",
@@ -813,6 +852,29 @@ RSpec.describe NewsOrgPositionGroundingService do
         "speaker_role" => "Executive Director"
       }
       expect(described_class.entry_still_grounded?(grounded_entry, bill: bill)).to be(true)
+    end
+
+    it "rechecks an ambiguous entry against the chosen organization or any unmanaged match" do
+      global = create(:organization, sway_locale: nil, name: "ACLU of Maryland")
+      local = create(:organization, sway_locale: sway_locale, name: "ACLU of Maryland")
+      ineligible = create(:organization, sway_locale: other_locale, name: "ACLU of Maryland")
+      create(:user_organization_membership, organization: global, user: user)
+      entry = {
+        "org_name" => "ACLU of Maryland",
+        "bill_news_article_id" => bna.id,
+        "text_version_id" => text_version.id,
+        "evidence_excerpt" => "We strongly support this legislation to safeguard fair housing for all tenants",
+        "speaker_role" => "Executive Director"
+      }
+
+      expect(described_class.entry_still_grounded?(entry, bill: bill)).to be(true)
+      expect(described_class.entry_still_grounded?(entry, bill: bill, organization_id: local.id)).to be(true)
+      expect(described_class.entry_still_grounded?(entry, bill: bill, organization_id: global.id)).to be(false)
+      expect(described_class.entry_still_grounded?(entry, bill: bill, organization_id: ineligible.id)).to be(false)
+
+      create(:user_organization_membership, organization: local, user: user)
+      expect(described_class.entry_still_grounded?(entry, bill: bill)).to be(false)
+      expect(described_class.filter_draft_positions(bill: bill, raw_positions: [entry])).to be_empty
     end
 
     it "tolerates nil or blank summary on neutral drafts edited via BillDraftOrgPositionsController" do

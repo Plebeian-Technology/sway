@@ -40,7 +40,7 @@ export default function BillCreatorScreen({ route }: Props) {
     const { billId } = route.params;
     const [tab, setTab] = useState<BillCreatorTab>("creator");
     const [draftRevisionId, setDraftRevisionId] = useState<number | null>(null);
-    const { data, error, refresh } = useBillCreator(
+    const { data, error, loading, refresh } = useBillCreator(
         billId,
         tab,
         tab === "summary" && draftRevisionId !== null ? { draft_revision_id: draftRevisionId } : undefined,
@@ -96,7 +96,13 @@ export default function BillCreatorScreen({ route }: Props) {
             ) : data === null ? (
                 <ActivityIndicator testID="admin-bill-creator-loading" className="py-12" />
             ) : (
-                <TabComponent billId={billId} data={data} refresh={refresh} onReviewDraft={setDraftRevisionId} />
+                <TabComponent
+                    billId={billId}
+                    data={data}
+                    refresh={refresh}
+                    refreshing={loading}
+                    onReviewDraft={setDraftRevisionId}
+                />
             )}
         </ScrollView>
     );

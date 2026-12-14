@@ -69,7 +69,8 @@ Deterministic reference checks and a separate semantic assessment have different
 | Semantic assessment | A separate assessment of claim plus source context returns supported with a reason; unsupported or indeterminate fails. Contradictory claims and invented quantities must fail the adjudicated fixtures even when their URL and excerpt are valid. |
 | Assessment route | Existing LLM client and configured summary route; recorded route/prompt version, structured supported/unsupported/indeterminate results, no silent vendor fallback. Errors or malformed responses become indeterminate. |
 | Limits | Exact excerpts prove text membership, not truth. A semantic model is fallible; deterministic replay tests and independently labeled claim/context fixtures measure its behavior. An undeclared use of news without links cannot be proven absent by URL validation. |
-| News organization positions | [[app/services/news_org_position_grounding_service.rb#NewsOrgPositionGroundingService]] enforces verbatim excerpt match in eligible reporting article text version, containing direct quotation from official statement or authorized spokesperson role (matching spokesperson patterns and rejecting rank-and-file member descriptions), absence of user memberships, and organization matching. |
+| News organization positions | [[news-article-evidence#News organization position grounding]] defines the source, speaker, and organization membership checks. |
+| Organization matching | Exact names and deterministic normalization of articles, corporate suffixes and punctuation include global and bill-local organizations. Multiple matches at the same step are ambiguous. Fuzzy fallback covers bill-local organizations only. |
 
 ## Manual and historical publication
 
@@ -109,7 +110,7 @@ News-sourced draft positions require deterministic grounding against approved re
 | Member exclusion | Rank-and-file descriptions (e.g. member, employee, volunteer, activist) are rejected as unauthorized. |
 | Public body exclusion | Statements from government bodies or agencies are excluded from organization positions. |
 | Citation enrichment | Grounded entries are enriched with source URL, outlet name, article title, page number, paragraph, and character offset. |
-| Organization matching | [[app/services/news_org_position_grounding_service.rb#NewsOrgPositionGroundingService]] checks testimony and reporting against eligible names ignoring whitespace differences and case. A local and global match together block automatic attribution. Only local records qualify for suffix removal or Jaro-Winkler matching. |
-| User exclusion | Positions are refused if the matched organization has any UserOrganizationMembership records. |
+| Organization matching | [[news-article-evidence#Grounding decisions]] defines match order and eligible scopes. An ambiguous testimony or news draft keeps its source name and evidence for an explicit approval choice. |
+| User exclusion | [[app/services/news_org_position_grounding_service.rb#NewsOrgPositionGroundingService]] excludes a matched or explicitly selected organization with any user memberships. Ambiguous drafts without a selection require at least one eligible match without memberships, both at intake and during news rechecks. |
 | Polling isolation | Partial reload polling (bill_score, organizations) skips the deferred :bill lambda and executes zero queries touching news tables. |
 | Reader query bounds | Preloaded associations are reused without per-record reload, maintaining bounded O(1) query counts regardless of testimony volume while reflecting freshness on the next request. |

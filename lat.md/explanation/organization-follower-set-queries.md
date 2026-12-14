@@ -31,3 +31,5 @@ It combines two sub-populations, deduped on `user_id` (a user in both buckets is
   are batch-loaded in one query with `pluck`, not one query per member.
 
 `pluck` is used rather than loading full `User` records for two reasons: it avoids building `ActiveRecord::Base` objects at all (cheaper for a batch this size), and it avoids `User`'s `after_initialize` webauthn-id callback, which would otherwise fire on every partially-selected row built from a `pluck`-adjacent `select`. `pluck` also returns the enum's string key directly (e.g. `"weekly"`), not the underlying integer, so the tuple's cadence value is ready to use without translation either way.
+
+When a house merge combines these two populations under one organization, the follow takes precedence on every merged use. The [[consolidate-house-organization#Consolidate reviewed house organizations|consolidation preview]] flags changes to a member's effective event settings or delivery cadence for operator resolution.

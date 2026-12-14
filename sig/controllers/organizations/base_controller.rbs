@@ -34,6 +34,8 @@ class Organizations::BaseController < ApplicationController
 
     private
 
+    def position_locales: () -> Array[SwayLocale]
+
     def resolve_merged_organization: () -> void
 
     def organization_tab_param: -> untyped

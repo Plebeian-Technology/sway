@@ -174,17 +174,28 @@ describe("MembershipDetailScreen — members-only admin layout", () => {
         (global as Record<string, unknown>).__DEV__ = originalDev;
     });
 
-    test("renders NO tab strip when membersOnlyAdminLayout is active; shows MembersList directly", () => {
+    test.each([
+        { name: "global house organization", localeId: null, houseOrganization: true, tabCount: 0 },
+        { name: "same-name local chapter", localeId: 1, houseOrganization: false, tabCount: 3 },
+        { name: "legacy local house organization", localeId: 1, houseOrganization: undefined, tabCount: 0 },
+    ])("shows the production layout for the $name", ({ localeId, houseOrganization, tabCount }) => {
+        const { membership } = makeMembership("admin", "Sway");
         mockUseMembership.mockReturnValue({
-            data: makeMembership("admin", "Sway"),
+            data: {
+                membership: {
+                    ...membership,
+                    organization: { ...membership.organization, sway_locale_id: localeId },
+                    house_organization: houseOrganization,
+                },
+            },
             loading: false,
             error: null,
             refresh: jest.fn(),
         });
 
         const { queryAllByRole, getByTestId } = wrap(<MembershipDetailScreen />);
-        expect(queryAllByRole("tab")).toHaveLength(0);
-        expect(getByTestId("members-list")).toBeTruthy();
+        expect(queryAllByRole("tab")).toHaveLength(tabCount);
+        if (tabCount === 0) expect(getByTestId("members-list")).toBeTruthy();
     });
 });
 

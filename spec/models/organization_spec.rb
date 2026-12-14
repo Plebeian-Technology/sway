@@ -8,14 +8,15 @@
 #  id             :integer          not null, primary key
 #  icon_url       :string
 #  name           :string           not null
+#  name_key       :string           not null
 #  created_at     :datetime         not null
 #  updated_at     :datetime         not null
 #  sway_locale_id :integer
 #
 # Indexes
 #
-#  index_organizations_on_normalized_global_name  (LOWER(name)) UNIQUE WHERE sway_locale_id IS NULL
-#  index_organizations_on_normalized_local_name   (LOWER(name),sway_locale_id) UNIQUE WHERE sway_locale_id IS NOT NULL
+#  index_organizations_on_normalized_global_name  (name_key) UNIQUE WHERE sway_locale_id IS NULL
+#  index_organizations_on_normalized_local_name   (name_key,sway_locale_id) UNIQUE WHERE sway_locale_id IS NOT NULL
 #  index_organizations_on_sway_locale_id          (sway_locale_id)
 #
 # Foreign Keys
@@ -91,7 +92,36 @@ RSpec.describe Organization, type: :model do
       expect(build(:organization, name: "community group", sway_locale: local.sway_locale)).not_to be_valid
       [nil, local.sway_locale_id].each do |locale_id|
         expect {
-          described_class.insert_all!([{name: "community group", sway_locale_id: locale_id}])
+          described_class.insert_all!([{name: "community group", name_key: "community group", sway_locale_id: locale_id}])
+        }.to raise_error(ActiveRecord::RecordNotUnique)
+      end
+    end
+
+    it "uses Unicode lowercase for exact organization names while retaining accents and display case" do
+      local = create(:organization, name: "  ÉCOLE   Civic ", sway_locale: create(:sway_locale))
+      global = create(:organization, name: "école Civic", sway_locale: nil)
+      unaccented = create(:organization, name: "Ecole Civic", sway_locale: nil)
+
+      expect(local.reload.name).to eq("ÉCOLE Civic")
+      expect(described_class.with_name(" école CIVIC ")).to contain_exactly(local, global)
+      expect(described_class.with_name("ECOLE CIVIC")).to contain_exactly(unaccented)
+
+      duplicate = build(:organization, name: "école civic", sway_locale: local.sway_locale)
+      expect(duplicate).not_to be_valid
+      expect(duplicate.errors[:name]).to be_present
+
+      local.update!(name: "École Renamed")
+      expect(described_class.with_name("école Civic")).to contain_exactly(global)
+      expect(described_class.with_name("école renamed")).to contain_exactly(local)
+    end
+
+    it "rejects direct writes with duplicate Unicode name keys within each scope" do
+      local = create(:organization, name: "ÉCOLE Civic")
+      create(:organization, name: "ÉCOLE Civic", sway_locale: nil)
+
+      [nil, local.sway_locale_id].each do |locale_id|
+        expect {
+          described_class.insert_all!([{name: "école Civic", name_key: "école civic", sway_locale_id: locale_id}])
         }.to raise_error(ActiveRecord::RecordNotUnique)
       end
     end

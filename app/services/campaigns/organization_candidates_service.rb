@@ -54,8 +54,8 @@ module Campaigns
       claims = claimed_organization_names(campaign)
       return [] if claims.empty?
 
-      claims.flat_map do |downcased, claim|
-        organizations_by_downcased_name.fetch(downcased, []).map do |organization|
+      claims.flat_map do |name_key, claim|
+        organizations_by_name_key.fetch(name_key, []).map do |organization|
           Candidate.new(
             organization_id: organization.id,
             organization_name: organization.name,
@@ -93,7 +93,7 @@ module Campaigns
       end
 
       names.each_with_object({}) do |name, claims|
-        claim = claims[name.downcase] ||= {count: 0, as_written: name}
+        claim = claims[Organization.name_key_for(name)] ||= {count: 0, as_written: name}
         claim[:count] += 1
       end
     end
@@ -127,11 +127,11 @@ module Campaigns
     end
 
     # @lat: [[campaign-organization-link#Why an organization from another locale is refused]]
-    def organizations_by_downcased_name
-      @organizations_by_downcased_name ||=
+    def organizations_by_name_key
+      @organizations_by_name_key ||=
         Organization
           .eligible_for_locale(bill.sway_locale_id)
-          .group_by { |organization| organization.name.to_s.downcase }
+          .group_by(&:name_key)
     end
   end
 end

@@ -19,6 +19,7 @@ export interface BillCreatorTabProps {
     billId: number | null;
     data: BillCreatorProps;
     refresh: () => Promise<void>;
+    refreshing?: boolean;
     onReviewDraft?: (revisionId: number | null) => void;
 }
 

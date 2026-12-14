@@ -16,8 +16,8 @@ module Public
       # @lat: [[public-organizations-endpoint#Why the name search escapes its own wildcards]]
       org_search = params[:org_search].presence if params[:org_search].is_a?(String)
       if org_search
-        pattern = "%#{Organization.sanitize_sql_like(org_search)}%"
-        scope = scope.where(Organization.arel_table[:name].matches(pattern, "\\"))
+        pattern = "%#{Organization.sanitize_sql_like(Organization.name_key_for(org_search))}%"
+        scope = scope.where(Organization.arel_table[:name_key].matches(pattern, "\\"))
       end
 
       if ActiveModel::Type::Boolean.new.cast(params[:following]) && current_user

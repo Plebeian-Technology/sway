@@ -13,16 +13,26 @@ import { RadioGroup, RadioGroupItem } from "app/frontend/components/ui/radio-gro
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "app/frontend/components/ui/select";
 import { Textarea } from "app/frontend/components/ui/textarea";
 import { ROUTES } from "app/frontend/sway_constants";
+import { toFormattedLocaleName } from "app/frontend/sway_utils/locales";
 import { shortBillTitle } from "app/frontend/components/bill/sway_utils/billTitle";
 
 interface IProps {
     open: boolean;
     organizationId: number;
     bills: sway.IBill[];
+    positionLocales?: Pick<sway.ISwayLocale, "id" | "name">[];
+    positionLocaleId?: number | null;
     membershipHref: string;
 }
 
-const NewPositionDialog: React.FC<IProps> = ({ open, organizationId, bills, membershipHref }) => {
+const NewPositionDialog: React.FC<IProps> = ({
+    open,
+    organizationId,
+    bills,
+    positionLocales = [],
+    positionLocaleId,
+    membershipHref,
+}) => {
     const [query, setQuery] = useState("");
     const form = useForm<{
         bill_id: string;
@@ -66,6 +76,30 @@ const NewPositionDialog: React.FC<IProps> = ({ open, organizationId, bills, memb
                     <DialogTitle>Add New Position</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
+                    {positionLocales.length > 0 && (
+                        <div className="space-y-2">
+                            <Label htmlFor="position-locale">Jurisdiction</Label>
+                            <select
+                                id="position-locale"
+                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                value={positionLocaleId ?? ""}
+                                disabled={form.processing}
+                                onChange={(event) =>
+                                    router.get(
+                                        ROUTES.organizations.positions.new(organizationId),
+                                        { position_locale_id: event.target.value },
+                                        { preserveScroll: true, replace: true },
+                                    )
+                                }
+                            >
+                                {positionLocales.map((locale) => (
+                                    <option key={locale.id} value={locale.id}>
+                                        {toFormattedLocaleName(locale.name, false)}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
                     <div className="space-y-2">
                         <Label htmlFor="position-bill">Bill</Label>
                         <div className="relative">

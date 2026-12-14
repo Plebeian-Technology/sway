@@ -23,6 +23,12 @@ export interface OrganizationCandidate {
     claimed_name: string | null;
 }
 
+export interface EligibleOrganization {
+    id: number;
+    name: string;
+    sway_locale_id: number | null;
+}
+
 interface WriteResponse {
     notice?: string;
 }
@@ -31,12 +37,14 @@ interface LinkPayload {
     decision: OrganizationLinkDecision;
     organization_id?: string;
     organization_name?: string;
+    organization_scope?: "local";
 }
 
 interface IProps {
     billId: number;
     campaign: LinkableCampaign;
     candidates: OrganizationCandidate[];
+    organizations?: EligibleOrganization[];
     runInFlight: boolean;
     refresh: () => Promise<void>;
 }
@@ -77,7 +85,14 @@ const stampLabel = (campaign: LinkableCampaign): string => {
 };
 
 // @lat: [[campaign-organization-link#Why this is a second approval and not part of the first]]
-const CampaignOrganizationLink: React.FC<IProps> = ({ billId, campaign, candidates, runInFlight, refresh }) => {
+const CampaignOrganizationLink: React.FC<IProps> = ({
+    billId,
+    campaign,
+    candidates,
+    organizations = [],
+    runInFlight,
+    refresh,
+}) => {
     const testID = `admin-campaign-organization-${campaign.id}`;
     const link = useAdminMutation<WriteResponse>("post", Routes.billCampaignLinkOrganization(billId, campaign.id));
 
@@ -106,27 +121,30 @@ const CampaignOrganizationLink: React.FC<IProps> = ({ billId, campaign, candidat
         await refresh();
     };
 
-    const submitNewName = () => submit({ decision: "linked", organization_name: trimmedNewName });
+    const submitNewName = () =>
+        submit({ decision: "linked", organization_name: trimmedNewName, organization_scope: "local" });
 
-    const linkedOrganizationMissingFromCandidates =
-        campaign.organization_id !== null &&
-        !!campaign.organization_name?.trim() &&
-        candidates.every((candidate) => candidate.organization_id !== campaign.organization_id);
-
-    const options = [
-        ...(linkedOrganizationMissingFromCandidates
-            ? [
-                  {
-                      id: String(campaign.organization_id),
-                      label: `${campaign.organization_name} — Linked to this campaign`,
-                  },
-              ]
-            : []),
-        ...candidates.map((candidate) => ({
-            id: String(candidate.organization_id),
-            label: `${candidate.organization_name} — ${evidenceLine(candidate)}`,
-        })),
-    ];
+    const byId = new Map(organizations.map((organization) => [organization.id, organization]));
+    const scopedName = (id: number, fallback: string | null) => {
+        const organization = byId.get(id);
+        if (!organization) return fallback;
+        return `${organization.name} (${organization.sway_locale_id === null ? "Global" : "Local"})`;
+    };
+    const linkedName = campaign.organization_id
+        ? scopedName(campaign.organization_id, campaign.organization_name)
+        : null;
+    const options = new Map<number, string>();
+    if (campaign.organization_id && linkedName) {
+        options.set(campaign.organization_id, `${linkedName} — Linked to this campaign`);
+    }
+    for (const candidate of candidates) {
+        const name = scopedName(candidate.organization_id, candidate.organization_name);
+        options.set(candidate.organization_id, `${name} — ${evidenceLine(candidate)}`);
+    }
+    for (const organization of organizations) {
+        if (!options.has(organization.id))
+            options.set(organization.id, scopedName(organization.id, organization.name) ?? organization.name);
+    }
 
     const reason = link.fieldErrors?.campaign_organization;
     const refusal = typeof reason === "string" && reason.trim() !== "" ? reason : link.errorMessage;
@@ -136,11 +154,11 @@ const CampaignOrganizationLink: React.FC<IProps> = ({ billId, campaign, candidat
             <View className="flex-row flex-wrap items-center justify-between gap-2">
                 <Text className={labelText}>Organization behind this campaign</Text>
                 <Text testID={`${testID}-stamp`} className={stampText}>
-                    {stampLabel(campaign)}
+                    {linkedName || stampLabel(campaign)}
                 </Text>
             </View>
 
-            {candidates.length === 0 ? (
+            {candidates.length === 0 && organizations.length === 0 ? (
                 <Text testID={`${testID}-no-candidates`} className={mutedText}>
                     {decision === "linked" && campaign.organization_name
                         ? `Linked to ${campaign.organization_name}. No other organization on this bill matches this campaign's letters.`
@@ -149,7 +167,7 @@ const CampaignOrganizationLink: React.FC<IProps> = ({ billId, campaign, candidat
             ) : (
                 <View className="gap-2">
                     <Text className={mutedText}>Choose an organization</Text>
-                    {options.map((option) => (
+                    {Array.from(options, ([id, label]) => ({ id: String(id), label })).map((option) => (
                         <Pressable
                             key={option.id}
                             testID={`${testID}-option-${option.id}`}
@@ -168,7 +186,7 @@ const CampaignOrganizationLink: React.FC<IProps> = ({ billId, campaign, candidat
                 </View>
             )}
             <Text className={mutedText}>
-                {candidates.length === 0 ? "Create an organization" : "Or create a new organization"}
+                {options.size === 0 ? "Create a local organization" : "Or create a local organization"}
             </Text>
             <TextInput
                 testID={`${testID}-new-name`}

@@ -75,10 +75,18 @@ class Organizations::PositionsController < Organizations::BaseController
   end
 
   def new
+    locales = position_locales
+    selected = organization.sway_locale ||
+      locales.find { |locale| locale.id.to_s == params[:position_locale_id] } ||
+      locales.find { |locale| locale.id == current_sway_locale&.id } ||
+      locales.first
+
     render inertia: Pages::NEW_USER_ORGANIZATION_POSITION,
       props: {
         membership: membership_as_props,
-        bills: pickable_bills.map(&:to_sway_json)
+        position_locales: PositionLocaleResource.new(locales).serializable_hash,
+        position_locale_id: selected&.id,
+        bills: selected ? pickable_bills(selected).map(&:to_sway_json) : []
       }
   end
 
@@ -112,9 +120,9 @@ class Organizations::PositionsController < Organizations::BaseController
   end
 
   # @lat: [[pagination#Search filters the capped list, not the full table]]
-  def pickable_bills
+  def pickable_bills(locale)
     Bill
-      .current_session(organization.sway_locale)
+      .current_session(locale)
       .where.not(
         {
           id:

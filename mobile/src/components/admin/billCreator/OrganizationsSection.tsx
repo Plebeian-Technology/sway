@@ -68,23 +68,57 @@ const toRow = (organization: CreatorOrganization, billId: number | null): Organi
 const rowErrorsFrom = (fieldErrors: Record<string, unknown> | null): (OrganizationRowError | undefined)[] =>
     Array.isArray(fieldErrors?.organizations) ? (fieldErrors.organizations as OrganizationRowError[]) : [];
 
-export default function OrganizationsSection({ billId, data, refresh }: BillCreatorTabProps) {
+// @lat: [[mobile-bill-creator#Sections#The draft positions section#The organizations section on this tab]]
+const mergeRefreshedRows = (
+    rows: OrganizationRow[],
+    previousRows: OrganizationRow[],
+    refreshedRows: OrganizationRow[],
+) => {
+    const previous = new Set(previousRows);
+    const refreshedById = new Map(refreshedRows.map((row) => [row.value, row]));
+    const knownIds = new Set([...previousRows, ...rows].map((row) => row.value));
+    return [
+        ...rows.flatMap((row) => {
+            if (!previous.has(row)) return [row];
+            const refreshed = refreshedById.get(row.value);
+            return refreshed ? [refreshed] : [];
+        }),
+        ...refreshedRows.filter((row) => !knownIds.has(row.value)),
+    ];
+};
+
+export default function OrganizationsSection(props: BillCreatorTabProps) {
+    return <OrganizationEditor key={`organizations-${props.billId}`} {...props} />;
+}
+
+function OrganizationEditor({ billId, data, refresh, refreshing }: BillCreatorTabProps) {
     const bill = data.bill as { organizations?: CreatorOrganization[] } | undefined;
+    const organizations = bill?.organizations;
     const tabKey = typeof data.tab_key === "string" ? data.tab_key : "positions";
 
-    const [rows, setRows] = useState<OrganizationRow[]>(() =>
-        (bill?.organizations ?? []).map((organization) => toRow(organization, billId)),
-    );
+    const [persisted, setPersisted] = useState(() => ({
+        organizations,
+        rows: (organizations ?? []).map((organization) => toRow(organization, billId)),
+    }));
+    const [rows, setRows] = useState(persisted.rows);
     const [query, setQuery] = useState("");
     const [open, setOpen] = useState(false);
     const [formMessage, setFormMessage] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [waitingForSavedProps, setWaitingForSavedProps] = useState(false);
+    const editingBlocked = saving || (waitingForSavedProps && refreshing === true);
+    if (!editingBlocked && organizations !== persisted.organizations) {
+        const refreshedRows = (organizations ?? []).map((organization) => toRow(organization, billId));
+        setPersisted({ organizations, rows: refreshedRows });
+        setRows(waitingForSavedProps ? refreshedRows : mergeRefreshedRows(rows, persisted.rows, refreshedRows));
+    }
+    if (waitingForSavedProps && !editingBlocked) {
+        setWaitingForSavedProps(false);
+    }
     const [uploadingCount, setUploadingCount] = useState(0);
     const nextTempId = useRef(-1);
-    const { run, loading, errorMessage, fieldErrors } = useAdminMutation<unknown>(
-        "post",
-        Routes.adminOrganizations(tabKey),
-    );
+    const { run, errorMessage, fieldErrors } = useAdminMutation<unknown>("post", Routes.adminOrganizations(tabKey));
 
     const positionIdOf = (organizationId: number) =>
         bill?.organizations
@@ -112,9 +146,9 @@ export default function OrganizationsSection({ billId, data, refresh }: BillCrea
     const separateScope = matchingScopes.size === 1 ? (matchingScopes.has("global") ? "local" : "global") : undefined;
     const createLabel = separateScope ? `Create separate ${separateScope} organization` : `Create “${normalizedQuery}”`;
 
-    const updateRow = (index: number, change: Partial<OrganizationRow>) => {
+    const updateRow = (value: number, change: Partial<OrganizationRow>) => {
         setSaved(false);
-        setRows((current) => current.map((row, i) => (i === index ? { ...row, ...change } : row)));
+        setRows((current) => current.map((row) => (row.value === value ? { ...row, ...change } : row)));
     };
 
     const appendRow = (row: OrganizationRow) => {
@@ -136,7 +170,7 @@ export default function OrganizationsSection({ billId, data, refresh }: BillCrea
     };
 
     const submitSearch = () => {
-        if (matches.length > 1) return;
+        if (editingBlocked || matches.length > 1) return;
         if (matches.length === 1) {
             appendRow(matches[0]);
         } else if (canCreate) {
@@ -145,6 +179,7 @@ export default function OrganizationsSection({ billId, data, refresh }: BillCrea
     };
 
     const save = async (confirmed = false) => {
+        if (editingBlocked || uploadingCount > 0) return;
         if (
             !confirmed &&
             rows.some((row) => row.value > 0 && row.scope === "global" && (row.icon_signed_id || row.remove_icon))
@@ -155,43 +190,54 @@ export default function OrganizationsSection({ billId, data, refresh }: BillCrea
             ]);
             return;
         }
-        if (uploadingCount > 0) return;
         setSaved(false);
         if (billId === null) {
             setFormMessage(UNSAVED_BILL_MESSAGE);
             return;
         }
         setFormMessage(null);
-        const response = await run({
-            bill_id: billId,
-            organizations: rows.map(
-                ({ value, label, support, summary, icon_url, icon_signed_id, remove_icon, scope }) => ({
-                    value,
-                    label,
-                    support,
-                    summary,
-                    icon_url,
-                    ...(value < 0 && scope ? { scope } : {}),
-                    ...(remove_icon ? { remove_icon } : {}),
-                    ...(confirmed && scope === "global" ? { confirm_shared_change: true } : {}),
-                    ...(icon_signed_id ? { icon_signed_id } : {}),
-                }),
-            ),
-        });
-        if (response !== undefined) {
-            setRows((current) => current.map((row) => ({ ...row, icon_signed_id: undefined, remove_icon: false })));
-            setSaved(true);
-            void refresh();
+        setSaving(true);
+        try {
+            const response = await run({
+                bill_id: billId,
+                organizations: rows.map(
+                    ({ value, label, support, summary, icon_url, icon_signed_id, remove_icon, scope }) => ({
+                        value,
+                        label,
+                        support,
+                        summary,
+                        icon_url,
+                        ...(value < 0 && scope ? { scope } : {}),
+                        ...(remove_icon ? { remove_icon } : {}),
+                        ...(confirmed && scope === "global" ? { confirm_shared_change: true } : {}),
+                        ...(icon_signed_id ? { icon_signed_id } : {}),
+                    }),
+                ),
+            });
+            if (response !== undefined) {
+                setRows((current) =>
+                    current.map((row) =>
+                        row.icon_signed_id || row.remove_icon
+                            ? { ...row, icon_signed_id: undefined, remove_icon: false }
+                            : row,
+                    ),
+                );
+                setSaved(true);
+                setWaitingForSavedProps(true);
+                await refresh();
+            }
+        } finally {
+            setSaving(false);
         }
     };
 
-    const removeRow = (index: number) => {
+    const removeRow = (value: number) => {
         setSaved(false);
-        setRows((current) => current.filter((_, i) => i !== index));
+        setRows((current) => current.filter((row) => row.value !== value));
         void refresh();
     };
 
-    const saveBusy = loading || uploadingCount > 0;
+    const saveBusy = editingBlocked || uploadingCount > 0;
     const rowErrors = errorMessage === null ? [] : rowErrorsFrom(fieldErrors);
     const shownError = formMessage ?? (errorMessage === null ? undefined : errorMessage || REFUSAL_FALLBACK);
 
@@ -203,6 +249,7 @@ export default function OrganizationsSection({ billId, data, refresh }: BillCrea
             <TextInput
                 testID="admin-organizations-search"
                 value={query}
+                editable={!editingBlocked}
                 placeholder="Search or create an organization..."
                 accessibilityLabel="Search or create an organization"
                 onChangeText={(text) => {
@@ -215,7 +262,7 @@ export default function OrganizationsSection({ billId, data, refresh }: BillCrea
                 className="rounded-md border border-border-light bg-input-light px-4 py-3 font-open-sans-light text-foreground-light dark:border-border-dark dark:bg-input-dark dark:text-foreground-dark"
                 style={{ minHeight: 44 }}
             />
-            {open ? (
+            {open && !editingBlocked ? (
                 <View className="mt-1">
                     {matches.map((option) => (
                         <Pressable
@@ -267,13 +314,13 @@ export default function OrganizationsSection({ billId, data, refresh }: BillCrea
                             (candidate) => candidate.id === row.value,
                         )}
                         error={rowErrors[index]}
-                        disabled={loading}
+                        disabled={editingBlocked}
                         onUploading={(uploading) => setUploadingCount((count) => count + (uploading ? 1 : -1))}
                         tabKey={tabKey}
                         positionId={positionIdOf(row.value)}
-                        onChange={(change) => updateRow(index, change)}
+                        onChange={(change) => updateRow(row.value, change)}
                         onRenamed={refresh}
-                        onRemoved={() => removeRow(index)}
+                        onRemoved={() => removeRow(row.value)}
                     />
                 ))
             )}

@@ -8,7 +8,7 @@ import { Pressable } from "./ui/Pressable";
 import { useOrganizationPositions } from "../hooks/useOrganizationPositions";
 import { useBills } from "../hooks/useBills";
 import { useOptionalBootstrap } from "../hooks/useBootstrap";
-import { resolveActiveLocaleId } from "../utils/locale";
+import { resolveActiveLocaleId, toFormattedLocaleName } from "../utils/locale";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { billHeadline } from "../utils/billTitle";
 import type { BillRecord } from "../hooks/useBills";
@@ -19,6 +19,7 @@ export interface NewPositionModalProps {
     orgId: number;
     membershipId: number;
     swayLocaleId?: number | null;
+    positionLocales?: { id: number; name: string }[];
     onSuccess?: () => Promise<void> | void;
 }
 
@@ -30,17 +31,24 @@ export function NewPositionModal({
     orgId,
     membershipId,
     swayLocaleId,
+    positionLocales = [],
     onSuccess,
 }: NewPositionModalProps) {
     const { propose } = useOrganizationPositions(orgId, membershipId, { enabled: false });
     const context = useOptionalBootstrap();
-    const localeId =
-        swayLocaleId ??
+    const [chosenLocale, setChosenLocale] = useState<number | null>(null);
+    const preferredLocale =
+        chosenLocale ??
         resolveActiveLocaleId(
             context?.selectedSwayLocaleId,
             context?.bootstrap?.sway_locales,
             context?.bootstrap?.locale?.id,
         );
+    const localeId =
+        swayLocaleId ??
+        (positionLocales.some((locale) => locale.id === preferredLocale)
+            ? preferredLocale
+            : (positionLocales[0]?.id ?? preferredLocale));
     const { data: bills } = useBills(localeId, { enabled: visible });
 
     const [query, setQuery] = useState("");
@@ -65,6 +73,7 @@ export function NewPositionModal({
     }, [bills, query]);
 
     const resetAndClose = () => {
+        setChosenLocale(null);
         setQuery("");
         setSelectedBillId(null);
         setSupport("FOR");
@@ -164,6 +173,38 @@ export function NewPositionModal({
                                     </Text>
                                 </View>
                             ) : null}
+                            {swayLocaleId === null && positionLocales.length > 0 && (
+                                <View className="gap-2">
+                                    <Text className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                                        Jurisdiction
+                                    </Text>
+                                    {positionLocales.map((locale) => {
+                                        const label = toFormattedLocaleName(locale.name, false);
+                                        const selected = locale.id === localeId;
+                                        return (
+                                            <Pressable
+                                                key={locale.id}
+                                                variant="outline"
+                                                accessibilityRole="radio"
+                                                accessibilityLabel={label}
+                                                accessibilityState={{ checked: selected }}
+                                                disabled={isSubmitting || saved}
+                                                onPress={() => {
+                                                    if (selected) return;
+                                                    setChosenLocale(locale.id);
+                                                    setSelectedBillId(null);
+                                                    setQuery("");
+                                                }}
+                                            >
+                                                <Text className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                                                    {selected ? "✓ " : ""}
+                                                    {label}
+                                                </Text>
+                                            </Pressable>
+                                        );
+                                    })}
+                                </View>
+                            )}
                             <View className="mb-4">
                                 <Text className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark mb-2">
                                     Bill

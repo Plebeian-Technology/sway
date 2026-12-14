@@ -42,4 +42,4 @@ Nonprofit newsrooms report verified civic impact metrics to philanthropic funder
 
 Administrative controllers provide Sway staff with visibility into newsroom partner engagement metrics and article performance.
 
-`Admin::PartnerReportsController` provides `index` and `show` actions protected by `before_action :verify_is_sway_admin`. The index action lists all partner organizations with coverage metrics, while the show action details performance metrics and covered articles for a selected newsroom partner.
+`Admin::PartnerReportsController` provides `index` and `show` actions protected by `before_action :verify_is_sway_admin`. The index action lists all partner organizations with coverage metrics, while [[app/controllers/admin/partner_reports_controller.rb#PartnerReportsController#show]] details performance metrics and covered articles for a newsroom partner. The detail route accepts a partner slug or an organization ID, including a [[public-organizations-endpoint#Former organization URLs use the surviving identity|former numeric ID]].

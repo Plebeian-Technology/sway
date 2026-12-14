@@ -51,6 +51,8 @@ RSpec.describe "House organization consolidation" do
     expect(Organization.exists?(source_id)).to be(false)
     expect(chapter.reload.sway_locale_id).to be_present
     expect(canonical.reload.sway_locale_id).to be_nil
+    expect(canonical.house_organization?).to be(true)
+    expect(chapter.house_organization?).to be(false)
     [position, campaign, article, invite, pending].each { |row| expect(row.reload.organization_id).to eq(canonical.id) }
     expect([change.reload.organization_bill_position_id, delivery.reload.organization_bill_position_id]).to eq([position.id] * 2)
     expect(digest.reload.org_id).to eq(canonical.id)
@@ -98,6 +100,42 @@ RSpec.describe "House organization consolidation" do
     expect(canonical.reload.sway_locale_id).to be_present
   end
 
+  it "blocks a follow from overriding another organization's active members' event or cadence defaults" do
+    cadence_user = create(:user, org_position_cadence_default: :weekly)
+    membership = create(:user_organization_membership, organization: source, user:)
+    follow = create(:organization_follow, :muted, organization: canonical, user:)
+    create(:user_organization_membership, organization: canonical, user: cadence_user)
+    create(:organization_follow, organization: source, user: cadence_user)
+
+    expect(service.inventory[:conflicts]).to contain_exactly(
+      "follow conflicts with active membership defaults for user #{user.id}",
+      "follow conflicts with active membership defaults for user #{cadence_user.id}"
+    )
+    expect { service.apply! }.to raise_error(ArgumentError, /active membership defaults/)
+    expect(canonical.reload.sway_locale_id).to be_present
+    expect(membership.reload.organization_id).to eq(source.id)
+    expect(follow.reload.notify_on_new_position).to be(false)
+    expect(source.reload.notifiable_follower_set_for([:new_position])).to include([user.id, "every_change"])
+    expect(OrganizationMerge.count).to eq(0)
+  end
+
+  it "merges when explicit follows preserve active members' effective defaults" do
+    muted_user = create(:user, org_position_cadence_default: :weekly, notify_on_new_position_default: false,
+      notify_on_support_change_default: false, notify_on_summary_change_default: false)
+    pending_user = create(:user, org_position_cadence_default: :weekly)
+    create(:user_organization_membership, organization: source, user:)
+    create(:organization_follow, organization: canonical, user:)
+    create(:user_organization_membership, organization: source, user: muted_user)
+    create(:organization_follow, :muted, organization: canonical, user: muted_user)
+    create(:user_organization_membership, :pending, organization: source, user: pending_user)
+    create(:organization_follow, organization: canonical, user: pending_user)
+
+    expect(service.inventory[:conflicts]).to be_empty
+    service.apply!
+    expect(canonical.reload.notifiable_follower_set_for([:new_position, :support_change, :summary_change]))
+      .to contain_exactly([user.id, "every_change"], [pending_user.id, "every_change"])
+  end
+
   it "rejects competing icons and an existing same-name global identity" do
     [canonical, source].each do |organization|
       organization.icon.attach(io: StringIO.new("icon"), filename: "image.png", content_type: "image/png")
@@ -109,12 +147,23 @@ RSpec.describe "House organization consolidation" do
     expect(canonical.reload.sway_locale_id).to be_present
   end
 
+  it "reports a competing house identity before changing rows" do
+    house = create(:organization, sway_locale: nil, house: true)
+
+    expect(service.inventory[:conflicts]).to include(/house organization #{house.id}/)
+    expect { service.apply! }.to raise_error(ArgumentError, /house organization #{house.id}/)
+    expect(canonical.reload.sway_locale_id).to be_present
+    expect(source.reload).to be_persisted
+    expect(OrganizationMerge.count).to eq(0)
+  end
+
   it "rolls back an unexpected failure during the merge" do
     position
     allow(OrganizationMerge).to receive(:create!).and_raise(ActiveRecord::StatementInvalid)
     expect { service.apply! }.to raise_error(ActiveRecord::StatementInvalid)
     expect(position.reload.organization_id).to eq(source.id)
     expect(canonical.reload.sway_locale_id).to be_present
+    expect(canonical.house?).to be(false)
   end
 
   it "never accepts empty, repeated, missing or previously reassigned IDs" do

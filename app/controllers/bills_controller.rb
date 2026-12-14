@@ -559,12 +559,14 @@ class BillsController < ApplicationController
   # @lat: [[organization-position-removal#Taking an organization's position off a bill#Approval wire values share one storage mapping]]
   def approve_org_position
     permitted = params.permit(:org_name, :support, :summary, :index, :draft_org_name,
-      :draft_token, :claimed_affiliation_position, :override_private_individual)
+      :draft_token, :claimed_affiliation_position, :override_private_individual, :organization_id)
     org_name = permitted[:org_name].to_s.strip
+    organization_id = permitted[:organization_id].to_s if params.key?(:organization_id)
 
-    case ApproveOrgPositionService.new(
+    approval = ApproveOrgPositionService.new(
       bill: @bill, actor: current_user,
       org_name: org_name, support: permitted[:support], summary: permitted[:summary].to_s,
+      organization_id: organization_id,
       index: permitted[:index], draft_org_name: permitted[:draft_org_name],
       # @lat: [[bill-draft-org-position-controller#Bill draft organization-position controller#Draft identity separates a moved entry from a removed one]]
       draft_token: permitted[:draft_token],
@@ -572,7 +574,8 @@ class BillsController < ApplicationController
       claimed_affiliation_position: permitted[:claimed_affiliation_position],
       # @lat: [[private-individual-guard-override]]
       override_private_individual: permitted[:override_private_individual]
-    ).call
+    )
+    case approval.call
     when :org_name_required
       respond_after_write positions_bill_creator_path(@bill),
         errors: {org_position: "Organization name is required"}
@@ -624,7 +627,11 @@ class BillsController < ApplicationController
         errors: {org_position: DraftOrgPositionRefusals::LIST_CHANGED}
     when :organization_ambiguous
       respond_after_write positions_bill_creator_path(@bill),
-        errors: {org_position: "Choose the local or global organization under Supporting / opposing arguments."}
+        errors: {org_position: "Choose the organization for this position.",
+                 org_position_candidate_ids: approval.organization_candidate_ids}
+    when :invalid_organization_selection
+      respond_after_write positions_bill_creator_path(@bill),
+        errors: {org_position: "The selected organization does not match this name in the bill’s locale."}
     when :organization_has_users
       respond_after_write positions_bill_creator_path(@bill),
         errors: {org_position: "This organization has registered user accounts on Sway and " \

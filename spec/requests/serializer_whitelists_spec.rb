@@ -16,6 +16,16 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
     ])
   end
 
+  it "sends global members only the id and name of each position jurisdiction on mobile" do
+    locale, user = setup
+    global = create(:organization, sway_locale: nil)
+    membership = create(:user_organization_membership, user:, organization: global)
+    create(:bill, sway_locale: locale)
+
+    get organization_membership_path(global, membership, format: :json)
+    expect(response.parsed_body.fetch("position_locales")).to include({"id" => locale.id, "name" => locale.name})
+  end
+
   describe "Bill Creator picker rows" do
     it "shows the impact of editing eligible organizations without exposing member identities" do
       sway_locale, user = setup

@@ -74,9 +74,11 @@ This is a real gap, not a rounding error: on a bill with more sending-service do
 action behind it used to send every bill the locale had ever recorded, each one
 costing its own reads for votes, categories and the locale, so the page grew
 without bound with the locale's history and any active member could ask for it.
-It now sends the current session's bills, most recently introduced first, capped
-at the same page size the bills index uses, with those three associations
-preloaded. The dialog's search reaches only what it was sent, so an organization
+[[app/controllers/organizations/positions_controller.rb#PositionsController#pickable_bills]] limits the current session’s unclaimed bills to the selected jurisdiction before taking the newest page. A busy jurisdiction therefore cannot crowd out another. The bill index supplies the page size.
+
+[[app/controllers/organizations/base_controller.rb#BaseController#position_locales]] gives global members a choice of jurisdictions with active sessions, including those outside their address. The web dialog and [[mobile/src/components/NewPositionModal.tsx#NewPositionModal]] default to the current jurisdiction when available, then the first choice. A local chapter always uses its own jurisdiction.
+
+The dialog's search reaches only what it was sent, so an organization
 whose subject is an older bill has to reach that bill another way until this
 picker gets a server-side search of its own.
 

@@ -81,6 +81,16 @@ RSpec.describe "Admin::PartnerReports", type: :request do
       expect(report[:articles].length).to eq(1)
     end
 
+    it "renders the surviving organization's report at the former numeric URL" do
+      former_id = org.id + 10_000
+      OrganizationMerge.create!(former_organization_id: former_id, organization: org)
+
+      get "/admin/partner_reports/#{former_id}", headers: {"Accept" => "application/json"}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("partner_slug" => "the-banner", "total_votes" => 8)
+    end
+
     it "renders the report by partner_slug" do
       get "/admin/partner_reports/the-banner"
 

@@ -6,16 +6,19 @@
 # Database name: primary
 #
 #  id             :integer          not null, primary key
+#  house          :boolean          default(FALSE), not null
 #  icon_url       :string
 #  name           :string           not null
+#  name_key       :string           not null
 #  created_at     :datetime         not null
 #  updated_at     :datetime         not null
 #  sway_locale_id :integer
 #
 # Indexes
 #
-#  index_organizations_on_normalized_global_name  (LOWER(name)) UNIQUE WHERE sway_locale_id IS NULL
-#  index_organizations_on_normalized_local_name   (LOWER(name),sway_locale_id) UNIQUE WHERE sway_locale_id IS NOT NULL
+#  index_organizations_on_house                   (house) UNIQUE WHERE house = 1
+#  index_organizations_on_normalized_global_name  (name_key) UNIQUE WHERE sway_locale_id IS NULL
+#  index_organizations_on_normalized_local_name   (name_key,sway_locale_id) UNIQUE WHERE sway_locale_id IS NOT NULL
 #  index_organizations_on_sway_locale_id          (sway_locale_id)
 #
 # Foreign Keys
@@ -23,6 +26,8 @@
 #  sway_locale_id  (sway_locale_id => sway_locales.id)
 #
 class Organization < ApplicationRecord
+  HOUSE_NAME = "Sway"
+
   belongs_to :sway_locale, optional: true
   has_one_attached :icon
 
@@ -42,20 +47,37 @@ class Organization < ApplicationRecord
   has_many :article_bills, dependent: :destroy
 
   normalizes :name, with: ->(name) { Organization.normalize_name(name) }
-  validates :name, presence: true, uniqueness: {scope: :sway_locale_id, case_sensitive: false}
+  before_validation :set_name_key
+  validates :name, presence: true
+  validate :unique_name_in_scope
   validates :sway_locale, presence: true, if: :sway_locale_id?
+  validates :sway_locale, absence: {message: "must be blank for the house organization"}, if: :house?
   validate :linked_bills_match_locale, on: :update, if: -> { sway_locale_id? && will_save_change_to_sway_locale_id? }
 
   # @lat: [[domain-entities#Organizations and campaigns]]
   scope :eligible_for_locale, ->(locale_id) { where(sway_locale_id: [nil, locale_id].uniq) }
-  scope :with_name, ->(name) { where("LOWER(organizations.name) = LOWER(?)", Organization.normalize_name(name)) }
+  scope :with_name, ->(name) { where(name_key: Organization.name_key_for(name)) }
 
   def self.normalize_name(name)
     name.to_s.squish
   end
 
+  # @lat: [[domain-entities#Organizations and campaigns]]
+  def self.name_key_for(name)
+    normalize_name(name).downcase
+  end
+
   def eligible_for_locale?(locale_id)
     sway_locale_id.nil? || sway_locale_id == locale_id
+  end
+
+  # @lat: [[organizations-memberships-controller-notes#The membership detail page]]
+  def house_organization?
+    return true if house?
+    return false unless name.casecmp?(HOUSE_NAME)
+    return false if Organization.exists?(house: true)
+
+    sway_locale_id.nil? || !Organization.with_name(HOUSE_NAME).exists?(sway_locale_id: nil)
   end
 
   # @lat: [[organizations-controller-notes#What PUBLIC_FIELDS is, and the rule around it]]
@@ -173,6 +195,17 @@ class Organization < ApplicationRecord
   end
 
   private
+
+  def set_name_key
+    self.name_key = Organization.name_key_for(name)
+  end
+
+  def unique_name_in_scope
+    return if name.blank?
+
+    duplicates = Organization.where(name_key:, sway_locale_id:).where.not(id:)
+    errors.add(:name, :taken, value: name) if duplicates.exists?
+  end
 
   def linked_bills_match_locale
     foreign_bills = Bill.unscope(where: :archived_at).where.not(sway_locale_id: sway_locale_id)

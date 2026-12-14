@@ -2,7 +2,8 @@
 
 # @lat: [[consolidate-house-organization#Consolidate reviewed house organizations]]
 class HouseOrganizationConsolidation
-  FOLLOW_PREFERENCES = %w[notification_cadence notify_on_new_position notify_on_support_change notify_on_summary_change].freeze
+  FOLLOW_EVENTS = %i[notify_on_new_position notify_on_support_change notify_on_summary_change].freeze
+  FOLLOW_PREFERENCES = [:notification_cadence, *FOLLOW_EVENTS].freeze
 
   def initialize(canonical_id:, source_ids:)
     @canonical_id = canonical_id
@@ -38,11 +39,9 @@ class HouseOrganizationConsolidation
       report = inventory
       raise ArgumentError, report[:conflicts].join(", ") if report[:conflicts].any?
 
-      sources = @source_ids - report[:merged_source_ids]
-      next if sources.empty?
-
-      Organization.find(@canonical_id).update!(sway_locale: nil)
-      sources.each { |id| move_source(id) }
+      canonical = Organization.find(@canonical_id)
+      canonical.update!(sway_locale: nil, house: true) unless canonical.house?
+      (@source_ids - report[:merged_source_ids]).each { |id| move_source(id) }
     end
   end
 
@@ -70,6 +69,8 @@ class HouseOrganizationConsolidation
 
   def conflicts(canonical, ids)
     errors = [] #: Array[String]
+    house_id = Organization.where(house: true).where.not(id: canonical.id).pick(:id)
+    errors << "house organization #{house_id} already exists" if house_id
     if Organization.with_name(canonical.name).where(sway_locale_id: nil).where.not(id: canonical.id).exists?
       errors << "another global organization has the canonical name"
     end
@@ -84,11 +85,34 @@ class HouseOrganizationConsolidation
     invites.group_by(&:invitee_email).each_value do |rows|
       errors << "duplicate pending invites #{rows.map(&:id).join(", ")}" if rows.size > 1
     end
-    UserOrganizationMembership.where(organization_id: ids).group_by(&:user_id).each do |user_id, rows|
+    memberships = UserOrganizationMembership.where(organization_id: ids).group_by(&:user_id)
+    memberships.each do |user_id, rows|
       errors << "membership conflict for user #{user_id}" if rows.map { |row| [row.role, row.status] }.uniq.size > 1
     end
+    errors.concat(follow_conflicts(ids, memberships))
+  end
+
+  def follow_conflicts(ids, memberships)
+    errors = [] #: Array[String]
+    default_checks = {} #: Hash[Integer, OrganizationFollow]
     OrganizationFollow.where(organization_id: ids).group_by(&:user_id).each do |user_id, rows|
-      errors << "follow conflict for user #{user_id}" if rows.map { |row| row.slice(*FOLLOW_PREFERENCES) }.uniq.size > 1
+      if rows.map { |row| row.slice(*FOLLOW_PREFERENCES) }.uniq.size > 1
+        errors << "follow conflict for user #{user_id}"
+        next
+      end
+
+      followed_ids = rows.map(&:organization_id)
+      if memberships.fetch(user_id, []).any? { |membership| membership.active? && !followed_ids.include?(membership.organization_id) }
+        default_checks[user_id] = rows.fetch(0)
+      end
+    end
+    User.where(id: default_checks.keys).each do |user|
+      follow = default_checks.fetch(user.id)
+      defaults = OrganizationFollow.seed_attrs_from(user)
+      events = follow.slice(*FOLLOW_EVENTS).symbolize_keys
+      if events != defaults.slice(*FOLLOW_EVENTS) || (events.value?(true) && follow.notification_cadence != defaults[:notification_cadence])
+        errors << "follow conflicts with active membership defaults for user #{user.id}"
+      end
     end
     errors
   end

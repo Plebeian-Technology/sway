@@ -1,5 +1,6 @@
 import type { sway } from "sway";
 
+import { labelPositionOrganizations } from "app/frontend/sway_utils/organizationPositionLabels";
 import { Support } from "app/frontend/sway_constants";
 import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 
@@ -19,9 +20,8 @@ export const selectBillPositions = (
     positions: sway.IBillOrganizationPosition[] | undefined,
     billId: number,
 ): BillPositions => {
-    const all = (positions ?? []).flatMap((position) =>
-        position.bill_id === billId && position.summary ? [{ org: position.organization, position }] : [],
-    );
+    const visible = (positions ?? []).filter((position) => position.bill_id === billId && position.summary);
+    const all = labelPositionOrganizations(visible).map((position) => ({ org: position.organization, position }));
     return {
         all,
         supporting: all.filter(({ position }) => position.support === Support.For),

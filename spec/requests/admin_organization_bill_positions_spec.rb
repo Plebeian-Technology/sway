@@ -147,6 +147,38 @@ RSpec.describe "Admin organization bill positions", type: :request do
   # Reading positions is admin-only as well. The outer before block has already signed
   # this test in as an admin.
   describe "GET /organization_bill_positions (admin-gated)" do
+    it "lists positions for the surviving organization at the former ID" do
+      former_id = organization.id + 10_000
+      OrganizationMerge.create!(former_organization_id: former_id, organization:)
+      position = create(:organization_bill_position, bill:, organization:)
+
+      get organization_bill_positions_path, params: {organization_id: former_id}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.pluck("id")).to eq([position.id])
+
+      get organization_bill_positions_path, params: {organization_id: former_id + 1}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq([])
+    end
+
+    it "shows a single position at the former organization ID" do
+      former_id = organization.id + 10_000
+      OrganizationMerge.create!(former_organization_id: former_id, organization:)
+      position = create(:organization_bill_position, bill:, organization:)
+
+      get organization_bill_position_path(position), params: {organization_id: former_id, bill_id: bill.id}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("id" => position.id)
+
+      get organization_bill_position_path(position), params: {organization_id: former_id + 1, bill_id: bill.id}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to be_nil
+    end
+
     it "returns scoped positions for a given bill_id" do
       create(
         :organization_bill_position,

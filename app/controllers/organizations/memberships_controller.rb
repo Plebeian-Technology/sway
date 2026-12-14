@@ -9,7 +9,8 @@ class Organizations::MembershipsController < Organizations::BaseController
     render_inertia_or_json(
       page: Pages::USER_ORGANIZATION_MEMBERSHIP,
       props: {
-        membership: membership_as_props
+        membership: membership_as_props,
+        position_locales: -> { PositionLocaleResource.new(position_locales).serializable_hash }
       }
     )
   end

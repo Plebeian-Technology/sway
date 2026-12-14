@@ -174,6 +174,90 @@ describe("OrganizationsSection", () => {
         expect(refresh).toHaveBeenCalled();
     });
 
+    it("keeps unsaved text when a refresh returns the same organization ids", () => {
+        const refresh = jest.fn();
+        const { rerender } = render(<OrganizationsSection billId={42} data={data} refresh={refresh} />);
+        fireEvent.changeText(screen.getByTestId("admin-organizations-row-0-summary"), "Unsaved.");
+        const updated = withBillOrganizations([{ ...savedOrganization, icon_url: null }]);
+        rerender(<OrganizationsSection billId={42} data={updated} refresh={refresh} />);
+        expect(screen.getByTestId("admin-organizations-row-0-summary").props.value).toBe("Unsaved.");
+    });
+
+    it("shows newly approved positions without resetting edits or new rows", () => {
+        const refresh = jest.fn();
+        const { rerender } = render(<OrganizationsSection billId={42} data={data} refresh={refresh} />);
+        fireEvent.changeText(screen.getByTestId("admin-organizations-row-0-summary"), "Local edit.");
+        search("New Coalition");
+        fireEvent.press(screen.getByTestId("admin-organizations-create"));
+        fireEvent.changeText(screen.getByTestId("admin-organizations-row-1-summary"), "Local draft.");
+
+        const approved = {
+            ...localeOrganizations[1],
+            positions: [{ id: 81, bill_id: 42, support: "FOR", summary: "Approved summary." }],
+        };
+        rerender(
+            <OrganizationsSection
+                billId={42}
+                data={withBillOrganizations([savedOrganization, approved])}
+                refresh={refresh}
+            />,
+        );
+
+        expect(screen.getByTestId("admin-organizations-row-0-summary").props.value).toBe("Local edit.");
+        expect(screen.getByTestId("admin-organizations-row-1-summary").props.value).toBe("Local draft.");
+        expect(screen.getByTestId("admin-organizations-row-2-summary").props.value).toBe("Approved summary.");
+    });
+
+    it("blocks edits until the post-save refresh replaces temporary organization ids", async () => {
+        let finishRefresh: () => void = () => {};
+        const refresh = jest.fn(
+            () =>
+                new Promise<void>((resolve) => {
+                    finishRefresh = resolve;
+                }),
+        );
+        const { rerender } = render(
+            <OrganizationsSection billId={42} data={withBillOrganizations([])} refresh={refresh} />,
+        );
+        search("New Coalition");
+        fireEvent.press(screen.getByTestId("admin-organizations-create"));
+        fireEvent.changeText(screen.getByTestId("admin-organizations-row-0-summary"), "Supports it.");
+        fireEvent.press(screen.getByTestId("admin-organizations-save"));
+        await waitFor(() => expect(refresh).toHaveBeenCalled());
+        expect(screen.getByTestId("admin-organizations-search").props.editable).toBe(false);
+        expect(screen.getByTestId("admin-organizations-row-0-summary").props.editable).toBe(false);
+        expect(screen.getByTestId("admin-organizations-row-0-remove")).toBeDisabled();
+        expect(screen.getByTestId("admin-organizations-save")).toBeDisabled();
+        fireEvent.press(screen.getByTestId("admin-organizations-save"));
+        expect(mockApiPost).toHaveBeenCalledTimes(1);
+
+        // A replacement refresh is still loading after the original request finishes.
+        rerender(<OrganizationsSection billId={42} data={withBillOrganizations([])} refresh={refresh} refreshing />);
+        await act(async () => finishRefresh());
+        expect(screen.getByTestId("admin-organizations-save")).toBeDisabled();
+
+        const persisted = {
+            ...savedOrganization,
+            name: "New Coalition",
+            id: 13,
+            positions: [{ id: 131, bill_id: 42, support: "FOR", summary: "Supports it." }],
+        };
+        rerender(<OrganizationsSection billId={42} data={withBillOrganizations([persisted])} refresh={refresh} />);
+        fireEvent.changeText(screen.getByTestId("admin-organizations-row-0-summary"), "Edited.");
+        fireEvent.press(screen.getByTestId("admin-organizations-save"));
+        await waitFor(() =>
+            expect(mockApiPost).toHaveBeenLastCalledWith("/organizations?bill_creator_tab=creator", {
+                bill_id: 42,
+                organizations: [expect.objectContaining({ value: 13, summary: "Edited." })],
+            }),
+        );
+        await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+        await act(async () => finishRefresh());
+        fireEvent.press(screen.getByTestId("admin-organizations-row-0-remove"));
+        await pressConfirmButton(alertSpy, "Remove");
+        expect(mockApiDelete).toHaveBeenCalledWith("/organization_bill_positions/131?bill_creator_tab=creator");
+    });
+
     it("shows a row error on the row the server named", async () => {
         mockApiPost.mockRejectedValue(
             new ApiRequestError(
@@ -446,6 +530,40 @@ describe("OrganizationsSection", () => {
     });
 
     describe("removing a row", () => {
+        it("keeps edits and new rows when the removal refresh drops a saved organization", async () => {
+            const otherOrganization = {
+                ...localeOrganizations[1],
+                positions: [{ id: 81, bill_id: 42, support: "FOR", summary: "Saved summary." }],
+            };
+            const refresh = jest.fn().mockResolvedValue(undefined);
+            const { rerender } = render(
+                <OrganizationsSection
+                    billId={42}
+                    data={withBillOrganizations([savedOrganization, otherOrganization])}
+                    refresh={refresh}
+                />,
+            );
+            fireEvent.changeText(screen.getByTestId("admin-organizations-row-1-summary"), "Local edit.");
+            search("New Coalition");
+            fireEvent.press(screen.getByTestId("admin-organizations-create"));
+            fireEvent.changeText(screen.getByTestId("admin-organizations-row-2-summary"), "Local draft.");
+            fireEvent.press(screen.getByTestId("admin-organizations-row-0-remove"));
+            await pressConfirmButton(alertSpy, "Remove");
+            expect(mockApiDelete).toHaveBeenCalledWith("/organization_bill_positions/71?bill_creator_tab=creator");
+            expect(refresh).toHaveBeenCalledTimes(1);
+
+            rerender(
+                <OrganizationsSection
+                    billId={42}
+                    data={withBillOrganizations([otherOrganization])}
+                    refresh={refresh}
+                />,
+            );
+            expect(screen.queryByText(savedOrganization.name)).toBeNull();
+            expect(screen.getByTestId("admin-organizations-row-0-summary").props.value).toBe("Local edit.");
+            expect(screen.getByTestId("admin-organizations-row-1-summary").props.value).toBe("Local draft.");
+        });
+
         it("deactivates the saved position only after the admin confirms, then drops the row", async () => {
             const { refresh } = renderSection();
 

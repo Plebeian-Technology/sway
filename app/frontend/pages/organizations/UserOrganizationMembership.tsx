@@ -34,8 +34,9 @@ const UserOrganizationMembership: React.FC = () => {
     if (!membership) return null;
 
     const isAdmin = membership.role === "admin";
-    const isSway = membership.organization?.name?.toLowerCase() === "sway";
-    const membersOnlyAdminLayout = import.meta.env.PROD && isSway && isAdmin;
+    const isHouseOrganization =
+        membership.house_organization ?? membership.organization?.name?.toLowerCase() === "sway";
+    const membersOnlyAdminLayout = import.meta.env.PROD && isHouseOrganization && isAdmin;
 
     const visibleTabs: TabKey[] = membersOnlyAdminLayout
         ? ["members"]

@@ -4,6 +4,9 @@ import { Badge } from "app/frontend/components/ui/badge";
 import FeatureInfo from "app/frontend/components/admin/creator/FeatureInfo";
 import BillCreatorOrgPositionCardActions from "app/frontend/components/admin/creator/org-position-card/BillCreatorOrgPositionCardActions";
 import BillCreatorOrgPositionCardEditor from "app/frontend/components/admin/creator/org-position-card/BillCreatorOrgPositionCardEditor";
+import OrganizationApprovalChoice, {
+    type IOrganizationApprovalCandidate,
+} from "app/frontend/components/admin/creator/org-position-card/OrganizationApprovalChoice";
 import {
     STANCE_TO_SUPPORT,
     SUPPORT_LABEL,
@@ -18,6 +21,7 @@ import { TESTIMONY_COVERAGE_NOTICE_ID } from "app/frontend/components/admin/crea
 import {
     isPrivateIndividualRefusal,
     notifyServerRefusal,
+    organizationApprovalCandidateIds,
     serverRefusalMessage,
 } from "app/frontend/components/admin/creator/notifyServerRefusal";
 import { useConfirm } from "app/frontend/components/ui/confirm-dialog";
@@ -29,6 +33,7 @@ interface IProps {
     // @lat: [[bill-creator-org-position-card#Why handleApprove sends both index and the original draft identity]]
     index: number;
     orgPosition: IOrgPosition;
+    organizations?: IOrganizationApprovalCandidate[];
     // @lat: [[bill-creator-org-position-card#Why testimonyMissing is required, with no default]]
     testimonyMissing: boolean;
     // @lat: [[bill-creator-org-position-card#Why testimonyMissing is required, with no default]]
@@ -42,6 +47,7 @@ const BillCreatorOrgPositionCard: React.FC<IProps> = ({
     billId,
     index,
     orgPosition,
+    organizations = [],
     testimonyMissing,
     runInFlight,
     testimonyLeftOutUnacknowledged = false,
@@ -77,6 +83,7 @@ const BillCreatorOrgPositionCard: React.FC<IProps> = ({
     const [orgName, setOrgName] = useState<string>(org_name);
     const [stance, setStance] = useState<TStance>(initialStance);
     const [summary, setSummary] = useState<string>(initialSummary);
+    const [choice, setChoice] = useState<{ name: string; ids: number[]; override: boolean }>();
 
     const handleSaveEdit = (next: { orgName: string; stance: TStance; summary: string }) => {
         setOrgName(next.orgName);
@@ -86,7 +93,8 @@ const BillCreatorOrgPositionCard: React.FC<IProps> = ({
     };
 
     // @lat: [[private-individual-guard-override]]
-    const submitApprove = (overridePrivateIndividual: boolean) => {
+    const submitApprove = (overridePrivateIndividual: boolean, organizationId?: number) => {
+        setChoice(undefined);
         beginRequest();
         // @lat: [[bill-creator-org-position-card#Why handleApprove sends both index and the original draft identity]]
         // @lat: [[draft-org-position-identity#draft_token: an identity worked out from content]]
@@ -99,18 +107,24 @@ const BillCreatorOrgPositionCard: React.FC<IProps> = ({
                 index,
                 draft_org_name: org_name,
                 draft_token,
+                ...(organizationId === undefined ? {} : { organization_id: organizationId }),
                 ...(overridePrivateIndividual ? { override_private_individual: true } : {}),
             },
             {
                 preserveScroll: true,
-                onError: (errors) => handleApproveError(errors, overridePrivateIndividual),
+                onError: (errors) => handleApproveError(errors, overridePrivateIndividual, organizationId),
                 onFinish: () => endRequest(),
             },
         );
     };
 
     // @lat: [[private-individual-guard-override#A refusal that survives the override is shown, not re-asked]]
-    const handleApproveError = async (errors: unknown, overrideAlreadyUsed: boolean) => {
+    const handleApproveError = async (errors: unknown, overrideAlreadyUsed: boolean, organizationId?: number) => {
+        const ids = organizationApprovalCandidateIds(errors);
+        if (ids.length > 0) {
+            setChoice({ name: orgName, ids, override: overrideAlreadyUsed });
+            return;
+        }
         if (!overrideAlreadyUsed && isPrivateIndividualRefusal(errors)) {
             const message = serverRefusalMessage(errors, "org_position") ?? "Approve failed.";
             const confirmed = await confirm({
@@ -121,7 +135,7 @@ const BillCreatorOrgPositionCard: React.FC<IProps> = ({
                 tone: "destructive",
             });
             if (confirmed) {
-                submitApprove(true);
+                submitApprove(true, organizationId);
                 return;
             }
         }
@@ -260,6 +274,14 @@ const BillCreatorOrgPositionCard: React.FC<IProps> = ({
                     onApprove={handleApprove}
                     onReject={handleReject}
                     onEdit={() => setEditing(true)}
+                />
+            )}
+            {!editing && choice?.name === orgName && (
+                <OrganizationApprovalChoice
+                    candidateIds={choice.ids}
+                    organizations={organizations}
+                    disabled={submitting || approveDisabled}
+                    onChoose={(id) => submitApprove(choice.override, id)}
                 />
             )}
         </div>

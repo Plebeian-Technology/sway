@@ -175,7 +175,7 @@ describe("CampaignOrganizationLink", () => {
 
             expect(routerPost).toHaveBeenCalledWith(
                 "/bills/1/campaigns/7/link_organization",
-                { decision: "linked", organization_name: "Harford Road Neighbors" },
+                { decision: "linked", organization_name: "Harford Road Neighbors", organization_scope: "local" },
                 expect.objectContaining({ preserveScroll: true }),
             );
         });
@@ -194,7 +194,11 @@ describe("CampaignOrganizationLink", () => {
 
             expect(routerPost).toHaveBeenCalledWith(
                 "/bills/1/campaigns/7/link_organization",
-                { decision: "linked", organization_name: "Lauraville Improvement Association" },
+                {
+                    decision: "linked",
+                    organization_name: "Lauraville Improvement Association",
+                    organization_scope: "local",
+                },
                 expect.objectContaining({ preserveScroll: true }),
             );
         });

@@ -6,6 +6,7 @@ import BillCreatorClaimedAffiliationCard, {
     IClaimedAffiliationDraft,
 } from "app/frontend/components/admin/creator/BillCreatorClaimedAffiliationCard";
 import FeatureInfo from "app/frontend/components/admin/creator/FeatureInfo";
+import type { IOrganizationApprovalCandidate } from "app/frontend/components/admin/creator/org-position-card/OrganizationApprovalChoice";
 import LlmSummaryNoTestimonyNotice from "app/frontend/components/admin/creator/llm-summary/LlmSummaryNoTestimonyNotice";
 import LlmSummaryTestimonyCoverageNotice from "app/frontend/components/admin/creator/llm-summary/LlmSummaryTestimonyCoverageNotice";
 import { draftOrgPositionKeys } from "app/frontend/components/admin/creator/llm-summary/draftOrgPositionKeys";
@@ -33,6 +34,7 @@ interface IPageProps {
     testimony_campaign_letters?: ITestimonyCampaignLetterBundle[];
     testimony_claimed_affiliations?: IClaimedAffiliationDraft[];
     campaigns?: IApprovedCampaign[];
+    organizations?: IOrganizationApprovalCandidate[];
     // @lat: [[campaign-organization-link#How candidates are proposed, and why the evidence travels with them]]
     campaign_organization_candidates?: Record<string, ICampaignOrganizationCandidate[]>;
     [key: string]: unknown;
@@ -93,6 +95,7 @@ const LlmSummaryOrgPositions: React.FC<IProps> = memo(({ billId, orgPositions, h
                             billId={billId}
                             index={position.rawIndex}
                             orgPosition={position}
+                            organizations={pageProps.organizations}
                             testimonyMissing={noTestimony}
                             runInFlight={runInFlight}
                             testimonyLeftOutUnacknowledged={testimonyLeftOutUnacknowledged}
@@ -133,6 +136,7 @@ const LlmSummaryOrgPositions: React.FC<IProps> = memo(({ billId, orgPositions, h
                             key={draft.position}
                             billId={billId}
                             draft={draft}
+                            organizations={pageProps.organizations}
                             runInFlight={runInFlight}
                             testimonyMissing={noTestimony}
                             testimonyLeftOutUnacknowledged={testimonyLeftOutUnacknowledged}

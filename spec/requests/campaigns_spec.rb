@@ -509,6 +509,19 @@ RSpec.describe "POST /bills/:bill_id/campaigns/:id/link_organization behaviour",
     expect(inertia.props[:organizations].pluck(:id)).to include(created.id)
   end
 
+  it "creates a local organization beside a same-name global organization when the web requests local creation" do
+    global = create(:organization, name: "Baltimore Bike Coalition", sway_locale: nil)
+
+    expect {
+      post link_organization_bill_campaign_path(bill, campaign),
+        params: {decision: "linked", organization_name: " baltimore  bike coalition ", organization_scope: "local"}
+    }.to change(Organization, :count).by(1)
+
+    local = Organization.with_name(global.name).find_by!(sway_locale: sway_locale)
+    expect(campaign.reload.organization).to eq(local)
+    expect(campaign.organization_link_decision).to eq(Campaign::LINKED)
+  end
+
   it "refuses an overlong organization_name" do
     post link_organization_bill_campaign_path(bill, campaign),
       params: {decision: "linked", organization_name: "A" * (Campaign::MAX_NAME_CHARS + 1)}

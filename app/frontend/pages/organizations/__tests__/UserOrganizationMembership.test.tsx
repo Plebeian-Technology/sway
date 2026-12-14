@@ -8,7 +8,8 @@ const { routerVisit, useMembershipMock, usePageMock } = vi.hoisted(() => ({
         () => {
             id: number;
             role: string;
-            organization: { id: number; name: string };
+            organization: { id: number; name: string; sway_locale_id?: number | null };
+            house_organization?: boolean;
             positions: unknown[];
             pending_changes: unknown[];
         }
@@ -55,6 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
+    vi.unstubAllEnvs();
     routerVisit.mockReset();
     useMembershipMock.mockReset();
     usePageMock.mockReset();
@@ -68,6 +70,26 @@ describe("UserOrganizationMembership tabs", () => {
         expect(screen.getByRole("tab", { name: "Positions" })).toHaveAttribute("aria-selected", "true");
         expect(screen.getByRole("tab", { name: "Pending Changes" })).toHaveAttribute("aria-selected", "false");
         expect(screen.queryByRole("tab", { name: "Members" })).not.toBeInTheDocument();
+    });
+
+    it.each([
+        { name: "global house organization", localeId: null, houseOrganization: true, membersOnly: true },
+        { name: "same-name local chapter", localeId: 1, houseOrganization: false, membersOnly: false },
+        { name: "legacy local house organization", localeId: 1, houseOrganization: undefined, membersOnly: true },
+    ])("shows the production layout for the $name", ({ localeId, houseOrganization, membersOnly }) => {
+        vi.stubEnv("PROD", true);
+        useMembershipMock.mockReturnValue({
+            ...MEMBERSHIP,
+            role: "admin",
+            organization: { id: 34, name: "Sway", sway_locale_id: localeId },
+            house_organization: houseOrganization,
+        });
+
+        render(<UserOrganizationMembership />);
+
+        expect(screen.queryAllByRole("tablist")).toHaveLength(membersOnly ? 0 : 1);
+        expect(screen.queryAllByRole("tab")).toHaveLength(membersOnly ? 0 : 3);
+        expect(screen.getByText(membersOnly ? "Members panel" : "Positions panel")).toBeInTheDocument();
     });
 
     it("maps the historical approvals value to the pending changes tab", () => {

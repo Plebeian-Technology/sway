@@ -414,6 +414,49 @@ RSpec.describe "OrganizationsController", type: :request do
         expect(Organization.find_by!(name: organization_params[:organizations][1][:label]).positions.sole.support).to eq("AGAINST")
       end
 
+      it "rejects same-scope temporary rows that resolve to one organization" do
+        sway_locale, user = setup
+        bill = create(:bill, sway_locale:)
+        params = {
+          bill_id: bill.id,
+          organizations: [
+            {value: -1, label: "New Coalition", scope: "local", support: "FOR", summary: "Supports the bill."},
+            {value: -2, label: " new   coalition ", scope: "local", support: "AGAINST", summary: "Opposes the bill."}
+          ]
+        }
+
+        expect {
+          post organizations_path, params: params.to_json, headers: bearer_json_headers.call(user)
+        }.not_to change(Organization, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        rows = response.parsed_body.dig("error", "details", "organizations")
+        expect(rows.pluck("label")).to eq([nil, "Choose a different organization. This one already appears in the list."])
+        expect(bill.organization_bill_positions).to be_empty
+      end
+
+      it "rejects two explicit rows for one organization and preserves its position and icon" do
+        sway_locale, user = setup
+        bill = create(:bill, sway_locale:)
+        organization = create(:organization, sway_locale:, icon_url: "https://example.org/icon")
+        position = create(:organization_bill_position, organization:, bill:, support: "FOR", summary: "Original.")
+        params = {
+          bill_id: bill.id,
+          organizations: [
+            {value: organization.id, label: organization.name, support: "AGAINST", summary: "First edit."},
+            {value: organization.id, label: organization.name, support: "FOR", summary: "Second edit.", remove_icon: true}
+          ]
+        }
+
+        post organizations_path, params: params.to_json, headers: bearer_json_headers.call(user)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        rows = response.parsed_body.dig("error", "details", "organizations")
+        expect(rows.pluck("label")).to eq([nil, "Choose a different organization. This one already appears in the list."])
+        expect(position.reload.slice(:summary, :support)).to eq("summary" => "Original.", "support" => "FOR")
+        expect(organization.reload.icon_url).to eq("https://example.org/icon")
+      end
+
       it "answers an invalid row with 422 and each row's errors under organizations, saving nothing" do
         sway_locale, user = setup
         params = get_params(sway_locale)
@@ -544,6 +587,21 @@ RSpec.describe "OrganizationsController", type: :request do
       expect(organization.reload.sway_locale_id).to be_nil
       patch path, params: {scope: "local", bill_id: bill.id, confirm_shared_change: true}
       expect(organization.reload.sway_locale).to eq(sway_locale)
+    end
+
+    it "renames the global house organization and refuses to give it a local scope" do
+      sway_locale, = setup
+      bill = create(:bill, sway_locale:)
+      organization = create(:organization, name: "Sway", sway_locale: nil, house: true)
+      path = "/organizations/#{organization.id}"
+
+      patch path, params: {name: "New Name", bill_id: bill.id, confirm_shared_change: true}
+      expect(organization.reload).to have_attributes(name: "New Name", house: true)
+
+      patch path, params: {scope: "local", bill_id: bill.id, confirm_shared_change: true}
+      expect(organization.reload.sway_locale_id).to be_nil
+      follow_redirect!
+      expect(inertia).to have_flash(alert: "Could not update organization: Sway locale must be blank for the house organization")
     end
 
     it "refuses to localize a global organization with links outside the bill's locale" do

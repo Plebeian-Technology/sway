@@ -44,8 +44,7 @@ icons, because every row there draws one.
 in any case, and combines with the locale filter. `applied_filters` echoes it,
 nil when absent.
 
-The search runs in the database, before the 100-row limit, so a match past the
-first hundred names is still found. SQLite's `LIKE` has no escape character
+The search uses the same [[app/models/organization.rb#Organization#name_key_for|normalized name key]] as exact lookup. It runs before the 100-row limit, so a match past the first hundred names is still found. SQLite's `LIKE` has no escape character
 unless the query names one, so escaping `%` and `_` alone leaves them acting as
 wildcards. The match names a backslash as its escape character, which makes a
 search for `50%` find "50% Coalition" and not "500 Club".
@@ -77,6 +76,6 @@ own IDs and scope labels.
 
 ## Former organization URLs use the surviving identity
 
-The public show and legacy API show use the aliases from [[consolidate-house-organization#Consolidate reviewed house organizations]] to serve the surviving organization at a former URL.
+Organization detail reads use the aliases from [[consolidate-house-organization#Consolidate reviewed house organizations]] to serve the surviving organization at a former URL. The same aliases keep [[partner-article-engagement#Administrative interface|numeric partner-report URLs]] and [[organization-position-removal#Organization position JSON preserves its empty shapes|admin position reads]] working.
 
 The same response shape keeps a bookmarked page and a mobile deep link readable. The payload identifies the surviving organization by its own ID so memberships and tracking apply to the shared identity.

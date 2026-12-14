@@ -1,5 +1,6 @@
 class HouseOrganizationConsolidation
-  FOLLOW_PREFERENCES: Array[String]
+  FOLLOW_EVENTS: Array[Symbol]
+  FOLLOW_PREFERENCES: Array[Symbol]
   @source_ids: Array[Integer]
   @canonical_id: Integer
 
@@ -11,6 +12,7 @@ class HouseOrganizationConsolidation
 
   def counts: (Organization) -> Hash[Symbol, untyped]
   def conflicts: (Organization, Array[Integer]) -> Array[String]
+  def follow_conflicts: (Array[Integer], Hash[Integer, Array[UserOrganizationMembership]]) -> Array[String]
   def attachments: (Integer | Array[Integer]) -> ActiveRecord::Relation
   def move_source: (Integer) -> void
 end

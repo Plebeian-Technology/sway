@@ -31,6 +31,7 @@ interface IPendingChange {
 
 export type IMembership = sway.IOrganizationMembership & {
     organization: sway.IOrganization;
+    house_organization?: boolean;
     members?: IOrganizationMember[];
     positions?: IPositionWithBill[];
     pending_changes: IPendingChange[];

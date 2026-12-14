@@ -30,6 +30,7 @@ class OrganizationsController < ApplicationController
 
   def create
     errored = false
+    seen_organizations = Set.new
     # @lat: [[organizations-controller#Create errors retain their row and field shape]]
     errors = {
       organizations:
@@ -42,7 +43,19 @@ class OrganizationsController < ApplicationController
       organizations_params[:organizations].each_with_index do |param, index|
         row = errors[:organizations][index]
         organization = find_or_initialize_organization_from_param(param, row)
-        unless organization && assign_icon(organization, param, row)
+        unless organization
+          errored = true
+          next
+        end
+
+        identity = [organization.sway_locale_id, Organization.name_key_for(organization.name)]
+        unless seen_organizations.add?(identity)
+          row[:label] = "Choose a different organization. This one already appears in the list."
+          errored = true
+          next
+        end
+
+        unless assign_icon(organization, param, row)
           errored = true
           next
         end

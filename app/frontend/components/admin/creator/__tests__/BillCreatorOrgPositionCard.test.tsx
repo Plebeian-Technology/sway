@@ -114,6 +114,45 @@ const baseOrgPosition: IOrgPosition = {
     draft_token: "test-draft-token-01",
 };
 
+it("retries an ambiguous draft approval with the chosen organization and original draft identity", async () => {
+    render(
+        <BillCreatorOrgPositionCard
+            billId={42}
+            index={2}
+            orgPosition={baseOrgPosition}
+            organizations={[
+                { id: 8, name: baseOrgPosition.org_name, sway_locale_id: null },
+                { id: 9, name: baseOrgPosition.org_name, sway_locale_id: 3 },
+                { id: 10, name: "Unrelated", sway_locale_id: 3 },
+            ]}
+            testimonyMissing={false}
+            runInFlight={false}
+        />,
+    );
+
+    fireEvent.click(screen.getByTestId("btn-approve-org-position"));
+    const request = routerPost.mock.calls[0]?.[2] as { onError: (errors: unknown) => void; onFinish: () => void };
+    await act(async () => {
+        request.onError({ org_position_candidate_ids: [8, 9] });
+        request.onFinish();
+    });
+
+    expect(screen.getByRole("button", { name: /approve for.*global/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /unrelated/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /approve for.*local/i }));
+
+    expect(routerPost).toHaveBeenLastCalledWith(
+        "/bills/42/approve_org_position",
+        expect.objectContaining({
+            organization_id: 9,
+            index: 2,
+            draft_org_name: baseOrgPosition.org_name,
+            draft_token: baseOrgPosition.draft_token,
+        }),
+        expect.anything(),
+    );
+});
+
 // @lat: [[bill-creator-org-position-card-test-notes#Row element ids must not be built from the organization name alone]]
 describe("BillCreatorOrgPositionCard — the neutral stance is called one thing", () => {
     it("labels a neutral stance Neutral, matching the edit menu", () => {

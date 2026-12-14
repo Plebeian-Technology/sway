@@ -78,7 +78,9 @@ When the organization behind a campaign is not among the proposed candidates, th
 
 A letter can name an organization even before it has a position on the bill. The picker shows evidence-backed suggestions first and also lists other eligible records from [[app/controllers/bills_controller.rb#BillsController#bill_creator_props]]. Scope labels distinguish a local chapter from a global group. Choosing a row submits its ID, while typing a name clears that selection.
 
-[[app/services/link_campaign_organization_service.rb#LinkCampaignOrganizationService]] reuses a single eligible match after normalizing whitespace and case. A shared name requires a choice by ID because the name alone cannot identify the chapter. An unmatched name creates a local record in the bill's jurisdiction. Creation and linking share one transaction, and the same ambiguity check applies after a uniqueness race.
+The web and phone send `organization_scope: "local"` with a typed name. [[app/services/link_campaign_organization_service.rb#LinkCampaignOrganizationService]] creates or reuses the organization in the bill's locale, even when a global organization shares the name. Creation and linking share one transaction, and a concurrent insert can only supply a match in the requested scope.
+
+Older clients can still send the name by itself. That request reuses a single eligible local or global match after normalizing whitespace and case. If both scopes match, the operator must select a record by ID. An unmatched name creates a local record.
 
 The card keeps its selected value in sync with the saved decision across Inertia redirects. Its fallback option keeps an existing link visible when the latest suggestions omit it.
 
@@ -86,4 +88,4 @@ The card keeps its selected value in sync with the saved decision across Inertia
 
 Linking an organization never touches the campaign's own position.
 
-Stance, name, summary, and counts are left exactly as the first approval set them, and linking by `organization_id` never creates an `Organization` row unless the operator explicitly submits a new `organization_name`.
+Stance, name, summary and counts stay as the first approval set them. Linking by `organization_id` uses the selected record.

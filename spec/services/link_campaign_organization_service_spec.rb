@@ -108,6 +108,22 @@ RSpec.describe LinkCampaignOrganizationService do
     expect(campaign.reload.organization).to eq(global)
   end
 
+  it "links the matching local row after a concurrent insert wins the normalized name" do
+    global = create(:organization, name: "Better Streets", sway_locale: nil)
+    allow(Organization).to receive(:create!).with(name: "better streets", sway_locale: sway_locale) do
+      create(:organization, name: global.name, sway_locale: sway_locale)
+      raise ActiveRecord::RecordNotUnique
+    end
+
+    result = described_class.new(
+      bill: bill, campaign: campaign, actor: actor, decision: "linked",
+      organization_name: " better  streets ", organization_scope: "local"
+    ).call
+
+    expect(result).to eq(:linked)
+    expect(campaign.reload.organization).to have_attributes(name: global.name, sway_locale_id: sway_locale.id)
+  end
+
   describe "recording that there is no organization" do
     it "returns :recorded_no_organization and clears any earlier link" do
       record_decision(decision: "linked", organization_id: organization.id)

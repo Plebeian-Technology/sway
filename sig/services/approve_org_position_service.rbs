@@ -80,6 +80,9 @@ class ApproveOrgPositionService
   # cleaned artifact. params-sourced, so untyped.
   @claimed_affiliation_position: untyped
 
+  @organization_id: untyped
+  attr_reader organization_candidate_ids: Array[Integer]
+
   # The operator's confirmed override, cast to a real bool since
   # it is params-sourced.
   @override_private_individual: bool
@@ -87,7 +90,7 @@ class ApproveOrgPositionService
   # @lat: [[private-individual-guard-override#Recorded in the activity log only when it mattered]]
   @private_individual_override_used: bool
 
-  def initialize: (bill: Bill, actor: User, org_name: String, support: untyped, summary: String, ?index: untyped, ?draft_org_name: untyped, ?draft_token: untyped, ?claimed_affiliation_position: untyped, ?override_private_individual: untyped) -> void
+  def initialize: (bill: Bill, actor: User, org_name: String, support: untyped, summary: String, ?index: untyped, ?draft_org_name: untyped, ?draft_token: untyped, ?claimed_affiliation_position: untyped, ?override_private_individual: untyped, ?organization_id: untyped) -> void
 
   def call: () -> Symbol
 
@@ -128,6 +131,7 @@ class ApproveOrgPositionService
   def news_sourced?: (?Array[BillLlmProvisioning::draft_entry]? drafts) -> bool
 
   def matched_organization_has_users?: () -> bool
+  def matched_organization: () -> Organization?
 
   # True when the caller named something this bill's testimony produced — a
   # stored draft or a letter in the cleaned artifact. Decides which callers the

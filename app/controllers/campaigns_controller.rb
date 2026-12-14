@@ -53,7 +53,7 @@ class CampaignsController < ApplicationController
 
   # @lat: [[campaign-organization-link#Why this is a second approval and not part of the first]]
   def link_organization
-    permitted = params.permit(:id, :decision, :organization_id, :organization_name)
+    permitted = params.permit(:id, :decision, :organization_id, :organization_name, :organization_scope)
     campaign = Campaign.find_by(id: permitted[:id])
 
     return refuse_organization_link("That campaign no longer exists — reload and try again") if campaign.nil?
@@ -62,7 +62,8 @@ class CampaignsController < ApplicationController
       bill: @bill, campaign: campaign, actor: current_user,
       decision: permitted[:decision].to_s,
       organization_id: permitted[:organization_id],
-      organization_name: permitted[:organization_name]
+      organization_name: permitted[:organization_name],
+      organization_scope: permitted[:organization_scope]
     ).call
     when :campaign_not_on_bill
       refuse_organization_link("That campaign belongs to a different bill")
@@ -72,6 +73,8 @@ class CampaignsController < ApplicationController
       refuse_organization_link("Choose an organization, or record that there is none")
     when :organization_ambiguous
       refuse_organization_link("Choose the local or global organization with this name.")
+    when :invalid_organization_scope
+      refuse_organization_link("Campaigns can only create organizations local to the bill.")
     when :organization_name_too_long
       refuse_organization_link("Organization name must be #{Campaign::MAX_NAME_CHARS} characters or fewer")
     when :organization_not_found

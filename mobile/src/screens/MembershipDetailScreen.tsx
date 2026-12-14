@@ -74,8 +74,8 @@ export default function MembershipDetailScreen() {
     }, [accept, orgId, id]);
 
     const isAdmin = membership?.role === "admin";
-    const isSway = (organization?.name ?? "").toLowerCase() === "sway";
-    const membersOnlyAdminLayout = !__DEV__ && isSway && isAdmin;
+    const isHouseOrganization = membership?.house_organization ?? organization?.name.toLowerCase() === "sway";
+    const membersOnlyAdminLayout = !__DEV__ && isHouseOrganization && isAdmin;
 
     const visibleTabs: { key: TabKey; label: string }[] = membersOnlyAdminLayout
         ? ALL_TABS.filter((t) => t.key === "members")
@@ -204,6 +204,7 @@ export default function MembershipDetailScreen() {
                             orgId={orgId}
                             membershipId={id}
                             swayLocaleId={organization?.sway_locale_id}
+                            positionLocales={data?.position_locales}
                             onSuccess={refresh}
                         />
                     </>

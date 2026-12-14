@@ -314,6 +314,40 @@ describe("CampaignDraftsSection", () => {
         expect(screen.getByTestId("admin-campaign-organization-7-option-9")).toBeTruthy();
     });
 
+    it("links an eligible organization without testimony by its scoped identity", async () => {
+        renderSection(
+            tabData({
+                campaigns: [approvedCampaign],
+                organizations: [
+                    { id: 6, name: "Union", sway_locale_id: 1 },
+                    { id: 7, name: "Union", sway_locale_id: null },
+                ],
+                campaign_organization_candidates: {
+                    7: [{ organization_id: 6, organization_name: "Union", evidence_kind: "bill_position" }],
+                },
+            }),
+        );
+        expect(screen.getByLabelText("Union (Local) — Already holds a position on this bill")).toBeTruthy();
+        fireEvent.press(screen.getByLabelText("Union (Global)"));
+        fireEvent.press(screen.getByTestId("admin-campaign-organization-7-link"));
+        await waitFor(() =>
+            expect(mockApiPost).toHaveBeenCalledWith("/bills/42/campaigns/7/link_organization", {
+                decision: "linked",
+                organization_id: "7",
+            }),
+        );
+    });
+
+    it("offers eligible organizations even when there is no testimony match", () => {
+        renderSection(
+            tabData({
+                campaigns: [approvedCampaign],
+                organizations: [{ id: 7, name: "Union", sway_locale_id: null }],
+            }),
+        );
+        expect(screen.getByLabelText("Union (Global)")).toBeTruthy();
+    });
+
     it("offers no organization link before the campaign is approved", () => {
         renderSection(tabData());
 

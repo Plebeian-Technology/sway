@@ -86,6 +86,13 @@ class Organizations::BaseController < ApplicationController
     end
   end
 
+  # @lat: [[pagination#Search filters the capped list, not the full table]]
+  def position_locales
+    return [] if organization.sway_locale_id
+
+    SwayLocale.where(id: LegislativeSession.where(active: true).select(:sway_locale_id)).order(:id).to_a
+  end
+
   def membership_as_props
     membership = current_user_membership ||
       raise("membership_as_props requires a current_user_membership")
@@ -94,6 +101,7 @@ class Organizations::BaseController < ApplicationController
       **membership.to_sway_json.symbolize_keys,
       organization: organization.to_simple_builder.attributes!,
       role: membership.role,
+      house_organization: organization.house_organization?,
       positions:
         (
           positions.map do |p|

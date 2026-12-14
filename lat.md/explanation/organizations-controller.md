@@ -24,7 +24,7 @@ The Bill Creator reads that nested shape to display errors beside the correspond
 
 Organization and position writes share one transaction; if any row fails, successful writes earlier in the batch roll back with the error response.
 
-This keeps the stored batch aligned with the response that reports which rows failed. An icon uploaded during a batch that later rolls back can leave an unused file for storage cleanup. [[app/controllers/organizations_controller.rb#OrganizationsController#create]] applies that transaction boundary.
+A second row resolved to the same organization reports a label error before changing its icon or position. Each organization has one position per bill, so accepting both rows would lose the first stance and summary. An icon uploaded during a batch that later rolls back can leave an unused file for storage cleanup. [[app/controllers/organizations_controller.rb#OrganizationsController#create]] applies that transaction boundary.
 
 ## Icon addresses keep their source meaning
 
@@ -36,7 +36,7 @@ The provenance check matches the URL path rather than host so local development 
 
 ## Editing a shared organization
 
-[[app/controllers/organizations_controller.rb#OrganizationsController#update]] changes the organization itself, so a scope change or global rename needs confirmation. Local scope comes from the selected bill and Global clears the locale.
+[[app/controllers/organizations_controller.rb#OrganizationsController#update]] changes the organization itself, so a scope change or global rename needs confirmation. Local scope comes from the selected bill and Global clears the locale. The [[domain-entities#Organizations and campaigns|house organization]] always keeps global scope.
 
 [[app/serializers/bill_creator_organization_resource.rb#BillCreatorOrganizationResource]] shows the reach of an edit through counts of distinct linked bills, memberships and people tracking the organization. A bill counts once across positions, campaigns and partner articles. Withdrawn positions still belong to the organization. The counts travel only with admin candidates and disclose no member or tracker identities. [[domain-entities#Organizations and campaigns]] owns eligibility. [[bill-creator-shell#Why tab URLs retain legacy compatibility]] owns the return path.
 

@@ -124,6 +124,86 @@ class ::Organization < ::ApplicationRecord
 
     def name_for_database: () -> ::String
 
+    def name_key: () -> ::String
+
+    def name_key=: (::String) -> ::String
+
+    def name_key?: () -> bool
+
+    def name_key_changed?: (?from: ::String?, ?to: ::String?) -> bool
+
+    def name_key_change: () -> [ ::String?, ::String? ]
+
+    def name_key_will_change!: () -> void
+
+    def name_key_was: () -> ::String?
+
+    def name_key_previously_changed?: (?from: ::String?, ?to: ::String?) -> bool
+
+    def name_key_previous_change: () -> ::Array[::String?]?
+
+    def name_key_previously_was: () -> ::String?
+
+    def name_key_before_last_save: () -> ::String?
+
+    def name_key_change_to_be_saved: () -> ::Array[::String?]?
+
+    def name_key_in_database: () -> ::String?
+
+    def saved_change_to_name_key: () -> ::Array[::String?]?
+
+    def saved_change_to_name_key?: (?from: ::String?, ?to: ::String?) -> bool
+
+    def will_save_change_to_name_key?: (?from: ::String?, ?to: ::String?) -> bool
+
+    def restore_name_key!: () -> void
+
+    def clear_name_key_change: () -> void
+
+    def name_key_before_type_cast: () -> ::String
+
+    def name_key_for_database: () -> ::String
+
+    def house: () -> bool
+
+    def house=: (bool) -> bool
+
+    def house?: () -> bool
+
+    def house_changed?: (?from: bool?, ?to: bool?) -> bool
+
+    def house_change: () -> [ bool?, bool? ]
+
+    def house_will_change!: () -> void
+
+    def house_was: () -> bool?
+
+    def house_previously_changed?: (?from: bool?, ?to: bool?) -> bool
+
+    def house_previous_change: () -> ::Array[bool?]?
+
+    def house_previously_was: () -> bool?
+
+    def house_before_last_save: () -> bool?
+
+    def house_change_to_be_saved: () -> ::Array[bool?]?
+
+    def house_in_database: () -> bool?
+
+    def saved_change_to_house: () -> ::Array[bool?]?
+
+    def saved_change_to_house?: (?from: bool?, ?to: bool?) -> bool
+
+    def will_save_change_to_house?: (?from: bool?, ?to: bool?) -> bool
+
+    def restore_house!: () -> void
+
+    def clear_house_change: () -> void
+
+    def house_before_type_cast: () -> bool
+
+    def house_for_database: () -> bool
+
     def icon_url: () -> ::String?
 
     def icon_url=: (::String?) -> ::String?
