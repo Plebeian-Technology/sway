@@ -73,7 +73,7 @@ A `User` is a verified phone number with passkeys, an address, and per-locale le
 Organizations are advocacy groups with global or local scope. Sway records their positions on bills, and a campaign may name the organization behind it.
 
 - `Organization` — `belongs_to :sway_locale` optionally; no locale means global eligibility in every locale; names are normalized and unique within global scope or within each locale; followers via `organization_follows`
-- The `Sway` organization is seeded in every locale by `SeedSwayOrganization` during `db:seed`, before any other organization exists there
+- `SeedSwayOrganization` seeds one global house organization. When only same-name local candidates exist, the seed waits for a reviewed consolidation
 - `OrganizationBillPosition` — `active`, `support`, `summary` (a change to any of the three notifies followers), `source_kind` and `source_url` ([[news-org-position-persistence#Position origin and affiliation]]); `activated_at` is set when `active` becomes true
 - `OrganizationBillPositionChange` — the audit trail of edits awaiting approval
 - `Campaign` — `belongs_to :bill`, optional `:organization`; name unique per bill; `organization_link_decision` records a four-state match outcome

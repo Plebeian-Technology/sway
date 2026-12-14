@@ -29,6 +29,7 @@ Rails.logger.debug(
 Rails.logger.debug(
   "\n########################################################################################\n"
 )
+house_organization = nil
 # @lat: [[boot-failure-reporting]]
 BootStep.run("db:seed") do
   SeedLog.say("Seeding SwayLocales + Legislators (db:seed)…")
@@ -38,8 +39,12 @@ BootStep.run("db:seed") do
   SeedLlmBillSummarizationInstruction.run(locales)
   SeedLog.say("✓ LLM bill summarization instructions in #{locales.size} SwayLocales")
 
-  SeedSwayOrganization.run(locales)
-  SeedLog.say("✓ Sway organization in #{locales.size} SwayLocales")
+  house_organization = SeedSwayOrganization.run
+  if house_organization
+    SeedLog.say("✓ Global Sway organization")
+  else
+    SeedLog.say("Sway organization needs review before creating a global record")
+  end
 
   SeedLegislator.run(locales)
 
@@ -88,42 +93,23 @@ if Rails.env.development?
     end
   end
 
-  organization = Organization.find_by!(name: SeedSwayOrganization::NAME, sway_locale: sway_locale)
-
-  sway_membership = UserOrganizationMembership.find_or_create_by!(
-    user: user,
-    organization: organization,
-    role: :admin
-  )
-  sway_membership.activate! if sway_membership.pending?
-
-  sway_locale
-    .bills
-    .limit(5)
-    .each_with_index do |bill, index|
-      OrganizationBillPosition.find_or_create_by!(
-        organization: organization,
-        bill: bill,
-        support:
-          (
-            if index.even?
-              LegislatorVote::Support::FOR
-            else
-              LegislatorVote::Support::AGAINST
-            end
-          ),
-        summary: "This is a sample position statement for #{bill.title}"
-      ) { |position| position.source_kind = OrganizationBillPosition::SourceKind::ORGANIZATION }
+  if house_organization
+    sway_locale.bills.limit(5).each_with_index do |bill, index|
+      OrganizationBillPosition.find_or_create_by!(organization: house_organization, bill: bill) do |position|
+        position.support = index.even? ? LegislatorVote::Support::FOR : LegislatorVote::Support::AGAINST
+        position.summary = "This is a sample position statement for #{bill.title}"
+        position.source_kind = OrganizationBillPosition::SourceKind::ORGANIZATION
+      end
     end
+  end
 
-  User.all.each do |user|
-    Organization.all.each do |organization|
-      m = UserOrganizationMembership.find_or_create_by!(
-        user: user,
-        organization: organization,
-        role: :admin
-      )
-      m.activate! if m.pending?
+  organizations = Organization.where.not(id: SeedSwayOrganization.local_candidates.select(:id))
+  User.find_each do |user|
+    organizations.find_each do |organization|
+      membership = UserOrganizationMembership.find_or_create_by!(user: user, organization: organization) do |record|
+        record.role = :admin
+      end
+      membership.activate! if membership.admin? && membership.pending?
     end
   end
 end
