@@ -275,9 +275,9 @@ export const PARITY_COPY = {
 
     auth: {
         passkeyPanel: {
-            title: "Start or login with your phone number.",
-            subtitle: "We'll use your phone to login with a passkey.",
-            signInWithPasskey: "Sign in with a passkey",
+            title: "Start with your phone number.",
+            subtitle: "We'll use your phone number to login.",
+            signInWithPasskey: "Sign In",
             // @lat: [[discoverable-passkey-design#What the reader sees during passkey fallback and why it names no cause]]
             passkeyFallback: "Signing in with a passkey didn't work. Use your phone number below to continue.",
             orContinueWithPhone: "or continue with your phone",
