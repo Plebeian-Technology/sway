@@ -29,7 +29,7 @@ A segmented row of tabs on a recessed track with styling for the active and inac
 
 Light mode pairs a `surface2` track with a `card` active tab; dark mode pairs an `input` track with a `surface2` active tab so the active pill stays visually raised and meets WCAG AA contrast.
 
-The prominent variant gives each tab a 56pt minimum height and a 16pt semibold label. The active tab uses the theme's primary fill and foreground, and inactive tabs use an outlined card surface so each press target is visible.
+The prominent variant gives each tab a 56pt minimum height and a 16pt semibold label. The active tab uses the theme's primary fill and foreground, and inactive tabs use an outlined card surface so each press target is visible. The three controls span the content width to leave room for the longest label on narrow screens.
 
 Accessibility:
 

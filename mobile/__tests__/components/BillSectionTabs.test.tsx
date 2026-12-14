@@ -36,6 +36,7 @@ describe("BillSectionTabs", () => {
         const { palette, fonts } = designs[theme];
         const colors = palette[mode];
 
+        expect(screen.getByTestId("broadside-tab-strip")).toHaveStyle({ padding: 0, borderWidth: 0 });
         expect(screen.getByRole("tab", { name: "Bill", selected: true })).toHaveStyle({
             minHeight: 56,
             backgroundColor: colors.primary,

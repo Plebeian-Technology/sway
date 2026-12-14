@@ -40,12 +40,12 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, variant = "defaul
             accessibilityRole="tablist"
             style={{
                 flexDirection: "row",
-                backgroundColor: colorScheme === "dark" ? t.input : t.surface2,
+                backgroundColor: prominent ? "transparent" : colorScheme === "dark" ? t.input : t.surface2,
                 borderRadius: radii.tabs,
                 borderCurve: "continuous",
-                borderWidth: 1,
+                borderWidth: prominent ? 0 : 1,
                 borderColor: t.border,
-                padding: 4,
+                padding: prominent ? 0 : 4,
                 gap: 4,
             }}
         >
@@ -70,7 +70,7 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, variant = "defaul
                                 justifyContent: "center",
                                 borderRadius: radii.chip,
                                 borderCurve: "continuous",
-                                paddingHorizontal: prominent ? 4 : 8,
+                                paddingHorizontal: prominent ? 2 : 8,
                                 borderWidth: prominent ? 1 : 0,
                                 borderColor: isActive ? t.primary : t.borderStrong,
                                 backgroundColor: isActive ? activeBackground : inactiveBackground,
