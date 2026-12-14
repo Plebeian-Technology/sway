@@ -11,6 +11,12 @@
 
 let mockIsOnlineState = true;
 
+jest.mock("@react-navigation/native", () => ({
+    ...jest.requireActual("@react-navigation/native"),
+    useNavigation: () => ({ dispatch: jest.fn() }),
+    useFocusEffect: (effect: React.EffectCallback) => jest.requireActual("react").useEffect(effect, [effect]),
+}));
+
 jest.mock("../../src/hooks/useReachability", () => ({
     useReachability: () => ({
         isOnline: mockIsOnlineState,

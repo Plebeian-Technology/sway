@@ -528,12 +528,11 @@ describe("BillsListScreen (Phase 34 parity rewrite)", () => {
         expect(screen.getByTestId("bills-list-end-divider")).toBeTruthy();
     });
 
-    test("triggers loadMore on FlatList onEndReached when hasMore is true and not loading", () => {
+    test.each([false, true])("passes onEndReached to loadMore with more bills and loading=%s", (loading) => {
         const mockLoadMore = jest.fn();
-        mockOnline([BILL_1], false, {
+        mockOnline([BILL_1], loading, {
             hasMore: true,
             loadingMore: false,
-            loading: false,
             loadMore: mockLoadMore,
         });
         render(<BillsListScreen navigation={makeNav()} />);

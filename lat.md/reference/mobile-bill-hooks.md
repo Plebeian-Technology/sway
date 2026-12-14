@@ -42,11 +42,13 @@ Contract for useBill, usePublicTestimonyLetters and the useBills.ts hooks (useBi
 
 - `BillRecord` is loosely typed: the server's fields change over time, so screens read only the keys they know.
 
-- Three app-wide rules meet here: anyone may browse without signing in, saving anything needs a live connection, and lists always paint from cache first.
+- Anyone may browse without signing in. Saving requires a live connection.
 
 - It reads and writes `billCache` itself and does not call `useOfflineCache`; it borrows only that hook's `UseOfflineCacheResult` return type.
 
-- `refresh` starts over at page one. `revalidate` fetches the latest cumulative page while online, keeping the displayed rows until the response arrives.
+- `refresh` starts over at page one and uses SQLite for the default All Bills query. `revalidate` fetches the latest cumulative page while online, keeping the displayed rows until the response arrives and bypassing SQLite reads and writes.
+
+- Revalidation retains one next-page request, whether paging was already in flight or requested during revalidation. It resumes paging if more bills remain. A failed next page leaves the current rows and page available for retry.
 
 - The query parameter must be named `sway_locale_id`, not `locale_id`: that is the name the Rails side reads when it works out which place is being asked about. Send the wrong name and the server quietly falls back to the user's home place, so the picker looks broken and reports "no bills found".
 

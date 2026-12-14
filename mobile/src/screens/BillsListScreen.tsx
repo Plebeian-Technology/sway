@@ -397,7 +397,7 @@ export default function BillsListScreen({ navigation, route }: Props) {
                 }
                 ListFooterComponent={renderFooter}
                 onEndReached={() => {
-                    if (hasMore && !loadingMore && !loading) {
+                    if (hasMore && !loadingMore) {
                         void loadMore();
                     }
                 }}

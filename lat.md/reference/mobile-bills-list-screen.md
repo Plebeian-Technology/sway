@@ -19,6 +19,7 @@ lat:
 - a list of `BillCard`s, or an empty-state message when there is nothing
   to show
 - pull down to refresh, or return to the screen to refresh the loaded rows with current vote badges
+- reaching the end of the list can request the next page while the return-to-screen refresh runs ([[mobile-bill-hooks#useBills]])
 - an offline banner when `isOnline` is false
 - only `BrandHeader` and the offline banner are pinned. The mode control, pickers, search box, sort strip, categories row and count line are the `FlatList` header, so they scroll with the bills ([[mobile-chrome-and-scroll-layout#Filters live inside the list, not above it]])
 - a tap on the `BrandHeader` title scrolls the list to the top once the list is mounted

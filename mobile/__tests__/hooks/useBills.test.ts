@@ -215,6 +215,8 @@ describe("useBills", () => {
             await result.current.loadMore();
         });
 
+        mockCacheGet.mockClear();
+        mockCacheSet.mockClear();
         let resolveRefresh!: (value: Record<string, unknown>) => void;
         mockGet.mockImplementationOnce(() => new Promise((resolve) => (resolveRefresh = resolve)));
         let revalidation!: Promise<void>;
@@ -230,16 +232,20 @@ describe("useBills", () => {
         });
         expect(result.current.data).toEqual([firstBill, freshVote]);
         expect(result.current.page).toBe(2);
+        expect(mockCacheGet).not.toHaveBeenCalled();
+        expect(mockCacheSet).not.toHaveBeenCalled();
     });
 
-    test("a response from paging before refocus cannot overwrite the refreshed vote", async () => {
+    test("resumes paging interrupted by refocus and ignores the old page response", async () => {
         const staleBill = { id: 1, user_vote: null };
         const freshBill = { id: 1, user_vote: { support: "AGAINST" } };
+        const nextBill = { id: 2 };
         let resolveOlderPage!: (value: Record<string, unknown>) => void;
         mockGet
             .mockResolvedValueOnce({ bills: [staleBill], bills_total: 2 })
             .mockImplementationOnce(() => new Promise((resolve) => (resolveOlderPage = resolve)))
-            .mockResolvedValueOnce({ bills: [freshBill], bills_total: 2 });
+            .mockResolvedValueOnce({ bills: [freshBill], bills_total: 2 })
+            .mockResolvedValueOnce({ bills: [freshBill, nextBill], bills_total: 2 });
 
         const { result } = renderHook(() => useBills(42));
         await waitFor(() => expect(result.current.data).toEqual([staleBill]));
@@ -250,11 +256,57 @@ describe("useBills", () => {
         });
 
         await act(async () => {
-            resolveOlderPage({ bills: [staleBill, { id: 2 }], bills_total: 2 });
+            resolveOlderPage({ bills: [staleBill, nextBill], bills_total: 2 });
             await paging;
         });
+        expect(result.current.data).toEqual([freshBill, nextBill]);
+        expect(result.current.page).toBe(2);
+        expect(mockGet.mock.calls.map(([path]) => path)).toEqual(
+            [1, 2, 1, 2].map((page) => `/bills?sway_locale_id=42&page=${page}`),
+        );
+    });
+
+    test("replays one pagination request made during revalidation and lets the failed page be retried", async () => {
+        const staleBill = { id: 1, user_vote: null };
+        const freshBill = { id: 1, user_vote: { support: "FOR" } };
+        const nextBill = { id: 2 };
+        let resolveRefresh!: (value: Record<string, unknown>) => void;
+        mockGet
+            .mockResolvedValueOnce({ bills: [staleBill], bills_total: 2 })
+            .mockImplementationOnce(() => new Promise((resolve) => (resolveRefresh = resolve)))
+            .mockRejectedValueOnce(new Error("Server error"))
+            .mockResolvedValueOnce({ bills: [freshBill, nextBill], bills_total: 2 });
+
+        const { result } = renderHook(() => useBills(42, { listMode: "past_bills_of_the_month" }));
+        await waitFor(() => expect(result.current.data).toEqual([staleBill]));
+        let revalidation!: Promise<void>;
+        act(() => {
+            revalidation = result.current.revalidate();
+        });
+        await act(async () => {
+            await Promise.all([result.current.loadMore(), result.current.loadMore()]);
+        });
+        expect(mockGet).toHaveBeenCalledTimes(2);
+        expect(result.current.data).toEqual([staleBill]);
+
+        await act(async () => {
+            resolveRefresh({ bills: [freshBill], bills_total: 2 });
+            await revalidation;
+        });
+        expect(mockGet).toHaveBeenCalledTimes(3);
+        expect(result.current.pageError?.message).toBe("Server error");
         expect(result.current.data).toEqual([freshBill]);
         expect(result.current.page).toBe(1);
+
+        await act(async () => {
+            await result.current.loadMore();
+        });
+        expect(result.current.pageError).toBeNull();
+        expect(result.current.data).toEqual([freshBill, nextBill]);
+        expect(result.current.page).toBe(2);
+        expect(mockGet.mock.calls.map(([path]) => path)).toEqual(
+            [1, 1, 2, 2].map((page) => `/past_bills_of_the_month?sway_locale_id=42&page=${page}`),
+        );
     });
 
     test("eliminates duplicate category fetch by capturing all_categories from useBills", async () => {

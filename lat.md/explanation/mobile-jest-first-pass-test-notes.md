@@ -161,9 +161,11 @@ The suite also verifies that `handleVoted` passes to `VotePanel` as `onVoted`. T
 
 ## BillsListScreen.test.tsx
 
-Category filtering tests verify union matching semantics across multi-category legislative fixtures.
+The suite checks category matching and how the screen forwards end-of-list events during loading.
 
 Filtering checks test single-category selection against multi-category bills containing `\[Education, Police]`. The assertion confirms bills matching any selected category appear in filtered results rather than requiring an intersection of all selected categories.
+
+The pagination test fires the end-of-list event with more bills available, both while the list is loading and while it is idle. Both cases reach `loadMore` so [[mobile-bill-hooks#useBills]] can retain the request during revalidation.
 
 ## DeepLinkRouting.test.tsx
 
