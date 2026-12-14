@@ -132,7 +132,7 @@ const ReassignmentBannerItem: React.FC<IItemProps> = ({ notification, onDismiss 
                 {newLegislator && (
                     <Link
                         href={ROUTES.legislator(newLegislator.id)}
-                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border-strong bg-background px-3 py-2 text-xs font-semibold shadow-neo-sm transition hover:bg-accent focus-visible:ring-2"
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border-strong bg-background px-3 py-2 text-xs font-semibold shadow-neo-sm transition hover:bg-accent hover:text-accent-foreground focus-visible:ring-2"
                         data-testid="reassignment-banner-link"
                     >
                         {PARITY_COPY.reassignment.viewProfile}

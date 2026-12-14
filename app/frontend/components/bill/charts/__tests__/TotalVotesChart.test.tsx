@@ -35,6 +35,14 @@ describe("TotalVotesChart", () => {
         expect(widths).toEqual(["70%", "30%"]);
     });
 
+    it("pairs each in-bar percentage with a foreground for its vote fill", () => {
+        render(<TotalVotesChart score={score({})} />);
+
+        const bar = screen.getByLabelText("70% support, 30% oppose");
+        expect(bar.children[0]).toHaveClass("bg-vote-for", "text-success-foreground");
+        expect(bar.children[1]).toHaveClass("bg-vote-against", "text-background");
+    });
+
     it("says no votes are recorded when no percentage is published", () => {
         render(<TotalVotesChart score={score({ for_percent: null, against_percent: null })} />);
 

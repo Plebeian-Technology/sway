@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# @lat: [[theme-mode-and-theme-id-resolution#Theme id: sway, banner, cornerstore, monochrome]]
+# @lat: [[theme-mode-and-theme-id-resolution#Theme selection by signed cookie]]
 module ThemeHelper
   COOKIE_NAME = :sway_theme
   VALID_PREFERENCES = %w[auto light dark].freeze
@@ -8,13 +8,14 @@ module ThemeHelper
 
   # @lat: [[theme-test-suite-silent-failure-guards#Theme-id allowlist: two hand-maintained lists with nothing generating one from the other]]
   THEME_ID_COOKIE_NAME = :sway_theme_id
-  VALID_THEME_IDS = %w[sway banner cornerstore monochrome].freeze
+  VALID_THEME_IDS = %w[sway banner cornerstore monochrome protocol].freeze
   DEFAULT_THEME_ID = "sway"
 
   # @lat: [[theme-font-hrefs#Why the layout requests only the active theme's fonts]]
   THEME_FONT_HREFS = {
     "banner" => "https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap",
     "cornerstore" => "https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Franklin:wght@400;700;800;900&display=swap",
+    "protocol" => "https://fonts.googleapis.com/css2?family=Mozilla+Headline:wght@400;500;600;700&family=Mozilla+Text:wght@400;500;600;700&display=swap",
     "monochrome" => "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
   }.freeze
 

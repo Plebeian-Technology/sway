@@ -6,6 +6,7 @@ import BannerHomeLayout from "app/frontend/components/home/layouts/BannerHomeLay
 import CornerstoreHomeLayout from "app/frontend/components/home/layouts/CornerstoreHomeLayout";
 import DefaultHomeLayout from "app/frontend/components/home/layouts/DefaultHomeLayout";
 import MonochromeHomeLayout from "app/frontend/components/home/layouts/MonochromeHomeLayout";
+import ProtocolHomeLayout from "app/frontend/components/home/layouts/ProtocolHomeLayout";
 import { homeLayoutFor } from "app/frontend/components/home/layouts/index";
 
 // @lat: [[home-layout-theme-concepts#Themed home layout design concepts]]
@@ -14,6 +15,7 @@ describe("homeLayoutFor", () => {
         expect(homeLayoutFor("banner")).toBe(BannerHomeLayout);
         expect(homeLayoutFor("cornerstore")).toBe(CornerstoreHomeLayout);
         expect(homeLayoutFor("monochrome")).toBe(MonochromeHomeLayout);
+        expect(homeLayoutFor("protocol")).toBe(ProtocolHomeLayout);
     });
 
     it("falls back to DefaultHomeLayout for themes without a registered layout", () => {

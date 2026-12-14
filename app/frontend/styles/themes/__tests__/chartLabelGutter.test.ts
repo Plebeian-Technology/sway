@@ -10,6 +10,7 @@ const WIDEST_DISTRICT_LABEL_PX: Record<string, number> = {
     banner: 83.5,
     cornerstore: 88.65,
     monochrome: 78.5,
+    protocol: 69.56,
     sway: 71.36,
 };
 

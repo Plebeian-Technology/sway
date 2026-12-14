@@ -312,6 +312,14 @@ describe("BillContent — Share Bill Action", () => {
         render(<BillContent bill={BASE_BILL} organizations={[]} userVote={userVote} />);
 
         expect(screen.getByTestId("btn-share-bill")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Compare with representatives" })).toHaveClass(
+            "hover:bg-accent",
+            "hover:text-accent-foreground",
+        );
+        expect(screen.getByRole("link", { name: "Vote on past legislation" })).toHaveClass(
+            "hover:bg-accent",
+            "hover:text-accent-foreground",
+        );
     });
 
     it("renders the share bill button and suppresses email modal when bill is inactive and userVote is present", () => {

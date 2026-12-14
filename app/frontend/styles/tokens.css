@@ -3,6 +3,7 @@
 @import "./themes/banner.css";
 @import "./themes/cornerstore.css";
 @import "./themes/monochrome.css";
+@import "./themes/protocol.css";
 
 /* @lat: [[theme-tokens#Why density and motion belong to the theme]] */
 :root {

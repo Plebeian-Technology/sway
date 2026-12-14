@@ -1,7 +1,6 @@
 # Sway themes
 
-A theme re-skins the whole application. Each theme commits to light **or** dark —
-the mood is part of the theme's identity, not a toggle.
+Each theme supports light, dark and automatic mode.
 
 ## The registry
 
@@ -17,6 +16,7 @@ you add or remove a theme.
 | `banner` | `banner.css` | **Hidden.** See below. |
 | `cornerstore` | `cornerstore.css` | Libre Franklin. Note the spelling — no trailing `n`. |
 | `monochrome` | `monochrome.css` | Inter / IBM Plex Mono. Printing ink on paper, zero hue. |
+| `protocol` | `protocol.css` | [Mozilla Protocol](https://github.com/mozilla/protocol) with Mozilla Headline, Mozilla Text and green highlights. |
 
 ### Banner is hidden, not removed
 

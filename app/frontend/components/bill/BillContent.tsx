@@ -201,13 +201,13 @@ const BillContent: React.FC<IProps> = ({
                         <>
                             <Link
                                 href={ROUTES.legislators}
-                                className="inline-flex cursor-pointer rounded-xl border-neo border-border-strong bg-surface-3 px-4 py-3 text-sm font-semibold text-foreground shadow-neo transition hover:bg-accent"
+                                className="inline-flex cursor-pointer rounded-xl border-neo border-border-strong bg-surface-3 px-4 py-3 text-sm font-semibold text-foreground shadow-neo transition hover:bg-accent hover:text-accent-foreground"
                             >
                                 {PARITY_COPY.bill.compareWithReps}
                             </Link>
                             <Link
                                 href={ROUTES.pastBills}
-                                className="inline-flex cursor-pointer rounded-xl border-neo border-border-strong bg-surface-3 px-4 py-3 text-sm font-semibold text-foreground shadow-neo transition hover:bg-accent"
+                                className="inline-flex cursor-pointer rounded-xl border-neo border-border-strong bg-surface-3 px-4 py-3 text-sm font-semibold text-foreground shadow-neo transition hover:bg-accent hover:text-accent-foreground"
                             >
                                 {PARITY_COPY.bill.voteOnPastLegislation}
                             </Link>

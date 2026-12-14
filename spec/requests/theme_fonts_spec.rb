@@ -31,6 +31,13 @@ RSpec.describe "Per-theme webfonts", type: :request do
       expect(response.body).to include("fonts.gstatic.com")
     end
 
+    it "requests Mozilla Headline and Mozilla Text for Protocol" do
+      visit_with_theme("protocol")
+
+      expect(response.body).to include('data-theme="protocol"')
+      expect(emitted_font_link).to include("family=Mozilla+Headline", "family=Mozilla+Text")
+    end
+
     it "keeps serving Banner's existing faces" do
       visit_with_theme("banner")
 
@@ -95,7 +102,7 @@ RSpec.describe "Per-theme webfonts", type: :request do
     it "accepts the new theme ids through the preferences allowlist" do
       _, _user = setup
 
-      %w[cornerstore monochrome sway].each do |theme_id|
+      %w[cornerstore monochrome protocol sway].each do |theme_id|
         patch "/users/preferences", params: {preferences: {theme_id: theme_id}}
 
         expect(response).to have_http_status(:found)

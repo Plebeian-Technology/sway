@@ -234,6 +234,12 @@ describe("token contract — every theme declares the canonical token set", () =
     }
 });
 
+// @lat: [[theme-tokens#Why Protocol uses a transparent shadow]]
+it("keeps Protocol's shadow token composable with focus rings", () => {
+    const css = stripComments(readFileSync(resolve(THEMES_DIR, "protocol.css"), "utf8"));
+    expect(css).not.toMatch(/--neo-shadow\s*:\s*none\b/i);
+});
+
 // --- The 44px touch-target floor --------------------------------------------
 
 // @lat: [[theme-tokens#Why density and motion belong to the theme]]

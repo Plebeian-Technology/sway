@@ -85,15 +85,22 @@ describe("VotePanel", () => {
 
     it("renders a For and an Against vote button", () => {
         renderPanel();
-        expect(forButton()).toBeInTheDocument();
-        expect(againstButton()).toBeInTheDocument();
+        expect(forButton()).toHaveClass("hover:bg-vote-for", "hover:text-success-foreground");
+        expect(againstButton()).toHaveClass("hover:bg-vote-against", "hover:text-background");
     });
 
     it("shows the recorded vote and disables both buttons once the user has voted", () => {
         const { container } = renderPanel({ support: "FOR" } as sway.IUserVote);
         expect(container.textContent).toContain("You recorded a For vote on this bill.");
         expect(forButton()).toBeDisabled();
+        expect(forButton()).toHaveClass("bg-vote-for", "text-success-foreground", "disabled:opacity-100");
         expect(againstButton()).toBeDisabled();
+    });
+
+    it("keeps the recorded Against button legible at full opacity", () => {
+        renderPanel({ support: "AGAINST" } as sway.IUserVote);
+        expect(againstButton()).toBeDisabled();
+        expect(againstButton()).toHaveClass("bg-vote-against", "text-background", "disabled:opacity-100");
     });
 
     it("leaves both buttons enabled when no vote is recorded", () => {
