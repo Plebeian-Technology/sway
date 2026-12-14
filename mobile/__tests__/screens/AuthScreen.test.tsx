@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Linking, Platform, StyleSheet } from "react-native";
-import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
+import { act, render, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 import {
     passkeyAuth,
@@ -97,6 +97,8 @@ import AuthScreen from "../../src/screens/AuthScreen";
 const wrap = (ui: React.ReactElement) => render(<ThemeProvider initialMode="light">{ui}</ThemeProvider>);
 
 const typePhone = (getByTestId: ReturnType<typeof render>["getByTestId"], digits = "4105550199") => {
+    const showPhone = screen.queryByTestId("auth-show-phone-cta");
+    if (showPhone) fireEvent.press(showPhone);
     fireEvent.changeText(getByTestId("auth-phone-field"), digits);
 };
 
@@ -144,14 +146,21 @@ describe("AuthScreen", () => {
         });
     });
 
-    test("renders phone FormField + 'Continue with Phone' CTA in initial state", () => {
+    test("leads with passkey sign-in and reveals phone entry on request", () => {
         const { getByTestId, getByText, queryByTestId } = wrap(<AuthScreen />);
 
-        expect(getByTestId("auth-phone-field")).toBeTruthy();
-        expect(getByTestId("auth-submit-cta")).toBeTruthy();
-        expect(getByTestId("auth-secondary-cta")).toBeTruthy();
+        expect(getByTestId("auth-passkey-cta").props.accessibilityLabel).toBe("Sign in with a passkey");
+        expect(getByText("Sign in with a passkey")).toBeTruthy();
+        expect(queryByTestId("auth-phone-field")).toBeNull();
+        expect(queryByTestId("auth-submit-cta")).toBeNull();
 
+        fireEvent.press(getByText("Continue with phone number"));
+
+        expect(getByTestId("auth-phone-field")).toBeTruthy();
+        expect(queryByTestId("auth-show-phone-cta")).toBeNull();
         expect(queryByTestId("auth-code-field")).toBeNull();
+        expect(passkeyAuth.signIn).not.toHaveBeenCalled();
+        expect(smsAuth.requestCode).not.toHaveBeenCalled();
 
         expect(getByText(PARITY_COPY.auth.passkeyPanel.continuePhone)).toBeTruthy();
         expect(getByText(PARITY_COPY.auth.passkeyPanel.previewSway)).toBeTruthy();
@@ -965,14 +974,15 @@ describe("AuthScreen", () => {
         },
     );
 
-    test("keeps discoverable cancellation on the phone form without an error or SMS", async () => {
+    test("keeps phone entry available after discoverable cancellation without an error or SMS", async () => {
         (passkeyAuth.signInDiscoverable as jest.Mock).mockRejectedValue(new NoPasskeyError());
         const { getByTestId, queryByTestId, queryByText } = wrap(<AuthScreen />);
         fireEvent.press(getByTestId("auth-passkey-cta"));
 
         await waitFor(() => expect(passkeyAuth.signInDiscoverable).toHaveBeenCalled());
         await waitFor(() => expect(queryByTestId("auth-loading-panel")).toBeNull(), { timeout: 3000 });
-        expect(getByTestId("auth-phone-field")).toBeTruthy();
+        expect(queryByTestId("auth-phone-field")).toBeNull();
+        expect(getByTestId("auth-show-phone-cta")).toBeEnabled();
         expect(queryByText(PARITY_COPY.auth.passkeyPanel.signInError)).toBeNull();
         expect(queryByText("no_credential")).toBeNull();
         expect(smsAuth.requestCode).not.toHaveBeenCalled();
@@ -991,7 +1001,7 @@ describe("AuthScreen", () => {
     test("validation: rejects submit when phone is not 10 digits", async () => {
         const { getByTestId, getByText } = wrap(<AuthScreen />);
 
-        fireEvent.changeText(getByTestId("auth-phone-field"), "123");
+        typePhone(getByTestId, "123");
         pressSubmit(getByTestId);
 
         expect(passkeyAuth.signIn).not.toHaveBeenCalled();

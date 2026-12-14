@@ -518,11 +518,11 @@ Sign-in persists both the bearer token and session envelope. The envelope retain
 
 ### Mobile authentication screen
 
-The mobile auth screen keeps phone entry, code confirmation and progress in one flow. A code form appears only after SMS sending succeeds, so a failed send does not strand the reader waiting for a code that never left.
+The [[mobile-auth-and-onboarding-flow#AuthScreen|mobile auth screen]] leads with discoverable passkey sign-in and opens phone entry on request. A code form appears after SMS sending succeeds.
 
 Preview Sway opens the public webpage because the signed-out navigator has no mounted application tabs. Successful authentication emits signed_in to switch navigator stacks. Unsupported devices use the dedicated screen. Auth screen tests include ThemeProvider because their controls consume theme context.
 
-Unexpected sign-in failures show the same retry guidance on phone-first and discoverable paths. Native and API error details are not user copy. Only NoPasskeyError is silent on the discoverable path, leaving the phone form available; unsupported devices still reach their dedicated screen. Tests cover both error paths and preserve cancellation and SMS behavior.
+Unexpected sign-in failures show the same retry guidance on phone-first and discoverable paths. Native and API error details are kept in diagnostics. Only NoPasskeyError is silent on the discoverable path, leaving the phone path available. Unsupported devices reach their dedicated screen.
 
 ## The one response whose body carries a secret is never stored
 

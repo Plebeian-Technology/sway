@@ -7,6 +7,8 @@ final class AuthUITests: SwayUITestCase {
         waitForElement("auth-screen")
         waitForElement("auth-brand")
         waitForHittable("auth-passkey-cta")
+        waitForAbsence("auth-phone-field-input")
+        openPhoneForm()
         waitForHittable("auth-phone-field-input")
         scrollToElement("auth-submit-cta", in: "auth-screen")
     }
@@ -16,6 +18,7 @@ final class AuthUITests: SwayUITestCase {
 
         waitForElement("auth-screen")
         server.resetRequests()
+        openPhoneForm()
 
         scrollToElement("auth-submit-cta", in: "auth-screen").tap()
         let emptyError = waitForElement("auth-phone-field-error")
@@ -53,6 +56,7 @@ final class AuthUITests: SwayUITestCase {
             )
         }
         launchSignedOut()
+        openPhoneForm()
 
         let phone = scrollToElement("auth-phone-field-input", in: "auth-screen")
         phone.tap()
@@ -72,5 +76,9 @@ final class AuthUITests: SwayUITestCase {
         scrollToElement("auth-submit-cta", in: "auth-screen").tap()
         XCTAssertNotNil(server.waitForRequest(method: "POST", path: "/api/v1/phone_verification"))
         waitForElement("auth-code-field-input")
+    }
+
+    private func openPhoneForm() {
+        scrollToElement("auth-show-phone-cta", in: "auth-screen").tap()
     }
 }

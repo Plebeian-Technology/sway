@@ -45,6 +45,9 @@ const CODE_STEP_MESSAGES = {
     unavailable: "Something went wrong on our side. Please try again.",
 };
 
+const SIGN_IN_WITH_PASSKEY = "Sign in with a passkey";
+const CONTINUE_WITH_PHONE = "Continue with phone number";
+
 const SESSION_ENDED_NOTICE = "Your session ended. Sign in again with your passkey.";
 
 const CODE_STEP_MESSAGE_BY_SERVER_CODE: Record<string, string> = {
@@ -98,6 +101,7 @@ export default function AuthScreen() {
     const lastWord = headline.lastIndexOf(" ") + 1;
 
     // @lat: [[mobile-auth-and-onboarding-flow#AuthScreen]]
+    const [showPhoneForm, setShowPhoneForm] = useState(false);
     const [phone, setPhone] = useState("");
     const [code, setCode] = useState("");
     const [isConfirmingPhone, setConfirmingPhone] = useState(false);
@@ -115,6 +119,7 @@ export default function AuthScreen() {
     const resendSecondsLeft = useSecondsUntil(resendWait?.untilMs ?? null);
     const isResendCoolingDown = resendWait !== null && resendSecondsLeft > 0;
 
+    const passkeyColor = showPhoneForm ? t.foreground : t.primaryForeground;
     const submitLabel = isConfirmingPhone
         ? PARITY_COPY.auth.passkeyPanel.confirmCode
         : PARITY_COPY.auth.passkeyPanel.continuePhone;
@@ -289,32 +294,28 @@ export default function AuthScreen() {
                             headline
                         )}
                     </Text>
-                    <Text className="text-base font-open-sans-light leading-6 text-muted-foreground-light dark:text-muted-foreground-dark">
-                        {PARITY_COPY.auth.hero.paragraph}
-                    </Text>
                 </View>
 
                 <Card className="gap-5">
-                    <CardHeader className="gap-2 border-b border-border-soft-light dark:border-border-soft-dark pb-4">
-                        <View className="flex-row items-start gap-3">
-                            <View
-                                accessibilityElementsHidden={true}
-                                importantForAccessibility="no-hide-descendants"
-                                className="w-11 h-11 rounded-xl bg-accent-light dark:bg-accent-dark items-center justify-center"
-                                style={shadow}
-                            >
-                                <KeyRound size={20} color={t.primaryForeground} />
+                    {showPhoneForm && (
+                        <CardHeader className="gap-2 border-b border-border-soft-light dark:border-border-soft-dark pb-4">
+                            <View className="flex-row items-start gap-3">
+                                <View
+                                    accessibilityElementsHidden={true}
+                                    importantForAccessibility="no-hide-descendants"
+                                    className="w-11 h-11 rounded-xl bg-accent-light dark:bg-accent-dark items-center justify-center"
+                                    style={shadow}
+                                >
+                                    <KeyRound size={20} color={t.primaryForeground} />
+                                </View>
+                                <View className="flex-1 gap-1">
+                                    <CardTitle className="text-xl leading-snug">
+                                        {PARITY_COPY.auth.passkeyPanel.title}
+                                    </CardTitle>
+                                </View>
                             </View>
-                            <View className="flex-1 gap-1">
-                                <CardTitle className="text-xl leading-snug">
-                                    {PARITY_COPY.auth.passkeyPanel.title}
-                                </CardTitle>
-                                <Text className="text-sm font-open-sans-light leading-5 text-muted-foreground-light dark:text-muted-foreground-dark">
-                                    {PARITY_COPY.auth.passkeyPanel.subtitle}
-                                </Text>
-                            </View>
-                        </View>
-                    </CardHeader>
+                        </CardHeader>
+                    )}
 
                     <CardContent className="gap-2.5">
                         {sessionEnded && (
@@ -330,49 +331,75 @@ export default function AuthScreen() {
                             <>
                                 <Pressable
                                     testID="auth-passkey-cta"
-                                    variant="outline"
+                                    variant={showPhoneForm ? "outline" : "default"}
                                     onPress={handleDiscoverableSignIn}
                                     disabled={isLoading}
-                                    accessibilityLabel={PARITY_COPY.auth.passkeyPanel.signInWithPasskey}
+                                    accessibilityLabel={SIGN_IN_WITH_PASSKEY}
                                 >
                                     <View className="flex-row items-center gap-2">
-                                        <KeyRound size={16} color={t.foreground} />
-                                        <Text className="text-foreground-light dark:text-foreground-dark text-sm font-open-sans-semibold">
-                                            {PARITY_COPY.auth.passkeyPanel.signInWithPasskey}
+                                        <KeyRound size={16} color={passkeyColor} />
+                                        <Text
+                                            className="text-sm font-open-sans-semibold"
+                                            style={{ color: passkeyColor }}
+                                        >
+                                            {SIGN_IN_WITH_PASSKEY}
                                         </Text>
                                     </View>
                                 </Pressable>
-                                <View className="flex-row items-center gap-3 py-1">
-                                    <View className="flex-1 h-px bg-border-light dark:bg-border-dark" />
-                                    <Text className="text-center text-xs font-open-sans-semibold uppercase tracking-widest text-muted-foreground-light dark:text-muted-foreground-dark">
-                                        {PARITY_COPY.auth.passkeyPanel.orContinueWithPhone}
-                                    </Text>
-                                    <View className="flex-1 h-px bg-border-light dark:bg-border-dark" />
-                                </View>
+                                {!showPhoneForm && (
+                                    <>
+                                        {error && (
+                                            <Text
+                                                accessibilityRole="alert"
+                                                className="text-sm font-open-sans-semibold text-destructive-light dark:text-destructive-dark"
+                                            >
+                                                {error}
+                                            </Text>
+                                        )}
+                                        <Pressable
+                                            testID="auth-show-phone-cta"
+                                            variant="outline"
+                                            disabled={isLoading}
+                                            onPress={() => {
+                                                setError(null);
+                                                setShowPhoneForm(true);
+                                            }}
+                                            accessibilityLabel={CONTINUE_WITH_PHONE}
+                                        >
+                                            <Text className="text-foreground-light dark:text-foreground-dark text-sm font-open-sans-semibold">
+                                                {CONTINUE_WITH_PHONE}
+                                            </Text>
+                                        </Pressable>
+                                    </>
+                                )}
                             </>
                         )}
 
-                        <FormField
-                            testID="auth-phone-field"
-                            label={PARITY_COPY.auth.passkeyPanel.phoneLabel}
-                            value={PHONE_INPUT_TRANSFORMER.input(phone)}
-                            onChangeText={(text) => {
-                                setPhone(PHONE_INPUT_TRANSFORMER.output(text));
-                                setError(null);
-                            }}
-                            placeholder={PARITY_COPY.auth.passkeyPanel.phonePlaceholder}
-                            keyboardType="phone-pad"
-                            autoComplete="tel"
-                            textContentType="telephoneNumber"
-                            maxLength={16}
-                            error={!isConfirmingPhone ? (error ?? undefined) : undefined}
-                            disabled={isConfirmingPhone || isLoading}
-                            accessibilityLabel={PARITY_COPY.auth.passkeyPanel.phoneLabel}
-                        />
+                        {showPhoneForm && (
+                            <>
+                                <FormField
+                                    testID="auth-phone-field"
+                                    label={PARITY_COPY.auth.passkeyPanel.phoneLabel}
+                                    value={PHONE_INPUT_TRANSFORMER.input(phone)}
+                                    onChangeText={(text) => {
+                                        setPhone(PHONE_INPUT_TRANSFORMER.output(text));
+                                        setError(null);
+                                    }}
+                                    placeholder={PARITY_COPY.auth.passkeyPanel.phonePlaceholder}
+                                    keyboardType="phone-pad"
+                                    autoComplete="tel"
+                                    textContentType="telephoneNumber"
+                                    maxLength={16}
+                                    error={!isConfirmingPhone ? (error ?? undefined) : undefined}
+                                    disabled={isConfirmingPhone || isLoading}
+                                    accessibilityLabel={PARITY_COPY.auth.passkeyPanel.phoneLabel}
+                                />
 
-                        <Text className="text-xs font-open-sans-light leading-5 text-muted-foreground-light dark:text-muted-foreground-dark -mt-2 mb-1">
-                            {PARITY_COPY.auth.passkeyPanel.infoHint}
-                        </Text>
+                                <Text className="text-xs font-open-sans-light leading-5 text-muted-foreground-light dark:text-muted-foreground-dark -mt-2 mb-1">
+                                    {PARITY_COPY.auth.passkeyPanel.infoHint}
+                                </Text>
+                            </>
+                        )}
 
                         {isConfirmingPhone && (
                             <FormField
@@ -394,17 +421,19 @@ export default function AuthScreen() {
                             />
                         )}
 
-                        <Pressable
-                            testID="auth-submit-cta"
-                            variant="default"
-                            onPress={handleSubmit}
-                            disabled={isLoading}
-                            accessibilityLabel={submitLabel}
-                        >
-                            <Text className="text-primary-foreground-light dark:text-primary-foreground-dark text-sm font-open-sans-semibold">
-                                {submitLabel}
-                            </Text>
-                        </Pressable>
+                        {showPhoneForm && (
+                            <Pressable
+                                testID="auth-submit-cta"
+                                variant="default"
+                                onPress={handleSubmit}
+                                disabled={isLoading}
+                                accessibilityLabel={submitLabel}
+                            >
+                                <Text className="text-primary-foreground-light dark:text-primary-foreground-dark text-sm font-open-sans-semibold">
+                                    {submitLabel}
+                                </Text>
+                            </Pressable>
+                        )}
 
                         {isConfirmingPhone && (
                             <>

@@ -73,11 +73,11 @@ Keeping this list short acts as a tripwire at compile time: TypeScript rejects a
 
 The [[mobile/src/components/PrivacyPolicyLink.tsx#PrivacyPolicyLink|Privacy Policy link]] is available before sign-in so readers can see how their phone number will be used before sharing it.
 
-It replaces a five-screen funnel (SignIn → PhoneEntry → PasskeyAuth → SmsFallback → SwayRegistration) with a single screen that shows different things depending on its state, following the same states as the web passkey panel (`app/frontend/components/auth/PasskeyPanel.tsx`).
+It replaces a five-screen funnel (SignIn → PhoneEntry → PasskeyAuth → SmsFallback → SwayRegistration) with one screen. Its first view gives discoverable passkey sign-in the primary button. **Continue with phone number** opens the phone form, where the passkey action stays available above it.
 
-The states are tracked as separate booleans, exactly as on the web:
+The screen tracks phone entry, code confirmation, and loading separately:
 
-- `isConfirmingPhone=false` → phone box plus a "Continue with Phone" button
+- `showPhoneForm=true` → phone box plus a "Continue with Phone" button
 - `isConfirmingPhone=true` → code box plus "Confirm code" and "Cancel"
   buttons
 - `isLoading=true` → a "Working on it" panel
@@ -94,7 +94,7 @@ What happens when something goes wrong:
 - phone sign-in is refused with a 429 → the phone form names the wait from `Retry-After` through `signInWait` instead of the generic `signInError`
 - anything else → show a prepared message, never the raw error text (see [[mobile-auth-and-onboarding-flow#AuthScreen#Code step failure messages]])
 
-Returning users also get a one-tap discoverable passkey button (`signInDiscoverable`) above the phone field when `isConfirmingPhone` is false; if the user cancels or has no synced passkey (`NoPasskeyError`), nothing is shown and the phone form remains ready. On mobile, the primary submit button sits above the secondary Cancel / Preview Sway button, and the three hero feature cards stack vertically rather than in three columns.
+The discoverable passkey action calls `signInDiscoverable`. If the native picker is dismissed or finds no passkey, the screen stays in its current state and the phone path remains available. Unexpected errors show retry guidance in the current view.
 
 ### Held SMS-verified token
 
