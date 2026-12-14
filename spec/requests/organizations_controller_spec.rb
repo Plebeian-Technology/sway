@@ -1,18 +1,16 @@
 require "rails_helper"
 
 RSpec.describe "OrganizationsController admin gate", type: :request do
-  empty_array = [] #: Array[untyped]
-
   include_examples "requires sway admin",
     verb: :post,
     path: "/organizations",
-    params: {organizations: empty_array}
+    params: {organizations: [{label: "Group", scope: "global"}]}
 
   # @lat: [[organization-position-removal#Renaming an organization changes it everywhere in its locale]]
   include_examples "requires sway admin",
     verb: :patch,
     path: "/organizations/1",
-    params: {name: "Renamed"}
+    params: {name: "Renamed", scope: "global", confirm_shared_change: true}
 end
 
 RSpec.describe "OrganizationsController", type: :request do
@@ -292,38 +290,93 @@ RSpec.describe "OrganizationsController", type: :request do
       expect(position.active).to be(true)
     end
 
-    # @lat: [[organizations-controller#Organization lookup stays within the bill's locale]]
-    it "matches an existing organization in the bill's locale case-insensitively and ignores cross-locale organization ids" do
+    # @lat: [[organizations-controller#Choosing an organization for a bill]]
+    it "reuses a unique eligible name and defaults new organizations to the bill locale" do
       sway_locale, = setup
-      other_locale = create(:sway_locale, :congress)
-      bill = create(:bill, sway_locale:, summary: "Summary from spec")
-      existing_local = create(:organization, sway_locale:, name: "Harford Road Neighbors")
-      foreign_org = create(:organization, sway_locale: other_locale, name: "Foreign Group")
+      bill = create(:bill, sway_locale:)
+      local = create(:organization, sway_locale:, name: "Harford Road Neighbors")
+      global = create(:organization, sway_locale: nil, name: "Civic League")
+      post organizations_path, params: {
+        bill_id: bill.id,
+        organizations: ["  harford   road neighbors ", "CIVIC league", "New Club"].map do |label|
+          {value: -1, label:, support: "FOR", summary: "Supports the bill."}
+        end
+      }
 
-      expect {
-        post organizations_path, params: {
-          bill_id: bill.id,
-          organizations: [
-            {
-              value: -1,
-              label: "  harford   road neighbors ",
-              support: "FOR",
-              summary: "Supports the bill.",
-              icon_url: nil
-            },
-            {
-              value: foreign_org.id,
-              label: "Local Replacement",
-              support: "AGAINST",
-              summary: "Opposes the bill.",
-              icon_url: nil
-            }
-          ]
-        }
-      }.to change { Organization.where(sway_locale: sway_locale).count }.by(1)
+      expect(bill.reload.organizations).to contain_exactly(local, global, Organization.find_by!(name: "New Club", sway_locale:))
+    end
 
-      expect(OrganizationBillPosition.find_by(organization_id: existing_local.id, bill_id: bill.id)).to be_present
-      expect(OrganizationBillPosition.find_by(organization_id: foreign_org.id, bill_id: bill.id)).to be_nil
+    it "creates a global organization only in an explicitly selected scope" do
+      sway_locale, = setup
+      params = get_params(sway_locale)
+      local = create(:organization, sway_locale:, name: params[:organizations][0][:label])
+      params[:organizations][0][:scope] = "global"
+      post organizations_path, params: params
+
+      global = Organization.find_by!(name: local.name, sway_locale_id: nil)
+      expect(global.positions.sole.bill_id).to eq(params[:bill_id])
+      expect(local.positions).to be_empty
+    end
+
+    it "rejects an ineligible ID without falling back to a label or writing other rows" do
+      sway_locale, = setup
+      params = get_params(sway_locale)
+      params[:organizations][1][:value] = create(:organization, sway_locale: create(:sway_locale, :congress)).id
+
+      expect { post organizations_path, params: params }.not_to change(Organization, :count)
+      follow_redirect!
+      expect(inertia).to have_props { |props| props.dig(:errors, :organizations, 1, :label).present? }
+    end
+
+    it "requires a selection when a chapter and a global organization share a name" do
+      sway_locale, = setup
+      params = get_params(sway_locale)
+      local = create(:organization, sway_locale:, name: params[:organizations][0][:label])
+      global = create(:organization, sway_locale: nil, name: local.name, icon_url: "https://example.org/icon")
+      expect { post organizations_path, params: params }.not_to change(OrganizationBillPosition, :count)
+      follow_redirect!
+      expect(inertia).to have_props { |props| props.dig(:errors, :organizations, 0, :label).present? }
+
+      params[:organizations][0].merge!(value: global.id, icon_url: nil)
+      post organizations_path, params: params
+      expect(global.positions.sole.bill_id).to eq(params[:bill_id])
+      expect(local.positions).to be_empty
+      expect(global.reload.icon_url).to eq("https://example.org/icon")
+    end
+
+    it "preserves an existing icon until the admin explicitly removes it" do
+      sway_locale, = setup
+      params = get_params(sway_locale)
+      organization = create(:organization, sway_locale:, icon_url: "https://example.org/icon")
+      organization.icon.attach(io: StringIO.new("icon"), filename: "icon.png", content_type: "image/png")
+      row = params[:organizations][0]
+      row[:value] = organization.id
+      row[:icon_url] = "https://example.org/old-icon"
+      post organizations_path, params: params
+      expect(organization.reload.icon_url).to eq("https://example.org/icon")
+      expect(organization.icon).to be_attached
+
+      row[:remove_icon] = true
+      post organizations_path, params: params
+      expect(organization.reload.icon_url).to be_nil
+      expect(organization.icon).not_to be_attached
+    end
+
+    it "requires confirmation to remove a global icon" do
+      sway_locale, = setup
+      params = get_params(sway_locale)
+      organization = create(:organization, sway_locale: nil, icon_url: "https://example.org/icon")
+      row = params[:organizations][0]
+      row[:value] = organization.id
+      row[:remove_icon] = true
+      post organizations_path, params: params
+      expect(organization.reload.icon_url).to eq("https://example.org/icon")
+      expect(organization.positions).to be_empty
+
+      row[:confirm_shared_change] = true
+      post organizations_path, params: params
+      expect(organization.reload.icon_url).to be_nil
+      expect(organization.positions.sole.bill_id).to eq(params[:bill_id])
     end
 
     it "keeps the web failure redirect with its alert flash and row errors" do
@@ -472,6 +525,39 @@ RSpec.describe "OrganizationsController", type: :request do
 
   # @lat: [[organization-position-removal#Renaming an organization changes it everywhere in its locale]]
   describe "PATCH /organizations/:id" do
+    it "requires confirmation before changing scope or renaming a global organization" do
+      sway_locale, = setup
+      bill = create(:bill, sway_locale:)
+      organization = create(:organization, sway_locale:)
+      path = "/organizations/#{organization.id}"
+      patch path, params: {scope: "global", bill_id: bill.id}
+      expect(organization.reload.sway_locale).to eq(sway_locale)
+
+      patch path, params: {scope: "global", bill_id: bill.id, confirm_shared_change: true}
+      expect(organization.reload.sway_locale_id).to be_nil
+      patch path, params: {name: "New global name"}
+      expect(organization.reload.name).not_to eq("New global name")
+      patch path, params: {name: "New global name", confirm_shared_change: true}
+      expect(organization.reload.name).to eq("New global name")
+
+      patch path, params: {scope: "local", confirm_shared_change: true}
+      expect(organization.reload.sway_locale_id).to be_nil
+      patch path, params: {scope: "local", bill_id: bill.id, confirm_shared_change: true}
+      expect(organization.reload.sway_locale).to eq(sway_locale)
+    end
+
+    it "refuses to localize a global organization with links outside the bill's locale" do
+      sway_locale, = setup
+      bill = create(:bill, sway_locale:)
+      organization = create(:organization, sway_locale: nil)
+      other_bill = create(:bill, sway_locale: create(:sway_locale, :congress))
+      create(:organization_bill_position, organization:, bill: other_bill, active: false)
+      patch "/organizations/#{organization.id}", params: {scope: "local", bill_id: bill.id, confirm_shared_change: true}
+      expect(organization.reload.sway_locale_id).to be_nil
+      follow_redirect!
+      expect(inertia).to have_flash(alert: "Could not update organization: Sway locale must include the locale of every linked bill")
+    end
+
     it "renames the organization and PRG-redirects back to the tab it was submitted from" do
       sway_locale, = setup
       org = create(:organization, sway_locale:, name: "Md Tenants Union")
@@ -581,7 +667,7 @@ RSpec.describe "OrganizationsController", type: :request do
         create(:user_legislator, user: non_admin)
         non_admin.complete!
 
-        patch "/organizations/#{org.id}", params: {name: "Renamed"}.to_json, headers: bearer_json_headers.call(non_admin)
+        patch "/organizations/#{org.id}", params: {name: "Renamed", scope: "global", confirm_shared_change: true}.to_json, headers: bearer_json_headers.call(non_admin)
 
         expect(response).to have_http_status(:forbidden)
         expect(response.parsed_body.dig("error", "code")).to eq("forbidden")

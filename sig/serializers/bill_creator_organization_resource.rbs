@@ -1,0 +1,3 @@
+class BillCreatorOrganizationResource < ApplicationResource
+  def self.for_candidates: (untyped organizations) -> untyped
+end

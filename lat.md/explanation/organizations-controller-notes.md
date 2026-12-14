@@ -5,7 +5,7 @@ lat:
 
 # OrganizationsController design notes
 
-Design notes for OrganizationsController: why #show 404s explicitly, the errors payload shape in #create, icon_url provenance rules, the all-or-nothing save transaction, and the #update rename scope.
+Design notes for OrganizationsController: why #show 404s explicitly, the errors payload shape in #create, icon_url provenance rules, the all-or-nothing save transaction, and [[organizations-controller#Editing a shared organization|shared edits]].
 
 ## Why show renders a real 404 instead of { success: false }
 
@@ -50,12 +50,6 @@ The index answers for the whole list with one query through `Organization.manage
 All or nothing: one organization or position failing to save undoes every save in the same request, so what is stored always matches the error response the client gets.
 
 An icon attached during a save that then rolls back can leave an unused file behind — that is accepted, since it gets cleaned up later and only happens when a save has already failed.
-
-## Why update only ever renames
-
-`#update` accepts the name and nothing else — `organization_update_params` permits only `:name`. Leaving out `sway_locale_id` and `icon_url` means a rename cannot move the organization to another locale or wipe its icon.
-
-A name is unique within a locale and shared by every bill in that locale, so a rename changes it EVERYWHERE in that locale. After saving, it redirects back to the tab the admin renamed from — the same tab lookup `#create` uses — so the panel shows the new name without a refresh. The `bill_id` param only builds that redirect target; the rename itself affects no single bill.
 
 ## What production_organization_icon_sources_spec.rb checks
 

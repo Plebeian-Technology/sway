@@ -21,6 +21,7 @@ import OrgIconUpload from "app/frontend/components/admin/creator/OrgIconUpload";
 interface IProps {
     index: number;
     organization: TOrganizationOption;
+    impact?: { bill_count: number; membership_count: number; follower_count: number };
     error?: TOrganizationError;
     // @lat: [[bill-creator-organization-form#A separate form submits organization edits]]
     billId: number;
@@ -33,6 +34,7 @@ interface IProps {
 const BillCreatorOrganization: React.FC<IProps> = ({
     index,
     organization,
+    impact,
     error,
     billId,
     tabKey,
@@ -49,14 +51,20 @@ const BillCreatorOrganization: React.FC<IProps> = ({
 
     // @lat: [[bill-creator-organization-form#Rename updates the saved organization and current form]]
     const canRename = typeof organization.value === "number" && organization.value > 0;
+    const global = organization.scope === "global";
+    const [globalDraft, setGlobalDraft] = useState(global);
+    const [confirmed, setConfirmed] = useState(false);
+    const scopeChanged = globalDraft !== global;
     const [editingName, setEditingName] = useState<boolean>(false);
     const [nameDraft, setNameDraft] = useState<string>(organization.label);
     const [renaming, setRenaming] = useState<boolean>(false);
 
     const onStartRename = useCallback(() => {
         setNameDraft(organization.label);
+        setGlobalDraft(global);
+        setConfirmed(false);
         setEditingName(true);
-    }, [organization.label]);
+    }, [organization.label, global]);
 
     const onCancelRename = useCallback(() => {
         setNameDraft(organization.label);
@@ -65,7 +73,7 @@ const BillCreatorOrganization: React.FC<IProps> = ({
 
     const onSaveRename = useCallback(() => {
         const next = nameDraft.trim();
-        if (!next || next === organization.label) {
+        if (!next || (next === organization.label && !scopeChanged)) {
             setEditingName(false);
             return;
         }
@@ -73,7 +81,13 @@ const BillCreatorOrganization: React.FC<IProps> = ({
         // @lat: [[bill-creator-organization-form#Rename updates the saved organization and current form]]
         router.patch(
             `/organizations/${organization.value}`,
-            { name: next, bill_id: billId, bill_creator_tab: tabKey },
+            {
+                name: next,
+                bill_id: billId,
+                bill_creator_tab: tabKey,
+                ...(scopeChanged && { scope: globalDraft ? "global" : "local" }),
+                ...(confirmed && { confirm_shared_change: true }),
+            },
             {
                 preserveScroll: true,
                 // @lat: [[identity-and-access#Sessions, cookies and bearer tokens#A refused CSRF write leaves a fresh retry path]]
@@ -82,12 +96,28 @@ const BillCreatorOrganization: React.FC<IProps> = ({
                         ?.alert;
                     if (pageExpired(page) || flashAlert) return;
                     setData(`organizations.${index}.label` as keyof ICreatorOrganizations, next as never);
+                    if (scopeChanged)
+                        setData(
+                            `organizations.${index}.scope` as keyof ICreatorOrganizations,
+                            (globalDraft ? "global" : "local") as never,
+                        );
                     setEditingName(false);
                 },
                 onFinish: () => setRenaming(false),
             },
         );
-    }, [nameDraft, organization.label, organization.value, billId, tabKey, index, setData]);
+    }, [
+        nameDraft,
+        organization.label,
+        organization.value,
+        billId,
+        tabKey,
+        index,
+        setData,
+        scopeChanged,
+        globalDraft,
+        confirmed,
+    ]);
 
     const onToggleSupport = useCallback(
         (checked: boolean) => {
@@ -113,6 +143,7 @@ const BillCreatorOrganization: React.FC<IProps> = ({
             }
             setData(`organizations.${index}.icon_signed_id` as keyof ICreatorOrganizations, signedId as never);
             setData(`organizations.${index}.icon_url` as keyof ICreatorOrganizations, previewUrl as never);
+            setData(`organizations.${index}.remove_icon` as keyof ICreatorOrganizations, false as never);
             notify({ level: "success", title: "Icon uploaded." });
         },
         [iconUrl, index, setData],
@@ -124,6 +155,7 @@ const BillCreatorOrganization: React.FC<IProps> = ({
         }
         setData(`organizations.${index}.icon_signed_id` as keyof ICreatorOrganizations, "" as never);
         setData(`organizations.${index}.icon_url` as keyof ICreatorOrganizations, "" as never);
+        setData(`organizations.${index}.remove_icon` as keyof ICreatorOrganizations, true as never);
     }, [iconUrl, index, setData]);
 
     const supportLabel = useMemo(() => {
@@ -143,17 +175,43 @@ const BillCreatorOrganization: React.FC<IProps> = ({
                             data-testid={`input-rename-org-${index}`}
                             className="w-full sm:max-w-xs"
                         />
+                        <label className="flex min-h-11 items-center gap-2">
+                            <input
+                                type="checkbox"
+                                checked={globalDraft}
+                                onChange={(event) => {
+                                    setGlobalDraft(event.target.checked);
+                                    setConfirmed(false);
+                                }}
+                            />
+                            Global
+                        </label>
+                        <p className="w-full text-sm">
+                            {globalDraft ? "Available in every locale." : "Available only in this bill’s locale."}{" "}
+                            {impact?.bill_count ?? 0} linked bills, {impact?.membership_count ?? 0} memberships and{" "}
+                            {impact?.follower_count ?? 0} people tracking this organization.
+                        </p>
+                        {(global || scopeChanged) && (
+                            <label className="flex min-h-11 items-center gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    checked={confirmed}
+                                    onChange={(event) => setConfirmed(event.target.checked)}
+                                />
+                                I confirm this change for all uses of this organization.
+                            </label>
+                        )}
                         <div className="flex items-center gap-2">
                             <Button
                                 type="button"
                                 variant="default"
                                 size="sm"
-                                disabled={renaming}
+                                disabled={renaming || ((global || scopeChanged) && !confirmed)}
                                 onClick={onSaveRename}
                                 data-testid={`btn-save-rename-org-${index}`}
                             >
                                 <Check aria-hidden />
-                                &nbsp;{renaming ? "Saving…" : "Save name"}
+                                &nbsp;{renaming ? "Saving…" : scopeChanged ? "Save changes" : "Save name"}
                             </Button>
                             <Button type="button" variant="ghost" size="sm" onClick={onCancelRename}>
                                 <X aria-hidden />
@@ -164,6 +222,23 @@ const BillCreatorOrganization: React.FC<IProps> = ({
                 ) : (
                     <div className="flex items-center gap-2">
                         <h3 className="text-lg font-semibold">{organization.label}</h3>
+                        {canRename ? (
+                            <span className="text-sm">{global ? "Global" : "Local"}</span>
+                        ) : (
+                            <label className="flex min-h-11 items-center gap-2">
+                                <input
+                                    type="checkbox"
+                                    checked={global}
+                                    onChange={(event) =>
+                                        setData(
+                                            `organizations.${index}.scope` as keyof ICreatorOrganizations,
+                                            (event.target.checked ? "global" : "local") as never,
+                                        )
+                                    }
+                                />
+                                Global
+                            </label>
+                        )}
                         {canRename && (
                             <>
                                 <Button
@@ -172,11 +247,11 @@ const BillCreatorOrganization: React.FC<IProps> = ({
                                     size="sm"
                                     onClick={onStartRename}
                                     data-testid={`btn-rename-org-${index}`}
-                                    title="Rename this organization. Applies to every bill in this locale."
+                                    title="Edit this organization’s name or scope."
                                     className="min-h-[44px] sm:min-h-8"
                                 >
                                     <Pencil aria-hidden />
-                                    &nbsp;Rename
+                                    &nbsp;Rename or change scope
                                 </Button>
                                 <FeatureInfo note="creator.orgRename" />
                             </>
@@ -230,6 +305,22 @@ const BillCreatorOrganization: React.FC<IProps> = ({
                         onUploaded={onIconUploaded}
                         onRemove={iconUrl ? onIconRemove : undefined}
                     />
+                    {global && canRename && (organization.icon_signed_id || organization.remove_icon) && (
+                        <label className="flex min-h-11 items-center gap-2 text-sm">
+                            <input
+                                type="checkbox"
+                                required
+                                checked={organization.confirm_shared_change ?? false}
+                                onChange={(event) =>
+                                    setData(
+                                        `organizations.${index}.confirm_shared_change` as keyof ICreatorOrganizations,
+                                        event.target.checked as never,
+                                    )
+                                }
+                            />
+                            I confirm this icon change in every locale.
+                        </label>
+                    )}
                     {error?.icon_url && <p className="text-sm text-destructive">{error.icon_url}</p>}
                 </div>
             </div>

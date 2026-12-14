@@ -118,13 +118,9 @@ stays on screen, so a no-op that says nothing simply reads as "click it again".
 
 ## Renaming an organization changes it everywhere in its locale
 
-One organization record is shared across a locale, so an admin renaming it from the Bill Creator's organization panel changes the name shown on every bill in that locale.
+A rename applies to every bill linked to the same organization. For global organizations this includes bills across locales, so [[organizations-controller#Editing a shared organization]] requires explicit confirmation.
 
-That reach is why the rename is admin-only, and why the panel is the only place
-it happens: the operator making the change is the one who can see what else
-carries the name.
-
-[[app/services/approve_org_position_service.rb#ApproveOrgPositionService#find_or_create_organization]] reuses an organization in the bill's locale when its name is sufficiently similar to the submitted name. This keeps a variation in spelling from splitting one shared organization and its positions across multiple records.
+[[app/services/approve_org_position_service.rb#ApproveOrgPositionService#find_or_create_organization]] looks for eligible names across both scopes, ignoring case and extra spaces. Approval refuses ambiguous matches and limits fuzzy matching to local organizations as described in [[news-article-evidence#Grounding decisions]].
 
 ## Removal is recorded where the other decisions are
 

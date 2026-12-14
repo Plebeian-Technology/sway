@@ -58,6 +58,17 @@ afterEach(() => {
 });
 
 describe("BillCreatorOrganization — renaming", () => {
+    it("shows the impact and requires confirmation before sharing an organization", () => {
+        renderCard();
+        fireEvent.click(screen.getByTestId("btn-rename-org-0"));
+        fireEvent.click(screen.getByLabelText("Global"));
+        expect(screen.getByText(/linked bills/)).toBeInTheDocument();
+        expect(screen.getByTestId("btn-save-rename-org-0")).toBeDisabled();
+        fireEvent.click(screen.getByLabelText(/confirm/i));
+        fireEvent.click(screen.getByTestId("btn-save-rename-org-0"));
+        expect(patchMock.mock.calls[0][1]).toMatchObject({ scope: "global", confirm_shared_change: true, bill_id: 42 });
+    });
+
     // @lat: [[bill-creator-organization-form#Rename updates the saved organization and current form]]
     it("writes the new name into the form when the server took the rename", () => {
         renderCard();

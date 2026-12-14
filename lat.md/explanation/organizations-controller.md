@@ -4,7 +4,7 @@ lat:
 ---
 # Organizations controller
 
-The admin JSON controller keeps organization identity and position writes within their locale and returns explicit response shapes for readers and editors.
+The controller keeps eligibility tied to the bill and reserves changes to shared organizations for Sway admins.
 
 ## A missing organization returns a real 404
 
@@ -32,14 +32,16 @@ An uploaded icon has no outside source address, and a Sway Active Storage URL mu
 
 The provenance check matches the URL path rather than host so local development addresses are rejected too; blank values carry no source. Organization readers prefer an attached mirrored copy and otherwise use the retained source address, as described by [[sway-google-cloud-storage#A mirrored photo keeps its source address]]. [[app/controllers/organizations_controller.rb#OrganizationsController#our_own_asset_url?]] performs the source-address check.
 
-## Rename changes the shared locale record
+[[app/controllers/organizations_controller.rb#OrganizationsController#assign_icon]] ignores an existing icon's submitted preview URL. Only a signed upload or an explicit removal can replace the saved icon, and global changes require confirmation.
 
-The update action permits only `name`, because an organization is shared across every bill in its locale; `bill_id` is used only to return to the originating Creator surface.
+## Editing a shared organization
 
-The locale-wide effect and its authorization rationale are owned by [[organization-position-removal#Renaming an organization changes it everywhere in its locale]]. The active-tab URL contract is owned by [[bill-creator-shell#Why tab URLs retain legacy compatibility]]. [[app/controllers/organizations_controller.rb#OrganizationsController#organization_update_params]] limits the writable fields.
+[[app/controllers/organizations_controller.rb#OrganizationsController#update]] changes the organization itself, so a scope change or global rename needs confirmation. Local scope comes from the selected bill and Global clears the locale.
 
-## Organization lookup stays within the bill's locale
+[[app/serializers/bill_creator_organization_resource.rb#BillCreatorOrganizationResource]] shows the reach of an edit through counts of distinct linked bills, memberships and people tracking the organization. A bill counts once across positions, campaigns and partner articles. Withdrawn positions still belong to the organization. The counts travel only with admin candidates and disclose no member or tracker identities. [[domain-entities#Organizations and campaigns]] owns eligibility. [[bill-creator-shell#Why tab URLs retain legacy compatibility]] owns the return path.
 
-When [[app/controllers/organizations_controller.rb#OrganizationsController#create]] resolves a submitted row in [[app/controllers/organizations_controller.rb#OrganizationsController#find_or_initialize_organization_from_param]], it scopes ID lookups to `@bill.sway_locale_id` and matches inline-created names case-insensitively after collapsing whitespace.
+## Choosing an organization for a bill
 
-Scoping ID lookups to `@bill.sway_locale_id` prevents cross-locale organization IDs from attaching a foreign organization to a bill, while normalizing whitespace and matching `LOWER(name)` keeps inline creation in the organizations panel consistent with [[app/services/link_campaign_organization_service.rb#LinkCampaignOrganizationService]] so creating the same organization on both surfaces never produces duplicate rows in the locale.
+[[app/controllers/organizations_controller.rb#OrganizationsController#find_or_initialize_organization_from_param]] accepts only a selected global ID or an ID local to the bill. An ineligible ID fails the batch, since a label fallback could publish for an unrelated group.
+
+A new row defaults to the bill’s locale. An explicit scope distinguishes a new chapter from a same-name organization elsewhere. An unscoped name can reuse one eligible match after case and whitespace normalization. When both scopes match, the admin must select an existing ID.

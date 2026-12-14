@@ -92,6 +92,50 @@ describe("OrganizationsSection", () => {
         alertSpy.mockRestore();
     });
 
+    it("requires a choice between a global organization and a same-name chapter", () => {
+        renderSection({
+            data: {
+                ...data,
+                organizations: [
+                    { ...localeOrganizations[1], sway_locale_id: 3 },
+                    { ...localeOrganizations[1], id: 9, sway_locale_id: null },
+                ],
+            },
+        });
+        search("tenants");
+        fireEvent(screen.getByTestId("admin-organizations-search"), "submitEditing");
+        expect(screen.queryByTestId("admin-organizations-row-1")).toBeNull();
+        fireEvent.press(screen.getByLabelText("Add Baltimore Tenants Union (Global)"));
+        expect(screen.getByTestId("admin-organizations-row-1")).toBeTruthy();
+    });
+
+    it("confirms the impact before extending an organization to every locale", async () => {
+        renderSection();
+        fireEvent.press(screen.getByTestId("admin-organizations-row-0-rename"));
+        fireEvent(screen.getByLabelText("Global"), "valueChange", true);
+        fireEvent.press(screen.getByTestId("admin-organizations-row-0-rename-save"));
+        expect(mockApiPatch).not.toHaveBeenCalled();
+        expect(alertSpy.mock.calls[0][1]).toContain("linked bills");
+        await pressConfirmButton(alertSpy, "Confirm");
+        expect(mockApiPatch).toHaveBeenCalledWith(
+            "/organizations/7",
+            expect.objectContaining({
+                scope: "global",
+                bill_id: 42,
+                confirm_shared_change: true,
+            }),
+        );
+    });
+
+    it("explicitly creates a global organization separate from a same-name chapter", async () => {
+        renderSection();
+        search("Baltimore Tenants Union");
+        fireEvent.press(screen.getByLabelText("Create separate global organization"));
+        fireEvent.press(screen.getByTestId("admin-organizations-save"));
+        await waitFor(() => expect(mockApiPost).toHaveBeenCalledTimes(1));
+        expect(mockApiPost.mock.calls[0][1].organizations[1]).toMatchObject({ value: -1, scope: "global" });
+    });
+
     it("posts the bill id with each row's label, support and summary", async () => {
         const { refresh } = renderSection();
 

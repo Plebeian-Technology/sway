@@ -15,6 +15,7 @@ const BillCreatorOrgSelectedChips: React.FC<IProps> = ({ selected, onRemove }) =
             {selected.map((org) => (
                 <Badge key={`org-chip-${org.value}`} variant="solid" tone="neutral" className="gap-1 pr-1">
                     <span>{org.label}</span>
+                    <span>{org.scope === "global" ? "Global" : "Local"}</span>
                     <button
                         type="button"
                         aria-label={`Remove ${org.label}`}

@@ -17,6 +17,33 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
   end
 
   describe "Bill Creator picker rows" do
+    it "shows the impact of editing eligible organizations without exposing member identities" do
+      sway_locale, user = setup
+      sign_in(user)
+      local = create(:organization, sway_locale:)
+      other = create(:organization, sway_locale: create(:sway_locale, :congress))
+      global = create(:organization, sway_locale: nil)
+      create(:user_organization_membership, organization: global)
+      create(:organization_follow, organization: global)
+      bill = create(:bill, sway_locale:)
+      create(:organization_bill_position, organization: global, bill:, active: false)
+      create(:campaign, organization: global, organization_link_decision: "linked", bill:)
+      create(:campaign, organization: global, organization_link_decision: "linked", bill: create(:bill, sway_locale:))
+      ArticleBill.create!(
+        organization: global, bill: create(:bill, sway_locale:),
+        partner_slug: "news", article_url: "https://example.org/story", article_title: "A bill"
+      )
+
+      get "/admin/bill_creator/#{bill.id}/positions",
+        headers: {"X-Inertia" => "true", "X-Inertia-Version" => InertiaRails.configuration.version.to_s}
+
+      rows = response.parsed_body.dig("props", "organizations").index_by { |row| row.fetch("id") }
+      expect(rows).to have_key(local.id)
+      expect(rows).not_to have_key(other.id)
+      expect(rows.fetch(global.id).keys).to match_array(%w[id name sway_locale_id positions icon_url bill_count membership_count follower_count])
+      expect(rows.fetch(global.id)).to include("sway_locale_id" => nil, "bill_count" => 3, "membership_count" => 1, "follower_count" => 1)
+    end
+
     # @lat: [[bill-creator-shell#The Bill Creator shell#Why the admin picker sorts by introduction date]]
     it "ships the exact picker keys and the latest of the three stored dates" do
       sway_locale, user = setup

@@ -30,7 +30,7 @@ Each mounted bill view keeps removed drafts while the server refreshes the saved
 
 Only a persisted organization can be renamed from the panel, and its successful response updates the form's displayed label.
 
-The PATCH includes the bill id and active tab so the server can return to the right Creator surface; after a successful response without a flash alert the component updates the row label in its own form state. A stale page token or a server-rejected rename (`flash[:alert]`) leaves the label and rename input unchanged, as described by [[identity-and-access#Sessions, cookies and bearer tokens#A refused CSRF write leaves a fresh retry path]]. The rename's locale-wide effect belongs to [[organization-position-removal#Taking an organization's position off a bill#Renaming an organization changes it everywhere in its locale]].
+The PATCH includes the bill id and active tab so the server can return to the right Creator surface; after a successful response without a flash alert the component updates the row label in its own form state. A stale page token or a server-rejected rename (`flash[:alert]`) leaves the label and rename input unchanged, as described by [[identity-and-access#Sessions, cookies and bearer tokens#A refused CSRF write leaves a fresh retry path]]. The same editor handles [[organizations-controller#Editing a shared organization|scope changes]] and confirms their impact. The picker labels each scope and requires a deliberate choice when more than one result matches.
 
 ## Browser removal tests restore unsaved values
 

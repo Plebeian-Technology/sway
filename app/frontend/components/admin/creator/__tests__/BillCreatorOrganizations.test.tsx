@@ -75,8 +75,7 @@ afterEach(() => {
 });
 
 // bill.organizations fills in the list of organizations already CHOSEN.
-// props.organizations is every organization in the locale, which the picker
-// offers as choices.
+// props.organizations contains every eligible choice.
 const setupPage = (opts: {
     seededOrgs?: Array<{ id: number; name: string; positions?: Array<Record<string, unknown>> }>;
     availableOrgs?: Array<{ id: number; name: string; positions?: Array<Record<string, unknown>> }>;
@@ -167,6 +166,7 @@ describe("BillCreatorOrganizations — namespaced request state", () => {
         expect(postMock).toHaveBeenCalledWith("/organizations?bill_creator_tab=creator", {
             preserveScroll: true,
             async: false,
+            onSuccess: expect.any(Function),
         });
     });
 });
