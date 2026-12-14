@@ -26,6 +26,7 @@ import {
     SessionSaveError,
 } from "../auth/passkeyAuth";
 import { smsAuth } from "../auth/smsAuth";
+import PrivacyPolicyLink from "../components/PrivacyPolicyLink";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
 import { FormField } from "../components/ui/FormField";
 import { Pressable } from "../components/ui/Pressable";
@@ -498,6 +499,8 @@ export default function AuthScreen() {
                         )}
                     </CardContent>
                 </Card>
+
+                <PrivacyPolicyLink />
 
                 <View className="gap-3 mt-5 mb-8" testID="auth-hero-features">
                     {HERO_ITEMS.map(({ title, description, Icon, testID }) => (

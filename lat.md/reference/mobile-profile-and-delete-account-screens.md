@@ -22,6 +22,8 @@ Layout of ProfileScreen's nine rows and the wording/order DeleteAccountScreen mu
    `useSession.signOutAll`
 9. Delete Account (destructive) → `DeleteAccountScreen`
 
+- The [[mobile/src/components/PrivacyPolicyLink.tsx#PrivacyPolicyLink|Privacy Policy link]] opens the public policy from below the Session card.
+
 - Tapping the theme row steps Auto → Light → Dark → Auto through `useThemeSync` (`THEME_CYCLE` matches the server's `User::THEME_MODES`). `setMode` rolls back on failure, so the catch block on `ProfileScreen` is a silent no-op. The text at the right of that row shows the current mode, taken from `PARITY_COPY.theme.{mode}.label`.
 
 - If `signOut` throws a network error, `useSession` has already cleared local state, so the alert shown by `onSignOut` is informational only.

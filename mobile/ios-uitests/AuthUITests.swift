@@ -35,4 +35,42 @@ final class AuthUITests: SwayUITestCase {
         XCTAssertTrue(server.requests(path: "/api/v1/sessions/challenge").isEmpty)
         XCTAssertTrue(server.requests(path: "/api/v1/phone_verification").isEmpty)
     }
+
+    func testExpiredPhoneVerificationReturnsToPhoneEntry() {
+        server.setOverride(method: "POST", path: "/api/v1/sessions/challenge") { _ in
+            .json(["flow": "sms"])
+        }
+        server.setOverride(method: "POST", path: "/api/v1/phone_verification") { _ in
+            .empty()
+        }
+        server.setOverride(method: "POST", path: "/api/v1/phone_verification/verify") { _ in
+            .json(["sms_verified_token": "expired-test-token"])
+        }
+        server.setOverride(method: "POST", path: "/api/v1/registrations") { _ in
+            .json(
+                ["error": ["code": "invalid_sms_token", "message": "SMS verification token invalid or expired"]],
+                statusCode: 401
+            )
+        }
+        launchSignedOut()
+
+        let phone = scrollToElement("auth-phone-field-input", in: "auth-screen")
+        phone.tap()
+        phone.typeText("4105550100")
+        scrollToElement("auth-submit-cta", in: "auth-screen").tap()
+
+        let code = scrollToElement("auth-code-field-input", in: "auth-screen")
+        code.tap()
+        code.typeText("123456")
+        scrollToElement("auth-submit-cta", in: "auth-screen").tap()
+
+        let error = waitForElement("auth-phone-field-error")
+        XCTAssertEqual(error.label, "Your code expired. Request a new code to continue.")
+        waitForAbsence("auth-code-field-input")
+
+        server.resetRequests()
+        scrollToElement("auth-submit-cta", in: "auth-screen").tap()
+        XCTAssertNotNil(server.waitForRequest(method: "POST", path: "/api/v1/phone_verification"))
+        waitForElement("auth-code-field-input")
+    }
 }

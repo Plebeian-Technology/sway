@@ -34,4 +34,34 @@ final class BillsUITests: SwayUITestCase {
         waitForElement("bill-detail-scroll")
         waitForElement("bill-header-title")
     }
+
+    func testReturningFromBillDetailShowsTheRecordedVote() {
+        launchAuthenticated()
+        waitForElement("feed-screen")
+
+        navigateToDrawerItem("drawer-item-bills")
+        waitForElement("bills-list")
+        XCTAssertFalse(element("user-vote-pill").exists)
+
+        scrollToElement("bill-card-42", in: "bills-list").tap()
+        waitForElement("bill-detail-scroll")
+        scrollToElement("vote-panel-for", in: "bill-detail-scroll").tap()
+        waitForHittable("vote-panel-confirm-submit").tap()
+
+        let vote = server.waitForRequest(method: "POST", path: "/user_votes")
+        XCTAssertEqual(vote?.jsonDictionary?["bill_id"] as? Int, 42)
+        XCTAssertEqual(vote?.jsonDictionary?["support"] as? String, "FOR")
+        waitForAbsence("vote-panel-confirm")
+        XCTAssertFalse(element("vote-panel-error").exists)
+
+        tapNavigationBackButton(preferredTitle: "Bills")
+        let badge = app.staticTexts.matching(
+            NSPredicate(format: "label ==[c] %@", "You voted: FOR")
+        ).firstMatch
+        XCTAssertTrue(badge.waitForExistence(timeout: 10), "Expected the list to show the recorded vote")
+
+        scrollToElement("bill-card-42", in: "bills-list").tap()
+        waitForElement("bill-detail-scroll")
+        scrollToElement("vote-panel-caption", in: "bill-detail-scroll")
+    }
 }

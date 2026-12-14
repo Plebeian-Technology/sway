@@ -57,4 +57,24 @@ final class ProfileAndNotificationsUITests: SwayUITestCase {
 
         waitForElement("auth-screen")
     }
+
+    func testAccountDeletionRequiresConfirmationAndSignsOut() {
+        server.setOverride(method: "DELETE", path: "/users/1") { _ in .empty() }
+        launchAuthenticated()
+        waitForElement("feed-screen")
+
+        navigateToDrawerItem("drawer-item-profile")
+        scrollToElement("btn-delete-account", in: "profile-scroll").tap()
+        waitForElement("delete-account-screen")
+        waitForHittable("btn-open-delete-account-sheet").tap()
+        waitForHittable("btn-destructive-cancel").tap()
+        waitForAbsence("btn-destructive-confirm")
+        XCTAssertTrue(server.requests(method: "DELETE", path: "/users/1").isEmpty)
+
+        waitForHittable("btn-open-delete-account-sheet").tap()
+        waitForHittable("btn-destructive-confirm").tap()
+        XCTAssertNotNil(server.waitForRequest(method: "DELETE", path: "/users/1"))
+        waitForElement("auth-screen")
+        waitForAbsence("delete-account-screen")
+    }
 }

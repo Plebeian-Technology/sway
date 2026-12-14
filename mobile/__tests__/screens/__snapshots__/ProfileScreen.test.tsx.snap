@@ -715,6 +715,45 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
           </Text>
         </View>
       </View>
+      <View
+        accessibilityRole="link"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": undefined,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        className="min-h-11 self-center justify-center px-4"
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+      >
+        <Text
+          className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark underline"
+        >
+          Privacy Policy
+        </Text>
+      </View>
     </View>
   </RCTScrollView>
 </View>

@@ -26,3 +26,5 @@ Run the native iOS UI tests in [[mobile/ios-uitests]] against an iOS simulator u
    ```
 
 When `IOS_SIMULATOR_DESTINATION` is unset, [[mobile/scripts/test-ios-ui.sh]] excludes `iPhone Duo` and picks the highest available iPhone simulator; it also unsets `SENTRY_DSN_MOBILE` and `SENTRY_AUTH_TOKEN` so the non-dev UI-test bundle never reports errors to Sentry.
+
+The simulator suite covers recovery from expired phone verification, vote badge updates after returning to the bill list, and cancellation and confirmation of account deletion. For an App Store candidate, complete the live passkey and SMS flow, open a production universal link and push notification, and check VoiceOver and large text on a physical iPhone.

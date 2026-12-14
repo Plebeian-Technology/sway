@@ -71,6 +71,8 @@ Keeping this list short acts as a tripwire at compile time: TypeScript rejects a
 
 `AuthScreen` (`mobile/src/screens/AuthScreen.tsx`) is one screen that handles both signing in and signing up.
 
+The [[mobile/src/components/PrivacyPolicyLink.tsx#PrivacyPolicyLink|Privacy Policy link]] is available before sign-in so readers can see how their phone number will be used before sharing it.
+
 It replaces a five-screen funnel (SignIn → PhoneEntry → PasskeyAuth → SmsFallback → SwayRegistration) with a single screen that shows different things depending on its state, following the same states as the web passkey panel (`app/frontend/components/auth/PasskeyPanel.tsx`).
 
 The states are tracked as separate booleans, exactly as on the web:

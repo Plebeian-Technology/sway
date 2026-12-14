@@ -1020,6 +1020,17 @@ describe("AuthScreen", () => {
         openURLSpy.mockRestore();
     });
 
+    test("opens the public privacy policy before sign-in", () => {
+        const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+        try {
+            const { getByRole } = wrap(<AuthScreen />);
+            fireEvent.press(getByRole("link", { name: "Privacy Policy" }));
+            expect(openURL).toHaveBeenCalledWith("https://sway.vote/privacy");
+        } finally {
+            openURL.mockRestore();
+        }
+    });
+
     test("falls back to validationPhone copy when invalid_phone ApiRequestError has empty message", async () => {
         (passkeyAuth.signIn as jest.Mock).mockRejectedValueOnce(new NoPasskeyError());
         (smsAuth.requestCode as jest.Mock).mockRejectedValueOnce(new ApiRequestError("invalid_phone", ""));

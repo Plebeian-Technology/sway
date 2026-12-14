@@ -7,6 +7,7 @@ import { Bell, KeyRound, LogOut, MapPin, Palette, SunMoon, Trash, UserRound, Use
 
 import BrandHeader from "../components/BrandHeader";
 import { DestructiveSheet } from "../components/DestructiveSheet";
+import PrivacyPolicyLink from "../components/PrivacyPolicyLink";
 import { useSession } from "../hooks/useSession";
 import { useUserProfile } from "../hooks/useUserProfile";
 import { useThemeSync } from "../hooks/useThemeSync";
@@ -241,6 +242,7 @@ export default function ProfileScreen() {
                         testID="btn-delete-account"
                     />
                 </View>
+                <PrivacyPolicyLink />
             </ScrollView>
 
             {/* @lat: [[mobile-profile-and-delete-account-screens#ProfileScreen]] */}
