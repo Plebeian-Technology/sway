@@ -341,12 +341,12 @@ class ::Organization < ::ApplicationRecord
   end
   include ::Organization::GeneratedAssociationMethods
 
-  def self.eligible_for_locale: (::Integer? locale_id) -> ::Organization::ActiveRecord_Relation
+  def self.eligible_for_locale: ((::Integer | ::String)? locale_id) -> ::Organization::ActiveRecord_Relation
   def self.with_name: (::String? name) -> ::Organization::ActiveRecord_Relation
   def self.with_attached_icon: () -> ::Organization::ActiveRecord_Relation
 
   module ::Organization::GeneratedRelationMethods
-    def eligible_for_locale: (::Integer? locale_id) -> ::Organization::ActiveRecord_Relation
+    def eligible_for_locale: ((::Integer | ::String)? locale_id) -> ::Organization::ActiveRecord_Relation
     def with_name: (::String? name) -> ::Organization::ActiveRecord_Relation
     def with_attached_icon: () -> ::Organization::ActiveRecord_Relation
   end
