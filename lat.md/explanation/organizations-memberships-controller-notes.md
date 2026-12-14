@@ -47,7 +47,7 @@ Admin-only controls permit updating member roles via dropdown selectors (`PUT /o
 
 The membership header presents organization identity, assigned role badges, member avatars, and leave actions.
 
-The header displays the organization name, user role as a stamped badge, avatar graphic, and an action to leave the organization. The leave action posts to a route scoped to the current user without requiring client-supplied membership identifiers. The `must_not_orphan_org_admin_on_update` validation surfaces errors via standard application flash banners when an only admin attempts self-removal.
+The header displays the organization name, user role as a stamped badge, borderless avatar graphic, and an action to leave the organization. The leave action posts to a route scoped to the current user without requiring client-supplied membership identifiers. The `must_not_orphan_org_admin_on_update` validation surfaces errors via standard application flash banners when an only admin attempts self-removal.
 
 ## UserOrganizationMembershipsList.tsx, the memberships dashboard
 

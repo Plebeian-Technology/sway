@@ -104,7 +104,12 @@ interface MemberControlProps {
 
 const MemberControl: React.FC<MemberControlProps> = ({ organization, isMuted, onPreferencesClick }) => (
     <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="stamp" tone="neutral" data-testid={`member-badge-${organization.id}`}>
+        <Badge
+            variant="solid"
+            tone="neutral"
+            data-testid={`member-badge-${organization.id}`}
+            style={{ border: "none" }}
+        >
             {isMuted ? "Muted · member" : "Tracking · member"}
         </Badge>
         <Button

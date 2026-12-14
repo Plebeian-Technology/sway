@@ -43,7 +43,7 @@ const OrganizationCard: React.FC<IProps> = ({
             <CardContent className="flex flex-wrap items-center gap-4 md:flex-nowrap">
                 <div
                     className={cn(
-                        "flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border-neo border-border-strong shadow-neo",
+                        "flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border-neo border-border-strong shadow-neo border-0",
                         !showIcon && "bg-surface-2",
                     )}
                 >
@@ -53,18 +53,23 @@ const OrganizationCard: React.FC<IProps> = ({
                             alt={`${organization.name} logo`}
                             className="size-full object-cover"
                             onError={handleIconError}
+                            style={{ border: "none" }}
                         />
                     ) : (
-                        <Landmark className="size-7 text-muted-foreground" aria-hidden="true" />
+                        <Landmark className="size-7 text-muted-foreground border-0" aria-hidden="true" />
                     )}
                 </div>
 
                 <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                        <Link href={href} className="inline-block" prefetch="click" cacheFor={PREFETCH_CACHE_FOR}>
-                            <h2 className="text-xl font-black text-foreground hover:underline flex-wrap">
-                                {organization.name}
-                            </h2>
+                        <Link
+                            href={href}
+                            className="inline-flex items-center gap-2 whitespace-nowrap"
+                            prefetch="click"
+                            cacheFor={PREFETCH_CACHE_FOR}
+                        >
+                            <h2 className="text-xl font-black text-foreground hover:underline">{organization.name}</h2>
+                            <ArrowRight className="size-4 shrink-0 hover:underline" aria-hidden="true" />
                         </Link>
                         {followId && (
                             <Badge variant="stamp" tone="success">
@@ -92,17 +97,6 @@ const OrganizationCard: React.FC<IProps> = ({
                         orgDefaults={orgDefaults}
                     />
                 )}
-
-                <Link
-                    href={href}
-                    aria-label={`View ${organization.name}`}
-                    prefetch="click"
-                    cacheFor={PREFETCH_CACHE_FOR}
-                    className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border-neo border-border-strong bg-surface-2 px-4 text-sm font-semibold text-foreground shadow-neo transition"
-                >
-                    View
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
             </CardContent>
         </Card>
     );

@@ -1,13 +1,15 @@
 // @lat: [[organizations-v2-list-cards#MembershipCard.tsx, the current (V2) membership summary card]]
 
 import { Link } from "@inertiajs/react";
-import { ArrowRight } from "lucide-react";
 import { capitalize } from "lodash";
+import { ArrowRight } from "lucide-react";
 
 import { Badge } from "app/frontend/components/ui/badge";
 import { Button } from "app/frontend/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "app/frontend/components/ui/card";
+import { useSwayLocales } from "app/frontend/hooks/useSwayLocales";
 import { PREFETCH_CACHE_FOR, ROUTES } from "app/frontend/sway_constants";
+import { logDev } from "app/frontend/sway_utils";
 import { sway } from "sway";
 
 const initialsOf = (name: string): string =>
@@ -27,6 +29,9 @@ const MembershipCard: React.FC<IProps> = ({ membership }) => {
     const href = ROUTES.organizations.memberships.show(organization.id, membership.id);
     const positionsCount = membership.positions_count ?? 0;
     const pendingCount = membership.pending_changes_count ?? 0;
+    const { options: swayLocales } = useSwayLocales();
+
+    logDev("swayLocalesswayLocalesswayLocalesswayLocales", swayLocales, organization.sway_locale_id);
 
     return (
         <Card className="flex h-full flex-col" data-testid="membership-card">
@@ -34,8 +39,9 @@ const MembershipCard: React.FC<IProps> = ({ membership }) => {
                 {organization.icon_url ? (
                     <img
                         src={organization.icon_url}
-                        alt=""
+                        alt={`${organization.name} Icon`}
                         className="h-12 w-12 rounded-lg border-neo border-border-strong object-cover"
+                        style={{ border: "none" }}
                     />
                 ) : (
                     <div
@@ -51,6 +57,9 @@ const MembershipCard: React.FC<IProps> = ({ membership }) => {
                 </Badge>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col justify-between gap-4">
+                <p className="text-sm text-accent-background">
+                    {swayLocales.find((s) => s.value === organization.sway_locale_id)?.label ?? "No Sway Locale"}
+                </p>
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
                         <dt className="text-muted-foreground uppercase tracking-wide text-xs">Positions</dt>

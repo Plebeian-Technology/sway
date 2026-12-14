@@ -44,6 +44,7 @@ const MembershipHeader: React.FC<IProps> = ({ membership, children }) => {
                     src={membership.organization.icon_url || "/images/organization-placeholder.png"}
                     alt=""
                     className="h-16 w-16 rounded-lg border-neo border-border-strong object-cover"
+                    style={{ border: 0 }}
                 />
                 <div className="min-w-0 flex-1 space-y-1">
                     <h1 className="truncate text-2xl font-semibold tracking-tight">{orgName}</h1>

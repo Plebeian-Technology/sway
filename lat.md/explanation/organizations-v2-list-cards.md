@@ -11,7 +11,7 @@ What MembershipCard, PendingChangesList, and PositionCard (the current V2 organi
 
 Rendered in the memberships dashboard grid.
 
-Shows the organization's identity (avatar or initials), a role badge, the position count, and a primary button linking to the membership detail page. Position and pending-change counts use tabular-nums lining-nums (a font style where digits all line up in neat columns), per the UI design spec.
+Shows the organization's identity (avatar or initials), its locale, a role badge, the position count, and a primary button linking to the membership detail page. Position and pending-change counts use tabular-nums lining-nums (a font style where digits all line up in neat columns), per the UI design spec.
 
 ## PendingChangesList.tsx, the current (V2) pending-changes list
 

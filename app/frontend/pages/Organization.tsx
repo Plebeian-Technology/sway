@@ -87,6 +87,7 @@ const Organization: React.FC<IProps> = ({
                                 src={organization.icon_url ?? undefined}
                                 alt={`${organization.name} logo`}
                                 className="size-full object-cover"
+                                style={{ border: "none" }}
                             />
                         ) : (
                             <Landmark className="size-9 text-muted-foreground" aria-hidden="true" />
