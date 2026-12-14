@@ -15,10 +15,11 @@ lat:
 - There is no sign-in prompt sheet here, because `OrgDetailFollowSection` is only mounted for a signed-in user. One used to sit here that could never open, and it was removed rather than left as a trap if that signed-in check is ever loosened.
 
 - Membership: `isMember` comes from the `is_member_of_org_ids` prop. A member sees "Member" plus Preferences, with no unfollow button and no follow id required. Signed-out people can still browse: the server leaves the follow props out entirely when nobody is signed in.
+- Membership and tracking use `organization.id` from the payload because [[public-organizations-endpoint#Former organization URLs use the surviving identity|a former URL]] can return the surviving organization.
 
 - Layout:
 
-- `testID="org-detail-header"`: name, title-cased locale name via `localeLabelFor`, track control
+- `testID="org-detail-header"`: name, [[locale-name-is-derived#Why localeLabelFor takes a fallback slug|scope label]], track control
 - `testID="org-detail-positions"`: the positions list, read only
 
 ## OrgDetailPayload's follow-preference fields

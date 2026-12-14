@@ -10,13 +10,13 @@ import { AuthPromptSheet } from "./AuthPromptSheet";
 import { OrgPreferenceSheet } from "./OrgPreferenceSheet";
 import type { OrgFollowPrefs } from "../hooks/useOrganizationFollow";
 import { useOrgFollowSheet } from "../hooks/useOrgFollowSheet";
-import { toFormattedLocaleName } from "../utils/locale";
+import { localeLabelFor } from "../utils/locale";
 
 export interface OrgCardOrganization {
     id: number;
     name: string;
     icon_url?: string | null;
-    sway_locale_id?: number;
+    sway_locale_id?: number | null;
     sway_locale_slug?: string | null;
     managed_on_sway?: boolean;
 }
@@ -54,8 +54,7 @@ export function OrgCard({
 }: OrgCardProps) {
     const { colors } = useThemeStyles();
     const [showAuthSheet, setShowAuthSheet] = useState<boolean>(false);
-    const localeLabel =
-        swayLocaleLabel ?? (org.sway_locale_slug ? toFormattedLocaleName(org.sway_locale_slug, false) : undefined);
+    const localeLabel = swayLocaleLabel ?? localeLabelFor(undefined, org.sway_locale_id, org.sway_locale_slug);
 
     const {
         isFollowing,

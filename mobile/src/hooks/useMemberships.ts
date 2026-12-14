@@ -8,6 +8,7 @@ import { ApiRequestError } from "../api/errors";
 export type MembershipOrganization = {
     id: number;
     name: string;
+    sway_locale_id?: number | null;
     member_count?: number;
 } & Record<string, unknown>;
 

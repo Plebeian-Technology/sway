@@ -17,7 +17,7 @@ export type MembershipPayload = {
             id: number;
             name: string;
             member_count?: number;
-            sway_locale_id?: number;
+            sway_locale_id?: number | null;
         } & Record<string, unknown>;
         positions?: OrgPositionDisplay[];
         pending_changes?: PendingChangeRecord[];

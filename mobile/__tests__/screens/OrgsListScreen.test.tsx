@@ -114,6 +114,13 @@ describe("OrgsListScreen (Phase 35 parity rebuild — RED)", () => {
         expect(screen.getByTestId("orgs-list")).toBeTruthy();
     });
 
+    test("labels a global organization in the selected locale", () => {
+        mockOnlineOrgs([{ id: 3, name: "Global Alliance", sway_locale_id: null, sway_locale_slug: null }]);
+        render(<OrgsListScreen navigation={makeNav()} />);
+
+        expect(screen.getByText("Global")).toBeTruthy();
+    });
+
     test("renders testID='orgs-empty-state' when orgs list is empty", () => {
         mockOnlineOrgs([]);
         render(<OrgsListScreen navigation={makeNav()} />);

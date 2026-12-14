@@ -96,3 +96,5 @@ The mobile client defines its `Locale` type in [[mobile/src/utils/locale.ts#Loca
 `localeLabelFor` turns a `sway_locale_id` into the short label shown on screen without country suffix.
 
 The helper accepts the viewer's `locales` alongside the target `swayLocaleId` and an optional `fallbackSlug`. When a signed-in user views an organization outside their own jurisdictions, the id lookup fails against `locales_for_current_user`, and `fallbackSlug` provides the record's own jurisdiction to prevent missing jurisdiction labels on directory cards.
+
+An explicit null organization locale ID displays the shared Global label on web and mobile. An absent ID can still use the slug supplied by older payloads.

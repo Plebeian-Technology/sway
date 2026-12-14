@@ -22,6 +22,7 @@ lat:
 
 Attribute definitions and types returned in the mobile organization subscription response payload.
 
+- `OrganizationRecord.sway_locale_id` and `sway_locale_slug` — the local organization's ID for its locale and its locale's city slug, or null for both when the organization is global.
 - `OrganizationRecord.managed_on_sway` — true while the organization has an
   active member on Sway
   ([[organizations-controller-notes#managed_on_sway: an active member, batched across a list]]).

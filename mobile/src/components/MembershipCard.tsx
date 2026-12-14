@@ -23,6 +23,12 @@ export function MembershipCard({ membership, variant, onPress, onAccept, onDecli
     const orgName = membership.organization?.name ?? "Unknown organization";
     const memberCount = membership.organization?.member_count;
     const isAdmin = membership.role === "admin";
+    const scopeLabel =
+        membership.organization?.sway_locale_id === null ? (
+            <Text className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
+                {PARITY_COPY.orgs.globalScope}
+            </Text>
+        ) : null;
 
     const content = (
         <Card testID={cardTestID} className="mb-2">
@@ -30,6 +36,7 @@ export function MembershipCard({ membership, variant, onPress, onAccept, onDecli
                 <Text className="text-xl font-heading text-card-foreground-light dark:text-card-foreground-dark">
                     {orgName}
                 </Text>
+                {scopeLabel}
                 {memberCount !== undefined ? (
                     <Text
                         className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
@@ -88,6 +95,7 @@ export function MembershipCard({ membership, variant, onPress, onAccept, onDecli
                         <Text className="text-xl font-heading text-card-foreground-light dark:text-card-foreground-dark">
                             {orgName}
                         </Text>
+                        {scopeLabel}
                         {memberCount !== undefined ? (
                             <Text
                                 className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
