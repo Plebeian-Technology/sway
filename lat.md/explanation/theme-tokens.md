@@ -63,6 +63,12 @@ The `PARITY_COPY` check excludes `parityCopy.ts` (the declaration) and `parityCo
 
 Landing the copy-leaf check surfaced eleven orphaned `PARITY_COPY` keys on the first run. `bill.content.voteBreakdown` was a divergent duplicate: `BillChartsPanel.tsx` rendered "How the vote breaks down" inline rather than reading the constant that held the same sentence. `memberships.acceptLabel` and `memberships.declineLabel` were the mobile case of the same defect — `MembershipCard.tsx` kept its own local `COPY` object with matching wording rather than importing `PARITY_COPY`, exactly the deferred cleanup `docs/explanation/mobile-org-membership-components-design.md` already named. `memberships.title` was a divergent duplicate too: the memberships page's `<h1>` read "My Organizations" where the constant held "My memberships". The other six were `theme.title`, `theme.lead`, `theme.auto.description`, `theme.light.description`, `theme.dark.description` and `theme.errorMessage` — copy for a theme settings screen that was never built; `ThemePicker.tsx` is a compact `<Select>` with only an `aria-label`, and only its three option labels (`theme.auto.label`, `theme.light.label`, `theme.dark.label`) have a reader. `positions.proposeChange` anticipated a UI for turning an edit to a locked position into a pending change awaiting admin approval; the backend model (`OrganizationBillPositionChange`) exists, but neither web (`PositionCard.tsx` disables Edit outright when a position is locked) nor mobile (`PositionCard.tsx`'s own `no-edit-yet` note) builds that flow. All six theme keys and `positions.proposeChange` were deleted rather than wired up.
 
+## Why Protocol uses a transparent shadow
+
+Protocol uses a transparent zero-offset shadow so controls can show keyboard focus rings without adding visible elevation.
+
+Tailwind combines `shadow-neo` and focus rings in a comma-separated `box-shadow` declaration. A value of `none` invalidates the entire list, including the focus ring used by [[app/frontend/components/bill/BillEditLink.tsx#BillEditLink]] and [[app/frontend/components/admin/creator/llm-summary/SummaryModelPicker.tsx#SummaryModelPicker]]. A transparent shadow remains a valid list item.
+
 ## Why the active theme is watched rather than passed down
 
 The hook that reports the current theme reads the `data-theme` attribute on the

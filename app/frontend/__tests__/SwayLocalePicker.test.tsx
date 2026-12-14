@@ -35,6 +35,7 @@ describe("SwayLocalePicker", () => {
         banner: "bnl-select",
         cornerstore: "csl-select",
         monochrome: "monochrome-select",
+        protocol: NEO_SELECT_CLASS,
     };
 
     it("records a chrome decision for every registered theme", () => {

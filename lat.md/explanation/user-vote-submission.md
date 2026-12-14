@@ -62,6 +62,8 @@ The default and corner-store controls share submission behavior so theme choice 
 
 For and Against colors come from semantic vote tokens, rather than one fixed palette. The corner-store control uses poster blocks. These presentations all consume the same hook state and handlers.
 
+The default control pairs the For fill with `--success-foreground` and the Against fill with `--background` when hovered or recorded. Those colors follow the active mode and meet 4.5:1 contrast against the corresponding fills. The recorded choice stays at full opacity because it reports the voter's selection even after both buttons become disabled. [[app/frontend/styles/themes/__tests__/contrast.test.ts]]
+
 The default control arranges its two choices by the width it is given, with an 8rem minimum per column bounded by the available width: a 360px phone already seats them side by side, the way a ballot lists its choices, and only the narrowest 320px viewport stacks them. The labels step down to the lede size below `sm:` so "Against" fits a phone-width column without wrapping. Descriptions wrap inside each button instead of inheriting the shared button primitive's no-wrap text style. Browser tests measure the text bounds at phone and desktop widths; vote state and handlers are unchanged.
 
 ### Where the default control sits

@@ -87,18 +87,20 @@ describe("Empirical Challenge: Readability Bill Detail Layouts", () => {
     beforeEach(() => vi.clearAllMocks());
     afterEach(cleanup);
 
-    describe("1. Distinct Layout Mapping for all 4 Themes", () => {
-        it("resolves distinct, unique layout instances across all 4 registered themes", () => {
+    describe("1. Layout mapping for all themes", () => {
+        it("maps five themes to four layouts with Protocol sharing the default", () => {
             const allThemeIds: ThemeId[] = THEMES.map((t) => t.id);
-            expect(allThemeIds).toHaveLength(4);
+            expect(allThemeIds).toHaveLength(5);
             expect(allThemeIds).toContain("sway");
             expect(allThemeIds).toContain("banner");
             expect(allThemeIds).toContain("cornerstore");
             expect(allThemeIds).toContain("monochrome");
+            expect(allThemeIds).toContain("protocol");
 
             const layouts = allThemeIds.map((id) => billLayoutFor(id));
 
             expect(billLayoutFor("sway")).toBe(DefaultBillLayout);
+            expect(billLayoutFor("protocol")).toBe(DefaultBillLayout);
 
             for (const themeId of ["banner", "cornerstore", "monochrome"] as ThemeId[]) {
                 expect(billLayoutFor(themeId)).not.toBe(DefaultBillLayout);

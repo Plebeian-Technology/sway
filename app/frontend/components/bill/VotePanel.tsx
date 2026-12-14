@@ -18,12 +18,12 @@ interface IProps {
 
 // @lat: [[user-vote-submission#Themed web vote controls]]
 const FOR_BUTTON_CLASSES = {
-    idle: "border-vote-for bg-transparent text-foreground ring-transparent hover:bg-vote-for hover:text-white",
-    cast: "border-vote-for bg-vote-for text-success-foreground ring-transparent",
+    idle: "border-vote-for bg-transparent text-foreground ring-transparent hover:bg-vote-for hover:text-success-foreground",
+    cast: "border-vote-for bg-vote-for text-success-foreground ring-transparent disabled:opacity-100",
 };
 const AGAINST_BUTTON_CLASSES = {
-    idle: "border-vote-against bg-transparent text-foreground ring-transparent hover:bg-vote-against hover:text-white",
-    cast: "border-vote-against bg-vote-against text-white ring-transparent",
+    idle: "border-vote-against bg-transparent text-foreground ring-transparent hover:bg-vote-against hover:text-background",
+    cast: "border-vote-against bg-vote-against text-background ring-transparent disabled:opacity-100",
 };
 
 // @lat: [[low-friction-voting#Provisional vote capture and cookie lifecycle]]
@@ -75,7 +75,7 @@ const VotePanel: React.FC<IProps> = ({ bill, user_vote, className }) => {
                         <span className="text-lg font-black leading-none sm:text-2xl">
                             {PARITY_COPY.votePanel.forLabel}
                         </span>
-                        <span className="text-sm font-medium opacity-80">{PARITY_COPY.votePanel.forSublabel}</span>
+                        <span className="text-sm font-medium">{PARITY_COPY.votePanel.forSublabel}</span>
                     </span>
                 </Button>
 
@@ -96,7 +96,7 @@ const VotePanel: React.FC<IProps> = ({ bill, user_vote, className }) => {
                         <span className="text-lg font-black leading-none sm:text-2xl">
                             {PARITY_COPY.votePanel.againstLabel}
                         </span>
-                        <span className="text-sm font-medium opacity-80">{PARITY_COPY.votePanel.againstSublabel}</span>
+                        <span className="text-sm font-medium">{PARITY_COPY.votePanel.againstSublabel}</span>
                     </span>
                 </Button>
             </div>

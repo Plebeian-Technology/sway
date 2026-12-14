@@ -113,6 +113,7 @@ describe("ReassignmentBanner", () => {
 
         const link = screen.getByTestId("reassignment-banner-link");
         expect(link).toHaveAttribute("href", "/legislators/101");
+        expect(link).toHaveClass("hover:bg-accent", "hover:text-accent-foreground");
 
         const dismissBtn = screen.getByTestId("reassignment-banner-dismiss");
         expect(dismissBtn).toHaveClass("min-h-11");

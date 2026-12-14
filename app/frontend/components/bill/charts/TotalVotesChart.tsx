@@ -35,7 +35,7 @@ const TotalVotesChart: React.FC<IProps> = ({ score, title }) => {
             >
                 {forPercent > 0 && (
                     <div
-                        className="flex items-center justify-start bg-vote-for px-2 text-xs font-black text-foreground tabular-nums lining-nums"
+                        className="flex items-center justify-start bg-vote-for px-2 text-xs font-black text-success-foreground tabular-nums lining-nums"
                         style={{ width: `${forPercent}%` }}
                     >
                         {forPercent >= 12 && `${forPercent}%`}
@@ -43,7 +43,7 @@ const TotalVotesChart: React.FC<IProps> = ({ score, title }) => {
                 )}
                 {againstPercent > 0 && (
                     <div
-                        className="flex items-center justify-end bg-vote-against px-2 text-xs font-black text-foreground tabular-nums lining-nums"
+                        className="flex items-center justify-end bg-vote-against px-2 text-xs font-black text-background tabular-nums lining-nums"
                         style={{ width: `${againstPercent}%` }}
                     >
                         {againstPercent >= 12 && `${againstPercent}%`}

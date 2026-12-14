@@ -132,8 +132,8 @@ const PAIRS: Pair[] = [
     { fg: "--ring", bg: "--background", min: 3.0, what: "the focus ring against the page" },
     { fg: "--vote-for", bg: "--background", min: 3.0, what: "the FOR indicator on the page" },
     { fg: "--vote-against", bg: "--background", min: 3.0, what: "the AGAINST indicator on the page" },
-    // VotePanel renders the cast FOR button as `bg-vote-for text-success-foreground`.
-    { fg: "--success-foreground", bg: "--vote-for", min: 4.5, what: "the cast FOR label on its fill" },
+    { fg: "--success-foreground", bg: "--vote-for", min: 4.5, what: "a FOR label on its fill" },
+    { fg: "--background", bg: "--vote-against", min: 4.5, what: "an AGAINST label on its fill" },
     ...stampPairs,
     ...surfacePairs,
     ...nonTextPairs,

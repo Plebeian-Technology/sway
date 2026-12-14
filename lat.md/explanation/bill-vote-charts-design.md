@@ -40,4 +40,4 @@ A vote or a pull to refresh replaces every prop and drops `districts` again, so 
 
 One horizontal bar split between Support and Oppose, each side sized and labelled by the rounded percentage the server publishes.
 
-[[app/frontend/components/bill/sway_utils/billPositions.ts#selectVoteTally]] reads `for_percent` and `against_percent` from the score ([[voter-privacy-threshold#Bill totals are sent as rounded percentages]]). The bar's `aria-label` and the legend carry the percentages and no count. When neither percentage is published the chart says no votes are recorded.
+[[app/frontend/components/bill/sway_utils/billPositions.ts#selectVoteTally]] reads `for_percent` and `against_percent` from the score ([[voter-privacy-threshold#Bill totals are sent as rounded percentages]]). The bar's `aria-label` and the legend carry the percentages and no count. When neither percentage is published the chart says no votes are recorded. Percentages inside the bar use the same text and fill pairs as the [[user-vote-submission#Themed web vote controls|default vote controls]].
