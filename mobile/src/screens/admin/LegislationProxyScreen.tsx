@@ -29,7 +29,7 @@ const Heading = ({ children }: { children: string }) => (
 );
 
 const LegislationProxyScreen: React.FC = () => {
-    const { proxy, loading, error, refresh } = useLegislationProxy();
+    const { proxy, refreshing, error, refresh } = useLegislationProxy();
 
     return (
         <ScrollView
@@ -38,8 +38,8 @@ const LegislationProxyScreen: React.FC = () => {
             contentContainerStyle={{ paddingBottom: 24 }}
             refreshControl={
                 <RefreshControl
-                    refreshing={loading && proxy !== null}
-                    onRefresh={() => void refresh()}
+                    refreshing={refreshing}
+                    onRefresh={() => void refresh(true)}
                     accessibilityLabel="Pull to refresh proxy status"
                 />
             }

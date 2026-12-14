@@ -27,6 +27,9 @@ const ONLINE = {
     last_rejected_at: null,
 };
 
+beforeEach(() => mockApiGet.mockReset());
+afterEach(() => jest.useRealTimers());
+
 // @lat: [[mobile-admin-area#The legislation proxy screen]]
 it("opens from the admin tool map and displays the latest exit and tunnel status", async () => {
     expect(adminToolScreens.legislation_proxy).toBe("AdminLegislationProxy");
@@ -49,4 +52,44 @@ it("opens from the admin tool map and displays the latest exit and tunnel status
     expect(screen.getByText("Exit blocked")).toBeTruthy();
     expect(screen.getByText("Rejected · 1")).toBeTruthy();
     expect(screen.queryByText("exit1")).toBeNull();
+});
+
+it("keeps polling passive and shows the indicator while a pull is pending", async () => {
+    jest.useFakeTimers();
+    mockApiGet.mockResolvedValueOnce({ proxy: ONLINE });
+    render(<LegislationProxyScreen />);
+    expect(await screen.findByText("Exit online")).toBeTruthy();
+
+    const refreshControl = () => screen.getByTestId("admin-legislation-proxy-screen").props.refreshControl.props;
+    let resolvePoll!: (result: { proxy: typeof ONLINE }) => void;
+    mockApiGet.mockReturnValueOnce(
+        new Promise((resolve) => {
+            resolvePoll = resolve;
+        }),
+    );
+    act(() => jest.advanceTimersByTime(30_000));
+    expect(mockApiGet).toHaveBeenCalledTimes(2);
+    expect(refreshControl().refreshing).toBe(false);
+    expect(screen.getByText("Exit online")).toBeTruthy();
+
+    let resolvePull!: (result: { proxy: typeof ONLINE }) => void;
+    mockApiGet.mockReturnValueOnce(
+        new Promise((resolve) => {
+            resolvePull = resolve;
+        }),
+    );
+    act(() => refreshControl().onRefresh());
+    expect(mockApiGet.mock.calls[1][1].signal.aborted).toBe(true);
+    expect(refreshControl().refreshing).toBe(true);
+
+    act(() => jest.advanceTimersByTime(30_000));
+    expect(mockApiGet).toHaveBeenCalledTimes(3);
+    expect(refreshControl().refreshing).toBe(true);
+
+    await act(async () => resolvePull({ proxy: { ...ONLINE, state: "blocked" } }));
+    expect(refreshControl().refreshing).toBe(false);
+    expect(screen.getByText("Exit blocked")).toBeTruthy();
+
+    await act(async () => resolvePoll({ proxy: ONLINE }));
+    expect(screen.getByText("Exit blocked")).toBeTruthy();
 });

@@ -21,15 +21,16 @@ export interface LegislationProxyStatus {
 
 export function useLegislationProxy() {
     const [proxy, setProxy] = useState<LegislationProxyStatus | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const request = useRef<AbortController | null>(null);
+    const request = useRef<{ controller: AbortController; manual: boolean } | null>(null);
 
-    const refresh = useCallback(async () => {
-        request.current?.abort();
+    const refresh = useCallback(async (manual = false) => {
+        if (!manual && request.current?.manual) return;
+        request.current?.controller.abort();
         const controller = new AbortController();
-        request.current = controller;
-        setLoading(true);
+        request.current = { controller, manual };
+        setRefreshing(manual);
         try {
             const result = await apiClient.get<{ proxy: LegislationProxyStatus }>(Routes.adminLegislationProxy(), {
                 signal: controller.signal,
@@ -41,17 +42,23 @@ export function useLegislationProxy() {
             if (controller.signal.aborted) return;
             setError(e instanceof Error ? e.message : String(e));
         } finally {
-            if (!controller.signal.aborted) setLoading(false);
+            if (!controller.signal.aborted) {
+                request.current = null;
+                setRefreshing(false);
+            }
         }
     }, []);
 
     useFocusEffect(
         useCallback(() => {
             void refresh();
-            return () => request.current?.abort();
+            return () => {
+                request.current?.controller.abort();
+                request.current = null;
+            };
         }, [refresh]),
     );
     usePolling(refresh, true, 30_000);
 
-    return { proxy, loading, error, refresh };
+    return { proxy, refreshing, error, refresh };
 }

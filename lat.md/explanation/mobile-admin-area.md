@@ -165,6 +165,8 @@ The Legislation Proxy tool in the Admin hub shows the exit state, the last verif
 
 [[mobile/src/hooks/admin/useLegislationProxy.ts#useLegislationProxy]] reads `GET /admin/legislation_proxy` on focus, every 30 seconds while focused and on pull to refresh. The existing admin gate protects both formats, and the JSON response uses the web page's serialized snapshot with caching disabled. Its addresses and tunnel counts come from the [[pipeline-request-traffic#Private HTTP proxy|private proxy status endpoint]]. Refreshing reads the snapshot without opening a tunnel or checking the outbound address.
 
+The pull gesture alone shows the native refresh indicator. Focus and timer updates leave the scroll position alone because starting the indicator programmatically on iOS moves the scroll offset. A timer tick during a pull lets that request finish.
+
 ## The bill creator
 
 The tool id `bill_creator` maps to the `AdminBillPicker` route, which opens the bill picker and then the bill creator for one bill.
