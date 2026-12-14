@@ -11,6 +11,7 @@ import {
     Platform,
     ScrollView,
     Text,
+    useWindowDimensions,
     View,
 } from "react-native";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
@@ -44,6 +45,8 @@ const CODE_STEP_MESSAGES = {
     passkeyFailed: "Passkey setup failed. Please try again.",
     unavailable: "Something went wrong on our side. Please try again.",
 };
+
+const SHORT_AUTH_WINDOW_HEIGHT = 700;
 
 const SIGN_IN_WITH_PASSKEY = "Sign in with a passkey";
 const CONTINUE_WITH_PHONE = "Continue with phone number";
@@ -96,6 +99,8 @@ type Nav = NativeStackNavigationProp<AuthStackParamList, "Auth">;
 
 export default function AuthScreen() {
     const nav = useNavigation<Nav>();
+    const { height } = useWindowDimensions();
+    const heroItems = height < SHORT_AUTH_WINDOW_HEIGHT ? HERO_ITEMS : [NOISE_HERO_ITEM, ...HERO_ITEMS];
     const { colors: t, shadow, protocol } = useThemeStyles();
     const { headline } = PARITY_COPY.auth.hero;
     const lastWord = headline.lastIndexOf(" ") + 1;
@@ -330,6 +335,7 @@ export default function AuthScreen() {
                         {!isConfirmingPhone && (
                             <>
                                 <Pressable
+                                    size="lg"
                                     testID="auth-passkey-cta"
                                     variant={showPhoneForm ? "outline" : "default"}
                                     onPress={handleDiscoverableSignIn}
@@ -357,6 +363,7 @@ export default function AuthScreen() {
                                             </Text>
                                         )}
                                         <Pressable
+                                            size="lg"
                                             testID="auth-show-phone-cta"
                                             variant="outline"
                                             disabled={isLoading}
@@ -423,6 +430,7 @@ export default function AuthScreen() {
 
                         {showPhoneForm && (
                             <Pressable
+                                size="lg"
                                 testID="auth-submit-cta"
                                 variant="default"
                                 onPress={handleSubmit}
@@ -446,6 +454,7 @@ export default function AuthScreen() {
                                     </Text>
                                 )}
                                 <Pressable
+                                    size="lg"
                                     testID="auth-resend-cta"
                                     variant="outline"
                                     onPress={handleResendCode}
@@ -491,6 +500,7 @@ export default function AuthScreen() {
 
                         {isConfirmingPhone ? (
                             <Pressable
+                                size="lg"
                                 testID="auth-secondary-cta"
                                 variant="outline"
                                 onPress={handleCancel}
@@ -503,6 +513,7 @@ export default function AuthScreen() {
                             </Pressable>
                         ) : (
                             <Pressable
+                                size="lg"
                                 testID="auth-secondary-cta"
                                 variant="outline"
                                 accessibilityRole="link"
@@ -532,7 +543,7 @@ export default function AuthScreen() {
                 <PrivacyPolicyLink />
 
                 <View className="gap-3 mt-5 mb-8" testID="auth-hero-features">
-                    {HERO_ITEMS.map(({ title, description, Icon, testID }) => (
+                    {heroItems.map(({ title, description, Icon, testID }) => (
                         <Card key={title} className="px-4 py-4 gap-3">
                             <View className="flex-row items-start gap-3.5">
                                 <View className="w-10 h-10 rounded-xl bg-surface-3-light dark:bg-surface-3-dark border border-border-soft-light dark:border-border-soft-dark items-center justify-center">
@@ -553,13 +564,14 @@ export default function AuthScreen() {
     );
 }
 
+const NOISE_HERO_ITEM = {
+    title: "Cut through the noise",
+    description: "Vote on the issues that matter, don't get bogged down by meaningless legislation.",
+    Icon: Landmark,
+    testID: "hero-icon-landmark",
+};
+
 const HERO_ITEMS = [
-    {
-        title: "Cut through the noise",
-        description: "Vote on the issues that matter, don't get bogged down by meaningless legislation.",
-        Icon: Landmark,
-        testID: "hero-icon-landmark",
-    },
     {
         title: "Cast your vote",
         description: "Keep support and opposition obvious, fast, and readable on the first screen.",

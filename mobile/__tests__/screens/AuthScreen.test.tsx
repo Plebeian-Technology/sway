@@ -1,7 +1,7 @@
 // @lat: [[identity-and-access#The sign-in challenge says which ceremony to run#Mobile authentication screen]]
 
 import React from "react";
-import { Linking, Platform, StyleSheet } from "react-native";
+import { Dimensions, Linking, Platform, StyleSheet } from "react-native";
 import { act, render, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 import {
@@ -151,12 +151,16 @@ describe("AuthScreen", () => {
 
         expect(getByTestId("auth-passkey-cta").props.accessibilityLabel).toBe("Sign in with a passkey");
         expect(getByText("Sign in with a passkey")).toBeTruthy();
+        for (const button of ["auth-passkey-cta", "auth-show-phone-cta", "auth-secondary-cta"]) {
+            expect(StyleSheet.flatten(getByTestId(button).props.style).minHeight).toBeGreaterThanOrEqual(52);
+        }
         expect(queryByTestId("auth-phone-field")).toBeNull();
         expect(queryByTestId("auth-submit-cta")).toBeNull();
 
         fireEvent.press(getByText("Continue with phone number"));
 
         expect(getByTestId("auth-phone-field")).toBeTruthy();
+        expect(StyleSheet.flatten(getByTestId("auth-submit-cta").props.style).minHeight).toBeGreaterThanOrEqual(52);
         expect(queryByTestId("auth-show-phone-cta")).toBeNull();
         expect(queryByTestId("auth-code-field")).toBeNull();
         expect(passkeyAuth.signIn).not.toHaveBeenCalled();
@@ -164,6 +168,24 @@ describe("AuthScreen", () => {
 
         expect(getByText(PARITY_COPY.auth.passkeyPanel.continuePhone)).toBeTruthy();
         expect(getByText(PARITY_COPY.auth.passkeyPanel.previewSway)).toBeTruthy();
+    });
+
+    test("omits Cut through the noise when the window is short", () => {
+        const window = Dimensions.get("window");
+        const setWindowHeight = (height: number) => act(() => Dimensions.set({ window: { ...window, height } }));
+        setWindowHeight(667);
+
+        try {
+            const { getByText, queryByText } = wrap(<AuthScreen />);
+            expect(queryByText("Cut through the noise")).toBeNull();
+            expect(getByText("Cast your vote")).toBeTruthy();
+            expect(getByText("Reach the right people")).toBeTruthy();
+
+            setWindowHeight(844);
+            expect(getByText("Cut through the noise")).toBeTruthy();
+        } finally {
+            act(() => Dimensions.set({ window }));
+        }
     });
 
     test("reveals code FormField after NoPasskeyError + requestCode resolves", async () => {
@@ -942,12 +964,12 @@ describe("AuthScreen", () => {
             expect(region().props.accessibilityLabel).toBe(PARITY_COPY.auth.passkeyPanel.resendCodeWait(60));
         });
 
-        test("keeps a 44pt touch target and readable label while waiting", async () => {
+        test("keeps a 52pt touch target and readable label while waiting", async () => {
             const { getByTestId } = wrap(<AuthScreen />);
             await reachCodeStep(getByTestId);
 
             const flat = StyleSheet.flatten(getByTestId("auth-resend-cta").props.style);
-            expect(flat.minHeight).toBeGreaterThanOrEqual(44);
+            expect(flat.minHeight).toBeGreaterThanOrEqual(52);
             expect(flat.opacity).toBe(0.75);
         });
     });
