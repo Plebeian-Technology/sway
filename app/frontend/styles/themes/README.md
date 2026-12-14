@@ -16,7 +16,7 @@ you add or remove a theme.
 | `banner` | `banner.css` | **Hidden.** See below. |
 | `cornerstore` | `cornerstore.css` | Libre Franklin. Note the spelling — no trailing `n`. |
 | `monochrome` | `monochrome.css` | Inter / IBM Plex Mono. Printing ink on paper, zero hue. |
-| `protocol` | `protocol.css` | [Mozilla Protocol](https://github.com/mozilla/protocol) with Mozilla Headline, Mozilla Text and green highlights. |
+| `protocol` | `protocol.css` | [Mozilla Protocol](https://github.com/mozilla/protocol) with Mozilla Headline, Mozilla Text and Sway blue highlights. |
 
 ### Banner is hidden, not removed
 

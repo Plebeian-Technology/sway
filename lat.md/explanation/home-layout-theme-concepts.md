@@ -29,4 +29,4 @@ A single-column reading column is bounded by a 65-character measure and a 900-pi
 
 [[app/frontend/components/home/layouts/ProtocolHomeLayout.tsx#ProtocolHomeLayout]] pairs the campaign headline with passkey sign-in. The three steps follow sign-in in reading order so returning voters can reach it quickly on narrow screens.
 
-[[app/frontend/styles/themes/protocol.css]] draws on [Mozilla Protocol](https://github.com/mozilla/protocol/blob/main/assets/sass/protocol/includes/themes/_mozilla.scss). Mozilla Headline and Mozilla Text separate headings from reading text. The green highlight carries black type in both modes. Voting controls use separate shades for contrast on each background.
+[[app/frontend/styles/themes/protocol.css]] draws on [Mozilla Protocol](https://github.com/mozilla/protocol/blob/main/assets/sass/protocol/includes/themes/_mozilla.scss). Mozilla Headline and Mozilla Text separate headings from reading text. The headline highlight, actions and focus rings use the blue from [[app/frontend/styles/themes/sway.css]] for each mode. Navy text and dark surfaces keep green reserved for success and For votes.
