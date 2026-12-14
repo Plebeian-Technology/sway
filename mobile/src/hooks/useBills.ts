@@ -36,6 +36,7 @@ export interface UseBillsResult extends UseOfflineCacheResult<BillRecord> {
     pageError: Error | null;
     hasMore: boolean;
     loadMore: () => Promise<void>;
+    revalidate: () => Promise<void>;
 }
 
 // @lat: [[mobile-bill-hooks#useBillCategories]]
@@ -84,6 +85,7 @@ export function useBills(swayLocaleId: number, options?: UseBillsOptions): UseBi
 
     const reach = useReachability();
     const mountedRef = useRef<boolean>(true);
+    const fetchingRef = useRef<boolean>(false);
     const loadingMoreRef = useRef<boolean>(false);
     const pageRef = useRef<number>(1);
     const generationRef = useRef<number>(0);
@@ -102,66 +104,78 @@ export function useBills(swayLocaleId: number, options?: UseBillsOptions): UseBi
         [listMode, legislativeSessionId, swayLocaleId],
     );
 
-    const refresh = useCallback(async () => {
-        setLoading(true);
-        setError(null);
-        setPageError(null);
-        pageRef.current = 1;
-        setPage(1);
-        const currentGen = generationRef.current;
-        try {
-            if (isDefaultAllBills) {
-                const cached = await billCache.get(swayLocaleId);
-                if (mountedRef.current && generationRef.current === currentGen && cached.length) {
-                    setData(cached.map((r) => r.bill as BillRecord));
-                }
-            }
-            if (reach.isOnline) {
-                const fetchPromise = apiClient.get<BillsApiResponse>(buildBillsPath(1));
-                inFlightBillsRequests[swayLocaleId] = fetchPromise;
-                let res: BillsApiResponse;
-                try {
-                    res = await fetchPromise;
-                } finally {
-                    if (inFlightBillsRequests[swayLocaleId] === fetchPromise) {
-                        delete inFlightBillsRequests[swayLocaleId];
+    const fetchBills = useCallback(
+        async (keepPage: boolean) => {
+            if (keepPage && !reach.isOnline) return;
+            const pageToFetch = keepPage ? pageRef.current : 1;
+            const currentGen = ++generationRef.current;
+            fetchingRef.current = true;
+            loadingMoreRef.current = false;
+            setLoadingMore(false);
+            setLoading(true);
+            setError(null);
+            setPageError(null);
+            pageRef.current = pageToFetch;
+            setPage(pageToFetch);
+            try {
+                if (isDefaultAllBills && !keepPage) {
+                    const cached = await billCache.get(swayLocaleId);
+                    if (!mountedRef.current || generationRef.current !== currentGen) return;
+                    if (cached.length) {
+                        setData(cached.map((r) => r.bill as BillRecord));
                     }
                 }
-                if (!mountedRef.current || generationRef.current !== currentGen) return;
-                const freshBills = res.bills ?? [];
-                if (isDefaultAllBills) {
-                    await billCache.set(swayLocaleId, freshBills);
+                if (reach.isOnline) {
+                    const fetchPromise = apiClient.get<BillsApiResponse>(buildBillsPath(pageToFetch));
+                    inFlightBillsRequests[swayLocaleId] = fetchPromise;
+                    let res: BillsApiResponse;
+                    try {
+                        res = await fetchPromise;
+                    } finally {
+                        if (inFlightBillsRequests[swayLocaleId] === fetchPromise) {
+                            delete inFlightBillsRequests[swayLocaleId];
+                        }
+                    }
                     if (!mountedRef.current || generationRef.current !== currentGen) return;
+                    const freshBills = res.bills ?? [];
+                    if (isDefaultAllBills) {
+                        await billCache.set(swayLocaleId, freshBills);
+                        if (!mountedRef.current || generationRef.current !== currentGen) return;
+                    }
+                    setData(freshBills);
+                    const total = res.bills_total ?? freshBills.length;
+                    setBillsTotal(total);
+                    const cats = res.all_categories ?? [];
+                    capturedCategoriesByLocale[swayLocaleId] = cats;
+                    setAllCategories(cats);
+                    if (res.legislative_sessions && listMode === "all_bills") {
+                        capturedSessionsByLocale[swayLocaleId] = res.legislative_sessions;
+                        setLegislativeSessions(res.legislative_sessions);
+                    }
+                    if (res.selected_legislative_session_id !== undefined) {
+                        setSelectedLegislativeSessionId(res.selected_legislative_session_id);
+                    }
                 }
-                setData(freshBills);
-                const total = res.bills_total ?? freshBills.length;
-                setBillsTotal(total);
-                const cats = res.all_categories ?? [];
-                capturedCategoriesByLocale[swayLocaleId] = cats;
-                setAllCategories(cats);
-                if (res.legislative_sessions && listMode === "all_bills") {
-                    capturedSessionsByLocale[swayLocaleId] = res.legislative_sessions;
-                    setLegislativeSessions(res.legislative_sessions);
+            } catch (e: unknown) {
+                if (mountedRef.current && generationRef.current === currentGen) {
+                    setError(e instanceof Error ? e : new Error(String(e)));
                 }
-                if (res.selected_legislative_session_id !== undefined) {
-                    setSelectedLegislativeSessionId(res.selected_legislative_session_id);
+            } finally {
+                if (mountedRef.current && generationRef.current === currentGen) {
+                    fetchingRef.current = false;
+                    setLoading(false);
                 }
             }
-        } catch (e: unknown) {
-            if (mountedRef.current && generationRef.current === currentGen) {
-                setError(e instanceof Error ? e : new Error(String(e)));
-            }
-        } finally {
-            if (mountedRef.current && generationRef.current === currentGen) {
-                setLoading(false);
-            }
-        }
-    }, [swayLocaleId, reach.isOnline, isDefaultAllBills, listMode, buildBillsPath]);
+        },
+        [swayLocaleId, reach.isOnline, isDefaultAllBills, listMode, buildBillsPath],
+    );
+
+    const refresh = useCallback(() => fetchBills(false), [fetchBills]);
+    const revalidate = useCallback(() => fetchBills(true), [fetchBills]);
 
     useEffect(() => {
         if (!enabled) return;
         mountedRef.current = true;
-        generationRef.current += 1;
         pageRef.current = 1;
         loadingMoreRef.current = false;
         setLoadingMore(false);
@@ -192,7 +206,7 @@ export function useBills(swayLocaleId: number, options?: UseBillsOptions): UseBi
     }, [reach.isOnline, refresh, enabled]);
 
     const loadMore = useCallback(async () => {
-        if (loadingMoreRef.current || loading || !hasMore || !reach.isOnline) return;
+        if (loadingMoreRef.current || fetchingRef.current || !hasMore || !reach.isOnline) return;
         loadingMoreRef.current = true;
         setLoadingMore(true);
         setPageError(null);
@@ -221,18 +235,19 @@ export function useBills(swayLocaleId: number, options?: UseBillsOptions): UseBi
                 setPageError(err instanceof Error ? err : new Error(String(err)));
             }
         } finally {
-            loadingMoreRef.current = false;
             if (mountedRef.current && generationRef.current === currentGen) {
+                loadingMoreRef.current = false;
                 setLoadingMore(false);
             }
         }
-    }, [swayLocaleId, loading, hasMore, reach.isOnline, listMode, buildBillsPath]);
+    }, [swayLocaleId, hasMore, reach.isOnline, listMode, buildBillsPath]);
 
     return {
         data,
         loading,
         error,
         refresh,
+        revalidate,
         isOnline: reach.isOnline,
         isResolved: reach.isResolved,
         page,

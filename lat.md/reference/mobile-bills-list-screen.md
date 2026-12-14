@@ -18,12 +18,12 @@ lat:
   `billsNoneFound`
 - a list of `BillCard`s, or an empty-state message when there is nothing
   to show
-- pull down to refresh
+- pull down to refresh, or return to the screen to refresh the loaded rows with current vote badges
 - an offline banner when `isOnline` is false
 - only `BrandHeader` and the offline banner are pinned. The mode control, pickers, search box, sort strip, categories row and count line are the `FlatList` header, so they scroll with the bills ([[mobile-chrome-and-scroll-layout#Filters live inside the list, not above it]])
 - a tap on the `BrandHeader` title scrolls the list to the top once the list is mounted
 
-- Anyone can reach this screen, signed in or not. Voting happens on the bill detail screen, not here. Nothing polls in the background: pulling down is the only way to refresh.
+- Anyone can reach this screen, signed in or not. Voting happens on the bill detail screen. The list refreshes on return without background polling, keeping the selected mode, filters and loaded page window.
 
 - The search box filters bill titles on the phone over the list already fetched. It's styled like `FormField`'s `TextInput`, with no visible label — the placeholder and the accessibility label do that job, which is how native search boxes normally work.
 

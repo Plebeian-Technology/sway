@@ -1,7 +1,7 @@
 // @lat: [[mobile-bills-list-screen#BillsListScreen]]
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, Text, TextInput, View } from "react-native";
-import { DrawerActions, useNavigation } from "@react-navigation/native";
+import { DrawerActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 
 import BrandHeader from "../components/BrandHeader";
 import { useThemeStyles } from "../theme/useThemeStyles";
@@ -95,6 +95,7 @@ export default function BillsListScreen({ navigation, route }: Props) {
         data,
         loading,
         refresh,
+        revalidate,
         isOnline,
         isResolved,
         allCategories: billsCategories,
@@ -108,6 +109,29 @@ export default function BillsListScreen({ navigation, route }: Props) {
         listMode,
         legislativeSessionId: selectedSessionId,
     });
+
+    const revalidateRef = useRef(revalidate);
+    revalidateRef.current = revalidate;
+    const hasFocusedRef = useRef(false);
+    useFocusEffect(
+        useCallback(() => {
+            if (!hasFocusedRef.current) {
+                hasFocusedRef.current = true;
+                return;
+            }
+            void revalidateRef.current();
+        }, []),
+    );
+
+    const [pullRefreshing, setPullRefreshing] = useState(false);
+    const handlePullRefresh = useCallback(async () => {
+        setPullRefreshing(true);
+        try {
+            await refresh();
+        } finally {
+            setPullRefreshing(false);
+        }
+    }, [refresh]);
 
     const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
     if (!loading && data !== null && !hasLoadedOnce) {
@@ -350,10 +374,8 @@ export default function BillsListScreen({ navigation, route }: Props) {
                 keyboardDismissMode="on-drag"
                 refreshControl={
                     <RefreshControl
-                        refreshing={loading}
-                        onRefresh={() => {
-                            void refresh();
-                        }}
+                        refreshing={pullRefreshing}
+                        onRefresh={handlePullRefresh}
                         accessibilityLabel="Pull to refresh bills list"
                     />
                 }

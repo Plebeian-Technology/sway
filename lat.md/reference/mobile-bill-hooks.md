@@ -46,6 +46,8 @@ Contract for useBill, usePublicTestimonyLetters and the useBills.ts hooks (useBi
 
 - It reads and writes `billCache` itself and does not call `useOfflineCache`; it borrows only that hook's `UseOfflineCacheResult` return type.
 
+- `refresh` starts over at page one. `revalidate` fetches the latest cumulative page while online, keeping the displayed rows until the response arrives.
+
 - The query parameter must be named `sway_locale_id`, not `locale_id`: that is the name the Rails side reads when it works out which place is being asked about. Send the wrong name and the server quietly falls back to the user's home place, so the picker looks broken and reports "no bills found".
 
 ## useBillCategories

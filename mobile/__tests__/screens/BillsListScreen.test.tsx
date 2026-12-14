@@ -12,6 +12,21 @@ jest.mock("../../src/hooks/useBills", () => ({
     useBillCategories: (...args: unknown[]) => mockUseBillCategories(...args),
 }));
 
+let mockFocusCallback: (() => void) | undefined;
+jest.mock("@react-navigation/native", () => ({
+    ...jest.requireActual("@react-navigation/native"),
+    useNavigation: () => ({ dispatch: jest.fn() }),
+    useFocusEffect: (callback: () => void) => {
+        jest.requireActual("react").useEffect(() => {
+            mockFocusCallback = callback;
+            callback();
+            return () => {
+                mockFocusCallback = undefined;
+            };
+        }, [callback]);
+    },
+}));
+
 // SkeletonCard reaches into react-native-reanimated's native code under
 // jest-expo, so stand in for it.
 jest.mock("../../src/components/SkeletonCard", () => {
@@ -76,7 +91,7 @@ jest.mock("../../src/theme/ThemeProvider", () => ({
 
 import React from "react";
 import { ActionSheetIOS, FlatList } from "react-native";
-import { render, screen, fireEvent, within } from "@testing-library/react-native";
+import { act, render, screen, fireEvent, within } from "@testing-library/react-native";
 import BillsListScreen from "../../src/screens/BillsListScreen";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
@@ -131,6 +146,7 @@ function mockOnline(data: unknown[] | null, loading = false, extra: Record<strin
         data,
         loading,
         refresh: jest.fn(),
+        revalidate: jest.fn(),
         isOnline: true,
         isResolved: true,
         page: 1,
@@ -149,6 +165,7 @@ function mockOffline(data: unknown[] | null, loading = false, extra: Record<stri
         data,
         loading,
         refresh: jest.fn(),
+        revalidate: jest.fn(),
         isOnline: false,
         isResolved: true,
         page: 1,
@@ -199,6 +216,26 @@ describe("BillsListScreen (Phase 34 parity rewrite)", () => {
         expect(screen.getByText(BILL_1.title)).toBeTruthy();
         expect(screen.getByText(BILL_2.title)).toBeTruthy();
     });
+
+    test.each(["BillsList", "PastBillsOfTheMonth"])(
+        "refreshes %s on return without starting pull-to-refresh",
+        (name) => {
+            const revalidate = jest.fn();
+            const refresh = jest.fn();
+            const navigation = makeNav();
+            mockOnline([BILL_1], false, { revalidate, refresh });
+            const view = render(<BillsListScreen navigation={navigation} route={{ name }} />);
+            expect(revalidate).not.toHaveBeenCalled();
+
+            act(() => mockFocusCallback?.());
+            expect(revalidate).toHaveBeenCalledTimes(1);
+            expect(refresh).not.toHaveBeenCalled();
+
+            mockOnline([BILL_1], true, { revalidate, refresh });
+            view.rerender(<BillsListScreen navigation={navigation} route={{ name }} />);
+            expect(screen.getByTestId("bills-list").props.refreshControl.props.refreshing).toBe(false);
+        },
+    );
 
     test("renders 'All Bills' title in BrandHeader and mode SegmentedControl by default", () => {
         mockOnline([BILL_1]);
