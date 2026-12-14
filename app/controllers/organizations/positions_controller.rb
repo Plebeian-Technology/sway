@@ -12,7 +12,7 @@ class Organizations::PositionsController < Organizations::BaseController
 
   def create
     bill = Bill.find(params[:bill_id])
-    unless bill.sway_locale_id == organization.sway_locale_id
+    unless organization.eligible_for_locale?(bill.sway_locale_id)
       if request.format.json?
         render_error(
           code: "unprocessable_content",

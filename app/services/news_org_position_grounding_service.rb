@@ -19,6 +19,8 @@ class NewsOrgPositionGroundingService
 
   DIRECT_QUOTE_PATTERN = /["“][^"”\n]{3,}["”]|(?<!\w)['‘][^'’\n]{3,}['’](?!\w)/
 
+  class AmbiguousOrganization < StandardError; end
+
   class << self
     def eligible_reporting_articles(bill)
       return BillNewsArticle.none if bill.nil?
@@ -47,15 +49,19 @@ class NewsOrgPositionGroundingService
     def match_existing_organization(bill, org_name)
       return nil if bill.nil? || org_name.blank?
 
+      eligible = Organization.eligible_for_locale(bill.sway_locale_id)
+      exact = eligible.with_name(org_name).to_a
+      raise AmbiguousOrganization if exact.size > 1
+      return exact.first if exact.any?
+
       target = normalize_organization_name(org_name)
       return nil if target.empty?
 
-      orgs = Organization.where(sway_locale: bill.sway_locale).order(:id).to_a
+      locals = eligible.where.not(sway_locale_id: nil).order(:id).to_a
+      normalized = locals.find { |o| normalize_organization_name(o.name) == target }
+      return normalized if normalized
 
-      exact = orgs.find { |o| normalize_organization_name(o.name) == target }
-      return exact if exact
-
-      orgs.find do |o|
+      locals.find do |o|
         norm_name = normalize_organization_name(o.name)
         next false if norm_name.empty?
 
@@ -94,7 +100,7 @@ class NewsOrgPositionGroundingService
     def filter_draft_positions(bill:, raw_positions:, snapshots: [], hearing_testimony_present: false, decision_adapter: :default, decision_model: nil)
       return [] if bill.nil? || raw_positions.blank?
 
-      raw_list = Array(raw_positions)
+      raw_list = Array(raw_positions) #: Array[untyped]
       return [] if raw_list.empty?
 
       registry = build_source_registry(bill, snapshots)
@@ -207,6 +213,8 @@ class NewsOrgPositionGroundingService
           )
           kept << enriched
         end
+      rescue AmbiguousOrganization
+        next
       end
 
       kept
@@ -260,6 +268,8 @@ class NewsOrgPositionGroundingService
       )
 
       true
+    rescue AmbiguousOrganization
+      false
     end
 
     private

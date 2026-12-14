@@ -39,6 +39,7 @@ class ArticleBill < ApplicationRecord
   belongs_to :bill
   belongs_to :organization
 
+  validates :organization, organization_eligibility: true, allow_nil: true
   validates :partner_slug, :article_url, :article_title, presence: true
   validates :article_url, uniqueness: {scope: :bill_id}
 end

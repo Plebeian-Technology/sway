@@ -7,6 +7,7 @@
 # Phase 39 D-06 trigger: VOTE_TRIGGER_FIELDS whitelist + after_commit
 # field-scoped callback enqueues LegislatorVoteFetchJob.perform_later(id).
 class Bill < ApplicationRecord
+  def article_bills: () -> ArticleBill::ActiveRecord_Associations_CollectionProxy
   def sponsor_provisional: () -> bool
   def sponsor_provisional?: () -> bool
   def sponsor_provisional=: (bool) -> bool
@@ -113,6 +114,8 @@ class Bill < ApplicationRecord
   def render: (User? current_user, SwayLocale current_sway_locale, ?district_legislator_names: bool) -> Hash[Symbol, untyped]
 
   private
+
+  def linked_organizations_match_locale: () -> void
 
   def enqueue_legislator_vote_fetch: () -> void
 

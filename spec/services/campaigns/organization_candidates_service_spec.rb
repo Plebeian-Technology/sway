@@ -31,6 +31,12 @@ RSpec.describe Campaigns::OrganizationCandidatesService do
   describe "signature-block evidence" do
     let!(:renters) { create(:organization, name: "Baltimore Renters United", sway_locale: sway_locale) }
 
+    it "offers both the global organization and a same-name local chapter" do
+      global = create(:organization, name: renters.name, sway_locale: nil)
+      candidates = described_class.call(campaign: campaign)
+      expect(candidates.map(&:organization_id)).to contain_exactly(renters.id, global.id)
+    end
+
     it "proposes an organization this campaign's own letters named" do
       candidate = described_class.call(campaign: campaign).find { |c| c.organization_id == renters.id }
 

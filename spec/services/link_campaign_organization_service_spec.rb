@@ -18,6 +18,19 @@ RSpec.describe LinkCampaignOrganizationService do
   end
 
   describe "linking an organization" do
+    it "links one global ID across two locales and refuses the wrong local chapter" do
+      global = create(:organization, sway_locale: nil)
+      other_bill = create(:bill, sway_locale: other_locale)
+      other_campaign = create(:campaign, bill: other_bill)
+      other = {campaign_record: other_campaign, bill_record: other_bill}
+
+      expect(record_decision(decision: "linked", organization_id: global.id)).to eq(:linked)
+      expect(record_decision(**other, decision: "linked", organization_id: global.id)).to eq(:linked)
+      expect(record_decision(**other, decision: "linked", organization_id: organization.id)).to eq(:organization_wrong_locale)
+      expect(campaign.reload.organization).to eq(global)
+      expect(other_campaign.reload.organization).to eq(global)
+    end
+
     it "returns :linked" do
       expect(record_decision(decision: "linked", organization_id: organization.id)).to eq(:linked)
     end
@@ -79,6 +92,20 @@ RSpec.describe LinkCampaignOrganizationService do
 
       expect(campaign.reload.organization_id).to eq(second.id)
     end
+  end
+
+  it "reuses the only eligible global organization by normalized name" do
+    global = create(:organization, name: "Better Streets", sway_locale: nil)
+    expect(record_decision(decision: "linked", organization_name: " better  STREETS ")).to eq(:linked)
+    expect(campaign.reload.organization).to eq(global)
+  end
+
+  it "requires an id to distinguish a global organization and a same-name chapter" do
+    global = create(:organization, name: organization.name, sway_locale: nil)
+    expect(record_decision(decision: "linked", organization_name: global.name)).to eq(:organization_ambiguous)
+    expect(campaign.reload.organization).to be_nil
+    expect(record_decision(decision: "linked", organization_id: global.id)).to eq(:linked)
+    expect(campaign.reload.organization).to eq(global)
   end
 
   describe "recording that there is no organization" do

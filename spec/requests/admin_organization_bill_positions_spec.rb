@@ -16,6 +16,17 @@ RSpec.describe "Admin organization bill positions", type: :request do
   before { sign_in admin }
 
   describe "POST /organization_bill_positions (admin-only via verify_is_sway_admin)" do
+    it "accepts a global organization alongside a local organization" do
+      global = create(:organization, sway_locale: nil)
+      positions = [global, organization].map do |candidate|
+        {bill_id: bill.id, organization_id: candidate.id, support: "support", summary: "Backs it"}
+      end
+      post organization_bill_positions_path, params: {organization_bill_position: {positions: positions}}
+
+      expect(response).to have_http_status(:ok)
+      expect(bill.organizations).to contain_exactly(global, organization)
+    end
+
     it "creates positions when signed in as sway_admin" do
       expect {
         post organization_bill_positions_path,
@@ -213,6 +224,7 @@ RSpec.describe "Admin organization bill positions", type: :request do
     end
 
     context "with an every_change follower (real fan-out, no stub)" do
+      let(:sway_locale) { create(:sway_locale, :baltimore) }
       let(:params) do
         {
           organization_bill_position: {
@@ -228,6 +240,7 @@ RSpec.describe "Admin organization bill positions", type: :request do
         follower = create(:user).tap do |u|
           u.update_columns(sms_notifications_enabled: true, is_phone_verified: true)
         end
+        create(:user_address, user: follower)
         create(:notification_preference, user: follower, key: "org_position_taken", enabled: true)
         create(:organization_follow,
           user: follower, organization: organization,

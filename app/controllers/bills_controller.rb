@@ -216,11 +216,11 @@ class BillsController < ApplicationController
         },
         legislator_votes: -> { [] },
         organizations: -> {
-          Organization
-            .with_attached_icon
-            .includes(organization_bill_positions: :bill)
-            .where(sway_locale: current_sway_locale)
-            .map(&:to_sway_json)
+          BillCreatorOrganizationResource.for_candidates(
+            Organization.eligible_for_locale(current_sway_locale&.id)
+              .with_attached_icon
+              .includes(organization_bill_positions: :bill)
+          )
         },
         tab_key: -> { bill_creator_tab_param },
         pipeline_preview: -> { pipeline_preview_for(@bill) },
@@ -622,6 +622,9 @@ class BillsController < ApplicationController
     when :claimed_affiliation_not_found
       respond_after_write positions_bill_creator_path(@bill),
         errors: {org_position: DraftOrgPositionRefusals::LIST_CHANGED}
+    when :organization_ambiguous
+      respond_after_write positions_bill_creator_path(@bill),
+        errors: {org_position: "Choose the local or global organization under Supporting / opposing arguments."}
     when :organization_has_users
       respond_after_write positions_bill_creator_path(@bill),
         errors: {org_position: "This organization has registered user accounts on Sway and " \
@@ -1181,11 +1184,11 @@ class BillsController < ApplicationController
       legislator_votes: -> { @bill.legislator_votes.map(&:to_sway_json) },
       # @lat: [[query-plan-indexes#Index shapes the query planner can use#A query-cost guard measures growth, not a ceiling]]
       organizations: -> {
-        Organization
-          .with_attached_icon
-          .includes(organization_bill_positions: :bill)
-          .where(sway_locale: @bill&.sway_locale || current_sway_locale)
-          .map(&:to_sway_json)
+        BillCreatorOrganizationResource.for_candidates(
+          Organization.eligible_for_locale(@bill&.sway_locale_id || current_sway_locale&.id)
+            .with_attached_icon
+            .includes(organization_bill_positions: :bill)
+        )
       },
       tab_key: -> { bill_creator_tab_param },
       pipeline_preview: -> { pipeline_preview_for(@bill) },

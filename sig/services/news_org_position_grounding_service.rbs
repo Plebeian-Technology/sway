@@ -1,4 +1,7 @@
 class NewsOrgPositionGroundingService
+  class AmbiguousOrganization < StandardError
+  end
+
   NAME_MATCH_THRESHOLD: Float
   MAX_SUMMARY_LENGTH: Integer
   MIN_AUTHORITY_CONFIDENCE: Float

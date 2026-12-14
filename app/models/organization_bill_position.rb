@@ -88,11 +88,12 @@ class OrganizationBillPosition < ApplicationRecord
   belongs_to :bill
   belongs_to :organization
 
-  has_one :sway_locale, through: :organization
+  has_one :sway_locale, through: :bill
   has_many :position_changes,
     class_name: "OrganizationBillPositionChange",
     dependent: :destroy
 
+  validates :organization, organization_eligibility: true, allow_nil: true
   validates :bill_id, uniqueness: {scope: :organization_id, allow_nil: true}
   validates :source_kind, inclusion: {in: SourceKind::ALL}, allow_nil: true
 

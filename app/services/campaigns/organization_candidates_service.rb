@@ -54,17 +54,16 @@ module Campaigns
       claims = claimed_organization_names(campaign)
       return [] if claims.empty?
 
-      claims.filter_map do |downcased, claim|
-        organization = organizations_by_downcased_name.fetch(downcased, nil)
-        next if organization.nil?
-
-        Candidate.new(
-          organization_id: organization.id,
-          organization_name: organization.name,
-          evidence_kind: SIGNATURE_BLOCK,
-          letter_count: claim.fetch(:count),
-          claimed_name: claim.fetch(:as_written)
-        )
+      claims.flat_map do |downcased, claim|
+        organizations_by_downcased_name.fetch(downcased, []).map do |organization|
+          Candidate.new(
+            organization_id: organization.id,
+            organization_name: organization.name,
+            evidence_kind: SIGNATURE_BLOCK,
+            letter_count: claim.fetch(:count),
+            claimed_name: claim.fetch(:as_written)
+          )
+        end
       end
     end
 
@@ -72,7 +71,7 @@ module Campaigns
     def bill_position_candidates
       @bill_position_candidates ||=
         OrganizationBillPosition
-          .where(bill_id: bill.id, active: true)
+          .where(bill_id: bill.id, active: true, organization: Organization.eligible_for_locale(bill.sway_locale_id))
           .includes(:organization)
           .filter_map do |position|
             organization = position.organization
@@ -90,7 +89,7 @@ module Campaigns
     def claimed_organization_names(campaign)
       names = campaign_letters(campaign).filter_map do |letter|
         raw_name = letter.dig("source_evidence", "org_name").presence || letter.dig("extracted_org", "org_name")
-        raw_name.to_s.squeeze(" ").strip.presence
+        Organization.normalize_name(raw_name).presence
       end
 
       names.each_with_object({}) do |name, claims|
@@ -131,8 +130,8 @@ module Campaigns
     def organizations_by_downcased_name
       @organizations_by_downcased_name ||=
         Organization
-          .where(sway_locale_id: bill.sway_locale_id)
-          .index_by { |organization| organization.name.to_s.downcase }
+          .eligible_for_locale(bill.sway_locale_id)
+          .group_by { |organization| organization.name.to_s.downcase }
     end
   end
 end

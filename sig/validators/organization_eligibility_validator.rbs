@@ -1,0 +1,3 @@
+class OrganizationEligibilityValidator < ActiveModel::EachValidator
+  def validate_each: (Campaign | OrganizationBillPosition | ArticleBill, Symbol attribute, Organization organization) -> void
+end

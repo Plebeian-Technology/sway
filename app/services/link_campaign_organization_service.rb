@@ -8,7 +8,7 @@ class LinkCampaignOrganizationService
     @actor = actor
     @decision = decision.to_s
     @organization_id = organization_id.presence
-    @organization_name = organization_name.to_s.squeeze(" ").strip.presence
+    @organization_name = Organization.normalize_name(organization_name).presence
   end
 
   def call
@@ -26,7 +26,7 @@ class LinkCampaignOrganizationService
       return :organization_not_found if organization.nil?
 
       # @lat: [[campaign-organization-link#Why an organization from another locale is refused]]
-      return :organization_wrong_locale unless organization.sway_locale_id == @bill.sway_locale_id
+      return :organization_wrong_locale unless organization.eligible_for_locale?(@bill.sway_locale_id)
 
       write(decision: Campaign::LINKED, organization: organization)
       :linked
@@ -41,15 +41,21 @@ class LinkCampaignOrganizationService
     else
       :organization_required
     end
+  rescue ActiveRecord::SoleRecordExceeded
+    :organization_ambiguous
   end
 
   def find_or_create_organization(name)
-    existing = Organization.where(sway_locale_id: @bill.sway_locale_id).where("LOWER(name) = ?", name.downcase).first
-    return existing if existing
+    matches = Organization.eligible_for_locale(@bill.sway_locale_id).with_name(name)
+    return matches.sole if matches.exists?
 
-    Organization.create!(name: name, sway_locale: @bill.sway_locale)
-  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
-    Organization.where(sway_locale_id: @bill.sway_locale_id).where("LOWER(name) = ?", name.downcase).first || raise(e)
+    begin
+      Organization.create!(name: name, sway_locale: @bill.sway_locale)
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+      raise unless matches.exists?
+
+      matches.sole
+    end
   end
 
   def clear

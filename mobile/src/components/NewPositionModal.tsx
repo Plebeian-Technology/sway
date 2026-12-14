@@ -7,6 +7,8 @@ import { FormField } from "./ui/FormField";
 import { Pressable } from "./ui/Pressable";
 import { useOrganizationPositions } from "../hooks/useOrganizationPositions";
 import { useBills } from "../hooks/useBills";
+import { useOptionalBootstrap } from "../hooks/useBootstrap";
+import { resolveActiveLocaleId } from "../utils/locale";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { billHeadline } from "../utils/billTitle";
 import type { BillRecord } from "../hooks/useBills";
@@ -16,7 +18,7 @@ export interface NewPositionModalProps {
     onClose: () => void;
     orgId: number;
     membershipId: number;
-    swayLocaleId?: number;
+    swayLocaleId?: number | null;
     onSuccess?: () => Promise<void> | void;
 }
 
@@ -27,11 +29,19 @@ export function NewPositionModal({
     onClose,
     orgId,
     membershipId,
-    swayLocaleId = 0,
+    swayLocaleId,
     onSuccess,
 }: NewPositionModalProps) {
     const { propose } = useOrganizationPositions(orgId, membershipId, { enabled: false });
-    const { data: bills } = useBills(swayLocaleId, { enabled: visible });
+    const context = useOptionalBootstrap();
+    const localeId =
+        swayLocaleId ??
+        resolveActiveLocaleId(
+            context?.selectedSwayLocaleId,
+            context?.bootstrap?.sway_locales,
+            context?.bootstrap?.locale?.id,
+        );
+    const { data: bills } = useBills(localeId, { enabled: visible });
 
     const [query, setQuery] = useState("");
     const [selectedBillId, setSelectedBillId] = useState<number | null>(null);

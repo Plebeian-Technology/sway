@@ -19,8 +19,12 @@ jest.mock("../../src/hooks/useOrganizationPositions", () => ({
     }),
 }));
 
+jest.mock("../../src/hooks/useBootstrap", () => ({
+    useOptionalBootstrap: () => ({ selectedSwayLocaleId: 12 }),
+}));
+
 jest.mock("../../src/hooks/useBills", () => ({
-    useBills: () => ({
+    useBills: jest.fn(() => ({
         data: [
             { id: 1, external_id: "HB0001", title: "Test Bill One" },
             { id: 2, external_id: "SB0002", title: "Test Bill Two" },
@@ -28,7 +32,7 @@ jest.mock("../../src/hooks/useBills", () => ({
         loading: false,
         error: null,
         refresh: jest.fn(),
-    }),
+    })),
 }));
 
 jest.mock("expo-haptics", () => ({
@@ -36,6 +40,7 @@ jest.mock("expo-haptics", () => ({
     ImpactFeedbackStyle: { Light: "Light" },
 }));
 
+import { useBills } from "../../src/hooks/useBills";
 import { NewPositionModal } from "../../src/components/NewPositionModal";
 
 const wrap = (ui: React.ReactElement) => render(<ThemeProvider initialMode="light">{ui}</ThemeProvider>);
@@ -43,6 +48,13 @@ const wrap = (ui: React.ReactElement) => render(<ThemeProvider initialMode="ligh
 describe("NewPositionModal", () => {
     beforeEach(() => {
         mockPropose.mockReset();
+    });
+
+    test("uses the selected locale for a global organization and the local chapter's own locale", () => {
+        wrap(<NewPositionModal visible onClose={jest.fn()} orgId={1} membershipId={12} swayLocaleId={null} />);
+        expect(useBills).toHaveBeenLastCalledWith(12, { enabled: true });
+        wrap(<NewPositionModal visible onClose={jest.fn()} orgId={2} membershipId={13} swayLocaleId={4} />);
+        expect(useBills).toHaveBeenLastCalledWith(4, { enabled: true });
     });
 
     test("module exports NewPositionModal", () => {

@@ -40,7 +40,6 @@ RSpec.describe "BillInterestingScoreCalculator", type: :service do
       create(
         :organization_bill_position,
         bill: bill,
-        organization: create(:organization),
         support: "FOR",
         active: true
       )
@@ -49,7 +48,6 @@ RSpec.describe "BillInterestingScoreCalculator", type: :service do
       create(
         :organization_bill_position,
         bill: bill,
-        organization: create(:organization),
         support: "AGAINST",
         active: true
       )
@@ -192,14 +190,12 @@ RSpec.describe "BillInterestingScoreCalculator", type: :service do
       create(
         :organization_bill_position,
         bill: bill,
-        organization: create(:organization),
         support: "support",
         active: true
       )
       create(
         :organization_bill_position,
         bill: bill,
-        organization: create(:organization),
         support: "oppose",
         active: true
       )
@@ -217,7 +213,6 @@ RSpec.describe "BillInterestingScoreCalculator", type: :service do
       create(
         :organization_bill_position,
         bill: bill,
-        organization: create(:organization),
         support: "garbage-value",
         active: true
       )

@@ -70,6 +70,8 @@ class CampaignsController < ApplicationController
       refuse_organization_link("Invalid decision (expected linked|none|undetermined)")
     when :organization_required
       refuse_organization_link("Choose an organization, or record that there is none")
+    when :organization_ambiguous
+      refuse_organization_link("Choose the local or global organization with this name.")
     when :organization_name_too_long
       refuse_organization_link("Organization name must be #{Campaign::MAX_NAME_CHARS} characters or fewer")
     when :organization_not_found

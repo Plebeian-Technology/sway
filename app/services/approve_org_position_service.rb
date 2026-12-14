@@ -115,6 +115,8 @@ class ApproveOrgPositionService
     :coverage_not_acknowledged
   rescue ClaimedAffiliationNotFound
     :claimed_affiliation_not_found
+  rescue NewsOrgPositionGroundingService::AmbiguousOrganization
+    :organization_ambiguous
   rescue OrganizationHasUsers
     :organization_has_users
   end

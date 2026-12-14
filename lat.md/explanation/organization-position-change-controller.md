@@ -31,6 +31,8 @@ An active member may propose a position change, while only an organization admin
 
 [[app/controllers/organizations/positions_controller.rb#PositionsController#verify_is_active_member!]] guards create, new, and update. Those writes create or reuse a pending [[app/models/organization_bill_position_change.rb#OrganizationBillPositionChange]]; an administrator's approval service applies the proposal. Rejected or approved changes are finalized and cannot be edited again.
 
+A member can propose a position on any bill the [[domain-entities#Organizations and campaigns|organization is eligible for]]. The web picker uses the current sessions across all locales for a global organization. The [[mobile/src/components/NewPositionModal.tsx#NewPositionModal|mobile picker]] loads one locale at a time, so it uses the member’s selected locale for a global organization and the chapter’s own locale for a local one.
+
 ## Position changes expose decisions without a collection route
 
 The position-change routes permit update and destroy but provide no index action for listing approval records.

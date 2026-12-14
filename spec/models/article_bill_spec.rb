@@ -42,6 +42,19 @@ RSpec.describe ArticleBill, type: :model do
   let(:bill) { create(:bill, sway_locale:) }
 
   describe "validations" do
+    it "rejects a local partner outside the bill's locale and allows a global one" do
+      local = create(:organization, sway_locale: create(:sway_locale, :baltimore))
+      bill = create(:bill, sway_locale: create(:sway_locale, :maryland))
+      link = described_class.new(
+        bill:, organization: local, partner_slug: "partner", article_url: "https://example.org", article_title: "Vote"
+      )
+
+      expect(link).not_to be_valid
+      expect(link.errors[:organization]).to be_present
+      link.organization = create(:organization, sway_locale: nil)
+      expect(link).to be_valid
+    end
+
     it "is valid with valid attributes" do
       article_bill = described_class.new(
         bill:,
@@ -85,7 +98,7 @@ RSpec.describe ArticleBill, type: :model do
     end
 
     it "allows the same article_url on a different bill" do
-      other_bill = create(:bill)
+      other_bill = create(:bill, sway_locale:)
       described_class.create!(
         bill:,
         organization:,

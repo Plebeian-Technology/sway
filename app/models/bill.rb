@@ -117,6 +117,8 @@ class Bill < ApplicationRecord
   # @lat: [[bill-interesting-score-design#Why Bill needs dependent: :delete_all on bill_interesting_scores]]
   has_many :bill_interesting_scores, dependent: :delete_all
 
+  validate :linked_organizations_match_locale, on: :update, if: :will_save_change_to_sway_locale_id?
+
   before_validation :downcase_status
   # @lat: [[bill-external-id-normalisation#Callback placement]]
   before_validation :normalize_external_id
@@ -468,6 +470,16 @@ class Bill < ApplicationRecord
 
     stripped = value.strip
     self.external_id = stripped unless stripped == value
+  end
+
+  # @lat: [[domain-entities#Organizations and campaigns]]
+  def linked_organizations_match_locale
+    eligible_ids = Organization.eligible_for_locale(sway_locale_id).select(:id)
+    if organization_bill_positions.where.not(organization_id: eligible_ids).exists? ||
+        campaigns.where.not(organization_id: eligible_ids).exists? ||
+        article_bills.where.not(organization_id: eligible_ids).exists?
+      errors.add(:sway_locale, "must include every linked local organization")
+    end
   end
 
   # @lat: [[bill-status-normalisation#An unrecognised status is left where it is]]

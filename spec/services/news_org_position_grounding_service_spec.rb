@@ -148,6 +148,12 @@ RSpec.describe NewsOrgPositionGroundingService do
   end
 
   describe ".match_existing_organization" do
+    it "matches a global organization exactly and avoids fuzzy cross-scope links" do
+      global = create(:organization, sway_locale: nil, name: "Maryland Food Bank")
+      expect(described_class.match_existing_organization(bill, "MARYLAND  Food Bank")).to eq(global)
+      expect(described_class.match_existing_organization(bill, "Maryland Food Banks")).to be_nil
+    end
+
     it "matches exactly by normalized name" do
       existing_org = create(:organization, sway_locale: sway_locale, name: "Maryland Food Bank")
       matched = described_class.match_existing_organization(bill, "The Maryland Food Bank, Inc.")
@@ -295,6 +301,15 @@ RSpec.describe NewsOrgPositionGroundingService do
 
         expect(results.size).to eq(2)
         expect(results.pluck("org_name")).to contain_exactly("Maryland Food Bank", "ACLU of Maryland")
+      end
+
+      it "drops ambiguous global and local matches before canonicalizing drafts" do
+        create(:organization, sway_locale: nil, name: "Maryland Food Bank")
+        create(:organization, sway_locale: sway_locale, name: "Maryland Food Bank")
+        drafts = [{"org_name" => "Maryland Food Bank", "stance" => "support", "summary" => "Agrees"}]
+        expect(described_class.filter_draft_positions(
+          bill: bill, raw_positions: drafts, hearing_testimony_present: true
+        )).to be_empty
       end
 
       it "drops hearing drafts if the matched organization has user memberships" do

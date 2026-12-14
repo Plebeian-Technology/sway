@@ -36,6 +36,30 @@ RSpec.describe ApproveOrgPositionService do
     expect(position.active).to be(true)
   end
 
+  it "publishes on the matching global organization and respects its members" do
+    bill = create(:bill)
+    global = create(:organization, name: "Better Streets", sway_locale: nil)
+    params = {bill: bill, actor: create(:user), org_name: "BETTER Streets", support: "support", summary: "Backs it"}
+
+    expect(described_class.new(**params).call).to eq(:approved)
+    expect(OrganizationBillPosition.find_by!(bill: bill).organization).to eq(global)
+    create(:user_organization_membership, organization: global)
+    expect(described_class.new(**params).call).to eq(:organization_has_users)
+  end
+
+  it "refuses ambiguous global and local names without writing a position" do
+    bill = create(:bill)
+    global = create(:organization, name: "Better Streets", sway_locale: nil)
+    create(:organization, name: global.name, sway_locale: bill.sway_locale)
+
+    result = described_class.new(
+      bill: bill, actor: create(:user), org_name: global.name, support: "support", summary: "Backs it"
+    ).call
+
+    expect(result).to eq(:organization_ambiguous)
+    expect(OrganizationBillPosition.where(bill: bill)).to be_empty
+  end
+
   it "fuzzy-matches an existing org instead of creating a duplicate" do
     bill = create(:bill)
     create(:organization, name: "Sierra Club", sway_locale: bill.sway_locale)
