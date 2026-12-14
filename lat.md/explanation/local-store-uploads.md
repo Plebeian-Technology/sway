@@ -194,11 +194,11 @@ legal declaration rather than a build setting.
 
 ## Why one script runs the whole release
 
-A release is six steps in a fixed order, and three of them fail in ways that only show up much later or not at all.
+A release runs signing checks, the build, the upload, and release bookkeeping in order.
 
 `mobile/scripts/release.sh` runs them as one command per platform: it
 regenerates `credentials.json` from the vault, checks the signing material is
-present, builds, and uploads. The checks are the point. A missing
+present, builds, and uploads. A missing
 `play-service-account.json` otherwise surfaces after a full Android build; a
 `.p12` whose certificate does not match the provisioning profile surfaces as
 a code-signing error naming neither; and an `EXPO_PUBLIC_API_URL` left to a
@@ -209,6 +209,12 @@ It warns rather than refuses on a dirty working tree, because uncommitted
 files in a checkout are often someone else's and a release that blocks on someone else's
 uncommitted file helps nobody. The warning records what the build fingerprint
 will say.
+
+The local version source and production auto-increment in [[mobile/eas.json]] leave
+the new build number in [[mobile/app.json]]. After a successful upload, the
+release script formats and commits the file. The commit names only `app.json`,
+preserving other staged paths. A failed upload leaves the bump available for an
+upload retry with `--skip-build`, and an unchanged app config needs no commit.
 
 ## Why the release reads its own API address from app.json
 

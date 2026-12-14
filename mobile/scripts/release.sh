@@ -69,6 +69,16 @@ else
     "$here/with-vault-env.sh" APPLE_BUNDLE_ID -- "$here/upload-android.rb"
 fi
 
+if ! git -C "$mobile" diff --quiet HEAD -- app.json; then
+    step "Recording $platform release in Git"
+    pnpm --dir "$mobile/.." exec oxfmt "$mobile/app.json" ||
+        fail "upload succeeded, but formatting app.json for the commit failed"
+    if ! git -C "$mobile" diff --quiet HEAD -- app.json; then
+        git -C "$mobile" commit --only -m "chore(mobile): record $platform release" -- app.json ||
+            fail "upload succeeded, but committing app.json failed"
+    fi
+fi
+
 step "Done"
 if [ "$platform" = "ios" ]; then
     echo "the build appears under TestFlight once App Store Connect finishes processing"

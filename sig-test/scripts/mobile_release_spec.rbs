@@ -1,0 +1,13 @@
+module MobileReleaseSpecHelpers
+  @repo: String
+
+  def stub_script: (String path, String body) -> void
+
+  def git: (*String args) -> String
+
+  def release: (String platform, *String args, ?upload_status: String) -> [String, Process::Status]
+end
+
+class MobileReleaseSpecContext
+  include MobileReleaseSpecHelpers
+end
