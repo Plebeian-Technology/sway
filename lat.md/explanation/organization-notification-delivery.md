@@ -19,6 +19,14 @@ The service batches eligible users and their preference reads before choosing im
 
 It sends immediate notifications for `every_change` followers and queues daily or weekly followers through [[app/services/digest_org_notification_aggregator.rb#DigestOrgNotificationAggregator#enqueue]]. It calls the aggregator directly, so a missing class raises instead of silently dropping digests. The preference is checked before fan-out so disabled users receive no channel delivery.
 
+## A follower's current address determines bill eligibility
+
+Before an immediate send or digest enqueue, the bill's locale must belong to the follower's current address. An address can qualify for city, state, and federal bills through its [[app/models/address.rb#Address#sway_locale_attribute_sets|locale attribute sets]].
+
+Following an organization can span several jurisdictions. The [[app/services/notify_organization_followers_service.rb#NotifyOrganizationFollowersService#eligible_for_bill_locale?|eligibility check]] compares normalized address attributes with the bill's existing locale, so it never creates a locale. A missing address supplies no eligible locales.
+
+Moving changes eligibility for later fan-out. An item queued before the move can still appear in one digest because [[pending-org-digest-entry-design#Why rows are claimed before sending|dispatch claims the queued entries]] and [[pending-org-digest-entry-design#Why the master gate is re-checked at dispatch|checks the master preference again]].
+
 ## Immediate delivery uses a durable marker
 
 [[app/models/organization_notification_delivery.rb#OrganizationNotificationDelivery]] stores one marker for each position, user, change type, and delivery token. The unique index suppresses retries of the same event while allowing a later position change with a new token to send.

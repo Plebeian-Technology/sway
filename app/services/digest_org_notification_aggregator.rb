@@ -53,21 +53,24 @@ class DigestOrgNotificationAggregator
         user = users_by_id[uid]
 
         # @lat: [[pending-org-digest-entry-design#Why rows are claimed before sending]]
-        deleted_count = 0
-        PendingOrganizationDigestEntry.transaction do
-          row_ids.each_slice(1000) do |slice|
-            deleted_count += PendingOrganizationDigestEntry.where(id: slice).delete_all
-          end
+        claimed_ids = PendingOrganizationDigestEntry.transaction do
+          row_ids.each_slice(1000).flat_map do |slice|
+            pending = PendingOrganizationDigestEntry.where(id: slice)
+            ids = pending.pluck(:id)
+            pending.delete_all
+            ids
+          end.to_set
         end
 
-        next if deleted_count.zero?
+        next if claimed_ids.empty?
         next unless user && enabled_user_ids.include?(uid)
 
-        org_names = rows.map(&:org_id).uniq.filter_map { |id| org_names_by_id[id] }
+        claimed_rows = rows.select { |row| claimed_ids.include?(row.id) }
+        org_names = claimed_rows.map(&:org_id).uniq.filter_map { |id| org_names_by_id[id] }
         next if org_names.empty?
 
         period_label = (cadence_str == "weekly") ? "this week" : "today"
-        title, body = build_digest_copy(org_names, rows.map(&:change_types), period_label)
+        title, body = build_digest_copy(org_names, claimed_rows.map(&:change_types), period_label)
         url = "/organizations"
 
         OrgNotificationFanout.deliver(user: user, title: title, body: body, url: url)

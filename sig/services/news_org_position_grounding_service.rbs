@@ -1,4 +1,12 @@
 class NewsOrgPositionGroundingService
+  class AmbiguousOrganization < StandardError
+    attr_reader candidate_ids: Array[Integer]
+    def initialize: (Array[Organization] candidates) -> void
+  end
+
+  class InvalidOrganizationSelection < StandardError
+  end
+
   NAME_MATCH_THRESHOLD: Float
   MAX_SUMMARY_LENGTH: Integer
   MIN_AUTHORITY_CONFIDENCE: Float
@@ -26,7 +34,7 @@ class NewsOrgPositionGroundingService
   def self.eligible_reporting_articles: (Bill? bill) -> BillNewsArticle::ActiveRecord_Relation
   def self.reporting_eligible?: (Bill? bill) -> bool
   def self.normalize_organization_name: (untyped name) -> String
-  def self.match_existing_organization: (Bill? bill, untyped org_name) -> Organization?
+  def self.match_existing_organization: (Bill? bill, untyped org_name, ?organization_id: untyped) -> Organization?
   def self.organization_has_users?: (Organization? organization) -> bool
   def self.public_body_name?: (untyped name) -> bool
   def self.default_decision_adapter: (?decision_model: String?, ?route: Llm::RouteResolver::Route?) -> (Llm::OpenRouterAdapter | _DecisionAdapter)?
@@ -44,9 +52,11 @@ class NewsOrgPositionGroundingService
     untyped entry,
     bill: Bill?,
     ?decision_adapter: (Llm::OpenRouterAdapter | _DecisionAdapter | :default)?,
-    ?decision_model: String?
+    ?decision_model: String?,
+    ?organization_id: untyped
   ) -> bool
 
+  private def self.unmanaged_draft_organization_name: (Bill bill, String org_name, ?organization_id: untyped) -> String?
   private def self.build_source_registry: (Bill? bill, untyped snapshots) -> Hash[[Integer, Integer], Hash[Symbol, untyped]]
   private def self.direct_quote?: (String excerpt, String window) -> bool
   private def self.valid_spokesperson_authority?: (

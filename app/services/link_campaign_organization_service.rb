@@ -2,13 +2,14 @@
 
 # @lat: [[campaign-organization-link#Why this is a second approval and not part of the first]]
 class LinkCampaignOrganizationService
-  def initialize(bill:, campaign:, actor:, decision:, organization_id: nil, organization_name: nil)
+  def initialize(bill:, campaign:, actor:, decision:, organization_id: nil, organization_name: nil, organization_scope: nil)
     @bill = bill
     @campaign = campaign
     @actor = actor
     @decision = decision.to_s
     @organization_id = organization_id.presence
-    @organization_name = organization_name.to_s.squeeze(" ").strip.presence
+    @organization_name = Organization.normalize_name(organization_name).presence
+    @organization_scope = organization_scope&.to_s.presence
   end
 
   def call
@@ -26,11 +27,12 @@ class LinkCampaignOrganizationService
       return :organization_not_found if organization.nil?
 
       # @lat: [[campaign-organization-link#Why an organization from another locale is refused]]
-      return :organization_wrong_locale unless organization.sway_locale_id == @bill.sway_locale_id
+      return :organization_wrong_locale unless organization.eligible_for_locale?(@bill.sway_locale_id)
 
       write(decision: Campaign::LINKED, organization: organization)
       :linked
     elsif (name = @organization_name) && !name.empty?
+      return :invalid_organization_scope if @organization_scope && @organization_scope != "local"
       return :organization_name_too_long if name.length > Campaign::MAX_NAME_CHARS
 
       ActiveRecord::Base.transaction do
@@ -41,15 +43,23 @@ class LinkCampaignOrganizationService
     else
       :organization_required
     end
+  rescue ActiveRecord::SoleRecordExceeded
+    :organization_ambiguous
   end
 
+  # @lat: [[campaign-organization-link#Creating an organization when none of the candidates match]]
   def find_or_create_organization(name)
-    existing = Organization.where(sway_locale_id: @bill.sway_locale_id).where("LOWER(name) = ?", name.downcase).first
-    return existing if existing
+    matches = Organization.eligible_for_locale(@bill.sway_locale_id).with_name(name)
+    matches = matches.where(sway_locale_id: @bill.sway_locale_id) if @organization_scope == "local"
+    return matches.sole if matches.exists?
 
-    Organization.create!(name: name, sway_locale: @bill.sway_locale)
-  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
-    Organization.where(sway_locale_id: @bill.sway_locale_id).where("LOWER(name) = ?", name.downcase).first || raise(e)
+    begin
+      Organization.create!(name: name, sway_locale: @bill.sway_locale)
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+      raise unless matches.exists?
+
+      matches.sole
+    end
   end
 
   def clear

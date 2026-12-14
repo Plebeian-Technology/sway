@@ -108,6 +108,34 @@ RSpec.describe "Campaign writes for a bearer request", type: :request do
       expect(campaign.reload.organization_id).to eq(organization.id)
     end
 
+    it "reuses the local organization when the phone requests local creation and both scopes match" do
+      create(:organization, name: organization.name, sway_locale: nil)
+
+      expect {
+        post link_path,
+          params: {decision: "linked", organization_name: organization.name, organization_scope: "local"},
+          headers: json_headers
+      }.not_to change(Organization, :count)
+
+      expect(response).to have_http_status(:ok)
+      expect(campaign.reload.organization).to eq(organization)
+    end
+
+    it "refuses a request to create a global organization using the existing error contract" do
+      global = create(:organization, name: "Shared Coalition", sway_locale: nil)
+
+      post link_path,
+        params: {decision: "linked", organization_name: global.name, organization_scope: "global"},
+        headers: json_headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig("error", "code")).to eq("validation_failed")
+      expect(response.parsed_body.dig("error", "details", "campaign_organization")).to eq(
+        "Campaigns can only create organizations local to the bill."
+      )
+      expect(campaign.reload.organization).to be_nil
+    end
+
     it "records that there is no organization and answers 200 JSON with the notice" do
       post link_path, params: {decision: "none"}, headers: json_headers
 

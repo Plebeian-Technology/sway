@@ -53,7 +53,8 @@ RSpec.describe Campaign, type: :model do
     # @lat: [[campaign-approval#An organization link carries the decision that made it]]
     it "may belong to an organization" do
       org = create(:organization)
-      record = create(:campaign, organization: org, organization_link_decision: Campaign::LINKED)
+      record = create(:campaign, bill: create(:bill, sway_locale: org.sway_locale),
+        organization: org, organization_link_decision: Campaign::LINKED)
       expect(record.organization).to eq(org)
     end
 
@@ -157,6 +158,14 @@ RSpec.describe Campaign, type: :model do
   # The two columns have to agree: a row saying "linked" with no
   # organization, or an organization under any other decision, is a record
   # nobody can read.
+  it "rejects a linked local organization outside the bill's locale" do
+    other = create(:organization, sway_locale: create(:sway_locale, :baltimore))
+    campaign = create(:campaign, bill: create(:bill, sway_locale: create(:sway_locale, :maryland)))
+
+    expect(campaign.update(organization: other, organization_link_decision: Campaign::LINKED)).to be(false)
+    expect(campaign.errors[:organization]).to be_present
+  end
+
   describe "the organization link invariant" do
     let(:campaign) { create(:campaign) }
     let(:organization) { create(:organization, sway_locale: campaign.bill.sway_locale) }

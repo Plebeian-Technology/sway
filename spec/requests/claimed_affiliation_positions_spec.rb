@@ -224,6 +224,32 @@ RSpec.describe "POST /bills/:id/approve_org_position (claimed affiliation)", typ
         .map { |entry| entry.payload["draft_id"] }
     end
 
+    it "offers the matching scopes in Inertia and publishes the choice as a claimed affiliation" do
+      global = create(:organization, name: "Waverly Tenants Alliance", sway_locale: nil)
+      local = create(:organization, name: global.name, sway_locale: sway_locale)
+      params = {org_name: global.name, support: "support", summary: "Backs the bill.", claimed_affiliation_position: 1}
+
+      post approve_org_position_bill_path(bill), params: params
+
+      expect(response).to redirect_to(positions_bill_creator_path(bill))
+      follow_redirect! headers: {"X-Inertia" => "true", "X-Inertia-Version" => InertiaRails.configuration.version.to_s}
+      expect(response.parsed_body.dig("props", "errors", "org_position_candidate_ids")).to contain_exactly(global.id, local.id)
+      candidates = response.parsed_body.dig("props", "organizations")
+      expect(candidates).to include(
+        a_hash_including("id" => global.id, "sway_locale_id" => nil),
+        a_hash_including("id" => local.id, "sway_locale_id" => sway_locale.id)
+      )
+      expect(bill.organization_bill_positions).to be_empty
+
+      post approve_org_position_bill_path(bill), params: params.merge(organization_id: global.id)
+
+      expect(flash[:notice]).to include("Approved")
+      expect(bill.organization_bill_positions.reload.sole).to have_attributes(
+        organization_id: global.id, source_kind: "hearing_testimony"
+      )
+      expect(logged_draft_ids).to eq(["#{bill.id}-letter-1"])
+    end
+
     it "records the letter the operator acted on, rather than a nil draft id" do
       post approve_org_position_bill_path(bill),
         params: {

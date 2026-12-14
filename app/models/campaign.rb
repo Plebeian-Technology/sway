@@ -69,6 +69,7 @@ class Campaign < ApplicationRecord
 
   validates :support, :summary, presence: {message: "can't be blank"}
 
+  validates :organization, organization_eligibility: true, allow_nil: true
   validates :organization_link_decision, inclusion: {in: ORGANIZATION_LINK_DECISIONS}, allow_nil: true
 
   # @lat: [[campaign-organization-link#Why an organization from another locale is refused]]

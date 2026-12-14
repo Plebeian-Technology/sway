@@ -15,7 +15,7 @@ class Organizations::PositionsController < Organizations::BaseController
 
     def verify_is_active_member!: () -> void
 
-    def pickable_bills: -> Bill::ActiveRecord_Relation
+    def pickable_bills: (SwayLocale locale) -> Bill::ActiveRecord_Relation
 
     def set_position: -> untyped
 

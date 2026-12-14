@@ -5,6 +5,7 @@ import { Linking, Text, TextInput, View } from "react-native";
 import { Routes } from "../../../api/routes";
 import { useAdminMutation, type UseAdminMutationResult } from "../../../hooks/admin/useAdminMutation";
 import type { BillCreatorTabProps } from "../../../hooks/admin/useBillCreator";
+import OrganizationApprovalChoice, { type OrganizationApprovalCandidate } from "./OrganizationApprovalChoice";
 import { usePolling } from "../../../hooks/admin/usePolling";
 import { isSafeCitationUrl } from "../../../utils/safeUrl";
 import { Pressable } from "../../ui/Pressable";
@@ -140,6 +141,7 @@ interface DraftPositionCardProps {
     billId: number;
     index: number;
     draft: DraftPosition;
+    organizations: OrganizationApprovalCandidate[];
     testimonyMissing: boolean;
     runInFlight: boolean;
     testimonyLeftOutUnacknowledged: boolean;
@@ -150,6 +152,7 @@ const DraftPositionCard: React.FC<DraftPositionCardProps> = ({
     billId,
     index,
     draft,
+    organizations,
     testimonyMissing,
     runInFlight,
     testimonyLeftOutUnacknowledged,
@@ -168,6 +171,7 @@ const DraftPositionCard: React.FC<DraftPositionCardProps> = ({
     const [summaryDraft, setSummaryDraft] = useState("");
     const [overrideSent, setOverrideSent] = useState(false);
     const [overrideDismissed, setOverrideDismissed] = useState(false);
+    const [approvalAttempt, setApprovalAttempt] = useState<{ name: string; organizationId?: number }>();
 
     const submitting = approve.loading || reject.loading;
     const newsSourced = isNewsSourced(draft);
@@ -178,7 +182,8 @@ const DraftPositionCard: React.FC<DraftPositionCardProps> = ({
         runInFlight ||
         (!newsSourced && testimonyLeftOutUnacknowledged);
 
-    const submitApprove = async (overridePrivateIndividual: boolean) => {
+    const submitApprove = async (overridePrivateIndividual: boolean, organizationId?: number) => {
+        setApprovalAttempt({ name: orgName, organizationId });
         setOverrideSent(overridePrivateIndividual);
         setOverrideDismissed(false);
         const response = await approve.run({
@@ -188,6 +193,7 @@ const DraftPositionCard: React.FC<DraftPositionCardProps> = ({
             index,
             draft_org_name: draft.org_name,
             draft_token: draft.draft_token,
+            ...(organizationId === undefined ? {} : { organization_id: organizationId }),
             ...(overridePrivateIndividual ? { override_private_individual: true } : {}),
         });
         if (response !== undefined) await refresh();
@@ -217,9 +223,11 @@ const DraftPositionCard: React.FC<DraftPositionCardProps> = ({
     };
 
     const approveRefusal = refusalOf(approve);
-    const offerOverride =
-        approve.fieldErrors?.private_individual_refusal === true && !overrideSent && !overrideDismissed;
-    const refusal = offerOverride ? refusalOf(reject) : (approveRefusal ?? refusalOf(reject));
+    const activeApproval = approvalAttempt?.name === orgName ? approve.fieldErrors : null;
+    const offerOverride = activeApproval?.private_individual_refusal === true && !overrideSent && !overrideDismissed;
+    const candidateIds = !editing ? activeApproval?.org_position_candidate_ids : undefined;
+    const refusal =
+        offerOverride || Array.isArray(candidateIds) ? refusalOf(reject) : (approveRefusal ?? refusalOf(reject));
 
     const locator = [
         draft.excerpt_page !== null && draft.excerpt_page !== undefined ? `p. ${draft.excerpt_page}` : null,
@@ -366,6 +374,13 @@ const DraftPositionCard: React.FC<DraftPositionCardProps> = ({
                     </Pressable>
                 </View>
             )}
+            <OrganizationApprovalChoice
+                candidateIds={candidateIds}
+                organizations={organizations}
+                disabled={submitting || approveDisabled}
+                onChoose={(id) => void submitApprove(overrideSent, id)}
+                refresh={refresh}
+            />
             {offerOverride ? (
                 <View testID={`${testID}-override`} className={panelClass}>
                     <Text className={labelText}>Approve anyway?</Text>
@@ -377,7 +392,7 @@ const DraftPositionCard: React.FC<DraftPositionCardProps> = ({
                             testID={`${testID}-override-confirm`}
                             variant="destructive"
                             disabled={submitting}
-                            onPress={() => void submitApprove(true)}
+                            onPress={() => void submitApprove(true, approvalAttempt?.organizationId)}
                         >
                             <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
                                 Approve anyway
@@ -404,6 +419,7 @@ const DraftPositionCard: React.FC<DraftPositionCardProps> = ({
 
 const DraftPositionsSection: React.FC<BillCreatorTabProps> = ({ billId, data, refresh }) => {
     const bill = (data.bill ?? {}) as PositionsBill;
+    const organizations = (data.organizations ?? []) as OrganizationApprovalCandidate[];
     const provisioning = bill.bill_llm_provisioning ?? null;
     const pipelineStatus = bill.bill_pipeline_refresh?.status ?? null;
     const pipelineBusy = pipelineStatus !== null && !TERMINAL_RUN_STATUSES.includes(pipelineStatus);
@@ -455,6 +471,7 @@ const DraftPositionsSection: React.FC<BillCreatorTabProps> = ({ billId, data, re
                     billId={billId}
                     index={rawIndex}
                     draft={draft}
+                    organizations={organizations}
                     testimonyMissing={testimonyMissing}
                     runInFlight={runInFlight}
                     testimonyLeftOutUnacknowledged={testimonyLeftOutUnacknowledged}

@@ -38,7 +38,7 @@ Every position is checked for completeness (`bill_id`, `organization_id`, a non-
 
 An unknown or duplicated `organization_id` used to only surface as a raw database error.
 
-An unknown or duplicated `organization_id` used to only surface as a raw database error — and because the old code ran the "switch off missing organizations" delete FIRST and it committed immediately, that database error arrived AFTER every previously-approved position on the bill had already been wiped out. Checking organization ids for uniqueness and existence before touching anything at all is what stops a malformed request from wiping out real, previously-approved data on its way to failing. Existence is judged within the bill's own jurisdiction: an organization belonging to another `sway_locale` is refused, because an organization holding a position on a bill outside its jurisdiction is not a row the system can produce.
+An unknown or duplicated `organization_id` used to only surface as a raw database error — and because the old code ran the "switch off missing organizations" delete FIRST and it committed immediately, that database error arrived AFTER every previously-approved position on the bill had already been wiped out. Checking organization ids for uniqueness and existence before touching anything at all is what stops a malformed request from wiping out real, previously-approved data on its way to failing. The batch uses [[domain-entities#Organizations and campaigns|organization eligibility]] so an invalid local chapter cannot displace valid positions.
 
 ## Why the write upserts by (bill, organization) instead of deleting and re-inserting
 

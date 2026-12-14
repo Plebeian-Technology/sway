@@ -8,17 +8,16 @@ module Public
     MAX_ORGANIZATIONS_PER_INDEX_PAGE = 100
 
     def index
-      scope = Organization.all
       filter_locale_id = params[:sway_locale_id].presence || params[:locale_id].presence
       # @lat: [[public-organizations-endpoint#Why the web list defaults to the current locale and JSON does not]]
       filter_locale_id ||= current_sway_locale&.id&.to_s unless mobile_api_request?
-      scope = scope.where(sway_locale_id: filter_locale_id) if filter_locale_id.present?
+      scope = filter_locale_id.present? ? Organization.eligible_for_locale(filter_locale_id) : Organization.all
 
       # @lat: [[public-organizations-endpoint#Why the name search escapes its own wildcards]]
       org_search = params[:org_search].presence if params[:org_search].is_a?(String)
       if org_search
-        pattern = "%#{Organization.sanitize_sql_like(org_search)}%"
-        scope = scope.where(Organization.arel_table[:name].matches(pattern, "\\"))
+        pattern = "%#{Organization.sanitize_sql_like(Organization.name_key_for(org_search))}%"
+        scope = scope.where(Organization.arel_table[:name_key].matches(pattern, "\\"))
       end
 
       if ActiveModel::Type::Boolean.new.cast(params[:following]) && current_user
@@ -69,7 +68,8 @@ module Public
 
     def show
       # @lat: [[public-organizations-endpoint#The public organizations endpoint#Why the list preloads icons and the detail does not]]
-      org = Organization.find(params[:id])
+      # @lat: [[public-organizations-endpoint#Former organization URLs use the surviving identity]]
+      org = Organization.find(OrganizationMerge.resolve(params[:id]))
       positions = org.organization_bill_positions.joins(:bill)
         .where(active: true)
         .map(&:to_public_json)

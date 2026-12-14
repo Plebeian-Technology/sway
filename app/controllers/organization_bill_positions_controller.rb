@@ -18,7 +18,7 @@ class OrganizationBillPositionsController < ApplicationController
     elsif params[:organization_id]
       positions =
         OrganizationBillPosition.joins(:bill).where(
-          organization: Organization.find_by(id: params[:organization_id])
+          organization_id: OrganizationMerge.resolve(params[:organization_id])
         )
       render json: OrganizationBillPositionResource.new(positions).serializable_hash,
         status: :ok
@@ -33,7 +33,7 @@ class OrganizationBillPositionsController < ApplicationController
     position =
       OrganizationBillPosition.joins(:bill).find_by(
         bill_id: params[:bill_id],
-        organization: Organization.find_by(id: params[:organization_id])
+        organization_id: OrganizationMerge.resolve(params[:organization_id])
       )
     # @lat: [[organization-position-removal#Organization position JSON preserves its empty shapes]]
     render json: position && OrganizationBillPositionResource.new(position).serializable_hash,

@@ -147,6 +147,40 @@ describe("DraftPositionsSection", () => {
         await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     });
 
+    it("retries an ambiguous draft approval with the chosen organization and original draft identity", async () => {
+        mockApiPost.mockRejectedValueOnce(
+            new ApiRequestError("validation_failed", "Validation failed.", { org_position_candidate_ids: [8, 9] }, 422),
+        );
+        const { refresh } = renderSection(
+            tabData(
+                {},
+                {
+                    organizations: [
+                        { id: 8, name: "Org B", sway_locale_id: null },
+                        { id: 9, name: "Org B", sway_locale_id: 3 },
+                        { id: 10, name: "Unrelated", sway_locale_id: 3 },
+                    ],
+                },
+            ),
+        );
+
+        fireEvent.press(screen.getByTestId("admin-draft-position-0-approve"));
+        expect(await screen.findByText("Approve for Org B (Global)")).toBeTruthy();
+        expect(screen.queryByText(/approve for unrelated/i)).toBeNull();
+        fireEvent.press(screen.getByText("Approve for Org B (Local)"));
+
+        expect(mockApiPost).toHaveBeenLastCalledWith(
+            "/bills/42/approve_org_position",
+            expect.objectContaining({
+                organization_id: 9,
+                index: 0,
+                draft_org_name: "Org B",
+                draft_token: "tok-b",
+            }),
+        );
+        await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    });
+
     it("applies edits on the card and sends them with the approval", async () => {
         renderSection(tabData());
 

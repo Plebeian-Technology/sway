@@ -1,0 +1,7 @@
+class HouseOrganizationConsolidationSpecContext
+  def canonical: () -> Organization
+  def source: () -> Organization
+  def service: () -> HouseOrganizationConsolidation
+  def bill: () -> Bill
+  def position: () -> OrganizationBillPosition
+end

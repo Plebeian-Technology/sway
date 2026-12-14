@@ -1,0 +1,18 @@
+class CreateOrganizationMerges < ActiveRecord::Migration
+end
+
+class MarkHouseOrganization < ActiveRecord::Migration
+end
+
+class HouseOrganizationMigrationRecord < ApplicationRecord
+end
+
+class MarkHouseOrganizationSpecContext < Object
+  @connection: ActiveRecord::ConnectionAdapters::AbstractAdapter
+end
+
+class Object
+  def run_house_migration: (?ActiveRecord::Migration migration, ?Symbol direction) -> void
+  def insert_legacy_organization: (Integer id, String name, ?sway_locale_id: Integer?) -> void
+  def insert_organization_alias: (Integer former_id, Integer canonical_id) -> void
+end

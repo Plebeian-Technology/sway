@@ -5,6 +5,7 @@ const routerPost = vi.fn<(...args: unknown[]) => void>();
 const routerReload = vi.fn<(...args: unknown[]) => void>();
 
 vi.mock("@inertiajs/react", () => ({
+    usePage: () => ({ props: {} }),
     router: {
         post: (...args: unknown[]) => routerPost(...args),
         reload: (...args: unknown[]) => routerReload(...args),

@@ -43,9 +43,11 @@ class ApproveOrgPositionService
   class OrganizationHasUsers < StandardError; end
   private_constant :OrganizationHasUsers
 
+  attr_reader :organization_candidate_ids
+
   # @lat: [[org-position-draft-identity-exemption#draft_org_name and draft_token]]
   def initialize(bill:, actor:, org_name:, support:, summary:, index: nil, draft_org_name: nil, draft_token: nil,
-    claimed_affiliation_position: nil, override_private_individual: false)
+    claimed_affiliation_position: nil, override_private_individual: false, organization_id: nil)
     @bill = bill
     @actor = actor
     @org_name = org_name.to_s.strip
@@ -55,6 +57,8 @@ class ApproveOrgPositionService
     @draft_org_name = draft_org_name
     @draft_token = draft_token
     @claimed_affiliation_position = claimed_affiliation_position
+    @organization_id = organization_id
+    @organization_candidate_ids = []
     @override_private_individual = ActiveModel::Type::Boolean.new.cast(override_private_individual) || false
     @private_individual_override_used = false
   end
@@ -115,6 +119,11 @@ class ApproveOrgPositionService
     :coverage_not_acknowledged
   rescue ClaimedAffiliationNotFound
     :claimed_affiliation_not_found
+  rescue NewsOrgPositionGroundingService::AmbiguousOrganization => error
+    @organization_candidate_ids = error.candidate_ids
+    :organization_ambiguous
+  rescue NewsOrgPositionGroundingService::InvalidOrganizationSelection
+    :invalid_organization_selection
   rescue OrganizationHasUsers
     :organization_has_users
   end
@@ -209,8 +218,10 @@ class ApproveOrgPositionService
     return false if entry.nil?
     return true if BillLlmProvisioning.draft_evidence_retracted?(entry)
 
-    if BillLlmProvisioning.draft_news_sourced?(entry)
-      return true unless NewsOrgPositionGroundingService.entry_still_grounded?(entry, bill: @bill)
+    if entry.is_a?(::Hash) && BillLlmProvisioning.draft_news_sourced?(entry)
+      same_name = Organization.name_key_for(entry["org_name"]) == Organization.name_key_for(@org_name)
+      organization_id = @organization_id if same_name
+      return true unless NewsOrgPositionGroundingService.entry_still_grounded?(entry, bill: @bill, organization_id: organization_id)
     end
 
     false
@@ -342,15 +353,18 @@ class ApproveOrgPositionService
 
   # @lat: [[organization-position-removal#Renaming an organization changes it everywhere in its locale]]
   def find_or_create_organization
-    matched = NewsOrgPositionGroundingService.match_existing_organization(@bill, @org_name)
+    matched = matched_organization
     raise OrganizationHasUsers if NewsOrgPositionGroundingService.organization_has_users?(matched)
 
     matched || Organization.create!(name: @org_name, sway_locale: @bill.sway_locale)
   end
 
   def matched_organization_has_users?
-    matched = NewsOrgPositionGroundingService.match_existing_organization(@bill, @org_name)
-    NewsOrgPositionGroundingService.organization_has_users?(matched)
+    NewsOrgPositionGroundingService.organization_has_users?(matched_organization)
+  end
+
+  def matched_organization
+    NewsOrgPositionGroundingService.match_existing_organization(@bill, @org_name, organization_id: @organization_id)
   end
 
   def neutral_position?

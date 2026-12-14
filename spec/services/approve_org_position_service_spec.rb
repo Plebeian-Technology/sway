@@ -36,6 +36,43 @@ RSpec.describe ApproveOrgPositionService do
     expect(position.active).to be(true)
   end
 
+  it "publishes on the matching global organization and respects its members" do
+    bill = create(:bill)
+    global = create(:organization, name: "Better Streets", sway_locale: nil)
+    params = {bill: bill, actor: create(:user), org_name: "BETTER Streets", support: "support", summary: "Backs it"}
+
+    expect(described_class.new(**params).call).to eq(:approved)
+    expect(OrganizationBillPosition.find_by!(bill: bill).organization).to eq(global)
+    create(:user_organization_membership, organization: global)
+    expect(described_class.new(**params).call).to eq(:organization_has_users)
+  end
+
+  it "refuses ambiguous global and local names without writing a position" do
+    bill = create(:bill)
+    global = create(:organization, name: "Better Streets", sway_locale: nil)
+    create(:organization, name: global.name, sway_locale: bill.sway_locale)
+
+    result = described_class.new(
+      bill: bill, actor: create(:user), org_name: global.name, support: "support", summary: "Backs it"
+    ).call
+
+    expect(result).to eq(:organization_ambiguous)
+    expect(OrganizationBillPosition.where(bill: bill)).to be_empty
+  end
+
+  it "keeps the managed-organization guard for deterministic global aliases" do
+    bill = create(:bill)
+    global = create(:organization, name: "Maryland Food Bank", sway_locale: nil)
+    create(:user_organization_membership, organization: global)
+    service = described_class.new(
+      bill: bill, actor: create(:user), org_name: "The Maryland Food Bank, Inc.",
+      support: "support", summary: "Backs it"
+    )
+
+    expect { expect(service.call).to eq(:organization_has_users) }.not_to change(Organization, :count)
+    expect(OrganizationBillPosition.where(bill: bill)).to be_empty
+  end
+
   it "fuzzy-matches an existing org instead of creating a duplicate" do
     bill = create(:bill)
     create(:organization, name: "Sierra Club", sway_locale: bill.sway_locale)
@@ -1624,6 +1661,30 @@ RSpec.describe ApproveOrgPositionService do
       position = OrganizationBillPosition.find_by!(bill: bill)
       expect(position.source_kind).to eq("news_article")
       expect(position.source_url).to eq("https://example.com/article")
+    end
+
+    it "keeps the news source and grounding checks when resolving an ambiguous draft by ID" do
+      global = create(:organization, name: news_draft.fetch("org_name"), sway_locale: nil)
+      local = create(:organization, name: global.name, sway_locale: sway_locale)
+      create(:user_organization_membership, organization: local, user: actor)
+      drafts = NewsOrgPositionGroundingService.filter_draft_positions(bill: bill, raw_positions: [news_draft])
+      provisioning = create(:bill_llm_provisioning, bill: bill, draft_org_positions: drafts)
+      params = {bill: bill, actor: actor, org_name: global.name, support: "support", summary: "Backs it",
+                index: 0, draft_token: BillLlmProvisioning.draft_token(drafts.sole)}
+
+      approval = described_class.new(**params)
+      expect(approval.call).to eq(:organization_ambiguous)
+      expect(approval.organization_candidate_ids).to contain_exactly(global.id, local.id)
+      expect(described_class.new(**params, organization_id: local.id).call).to eq(:organization_has_users)
+      bna.update!(approved: false)
+      expect(described_class.new(**params, organization_id: global.id).call).to eq(:evidence_retracted)
+      expect(provisioning.reload.draft_org_positions).not_to be_empty
+
+      bna.update!(approved: true)
+      expect(described_class.new(**params, organization_id: global.id).call).to eq(:approved)
+      expect(bill.organization_bill_positions.sole).to have_attributes(
+        organization_id: global.id, source_kind: "news_article", source_url: drafts.sole.fetch("source_url")
+      )
     end
 
     it "refuses approval with :organization_has_users when matched organization has user memberships" do

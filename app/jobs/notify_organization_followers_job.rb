@@ -8,7 +8,7 @@ class NotifyOrganizationFollowersJob < ApplicationJob
   def perform(organization_id, bill_id, change_type_strings, delivery_token = nil)
     # @lat: [[bill-session-archiving#Bill session archiving#Ingestion and pending work]]
     position = OrganizationBillPosition.joins(:bill).find_by(
-      organization_id: organization_id, bill_id: bill_id
+      organization_id: OrganizationMerge.resolve(organization_id), bill_id: bill_id
     )
     return unless position
 

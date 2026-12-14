@@ -7,9 +7,9 @@ lat:
 `Public::OrganizationsController` serves read-only organization browsing to everyone, signed in or not. It is a separate controller from the admin one so that the admin gate and the public reads cannot drift into the same class.
 
 `OrganizationsController` keeps its admin gate on `#create`. This controller
-answers four shapes: every active organization, the organizations of one
-locale, the ones the signed-in reader follows, and one organization with its
-bill positions.
+answers four shapes: every organization, the ones eligible for one locale,
+the ones the signed-in reader follows, and one organization with its bill
+positions.
 
 ## What a signed-out reader is never sent
 
@@ -44,8 +44,7 @@ icons, because every row there draws one.
 in any case, and combines with the locale filter. `applied_filters` echoes it,
 nil when absent.
 
-The search runs in the database, before the 100-row limit, so a match past the
-first hundred names is still found. SQLite's `LIKE` has no escape character
+The search uses the same [[app/models/organization.rb#Organization#name_key_for|normalized name key]] as exact lookup. It runs before the 100-row limit, so a match past the first hundred names is still found. SQLite's `LIKE` has no escape character
 unless the query names one, so escaping `%` and `_` alone leaves them acting as
 wildcards. The match names a backslash as its escape character, which makes a
 search for `50%` find "50% Coalition" and not "500 Club".
@@ -65,6 +64,18 @@ An Inertia request with no locale parameter is therefore filtered by the
 current locale and reports it in `applied_filters`. Without that default, the
 picker would name one locale while the list showed all of them.
 
-A JSON request with no locale parameter still returns every locale. The mobile
-app leaves the locale parameter off when no locale is chosen, and narrowing that
-request would change what the app shows.
+A public JSON request with no locale parameter spans every locale. The mobile
+app leaves the parameter off when no locale is chosen, preserving its unfiltered view.
+
+The directory and `/api/organizations` select matching local organizations
+and global organizations through [[app/models/organization.rb#Organization|Organization]]'s
+eligibility scope. Each eligible row appears once. Global scope uses null in the
+existing locale fields (see [[mobile-organizations-hook#Payload fields]]), so a
+global group and its same-name local chapter can appear side by side with their
+own IDs and scope labels.
+
+## Former organization URLs use the surviving identity
+
+Organization detail reads use the aliases from [[consolidate-house-organization#Consolidate reviewed house organizations]] to serve the surviving organization at a former URL. The same aliases keep [[partner-article-engagement#Administrative interface|numeric partner-report URLs]] and [[organization-position-removal#Organization position JSON preserves its empty shapes|admin position reads]] working.
+
+The same response shape keeps a bookmarked page and a mobile deep link readable. The payload identifies the surviving organization by its own ID so memberships and tracking apply to the shared identity.

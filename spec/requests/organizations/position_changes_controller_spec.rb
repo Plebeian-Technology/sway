@@ -10,8 +10,7 @@ RSpec.describe "Organizations::PositionChangesController", type: :request do
     include_examples "requires organization admin",
       verb: :patch,
       path: -> {
-        bill = create(:bill)
-        position = create(:organization_bill_position, organization: organization, bill: bill)
+        position = create(:organization_bill_position, organization: organization)
         position_change = create(:organization_bill_position_change,
           organization_bill_position: position)
         "/organizations/#{organization.id}/position_changes/#{position_change.id}"

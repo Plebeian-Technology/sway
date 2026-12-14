@@ -485,7 +485,7 @@ declare module "sway" {
             interesting_score_normalized: number | null;
         }
         interface IOrganizationBase extends IIDObject {
-            sway_locale_id: number;
+            sway_locale_id: number | null;
             name: string;
             icon_url?: string;
         }
@@ -521,7 +521,7 @@ declare module "sway" {
         interface IPublicOrganization extends IIDObject {
             name: string;
             icon_url?: string | null;
-            sway_locale_id: number;
+            sway_locale_id: number | null;
             sway_locale_slug?: string | null;
             created_at?: string;
             managed_on_sway: boolean;

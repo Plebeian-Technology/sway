@@ -10,6 +10,17 @@ RSpec.describe "Organization::Positions", type: :request do
   let(:bill) { create(:bill, sway_locale: organization.sway_locale) }
 
   describe "POST /organization/:id/positions" do
+    it "accepts a member's proposal for a global organization" do
+      _, user = setup
+      global = create(:organization, sway_locale: nil)
+      create(:user_organization_membership, user: user, organization: global)
+
+      post organization_positions_path(global),
+        params: {bill_id: bill.id, support: "support", summary: "Backs it"}
+
+      expect(OrganizationBillPosition.find_by!(organization: global, bill: bill).active).to be(false)
+    end
+
     it "creates a new position for the user" do
       _, user = setup
       _membership =
@@ -333,8 +344,7 @@ RSpec.describe "Organization::Positions", type: :request do
       include_examples "requires organization admin",
         verb: :delete,
         path: -> {
-          bill = create(:bill)
-          position = create(:organization_bill_position, organization: organization, bill: bill)
+          position = create(:organization_bill_position, organization: organization)
           "/organizations/#{organization.id}/positions/#{position.id}"
         }
     end
@@ -412,6 +422,41 @@ RSpec.describe "Organization::Positions", type: :request do
 
       expect(inertia).to render_component(Pages::NEW_USER_ORGANIZATION_POSITION)
       expect(inertia.props.keys).to include("membership", "bills")
+    end
+
+    it "selects a global organization's jurisdiction before capping unclaimed bills" do
+      _, user = setup
+      global = create(:organization, sway_locale: nil)
+      create(:user_organization_membership, user: user, organization: global)
+      city = create(:bill, sway_locale: create(:sway_locale, :baltimore), introduced_date_time_utc: 5.days.ago)
+      state = create(:bill, sway_locale: create(:sway_locale, :maryland), introduced_date_time_utc: 1.day.ago)
+      stub_const("BillsController::BILLS_INDEX_PAGE_SIZE", 1)
+
+      get new_organization_position_path(global)
+      expect(inertia.props[:position_locales].pluck("id")).to include(city.sway_locale_id, state.sway_locale_id)
+      expect(inertia.props[:position_locale_id]).to be_present
+
+      [city, state].each do |selected|
+        get new_organization_position_path(global), params: {position_locale_id: selected.sway_locale_id}
+        expect(inertia.props[:position_locale_id]).to eq(selected.sway_locale_id)
+        expect(inertia.props[:bills].pluck("id")).to eq([selected.id])
+      end
+
+      get new_organization_position_path(global), params: {position_locale_id: "bogus"}
+      expect(inertia.props[:position_locales].pluck("id")).to include(inertia.props[:position_locale_id])
+    end
+
+    it "keeps a chapter in its own jurisdiction when the query names another" do
+      _, user = setup
+      chapter = create(:organization, sway_locale: create(:sway_locale, :baltimore))
+      create(:user_organization_membership, user: user, organization: chapter)
+      own = create(:bill, sway_locale: chapter.sway_locale)
+      other = create(:bill, sway_locale: create(:sway_locale, :maryland))
+
+      get new_organization_position_path(chapter), params: {position_locale_id: other.sway_locale_id}
+      expect(inertia.props[:bills].pluck("id")).to include(own.id)
+      expect(inertia.props[:bills].pluck("id")).not_to include(other.id)
+      expect(inertia.props[:position_locales]).to eq([])
     end
 
     it "offers the current session's unclaimed bills, newest first, up to the index page size" do

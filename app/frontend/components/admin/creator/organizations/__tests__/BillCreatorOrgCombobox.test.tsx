@@ -39,6 +39,27 @@ const setup = (overrides: Partial<React.ComponentProps<typeof BillCreatorOrgComb
 };
 
 describe("BillCreatorOrgCombobox", () => {
+    it("requires a scope choice for same-name organizations", () => {
+        const { input, onAppend } = setup({
+            availableOptions: [
+                { ...option(1, "League"), scope: "local" },
+                { ...option(2, "League"), scope: "global" },
+            ],
+        });
+        fireEvent.change(input, { target: { value: "League" } });
+        fireEvent.keyDown(input, { key: "Enter" });
+        expect(onAppend).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: /League.*Global/ }));
+        expect(onAppend).toHaveBeenCalledWith(expect.objectContaining({ value: 2 }));
+    });
+
+    it("allows a separate local chapter with the same name as a global organization", () => {
+        const { input, onAppend } = setup({ availableOptions: [{ ...option(1, "League"), scope: "global" }] });
+        fireEvent.change(input, { target: { value: "League" } });
+        fireEvent.click(screen.getByRole("button", { name: /Create separate local/i }));
+        expect(onAppend).toHaveBeenCalledWith(expect.objectContaining({ value: -1, scope: "local" }));
+    });
+
     it("opens the dropdown on focus and lists unselected options", () => {
         const { input } = setup();
         fireEvent.focus(input);

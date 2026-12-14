@@ -8,6 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "a
 import { Textarea } from "app/frontend/components/ui/textarea";
 import FeatureInfo from "app/frontend/components/admin/creator/FeatureInfo";
 import ClaimedAffiliationEvidence from "app/frontend/components/admin/creator/claimed-affiliation-card/ClaimedAffiliationEvidence";
+import OrganizationApprovalChoice, {
+    type IOrganizationApprovalCandidate,
+} from "app/frontend/components/admin/creator/org-position-card/OrganizationApprovalChoice";
 import {
     STANCE_OPTIONS,
     SUPPORT_TO_TONE,
@@ -21,6 +24,7 @@ import { TESTIMONY_COVERAGE_NOTICE_ID } from "app/frontend/components/admin/crea
 import {
     isPrivateIndividualRefusal,
     notifyServerRefusal,
+    organizationApprovalCandidateIds,
     serverRefusalMessage,
 } from "app/frontend/components/admin/creator/notifyServerRefusal";
 import { useConfirm } from "app/frontend/components/ui/confirm-dialog";
@@ -38,6 +42,7 @@ export interface IClaimedAffiliationDraft {
 interface IProps {
     billId: number;
     draft: IClaimedAffiliationDraft;
+    organizations?: IOrganizationApprovalCandidate[];
     runInFlight: boolean;
     // @lat: [[bill-creator-org-position-card#Why testimonyMissing is required, with no default]]
     testimonyMissing: boolean;
@@ -49,6 +54,7 @@ interface IProps {
 const BillCreatorClaimedAffiliationCard: React.FC<IProps> = ({
     billId,
     draft,
+    organizations = [],
     runInFlight,
     testimonyMissing,
     testimonyLeftOutUnacknowledged = false,
@@ -65,6 +71,7 @@ const BillCreatorClaimedAffiliationCard: React.FC<IProps> = ({
     const [orgName, setOrgName] = useState<string>(org_name ?? "");
     const [stance, setStance] = useState<TStance>("support");
     const [summary, setSummary] = useState<string>("");
+    const [choice, setChoice] = useState<{ name: string; ids: number[]; override: boolean }>();
 
     // @lat: [[campaign-position-cards#Claimed affiliation card shape and partial-evidence rule]]
     if ((!phrase && !role && !sender) || dismissed) return null;
@@ -72,7 +79,8 @@ const BillCreatorClaimedAffiliationCard: React.FC<IProps> = ({
     const slug = `claimed-affiliation-${position}`;
 
     // @lat: [[private-individual-guard-override]]
-    const submitApprove = (overridePrivateIndividual: boolean) => {
+    const submitApprove = (overridePrivateIndividual: boolean, organizationId?: number) => {
+        setChoice(undefined);
         beginRequest();
         router.post(
             `/bills/${billId}/approve_org_position`,
@@ -82,18 +90,24 @@ const BillCreatorClaimedAffiliationCard: React.FC<IProps> = ({
                 support: stance,
                 summary,
                 claimed_affiliation_position: position,
+                ...(organizationId === undefined ? {} : { organization_id: organizationId }),
                 ...(overridePrivateIndividual ? { override_private_individual: true } : {}),
             },
             {
                 preserveScroll: true,
-                onError: (errors) => handleApproveError(errors, overridePrivateIndividual),
+                onError: (errors) => handleApproveError(errors, overridePrivateIndividual, organizationId),
                 onFinish: () => endRequest(),
             },
         );
     };
 
     // @lat: [[private-individual-guard-override#A refusal that survives the override is shown, not re-asked]]
-    const handleApproveError = async (errors: unknown, overrideAlreadyUsed: boolean) => {
+    const handleApproveError = async (errors: unknown, overrideAlreadyUsed: boolean, organizationId?: number) => {
+        const ids = organizationApprovalCandidateIds(errors);
+        if (ids.length > 0) {
+            setChoice({ name: orgName, ids, override: overrideAlreadyUsed });
+            return;
+        }
         if (!overrideAlreadyUsed && isPrivateIndividualRefusal(errors)) {
             const message = serverRefusalMessage(errors, "org_position") ?? "Approve failed.";
             const confirmed = await confirm({
@@ -104,7 +118,7 @@ const BillCreatorClaimedAffiliationCard: React.FC<IProps> = ({
                 tone: "destructive",
             });
             if (confirmed) {
-                submitApprove(true);
+                submitApprove(true, organizationId);
                 return;
             }
         }
@@ -255,6 +269,14 @@ const BillCreatorClaimedAffiliationCard: React.FC<IProps> = ({
                     Edit
                 </Button>
             </div>
+            {choice?.name === orgName && (
+                <OrganizationApprovalChoice
+                    candidateIds={choice.ids}
+                    organizations={organizations}
+                    disabled={submitting || approveDisabled}
+                    onChoose={(id) => submitApprove(choice.override, id)}
+                />
+            )}
         </div>
     );
 };

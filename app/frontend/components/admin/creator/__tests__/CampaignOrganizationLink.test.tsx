@@ -6,8 +6,12 @@ import {
     ICampaignOrganizationCandidate,
 } from "app/frontend/components/admin/creator/llm-summary/types";
 
+const organizations: Array<{ id: number; name: string; sway_locale_id: number | null }> = [];
 const routerPost = vi.fn<(...args: unknown[]) => void>();
 vi.mock("@inertiajs/react", () => ({
+    usePage: () => ({
+        props: { organizations },
+    }),
     router: {
         post: (...args: unknown[]) => routerPost(...args),
     },
@@ -54,6 +58,25 @@ const renderLink = (props: Partial<React.ComponentProps<typeof CampaignOrganizat
 describe("CampaignOrganizationLink", () => {
     beforeEach(() => {
         routerPost.mockClear();
+        organizations.length = 0;
+    });
+
+    it("offers same-name organizations by scope even without evidence and submits the chosen id", () => {
+        organizations.push(
+            { id: 14, name: "Better Streets", sway_locale_id: null },
+            { id: 15, name: "Better Streets", sway_locale_id: 2 },
+        );
+        renderLink({ candidates: [] });
+        fireEvent.click(screen.getByTestId("select-campaign-organization-trigger"));
+        expect(screen.getByRole("option", { name: /Better Streets.*Local/ })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("option", { name: /Better Streets.*Global/ }));
+        fireEvent.click(screen.getByTestId("btn-link-campaign-organization"));
+
+        expect(routerPost).toHaveBeenCalledWith(
+            "/bills/1/campaigns/7/link_organization",
+            { decision: "linked", organization_id: "14" },
+            expect.anything(),
+        );
     });
 
     // The four states are the whole point of the separate approval: an operator
@@ -152,7 +175,7 @@ describe("CampaignOrganizationLink", () => {
 
             expect(routerPost).toHaveBeenCalledWith(
                 "/bills/1/campaigns/7/link_organization",
-                { decision: "linked", organization_name: "Harford Road Neighbors" },
+                { decision: "linked", organization_name: "Harford Road Neighbors", organization_scope: "local" },
                 expect.objectContaining({ preserveScroll: true }),
             );
         });
@@ -171,7 +194,11 @@ describe("CampaignOrganizationLink", () => {
 
             expect(routerPost).toHaveBeenCalledWith(
                 "/bills/1/campaigns/7/link_organization",
-                { decision: "linked", organization_name: "Lauraville Improvement Association" },
+                {
+                    decision: "linked",
+                    organization_name: "Lauraville Improvement Association",
+                    organization_scope: "local",
+                },
                 expect.objectContaining({ preserveScroll: true }),
             );
         });

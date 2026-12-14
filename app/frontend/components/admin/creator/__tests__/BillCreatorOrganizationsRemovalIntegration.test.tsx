@@ -42,7 +42,7 @@ vi.mock("@inertiajs/react", async () => {
             return {
                 data,
                 setData,
-                post: vi.fn<(url: string, options?: unknown) => void>(),
+                post: (_url: string, options: { onSuccess?: () => void }) => options.onSuccess?.(),
                 processing: false,
                 errors: {},
                 reset: vi.fn<() => void>(),
@@ -52,7 +52,13 @@ vi.mock("@inertiajs/react", async () => {
 });
 
 vi.mock("app/frontend/components/admin/creator/BillCreatorFormHeader", () => ({ default: () => <div /> }));
-vi.mock("app/frontend/components/admin/creator/OrgIconUpload", () => ({ default: () => <div /> }));
+vi.mock("app/frontend/components/admin/creator/OrgIconUpload", () => ({
+    default: ({ onRemove }: { onRemove?: () => void }) => (
+        <button type="button" onClick={onRemove}>
+            Remove icon
+        </button>
+    ),
+}));
 vi.mock("app/frontend/components/admin/creator/FeatureInfo", () => ({ default: () => null }));
 vi.mock("app/frontend/components/admin/creator/hooks/useTempStorage", () => ({
     useTempStorage: () => ({ storage: null, blurredFieldName: "" }),
@@ -100,7 +106,7 @@ const editCurrentPosition = () => {
 const readdOrganization = () => {
     const picker = screen.getByPlaceholderText("Search or create an organization...");
     fireEvent.change(picker, { target: { value: "Taco Org" } });
-    fireEvent.click(screen.getByRole("button", { name: "Taco Org" }));
+    fireEvent.click(screen.getByRole("button", { name: "Taco Org Local" }));
 
     expect(screen.getByLabelText("Taco Org position summary")).toHaveValue("Unsaved position summary");
     expect(screen.getByRole("switch", { name: "Taco Org support" })).toHaveAttribute("aria-checked", "true");
@@ -126,6 +132,19 @@ afterEach(() => {
 
 // @lat: [[bill-creator-organization-form#The component tests keep the picker real]]
 describe("BillCreatorOrganizations — parent and row share removed draft state", () => {
+    it("consumes global icon approval after a successful save", () => {
+        setupPage();
+        mocks.pageProps.current.bill = {
+            id: 1,
+            organizations: [{ ...organization, sway_locale_id: null, icon_url: "https://example.org/icon" }],
+        };
+        renderRoutedPanel();
+        fireEvent.click(screen.getByRole("button", { name: "Remove icon" }));
+        fireEvent.click(screen.getByLabelText(/confirm this icon change/i));
+        fireEvent.click(screen.getByRole("button", { name: /save supporting/i }));
+        expect(screen.queryByLabelText(/confirm this icon change/i)).not.toBeInTheDocument();
+    });
+
     it("restores edited support and summary after the row button removes and re-adds the organization", () => {
         setupPage();
         const view = renderRoutedPanel();
@@ -186,7 +205,7 @@ describe("BillCreatorOrganizations — parent and row share removed draft state"
 
         const picker = screen.getByPlaceholderText("Search or create an organization...");
         fireEvent.change(picker, { target: { value: "Taco Org" } });
-        fireEvent.click(screen.getByRole("button", { name: "Taco Org" }));
+        fireEvent.click(screen.getByRole("button", { name: "Taco Org Local" }));
 
         expect(screen.getByLabelText("Taco Org position summary")).toHaveValue("");
         expect(screen.getByRole("switch", { name: "Taco Org support" })).toHaveAttribute("aria-checked", "true");

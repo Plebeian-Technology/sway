@@ -14,7 +14,7 @@ RSpec.describe "OrganizationBillPositionChanges", type: :request do
   include_context "Setup"
 
   let(:organization) { create(:organization) }
-  let(:bill) { create(:bill) }
+  let(:bill) { create(:bill, sway_locale: organization.sway_locale) }
   let(:position) do
     create(:organization_bill_position, organization: organization, bill: bill)
   end

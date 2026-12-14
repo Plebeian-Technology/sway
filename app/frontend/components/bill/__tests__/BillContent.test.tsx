@@ -217,6 +217,28 @@ describe("BillContent — Related News Articles Integration", () => {
 });
 
 describe("BillContent — News Article Testimony Integration", () => {
+    it("distinguishes same-name organizations on opposite sides of the bill", () => {
+        const positions = [
+            {
+                id: 1,
+                bill_id: 101,
+                summary: "Supports it.",
+                support: "FOR",
+                organization: { id: 5, name: "Union", sway_locale_id: null },
+            },
+            {
+                id: 2,
+                bill_id: 101,
+                summary: "Opposes it.",
+                support: "AGAINST",
+                organization: { id: 6, name: "Union", sway_locale_id: 1 },
+            },
+        ] as sway.IBillOrganizationPosition[];
+        render(<BillContent bill={BASE_BILL} organizations={positions} />);
+        expect(screen.getByText("Union (Global)")).toBeTruthy();
+        expect(screen.getByText("Union (Local)")).toBeTruthy();
+    });
+
     it("renders attributed news testimony in Support and Oppose cards alongside organizational positions", () => {
         const billWithTestimony: sway.IBill = {
             ...BASE_BILL,

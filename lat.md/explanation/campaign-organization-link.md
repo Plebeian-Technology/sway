@@ -45,7 +45,7 @@ Two kinds of evidence are read, and both are things that already exist rather th
 
 - **Signature block** — organizations named in the signature blocks of this
   campaign's own non-repeat, non-excluded letters, matched case-insensitively
-  against organizations in the bill's locale. This comes from
+  against [[domain-entities#Organizations and campaigns|eligible organizations]]. A shared name gives each distinct organization the same evidence. This comes from
   `source_evidence["org_name"]` (written by `Testimony::SourceKindClassifier`
   onto a letter classified as someone speaking for an organization), falling
   back to `extracted_org["org_name"]` (extracted by
@@ -68,26 +68,24 @@ An empty candidate list is a real answer — nothing on this bill matches — an
 
 ## Why an organization from another locale is refused
 
-A campaign belongs to one bill, and a bill to one locale, so an organization from a different locale can never be the one behind it.
+A campaign identifies an organization on one bill. A local chapter cannot speak for a campaign in another jurisdiction, while a global organization can work in every jurisdiction.
 
-The write refuses rather than silently accepting, because this link is what an after-the-fact merge of a published organization position would key on — a cross-locale row would put that future correction on a foundation that was never true.
+[[app/services/link_campaign_organization_service.rb#LinkCampaignOrganizationService]] and [[app/validators/organization_eligibility_validator.rb#OrganizationEligibilityValidator]] enforce the same rule for explicit decisions and direct model writes. This keeps an attributed campaign consistent with the organization positions on its bill.
 
 ## Creating an organization when none of the candidates match
 
 When the organization behind a campaign is not among the proposed candidates, the operator can create and link it directly in [[app/frontend/components/admin/creator/campaign-position-card/CampaignOrganizationLink.tsx#CampaignOrganizationLink]].
 
-Approving a campaign position (the first approval) never creates an `Organization` row as a side effect, and linking by `organization_id` in [[app/services/link_campaign_organization_service.rb#LinkCampaignOrganizationService]] points strictly at an existing organization in the bill's locale. However, campaign letters frequently originate from coalitions, neighborhood associations, or advocacy groups that have not yet taken a standalone bill position on the current bill or been seeded into the locale's `Organization` table, leaving the candidate list empty or incomplete.
+A letter can name an organization even before it has a position on the bill. The picker shows evidence-backed suggestions first and also lists other eligible records from [[app/controllers/bills_controller.rb#BillsController#bill_creator_props]]. Scope labels distinguish a local chapter from a global group. Choosing a row submits its ID, while typing a name clears that selection.
 
-To let the operator resolve the second approval without leaving the campaign card:
-- [[app/frontend/components/admin/creator/campaign-position-card/CampaignOrganizationLink.tsx#CampaignOrganizationLink]] renders a text input (`Create an organization` when no candidates exist, or `Or create a new organization` alongside the candidate dropdown).
-- Typing a new name clears any selected dropdown candidate and updates the action label to `Create and link organization`; selecting a dropdown candidate clears the text input so the submission payload is never ambiguous.
-- Pressing `Enter` inside the text input or clicking `Create and link organization` submits `{ decision: "linked", organization_name }` to [[app/controllers/campaigns_controller.rb#CampaignsController#link_organization]] and clears the input on success.
-- Because the card stays mounted across Inertia redirects (`preserveScroll: true`), [[app/frontend/components/admin/creator/campaign-position-card/CampaignOrganizationLink.tsx#CampaignOrganizationLink]] synchronizes its selected `choice` state whenever `campaign.organization_id` or `campaign.organization_link_decision` changes in props (and restores `serverChoice` if the new-organization text input is cleared back to empty), appends a fallback `<SelectItem>` when a linked organization is not among the proposed `candidates`, and updates the empty-candidates message when `decision === "linked"` so the card never contradicts its own linked stamp.
-- [[app/services/link_campaign_organization_service.rb#LinkCampaignOrganizationService]] normalizes whitespace, refuses names exceeding [[app/models/campaign.rb#Campaign#MAX_NAME_CHARS]] characters (`:organization_name_too_long`), looks up an existing organization in the bill's `sway_locale` case-insensitively before creating a new `Organization` row in that locale (falling back to a case-insensitive lookup on concurrent uniqueness races while re-raising non-race exceptions), and records the `linked` decision inside a transaction.
-- [[app/controllers/bills_controller.rb#BillsController#bill_creator_props]] scopes the `organizations` prop to `@bill&.sway_locale || current_sway_locale` and [[app/frontend/components/admin/creator/organizations/BillCreatorOrgCombobox.tsx#BillCreatorOrgCombobox]] lists all unselected locale organizations in its scrollable dropdown so a newly created organization is immediately selectable under "Supporting / opposing arguments".
+The web and phone send `organization_scope: "local"` with a typed name. [[app/services/link_campaign_organization_service.rb#LinkCampaignOrganizationService]] creates or reuses the organization in the bill's locale, even when a global organization shares the name. Creation and linking share one transaction, and a concurrent insert can only supply a match in the requested scope.
+
+Older clients can still send the name by itself. That request reuses a single eligible local or global match after normalizing whitespace and case. If both scopes match, the operator must select a record by ID. An unmatched name creates a local record.
+
+The card keeps its selected value in sync with the saved decision across Inertia redirects. Its fallback option keeps an existing link visible when the latest suggestions omit it.
 
 ## What this does not do
 
 Linking an organization never touches the campaign's own position.
 
-Stance, name, summary, and counts are left exactly as the first approval set them, and linking by `organization_id` never creates an `Organization` row unless the operator explicitly submits a new `organization_name`.
+Stance, name, summary and counts stay as the first approval set them. Linking by `organization_id` uses the selected record.

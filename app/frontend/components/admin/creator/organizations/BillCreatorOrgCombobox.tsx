@@ -43,15 +43,22 @@ const BillCreatorOrgCombobox: React.FC<IProps> = ({ selected, availableOptions, 
         return unselected.filter((o) => o.label.toLowerCase().includes(q));
     }, [availableOptions, selectedIds, normalizedQuery]);
 
-    const canCreate = useMemo(() => {
-        if (!normalizedQuery) return false;
-        const lower = normalizedQuery.toLowerCase();
-        const existsSelected = selected.some((o) => o.label.replace(/\s+/g, " ").trim().toLowerCase() === lower);
-        const existsAvailable = availableOptions.some(
-            (o) => o.label.replace(/\s+/g, " ").trim().toLowerCase() === lower,
-        );
-        return !existsSelected && !existsAvailable;
-    }, [availableOptions, selected, normalizedQuery]);
+    const matchingScopes = new Set(
+        [...availableOptions, ...selected]
+            .filter(
+                (option) => option.label.replace(/\s+/g, " ").trim().toLowerCase() === normalizedQuery.toLowerCase(),
+            )
+            .map((option) => option.scope),
+    );
+    const canCreate = normalizedQuery.length > 0 && matchingScopes.size === 0;
+    const separateScope =
+        matchingScopes.size === 1
+            ? matchingScopes.has("global")
+                ? "local"
+                : matchingScopes.has("local")
+                  ? "global"
+                  : undefined
+            : undefined;
 
     const appendOrganization = useCallback(
         (option: TOrganizationOption) => {
@@ -67,17 +74,19 @@ const BillCreatorOrgCombobox: React.FC<IProps> = ({ selected, availableOptions, 
         appendOrganization({
             value: nextTempId.current--,
             label: normalizedQuery,
+            scope: separateScope ?? "local",
             summary: "",
             support: Support.For,
             icon_url: undefined,
         });
-    }, [appendOrganization, normalizedQuery]);
+    }, [appendOrganization, normalizedQuery, separateScope]);
 
     const onKeyDown = useCallback(
         (e: React.KeyboardEvent<HTMLInputElement>) => {
             if (e.key === "Enter") {
                 e.preventDefault();
-                if (filtered.length > 0) {
+                if (filtered.length > 1) return;
+                if (filtered.length === 1) {
                     appendOrganization(filtered[0]);
                     return;
                 }
@@ -107,26 +116,32 @@ const BillCreatorOrgCombobox: React.FC<IProps> = ({ selected, availableOptions, 
                 onKeyDown={onKeyDown}
             />
 
-            {open && (filtered.length > 0 || canCreate) && (
+            {open && (filtered.length > 0 || canCreate || separateScope) && (
                 <div className="absolute top-full left-0 right-0 z-30 mt-1 max-h-64 overflow-auto rounded-xl border-neo border-border-strong bg-popover shadow-neo">
                     {filtered.map((option) => (
                         <button
                             key={`org-option-${option.value}`}
                             type="button"
+                            aria-label={`${option.label} ${option.scope === "global" ? "Global" : "Local"}`}
                             onClick={() => appendOrganization(option)}
                             className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent/15 focus-visible:bg-accent/20 outline-none sm:min-h-9"
                         >
                             <span>{option.label}</span>
+                            <span>{option.scope === "global" ? "Global" : "Local"}</span>
                         </button>
                     ))}
-                    {canCreate && (
+                    {(canCreate || separateScope) && (
                         <button
                             type="button"
                             onClick={handleCreate}
                             className="flex min-h-11 w-full items-center gap-2 border-t-neo border-border-soft px-3 py-2.5 text-left text-sm font-semibold hover:bg-accent/15 focus-visible:bg-accent/20 outline-none sm:min-h-9"
                         >
                             <Plus aria-hidden className="size-4" />
-                            <span>Create &ldquo;{normalizedQuery}&rdquo;</span>
+                            <span>
+                                {separateScope
+                                    ? `Create separate ${separateScope} organization`
+                                    : `Create “${normalizedQuery}”`}
+                            </span>
                         </button>
                     )}
                 </div>

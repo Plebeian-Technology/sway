@@ -12,14 +12,7 @@ import TestimonyLettersSection from "../../../../components/admin/billCreator/Te
 import { EmptyState } from "../../../../components/ui/EmptyState";
 import type { BillCreatorTabProps } from "../../../../hooks/admin/useBillCreator";
 
-// @lat: [[mobile-bill-creator#Sections#The draft positions section#The organizations section on this tab]]
-const organizationsKey = (billId: number, bill: unknown) => {
-    const organizations = (bill as { organizations?: { id: number }[] } | undefined)?.organizations ?? [];
-    const ids = organizations.map((organization) => organization.id).sort((a, b) => a - b);
-    return `organizations-${billId}:${ids.length > 0 ? ids.join(",") : "none"}`;
-};
-
-export default function PositionsTab({ billId, data, refresh }: BillCreatorTabProps) {
+export default function PositionsTab({ billId, data, refresh, refreshing }: BillCreatorTabProps) {
     if (billId === null) {
         return (
             <EmptyState
@@ -50,12 +43,7 @@ export default function PositionsTab({ billId, data, refresh }: BillCreatorTabPr
                     Supporting / opposing arguments
                 </Text>
             </View>
-            <OrganizationsSection
-                key={organizationsKey(billId, data.bill)}
-                billId={billId}
-                data={data}
-                refresh={refresh}
-            />
+            <OrganizationsSection billId={billId} data={data} refresh={refresh} refreshing={refreshing} />
         </>
     );
 }

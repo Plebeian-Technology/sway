@@ -9,15 +9,17 @@ import type { OrgMemberRecord } from "../components/MembersList";
 import type { PendingChangeRecord } from "./usePendingChanges";
 
 export type MembershipPayload = {
+    position_locales?: { id: number; name: string }[];
     membership?: {
         id: number;
         user_id?: number;
         role: "admin" | "standard";
+        house_organization?: boolean;
         organization?: {
             id: number;
             name: string;
             member_count?: number;
-            sway_locale_id?: number;
+            sway_locale_id?: number | null;
         } & Record<string, unknown>;
         positions?: OrgPositionDisplay[];
         pending_changes?: PendingChangeRecord[];

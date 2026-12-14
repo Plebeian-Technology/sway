@@ -157,7 +157,7 @@ RSpec.describe DigestOrgNotificationAggregator do
       expect(PendingOrganizationDigestEntry.where(user_id: user.id).count).to eq(0)
     end
 
-    it "skips delivery when entries are claimed by a concurrent process (deleted_count is zero)" do
+    it "skips delivery when another worker claims the whole batch" do
       user = setup_notifiable_user(create(:user, is_registration_complete: true))
       org = create(:organization)
       bill = create(:bill)
@@ -172,16 +172,42 @@ RSpec.describe DigestOrgNotificationAggregator do
       original_where = PendingOrganizationDigestEntry.method(:where)
       allow(PendingOrganizationDigestEntry).to receive(:where) do |*args, **kwargs|
         relation = original_where.call(*args, **kwargs)
-        if kwargs.key?(:id)
-          # Pre-delete rows so delete_all returns 0
-          relation.delete_all
-        end
+        relation.delete_all if kwargs.key?(:id)
         relation
       end
 
       expect(OrgNotificationFanout).not_to receive(:deliver)
 
       described_class.dispatch_period(:daily)
+    end
+
+    it "builds the digest only from entries still available when it claims an overlapping batch" do
+      user = setup_notifiable_user(create(:user))
+      first_org = create(:organization, name: "Clean Water Action")
+      second_org = create(:organization, name: "Bike Maryland")
+      bill = create(:bill)
+      first_entry = described_class.enqueue(
+        user_id: user.id, cadence: :daily, org_id: first_org.id, bill_id: bill.id, change_types: [:new_position]
+      )
+      described_class.enqueue(
+        user_id: user.id, cadence: :daily, org_id: second_org.id, bill_id: bill.id, change_types: [:summary_change]
+      )
+
+      allow(PendingOrganizationDigestEntry).to receive(:transaction).and_wrap_original do |transaction, &block|
+        first_entry.delete
+        transaction.call(&block)
+      end
+
+      expect(OrgNotificationFanout).to receive(:deliver).with(
+        user: user,
+        title: "Organization update",
+        body: "Sway recorded position updates from Bike Maryland today.",
+        url: "/organizations"
+      ).once
+
+      described_class.dispatch_period(:daily)
+
+      expect(PendingOrganizationDigestEntry.where(user_id: user.id)).to be_empty
     end
 
     it "isolates cadences so daily dispatch does not touch or deliver weekly entries" do

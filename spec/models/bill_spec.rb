@@ -361,6 +361,15 @@ RSpec.describe Bill, type: :model do
   end
 
   describe "validations" do
+    it "rejects moving a bill outside the locale of an inactive organization position" do
+      bill = create(:bill, sway_locale: create(:sway_locale, :maryland))
+      local = create(:organization, sway_locale: bill.sway_locale)
+      create(:organization_bill_position, bill:, organization: local, active: false)
+
+      expect(bill.update(sway_locale: create(:sway_locale, :baltimore))).to be(false)
+      expect(bill.errors[:sway_locale]).to be_present
+    end
+
     it "is invalid without an external_id" do
       bill = build(:bill, external_id: nil)
       expect(bill).not_to be_valid

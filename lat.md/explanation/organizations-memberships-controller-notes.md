@@ -25,7 +25,9 @@ Explicit `nil` verification avoids runtime exceptions from missing keys. The con
 Visibility rules determine rendered sections:
 - Non-admin members receive positions and pending changes tabs.
 - Non-Sway organization admins receive positions, pending changes, and members tabs.
-- Sway organization admins in production receive a members-only admin layout without tab navigation.
+- House organization admins in production receive a members-only admin layout without tab navigation.
+
+The [[app/controllers/organizations/base_controller.rb|membership payload builder]] includes the `house_organization` flag on the membership detail payload. [[app/models/organization.rb#Organization#house_organization?]] keeps the house layout on the marked organization across renames. Until a row is marked, the server uses the historical name and gives a global match precedence over local matches. Clients fall back to the historical name when an older payload omits the flag.
 
 The active detail tab synchronizes with `?org_tab=` through Inertia `router.visit` calls with `preserveState` and `preserveScroll` enabled. Controllers read `org_tab` first and retain `tab` and `tab_key` as legacy aliases; the memberships index preserves its `tab` response prop without adding tab navigation.
 

@@ -5,6 +5,7 @@ import { Text, TextInput, View } from "react-native";
 import { Routes } from "../../../api/routes";
 import { useAdminMutation } from "../../../hooks/admin/useAdminMutation";
 import type { BillCreatorTabProps } from "../../../hooks/admin/useBillCreator";
+import OrganizationApprovalChoice, { type OrganizationApprovalCandidate } from "./OrganizationApprovalChoice";
 import { approvalBlockers, type ApprovalBlockers } from "./approvalBlockers";
 import { Pressable } from "../../ui/Pressable";
 
@@ -86,11 +87,18 @@ const Evidence: React.FC<{ claim: ClaimedAffiliation }> = ({ claim: { phrase, ro
 interface ClaimedAffiliationCardProps {
     billId: number;
     claim: ClaimedAffiliation;
+    organizations: OrganizationApprovalCandidate[];
     guards: ApprovalBlockers;
     refresh: () => Promise<void>;
 }
 
-const ClaimedAffiliationCard: React.FC<ClaimedAffiliationCardProps> = ({ billId, claim, guards, refresh }) => {
+const ClaimedAffiliationCard: React.FC<ClaimedAffiliationCardProps> = ({
+    billId,
+    claim,
+    organizations,
+    guards,
+    refresh,
+}) => {
     const testID = `admin-claimed-affiliation-${claim.position}`;
     const approve = useAdminMutation<unknown>("post", Routes.billApproveOrgPosition(billId));
 
@@ -101,10 +109,12 @@ const ClaimedAffiliationCard: React.FC<ClaimedAffiliationCardProps> = ({ billId,
     const [dismissed, setDismissed] = useState(false);
     const [overrideSent, setOverrideSent] = useState(false);
     const [overrideDismissed, setOverrideDismissed] = useState(false);
+    const [approvalAttempt, setApprovalAttempt] = useState<{ name: string; organizationId?: number }>();
 
     if ((!claim.phrase && !claim.role && !claim.sender) || dismissed) return null;
 
-    const submitApprove = async (overridePrivateIndividual: boolean) => {
+    const submitApprove = async (overridePrivateIndividual: boolean, organizationId?: number) => {
+        setApprovalAttempt({ name: orgName, organizationId });
         setOverrideSent(overridePrivateIndividual);
         setOverrideDismissed(false);
         const response = await approve.run({
@@ -112,6 +122,7 @@ const ClaimedAffiliationCard: React.FC<ClaimedAffiliationCardProps> = ({ billId,
             support: stance,
             summary,
             claimed_affiliation_position: claim.position,
+            ...(organizationId === undefined ? {} : { organization_id: organizationId }),
             ...(overridePrivateIndividual ? { override_private_individual: true } : {}),
         });
         if (response !== undefined) await refresh();
@@ -127,8 +138,9 @@ const ClaimedAffiliationCard: React.FC<ClaimedAffiliationCardProps> = ({ billId,
 
     const reason = approve.fieldErrors?.org_position;
     const refusal = typeof reason === "string" && reason.trim() !== "" ? reason : approve.errorMessage;
-    const offerOverride =
-        approve.fieldErrors?.private_individual_refusal === true && !overrideSent && !overrideDismissed;
+    const activeApproval = approvalAttempt?.name === orgName ? approve.fieldErrors : null;
+    const offerOverride = activeApproval?.private_individual_refusal === true && !overrideSent && !overrideDismissed;
+    const candidateIds = activeApproval?.org_position_candidate_ids;
 
     return (
         <View testID={testID} className={panelClass}>
@@ -229,6 +241,13 @@ const ClaimedAffiliationCard: React.FC<ClaimedAffiliationCardProps> = ({ billId,
                     <Text className={labelText}>Edit</Text>
                 </Pressable>
             </View>
+            <OrganizationApprovalChoice
+                candidateIds={candidateIds}
+                organizations={organizations}
+                disabled={approveDisabled}
+                onChoose={(id) => void submitApprove(overrideSent, id)}
+                refresh={refresh}
+            />
             {offerOverride ? (
                 <View testID={`${testID}-override`} className={panelClass}>
                     <Text className={labelText}>Approve anyway?</Text>
@@ -240,7 +259,7 @@ const ClaimedAffiliationCard: React.FC<ClaimedAffiliationCardProps> = ({ billId,
                             testID={`${testID}-override-confirm`}
                             variant="destructive"
                             disabled={approve.loading}
-                            onPress={() => void submitApprove(true)}
+                            onPress={() => void submitApprove(true, approvalAttempt?.organizationId)}
                         >
                             <Text className={buttonText}>Approve anyway</Text>
                         </Pressable>
@@ -254,7 +273,7 @@ const ClaimedAffiliationCard: React.FC<ClaimedAffiliationCardProps> = ({ billId,
                     </View>
                 </View>
             ) : null}
-            {refusal ? (
+            {refusal && !Array.isArray(candidateIds) ? (
                 <Text testID={`${testID}-error`} accessibilityRole="alert" className={errorText}>
                     {refusal}
                 </Text>
@@ -270,6 +289,7 @@ const ClaimedAffiliationsSection: React.FC<BillCreatorTabProps> = ({ billId, dat
     if (claims.length === 0) return null;
 
     const guards = approvalBlockers(data, billId);
+    const organizations = (data.organizations ?? []) as OrganizationApprovalCandidate[];
 
     return (
         <View testID="admin-claimed-affiliations" className="px-4 mt-6 gap-3">
@@ -278,6 +298,7 @@ const ClaimedAffiliationsSection: React.FC<BillCreatorTabProps> = ({ billId, dat
                     key={claim.position}
                     billId={billId}
                     claim={claim}
+                    organizations={organizations}
                     guards={guards}
                     refresh={refresh}
                 />

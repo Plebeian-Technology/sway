@@ -19,6 +19,17 @@ class NewsOrgPositionGroundingService
 
   DIRECT_QUOTE_PATTERN = /["“][^"”\n]{3,}["”]|(?<!\w)['‘][^'’\n]{3,}['’](?!\w)/
 
+  class AmbiguousOrganization < StandardError
+    attr_reader :candidate_ids
+
+    def initialize(candidates)
+      @candidate_ids = candidates.map(&:id)
+      super("Multiple eligible organizations match this name")
+    end
+  end
+
+  class InvalidOrganizationSelection < StandardError; end
+
   class << self
     def eligible_reporting_articles(bill)
       return BillNewsArticle.none if bill.nil?
@@ -44,19 +55,32 @@ class NewsOrgPositionGroundingService
       cleaned.gsub(/[^\p{Alnum}\s]/, " ").strip.gsub(/\s+/, " ").downcase
     end
 
-    def match_existing_organization(bill, org_name)
+    # @lat: [[news-article-evidence#Grounding decisions]]
+    def match_existing_organization(bill, org_name, organization_id: nil)
       return nil if bill.nil? || org_name.blank?
 
+      eligible = Organization.eligible_for_locale(bill.sway_locale_id)
+      candidates = eligible.with_name(org_name).order(:id).to_a
       target = normalize_organization_name(org_name)
+      eligible_organizations = [] #: Array[Organization]
+      if candidates.empty? && target.present?
+        eligible_organizations = eligible.order(:id).to_a
+        candidates = eligible_organizations.select { |organization| normalize_organization_name(organization.name) == target }
+      end
+
+      unless organization_id.nil?
+        id = Integer(organization_id.to_s, 10, exception: false)
+        return candidates.find { |organization| organization.id == id } || raise(InvalidOrganizationSelection)
+      end
+
+      raise AmbiguousOrganization.new(candidates) if candidates.size > 1
+      return candidates.first if candidates.any?
       return nil if target.empty?
 
-      orgs = Organization.where(sway_locale: bill.sway_locale).order(:id).to_a
+      eligible_organizations.find do |organization|
+        next false if organization.sway_locale_id.nil?
 
-      exact = orgs.find { |o| normalize_organization_name(o.name) == target }
-      return exact if exact
-
-      orgs.find do |o|
-        norm_name = normalize_organization_name(o.name)
+        norm_name = normalize_organization_name(organization.name)
         next false if norm_name.empty?
 
         DidYouMean::JaroWinkler.distance(target, norm_name) >= NAME_MATCH_THRESHOLD
@@ -94,7 +118,7 @@ class NewsOrgPositionGroundingService
     def filter_draft_positions(bill:, raw_positions:, snapshots: [], hearing_testimony_present: false, decision_adapter: :default, decision_model: nil)
       return [] if bill.nil? || raw_positions.blank?
 
-      raw_list = Array(raw_positions)
+      raw_list = Array(raw_positions) #: Array[untyped]
       return [] if raw_list.empty?
 
       registry = build_source_registry(bill, snapshots)
@@ -116,10 +140,9 @@ class NewsOrgPositionGroundingService
           org_name = entry["org_name"].to_s.strip
           next if org_name.blank?
 
-          matched_org = match_existing_organization(bill, org_name)
-          next if organization_has_users?(matched_org)
+          canonical_name = unmanaged_draft_organization_name(bill, org_name)
+          next if canonical_name.nil?
 
-          canonical_name = matched_org ? matched_org.name : org_name
           norm_key = normalize_organization_name(canonical_name)
           next if norm_key.empty? || seen_orgs.include?(norm_key)
 
@@ -151,10 +174,9 @@ class NewsOrgPositionGroundingService
           author_name = source[:author_name].to_s
           next if self_attribution?(org_name, outlet_name, author_name)
 
-          matched_org = match_existing_organization(bill, org_name)
-          next if organization_has_users?(matched_org)
+          canonical_name = unmanaged_draft_organization_name(bill, org_name)
+          next if canonical_name.nil?
 
-          canonical_name = matched_org ? matched_org.name : org_name
           norm_key = normalize_organization_name(canonical_name)
           next if norm_key.empty? || seen_orgs.include?(norm_key)
 
@@ -212,7 +234,7 @@ class NewsOrgPositionGroundingService
       kept
     end
 
-    def entry_still_grounded?(entry, bill:, decision_adapter: :default, decision_model: nil)
+    def entry_still_grounded?(entry, bill:, decision_adapter: :default, decision_model: nil, organization_id: nil)
       return false unless entry.is_a?(::Hash)
       return false if bill.nil?
       return false if BillLlmProvisioning.draft_evidence_retracted?(entry)
@@ -236,8 +258,7 @@ class NewsOrgPositionGroundingService
       article = bna.news_article
       return false if self_attribution?(org_name, article&.outlet_name.to_s, article&.author_name.to_s)
 
-      matched_org = match_existing_organization(bill, org_name)
-      return false if organization_has_users?(matched_org)
+      return false if unmanaged_draft_organization_name(bill, org_name, organization_id: organization_id).nil?
 
       tv = bna.current_text_version
       return false if tv.nil? || !tv.usable_text?
@@ -260,9 +281,21 @@ class NewsOrgPositionGroundingService
       )
 
       true
+    rescue InvalidOrganizationSelection
+      false
     end
 
     private
+
+    # @lat: [[news-article-evidence#News organization position grounding]]
+    def unmanaged_draft_organization_name(bill, org_name, organization_id: nil)
+      matched_org = match_existing_organization(bill, org_name, organization_id: organization_id)
+      return nil if organization_has_users?(matched_org)
+
+      matched_org ? matched_org.name : org_name
+    rescue AmbiguousOrganization => error
+      org_name if Organization.where(id: error.candidate_ids).where.missing(:user_organization_memberships).exists?
+    end
 
     def default_decision_route(decision_model: nil)
       return nil if Rails.env.test?

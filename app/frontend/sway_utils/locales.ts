@@ -2,6 +2,7 @@ import { sway } from "sway";
 import { titleize } from ".";
 import { uniq } from "lodash";
 import { CONGRESS_SWAY_LOCALE_NAME } from "app/frontend/sway_constants";
+import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 
 const fromLocaleNameItem = (string: string | undefined): string => {
     if (string === "") return "";
@@ -44,9 +45,10 @@ export const isCongressLocale = (swayLocale: sway.ISwayLocale | string | undefin
 // @lat: [[locale-name-is-derived#A locale's name is derived, not stored#Why localeLabelFor takes a fallback slug]]
 export const localeLabelFor = (
     locales: sway.ISwayLocale[],
-    swayLocaleId: number,
+    swayLocaleId: number | null,
     fallbackSlug?: string | null,
 ): string | undefined => {
+    if (swayLocaleId === null) return PARITY_COPY.orgs.globalScope;
     const match = locales.find((swayLocale) => swayLocale.id === swayLocaleId);
     if (match) return toFormattedLocaleName(match.name, false);
     return fallbackSlug ? toFormattedLocaleName(fallbackSlug, false) : undefined;

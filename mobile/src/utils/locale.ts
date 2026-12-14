@@ -1,5 +1,7 @@
 // @lat: [[locale-name-is-derived#A locale's name is derived, not stored#Mobile locale formatting parity]]
 
+import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
+
 export const CONGRESS_SWAY_LOCALE_NAME = "congress-congress-united_states";
 
 export interface Locale {
@@ -63,10 +65,11 @@ export const toFormattedLocaleName = (name: string | undefined, includeCountry =
 
 export const localeLabelFor = (
     locales: Pick<Locale, "id" | "name">[] | undefined,
-    swayLocaleId: number | undefined,
+    swayLocaleId: number | null | undefined,
     fallbackSlug?: string | null,
 ): string | undefined => {
-    const match = swayLocaleId != null ? locales?.find((l) => l.id === swayLocaleId) : undefined;
+    if (swayLocaleId === null) return PARITY_COPY.orgs.globalScope;
+    const match = locales?.find((locale) => locale.id === swayLocaleId);
     if (match) return toFormattedLocaleName(match.name, false);
     return fallbackSlug ? toFormattedLocaleName(fallbackSlug, false) : undefined;
 };

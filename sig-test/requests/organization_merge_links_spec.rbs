@@ -1,0 +1,7 @@
+class OrganizationMergeLinksSpecContext
+  def canonical: () -> Organization
+  def former_id: () -> Integer
+  def confirm_accept_organization_membership_invite_path: (Integer, String) -> String
+  def accept_organization_membership_invite_path: (Integer, Integer | String) -> String
+  def organization_follows_path: () -> String
+end

@@ -40,6 +40,15 @@ const wrap = (positions: OrgPosition[] = [], newsTestimonies?: NewsArticleTestim
         </ThemeProvider>,
     );
 
+it("distinguishes a local and global organization on opposing sides of a bill", () => {
+    wrap([
+        { ...forPosition, organization: { name: "Union", sway_locale_id: null } },
+        { ...againstPosition, organization: { name: "Union", sway_locale_id: 3 } },
+    ]);
+    expect(screen.getByText("Union (Global)")).toBeTruthy();
+    expect(screen.getByText("Union (Local)")).toBeTruthy();
+});
+
 describe("OrgPositionsSection", () => {
     test("Test 1: with positions=[], renders both cards with the empty lines from PARITY_COPY", () => {
         wrap([]);

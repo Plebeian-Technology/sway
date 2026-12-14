@@ -8,6 +8,7 @@ const getSwayLocaleMock = vi.fn<(swayLocaleId: number) => void>();
 const routerGetMock = vi.fn<(url: string, data: object, options: { only?: string[] }) => void>();
 
 vi.mock("@inertiajs/react", () => ({
+    Link: ({ href, children }: React.ComponentProps<"a">) => <a href={href}>{children}</a>,
     usePage: () => ({ props: { user: null } }),
     // Named `function usePoll` so the rules-of-hooks linter treats the mock as a hook.
     usePoll: function usePoll() {},
@@ -26,12 +27,22 @@ vi.mock("app/frontend/hooks/useSwayLocales", () => ({
 }));
 
 vi.mock("app/frontend/components/organizations/OrganizationCard", () => ({
-    default: ({ organization }: { organization: sway.IPublicOrganization }) => (
-        <div data-testid="public-organization-card">{organization.name}</div>
+    default: ({
+        organization,
+        swayLocaleLabel,
+    }: {
+        organization: sway.IPublicOrganization;
+        swayLocaleLabel?: string;
+    }) => (
+        <div data-testid="public-organization-card">
+            <span>{organization.name}</span>
+            <span>{swayLocaleLabel}</span>
+        </div>
     ),
 }));
 
 import Organizations from "app/frontend/pages/Organizations";
+import MembershipCard from "app/frontend/components/organizations/MembershipCard";
 import { isQueryParamCleared, stripClearedQueryParams } from "app/frontend/sway_utils/queryParamClearedSignal";
 
 afterEach(() => {
@@ -50,7 +61,26 @@ const housingCoalition = {
     sway_locale_id: 1,
 } as sway.IPublicOrganization;
 
+it("labels a global organization on the membership card", () => {
+    const membership: sway.IOrganizationMembership = {
+        id: 25,
+        user_id: 5,
+        role: "admin",
+        organization: { id: 10, name: "Housing Coalition", sway_locale_id: null },
+    };
+    render(<MembershipCard membership={membership} />);
+
+    expect(screen.getByText("Global")).toBeInTheDocument();
+});
+
 describe("Organizations — locale picker", () => {
+    it("labels the global organization in a locale's directory", () => {
+        const globalOrganization = { ...housingCoalition, sway_locale_id: null };
+        render(<Organizations organizations={[globalOrganization]} applied_filters={appliedFilters} />);
+
+        expect(screen.getByText("Global")).toBeInTheDocument();
+    });
+
     it("shows the current locale in the picker", () => {
         render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
 

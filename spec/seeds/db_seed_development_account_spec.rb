@@ -26,12 +26,11 @@ RSpec.describe "development account in db/seeds.rb", type: :request do
       sample_latitude: 39.29105,
       sample_longitude: -76.61069
     )
-    organization = create(:organization, name: SeedSwayOrganization::NAME, sway_locale: baltimore)
+    create(:organization, name: SeedSwayOrganization::NAME, sway_locale: nil)
     allow(baltimore.term_rules).to receive(:seat_chambers).and_return(seat_chambers) if seat_chambers
 
     allow(SeedSwayLocale).to receive(:run).and_return([baltimore])
     allow(SeedLlmBillSummarizationInstruction).to receive(:run)
-    allow(SeedSwayOrganization).to receive(:run).and_return([organization])
     allow(SeedCategory).to receive(:call)
 
     baltimore
@@ -86,6 +85,7 @@ RSpec.describe "development account in db/seeds.rb", type: :request do
   it "registers the primary account from the sample address on repeat runs" do
     baltimore = prepare_prerequisites
     seeded_address = nil
+    legacy_house = create(:organization, name: SeedSwayOrganization::NAME, sway_locale: baltimore)
 
     with_seed_environment do
       load Rails.root.join("db", "seeds.rb")
@@ -94,6 +94,9 @@ RSpec.describe "development account in db/seeds.rb", type: :request do
       address = required_admin_address(admin)
       seeded_address = address
       first_counts = [Address.count, UserAddress.count, admin.user_legislators.count]
+      organization = Organization.find_by!(house: true)
+      membership = admin.user_organization_memberships.find_by!(organization:)
+      organization.update!(name: "Renamed House Organization")
 
       load Rails.root.join("db", "seeds.rb")
       admin.reload
@@ -130,6 +133,9 @@ RSpec.describe "development account in db/seeds.rb", type: :request do
       expect(User.where(phone: "4105551000").count).to eq(1)
       expect(UserAddress.where(user: admin).count).to eq(1)
       expect(second_counts).to eq(first_counts)
+      expect(admin.user_organization_memberships.sole).to have_attributes(id: membership.id, role: "admin", status: "active")
+      expect(organization.reload.name).to eq("Renamed House Organization")
+      expect(Organization.ids).to contain_exactly(legacy_house.id, organization.id)
 
       sign_in(admin)
       get "/legislators", params: {sway_locale_id: baltimore.id}, headers: {"Accept" => "application/json"}

@@ -61,6 +61,9 @@ export type TOrganizationOption = ISelectOption & {
     support: sway.TUserSupport | "ABSTAIN";
     icon_url?: string;
     icon_signed_id?: string;
+    remove_icon?: boolean;
+    confirm_shared_change?: boolean;
+    scope?: "local" | "global";
     position_id?: number;
 };
 

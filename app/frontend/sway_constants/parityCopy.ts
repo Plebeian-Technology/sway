@@ -188,6 +188,7 @@ export const PARITY_COPY = {
 
     orgs: {
         title: "Organizations",
+        globalScope: "Global",
         noneFound: (formattedSwayLocaleName: string) => `No organizations found for ${formattedSwayLocaleName}.`,
         subtitle: "Browse organizations and the positions Sway has recorded from public testimony and news.",
         noPositions: "Sway has not recorded any positions from this organization yet.",

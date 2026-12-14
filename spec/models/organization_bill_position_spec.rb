@@ -55,6 +55,20 @@ RSpec.describe OrganizationBillPosition, type: :model do
     end
   end
 
+  it "uses the bill's locale for a global organization's position" do
+    position = create(:organization_bill_position, organization: create(:organization, sway_locale: nil))
+    expect(position.reload.sway_locale).to eq(position.bill.sway_locale)
+  end
+
+  it "rejects a local organization outside the bill's locale" do
+    bill = create(:bill, sway_locale: create(:sway_locale, :maryland))
+    other = create(:organization, sway_locale: create(:sway_locale, :baltimore))
+    position = build(:organization_bill_position, organization: other, bill: bill)
+
+    expect(position).not_to be_valid
+    expect(position.errors[:organization]).to be_present
+  end
+
   describe "validations" do
     it "is valid with a factory-built instance" do
       expect(create(:organization_bill_position)).to be_valid
@@ -133,7 +147,7 @@ RSpec.describe OrganizationBillPosition, type: :model do
 
   describe "after_commit #notify_followers_on_change" do
     let(:org) { create(:organization) }
-    let(:bill) { create(:bill) }
+    let(:bill) { create(:bill, sway_locale: org.sway_locale) }
 
     context "first activation (active false→true)" do
       it "enqueues NotifyOrganizationFollowersJob with change_types [:new_position] only (A1)" do
@@ -216,7 +230,7 @@ RSpec.describe OrganizationBillPosition, type: :model do
     # One organization per call: a bill may carry one position per organization.
     def position_with(support)
       create(:organization_bill_position,
-        organization: create(:organization), bill: bill, support: support,
+        bill: bill, support: support,
         summary: "Stored in the column.")
     end
 

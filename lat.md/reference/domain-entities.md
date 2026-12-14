@@ -70,13 +70,14 @@ A `User` is a verified phone number with passkeys, an address, and per-locale le
 
 ## Organizations and campaigns
 
-Organizations are advocacy groups scoped to a locale. Sway records their positions on bills, and a campaign may name the organization behind it.
+Organizations are advocacy groups with global or local scope. Sway records their positions on bills, and a campaign may name the organization behind it.
 
-- `Organization` — `belongs_to :sway_locale`; name unique per locale; followers via `organization_follows`
-- The `Sway` organization is seeded in every locale by `SeedSwayOrganization` during `db:seed`, before any other organization exists there
-- `OrganizationBillPosition` — `active`, `support`, `summary` (a change to any of the three notifies followers), `source_kind` and `source_url` ([[news-org-position-persistence#Position origin and affiliation]]); `activated_at` is set when `active` becomes true
+- `Organization` belongs to an optional Sway locale. A missing locale gives global eligibility. A stored [[app/models/organization.rb#Organization#name_key_for|name key]] squishes whitespace and lowercases Unicode for exact matches. It keeps accents significant and is unique within global scope or within each locale. Followers link through `organization_follows`.
+- `Organization.house` identifies a single global house organization across display name changes. The seed reuses the marked row, adopts an existing global row with the historical name, or creates a marked row when there are no matching local candidates. Matching local candidates alone require a [[consolidate-house-organization#Consolidate reviewed house organizations|reviewed consolidation]].
+- `OrganizationBillPosition` — jurisdiction comes from its bill. `active`, `support`, `summary` (a change to any of the three notifies followers), `source_kind` and `source_url` ([[news-org-position-persistence#Position origin and affiliation]]). `activated_at` is set when `active` becomes true
 - `OrganizationBillPositionChange` — the audit trail of edits awaiting approval
 - `Campaign` — `belongs_to :bill`, optional `:organization`; name unique per bill; `organization_link_decision` records a four-state match outcome
+- `ArticleBill` — links an organization to news about a bill in a locale where the organization is eligible
 - `UserOrganizationMembership` — membership, with a separate invite record for pending ones
 - [[app/models/organization_notification_delivery.rb#OrganizationNotificationDelivery]] — immediate-delivery marker that prevents duplicate sends for the same position, user, change type, and event token
 - [[app/models/pending_organization_digest_entry.rb#PendingOrganizationDigestEntry]] — durable queue entry for a user's daily or weekly organization digest

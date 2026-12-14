@@ -1,0 +1,3 @@
+class OrganizationBillPositionFactoryContext < Object
+  def instance: () -> OrganizationBillPosition
+end

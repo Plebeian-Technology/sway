@@ -16,6 +16,17 @@ RSpec.describe "Admin organization bill positions", type: :request do
   before { sign_in admin }
 
   describe "POST /organization_bill_positions (admin-only via verify_is_sway_admin)" do
+    it "accepts a global organization alongside a local organization" do
+      global = create(:organization, sway_locale: nil)
+      positions = [global, organization].map do |candidate|
+        {bill_id: bill.id, organization_id: candidate.id, support: "support", summary: "Backs it"}
+      end
+      post organization_bill_positions_path, params: {organization_bill_position: {positions: positions}}
+
+      expect(response).to have_http_status(:ok)
+      expect(bill.organizations).to contain_exactly(global, organization)
+    end
+
     it "creates positions when signed in as sway_admin" do
       expect {
         post organization_bill_positions_path,
@@ -136,6 +147,38 @@ RSpec.describe "Admin organization bill positions", type: :request do
   # Reading positions is admin-only as well. The outer before block has already signed
   # this test in as an admin.
   describe "GET /organization_bill_positions (admin-gated)" do
+    it "lists positions for the surviving organization at the former ID" do
+      former_id = organization.id + 10_000
+      OrganizationMerge.create!(former_organization_id: former_id, organization:)
+      position = create(:organization_bill_position, bill:, organization:)
+
+      get organization_bill_positions_path, params: {organization_id: former_id}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.pluck("id")).to eq([position.id])
+
+      get organization_bill_positions_path, params: {organization_id: former_id + 1}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq([])
+    end
+
+    it "shows a single position at the former organization ID" do
+      former_id = organization.id + 10_000
+      OrganizationMerge.create!(former_organization_id: former_id, organization:)
+      position = create(:organization_bill_position, bill:, organization:)
+
+      get organization_bill_position_path(position), params: {organization_id: former_id, bill_id: bill.id}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("id" => position.id)
+
+      get organization_bill_position_path(position), params: {organization_id: former_id + 1, bill_id: bill.id}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to be_nil
+    end
+
     it "returns scoped positions for a given bill_id" do
       create(
         :organization_bill_position,
@@ -213,6 +256,7 @@ RSpec.describe "Admin organization bill positions", type: :request do
     end
 
     context "with an every_change follower (real fan-out, no stub)" do
+      let(:sway_locale) { create(:sway_locale, :baltimore) }
       let(:params) do
         {
           organization_bill_position: {
@@ -228,6 +272,7 @@ RSpec.describe "Admin organization bill positions", type: :request do
         follower = create(:user).tap do |u|
           u.update_columns(sms_notifications_enabled: true, is_phone_verified: true)
         end
+        create(:user_address, user: follower)
         create(:notification_preference, user: follower, key: "org_position_taken", enabled: true)
         create(:organization_follow,
           user: follower, organization: organization,

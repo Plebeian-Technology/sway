@@ -21,7 +21,7 @@ module Campaigns
 
     @bill_position_candidates: Array[Candidate]?
 
-    @organizations_by_downcased_name: Hash[String, Organization]?
+    @organizations_by_name_key: Hash[String, Array[Organization]]?
 
     def self.call: (campaign: Campaign) -> Array[Candidate]
 
@@ -49,6 +49,6 @@ module Campaigns
 
     def artifact: () -> untyped
 
-    def organizations_by_downcased_name: () -> Hash[String, Organization]
+    def organizations_by_name_key: () -> Hash[String, Array[Organization]]
   end
 end

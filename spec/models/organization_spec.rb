@@ -8,14 +8,16 @@
 #  id             :integer          not null, primary key
 #  icon_url       :string
 #  name           :string           not null
+#  name_key       :string           not null
 #  created_at     :datetime         not null
 #  updated_at     :datetime         not null
-#  sway_locale_id :integer          not null
+#  sway_locale_id :integer
 #
 # Indexes
 #
-#  index_organizations_on_name_and_sway_locale_id  (name,sway_locale_id) UNIQUE
-#  index_organizations_on_sway_locale_id           (sway_locale_id)
+#  index_organizations_on_normalized_global_name  (name_key) UNIQUE WHERE sway_locale_id IS NULL
+#  index_organizations_on_normalized_local_name   (name_key,sway_locale_id) UNIQUE WHERE sway_locale_id IS NOT NULL
+#  index_organizations_on_sway_locale_id          (sway_locale_id)
 #
 # Foreign Keys
 #
@@ -65,6 +67,78 @@ RSpec.describe Organization, type: :model do
       create(:organization, name: "Shared", sway_locale: locale1)
       other = build(:organization, name: "Shared", sway_locale: locale2)
       expect(other.valid?).to be(true)
+    end
+  end
+
+  describe "locale eligibility" do
+    it "includes a global organization in each locale alongside the matching locals" do
+      first = create(:organization)
+      second = create(:organization)
+      global = create(:organization, sway_locale: nil)
+
+      expect(described_class.eligible_for_locale(first.sway_locale_id)).to contain_exactly(first, global)
+      expect(described_class.eligible_for_locale(second.sway_locale_id)).to contain_exactly(second, global)
+      expect(global.eligible_for_locale?(first.sway_locale_id)).to be(true)
+      expect(second.eligible_for_locale?(first.sway_locale_id)).to be(false)
+    end
+
+    it "normalizes names and enforces uniqueness independently in each scope" do
+      local = create(:organization, name: "Community Group")
+      global = create(:organization, name: " Community   Group ", sway_locale: nil)
+
+      expect(global.name).to eq("Community Group")
+      expect(described_class.with_name(" community   group ")).to contain_exactly(local, global)
+      expect(build(:organization, name: "community group", sway_locale: nil)).not_to be_valid
+      expect(build(:organization, name: "community group", sway_locale: local.sway_locale)).not_to be_valid
+      [nil, local.sway_locale_id].each do |locale_id|
+        expect {
+          described_class.insert_all!([{name: "community group", name_key: "community group", sway_locale_id: locale_id}])
+        }.to raise_error(ActiveRecord::RecordNotUnique)
+      end
+    end
+
+    it "uses Unicode lowercase for exact organization names while retaining accents and display case" do
+      local = create(:organization, name: "  ÉCOLE   Civic ", sway_locale: create(:sway_locale))
+      global = create(:organization, name: "école Civic", sway_locale: nil)
+      unaccented = create(:organization, name: "Ecole Civic", sway_locale: nil)
+
+      expect(local.reload.name).to eq("ÉCOLE Civic")
+      expect(described_class.with_name(" école CIVIC ")).to contain_exactly(local, global)
+      expect(described_class.with_name("ECOLE CIVIC")).to contain_exactly(unaccented)
+
+      duplicate = build(:organization, name: "école civic", sway_locale: local.sway_locale)
+      expect(duplicate).not_to be_valid
+      expect(duplicate.errors[:name]).to be_present
+
+      local.update!(name: "École Renamed")
+      expect(described_class.with_name("école Civic")).to contain_exactly(global)
+      expect(described_class.with_name("école renamed")).to contain_exactly(local)
+    end
+
+    it "rejects direct writes with duplicate Unicode name keys within each scope" do
+      local = create(:organization, name: "ÉCOLE Civic")
+      create(:organization, name: "ÉCOLE Civic", sway_locale: nil)
+
+      [nil, local.sway_locale_id].each do |locale_id|
+        expect {
+          described_class.insert_all!([{name: "école Civic", name_key: "école civic", sway_locale_id: locale_id}])
+        }.to raise_error(ActiveRecord::RecordNotUnique)
+      end
+    end
+
+    it "can create a local organization when an unlinked campaign exists in another locale" do
+      create(:campaign, organization: nil)
+
+      expect(create(:organization)).to be_persisted
+    end
+
+    it "refuses to narrow scope when a position belongs to another locale" do
+      organization = create(:organization, sway_locale: nil)
+      locale = create(:sway_locale)
+      create(:organization_bill_position, organization: organization, bill: create(:bill))
+
+      expect(organization.update(sway_locale: locale)).to be(false)
+      expect(organization.reload.sway_locale_id).to be_nil
     end
   end
 

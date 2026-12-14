@@ -35,7 +35,7 @@ class NotifyOrganizationFollowersService
     return if notifiable_tuples.empty?
 
     user_ids = notifiable_tuples.map { |uid, _| uid }
-    users_by_id = User.where(id: user_ids).index_by(&:id)
+    users_by_id = User.where(id: user_ids).includes(:address).index_by(&:id)
 
     # @lat: [[organization-notification-delivery#Fan-out batches users and checks the master preference]]
     enabled_user_ids = NotificationPreference
@@ -48,6 +48,7 @@ class NotifyOrganizationFollowersService
       next unless user
 
       next unless enabled_user_ids.include?(uid)
+      next unless eligible_for_bill_locale?(user)
 
       title = notification_title
       body = notification_body
@@ -65,6 +66,18 @@ class NotifyOrganizationFollowersService
 
   def notifiable_user_ids
     @organization.notifiable_follower_set_for(@change_types)
+  end
+
+  # @lat: [[organization-notification-delivery#A follower's current address determines bill eligibility]]
+  def eligible_for_bill_locale?(user)
+    address = user.address
+    return false unless address
+
+    locale = @bill.sway_locale
+    locale_key = [locale.city, locale.region_name, locale.country]
+    address.sway_locale_attribute_sets.any? do |attrs|
+      SwayLocale.normalize_attributes(attrs).values_at(:city, :region_name, :country) == locale_key
+    end
   end
 
   def dispatch_immediate(user, title, body)

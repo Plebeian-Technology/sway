@@ -97,7 +97,7 @@ class ReplaceBillOrgPositionsService
         "Each organization may appear at most once per request"
       )
     end
-    if Organization.where(id: org_ids, sway_locale_id: bill.sway_locale_id).count != org_ids.size
+    if Organization.eligible_for_locale(bill.sway_locale_id).where(id: org_ids).count != org_ids.size
       return error(:not_found, "organization_not_found", "One or more organization_ids do not exist in this bill's jurisdiction")
     end
 

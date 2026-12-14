@@ -54,7 +54,7 @@ An immutable snapshot binds an output to the bill associations, text versions an
 | New output envelope | news_usage is none or cited. cited requires either a nonempty source-use manifest or markdown links in the summary prose to approved text-bearing news articles for the bill. none requires an empty manifest and no news-source links in the submitted output. Official bill citations are handled separately. |
 | NewsArticleTestimony | bill_news_article_id, snapshot_id, argument_markdown, captured stance/stance_version, attribution and publication state; separate from hearing submissions and organization positions. |
 | Commentary eligibility | Approved, attributable, text-bearing opinion with a bill-specific administrator stance can reach single and batch commentary generation without hearing text. News eligibility does not establish hearing testimony or organization participation. |
-| News organization positions | Extracted draft organization positions grounded against approved reporting articles; requires verbatim excerpt, direct quotation, spokesperson role authorization, and locale canonicalization without user memberships. |
+| News organization positions | Extracted draft organization positions grounded against approved reporting articles; requires verbatim excerpt, direct quotation, spokesperson role authorization, and organization matching without user memberships. |
 
 ## Grounding decisions
 
@@ -69,7 +69,8 @@ Deterministic reference checks and a separate semantic assessment have different
 | Semantic assessment | A separate assessment of claim plus source context returns supported with a reason; unsupported or indeterminate fails. Contradictory claims and invented quantities must fail the adjudicated fixtures even when their URL and excerpt are valid. |
 | Assessment route | Existing LLM client and configured summary route; recorded route/prompt version, structured supported/unsupported/indeterminate results, no silent vendor fallback. Errors or malformed responses become indeterminate. |
 | Limits | Exact excerpts prove text membership, not truth. A semantic model is fallible; deterministic replay tests and independently labeled claim/context fixtures measure its behavior. An undeclared use of news without links cannot be proven absent by URL validation. |
-| News organization positions | [[app/services/news_org_position_grounding_service.rb#NewsOrgPositionGroundingService]] enforces verbatim excerpt match in eligible reporting article text version, containing direct quotation from official statement or authorized spokesperson role (matching spokesperson patterns and rejecting rank-and-file member descriptions), absence of user memberships, and locale organization canonicalization. |
+| News organization positions | [[news-article-evidence#News organization position grounding]] defines the source, speaker, and organization membership checks. |
+| Organization matching | Exact names and deterministic normalization of articles, corporate suffixes and punctuation include global and bill-local organizations. Multiple matches at the same step are ambiguous. Fuzzy fallback covers bill-local organizations only. |
 
 ## Manual and historical publication
 
@@ -109,7 +110,7 @@ News-sourced draft positions require deterministic grounding against approved re
 | Member exclusion | Rank-and-file descriptions (e.g. member, employee, volunteer, activist) are rejected as unauthorized. |
 | Public body exclusion | Statements from government bodies or agencies are excluded from organization positions. |
 | Citation enrichment | Grounded entries are enriched with source URL, outlet name, article title, page number, paragraph, and character offset. |
-| Organization matching | Organization names are canonicalized against existing locale organizations using Jaro-Winkler similarity (>= 0.9). |
-| User exclusion | Positions are refused if the matched organization has any UserOrganizationMembership records. |
+| Organization matching | [[news-article-evidence#Grounding decisions]] defines match order and eligible scopes. An ambiguous testimony or news draft keeps its source name and evidence for an explicit approval choice. |
+| User exclusion | [[app/services/news_org_position_grounding_service.rb#NewsOrgPositionGroundingService]] excludes a matched or explicitly selected organization with any user memberships. Ambiguous drafts without a selection require at least one eligible match without memberships, both at intake and during news rechecks. |
 | Polling isolation | Partial reload polling (bill_score, organizations) skips the deferred :bill lambda and executes zero queries touching news tables. |
 | Reader query bounds | Preloaded associations are reused without per-record reload, maintaining bounded O(1) query counts regardless of testimony volume while reflecting freshness on the next request. |

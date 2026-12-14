@@ -12,7 +12,9 @@ class LinkCampaignOrganizationService
 
   @organization_name: String?
 
-  def initialize: (bill: Bill, campaign: Campaign, actor: User, decision: untyped, ?organization_id: untyped, ?organization_name: untyped) -> void
+  @organization_scope: String?
+
+  def initialize: (bill: Bill, campaign: Campaign, actor: User, decision: untyped, ?organization_id: untyped, ?organization_name: untyped, ?organization_scope: untyped) -> void
 
   def call: () -> Symbol
 

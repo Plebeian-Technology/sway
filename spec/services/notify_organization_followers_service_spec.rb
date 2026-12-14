@@ -2,11 +2,12 @@
 
 require "rails_helper"
 
-# Written before NotifyOrganizationFollowersService existed, so every
-# example fails with NameError. Pins: three change kinds, muting,
-# no-follow-row defaults, cadence split, and the master switch.
 RSpec.describe "NotifyOrganizationFollowersService", type: :service do
-  include_context "Setup"
+  let(:sway_locale) { create(:sway_locale, :baltimore) }
+
+  def create_local_user
+    create(:user).tap { |user| create(:user_address, user: user) }
+  end
 
   # Builds a user who can receive notifications on every channel. That takes
   # sms_notifications_enabled, is_phone_verified, and the org_position_taken
@@ -17,13 +18,61 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
     user
   end
 
+  describe "bill locale eligibility" do
+    let(:organization) { create(:organization, sway_locale: nil) }
+    let(:bill) { create(:bill, sway_locale: sway_locale) }
+    let!(:position) { create(:organization_bill_position, organization: organization, bill: bill, active: true) }
+    let(:service) { NotifyOrganizationFollowersService.new(position, change_types: [:new_position]) }
+
+    def create_follower(cadence:, address: nil)
+      user = setup_notifiable_user(create(:user))
+      create(:user_address, user: user, address: address) if address
+      create(:organization_follow, user: user, organization: organization, notification_cadence: cadence)
+      user
+    end
+
+    it "sends immediately only to followers with the bill locale in their current address" do
+      local = create_follower(cadence: :every_change, address: create(:address))
+      create_follower(cadence: :every_change, address: create(:address, city: "Silver Spring"))
+      create_follower(cadence: :every_change)
+
+      expect { service.call }.not_to change(SwayLocale, :count)
+      expect(SmsDeliveryJob).to have_been_enqueued.with(to: local.phone, body: anything).exactly(:once)
+      expect(OrganizationNotificationDelivery.where(organization_bill_position_id: position.id).pluck(:user_id))
+        .to contain_exactly(local.id)
+    end
+
+    it "enqueues daily and weekly entries only for followers eligible when fan-out runs" do
+      daily = create_follower(cadence: :daily, address: create(:address))
+      weekly = create_follower(cadence: :weekly, address: create(:address))
+      create_follower(cadence: :daily, address: create(:address, city: "Silver Spring"))
+      create_follower(cadence: :weekly)
+
+      expect { service.call }.not_to change(SwayLocale, :count)
+      expect(PendingOrganizationDigestEntry.where(bill_id: bill.id).pluck(:user_id, :cadence))
+        .to contain_exactly([daily.id, "daily"], [weekly.id, "weekly"])
+      expect(OrganizationNotificationDelivery.where(organization_bill_position_id: position.id).pluck(:user_id))
+        .to contain_exactly(daily.id, weekly.id)
+    end
+
+    it "delivers an already queued digest once after its recipient moves" do
+      follower = create_follower(cadence: :daily, address: create(:address))
+      service.call
+      follower.user_address.update!(address: create(:address, city: "Silver Spring"))
+
+      expect { DailyOrgDigestJob.new.perform }.to have_enqueued_job(SmsDeliveryJob).exactly(:once)
+      expect(PendingOrganizationDigestEntry.where(user_id: follower.id)).to be_empty
+      expect { DailyOrgDigestJob.new.perform }.not_to have_enqueued_job(SmsDeliveryJob)
+    end
+  end
+
   # ─── New position approved ───────────────────────────────────────────────────
 
   it "approving a brand-new active position enqueues a new-position notification to eligible followers" do
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     create(:organization_follow, user: user, organization: org,
       notify_on_new_position: true)
     position = create(:organization_bill_position, organization: org, bill: bill,
@@ -37,10 +86,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
   # ─── Support change and summary change ───────────────────────────────────────
 
   it "a support change enqueues a support_change notification" do
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     create(:organization_follow, user: user, organization: org,
       notify_on_support_change: true)
     position = create(:organization_bill_position, organization: org, bill: bill,
@@ -52,10 +101,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
   end
 
   it "a summary-only change enqueues a summary_change notification" do
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     create(:organization_follow, user: user, organization: org,
       notify_on_summary_change: true)
     position = create(:organization_bill_position, organization: org, bill: bill,
@@ -70,10 +119,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
 
   it "a still-pending OrganizationBillPosition enqueues nothing" do
     # Watch out: soft-deleted or pending positions must NOT trigger notifications.
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     create(:organization_follow, user: user, organization: org,
       notify_on_new_position: true)
     # A pending position: active is false, so nobody has approved it yet.
@@ -89,10 +138,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
   # ─── Mute semantics ──────────────────────────────────────────────────────────
 
   it "a follower with that event-type toggled off is not enqueued for it (mute semantics)" do
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     # This user has support_change muted, so muted_for? returns true.
     create(:organization_follow, user: user, organization: org,
       notify_on_support_change: false)
@@ -111,10 +160,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
     # Members count as followers even with no organization_follows row. When
     # that row is missing, the service uses the member's global default
     # preferences.
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     # An active member with no organization_follows row. Their global default
     # notify_on_new_position_default is true (the database column's default).
     create(:user_organization_membership, user: user, organization: org, status: :active)
@@ -132,16 +181,16 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
   it "every_change follower gets an immediate dispatch; daily/weekly follower is routed to the digest, not dispatched immediately" do
     # How often a follower asked to hear from us decides whether they get an
     # immediate message or a batched digest.
-    _sway_locale, user_immediate = setup
+    user_immediate = create_local_user
     setup_notifiable_user(user_immediate)
-    _locale2, user_digest = setup
+    user_digest = create_local_user
     # The digest user needs the master preference on but not SMS, since they
     # take the digest path.
     user_digest.update_columns(sms_notifications_enabled: false, is_phone_verified: false)
     create(:notification_preference, user: user_digest, key: "org_position_taken", enabled: true)
 
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
 
     create(:organization_follow, user: user_immediate, organization: org,
       notification_cadence: :every_change, notify_on_new_position: true)
@@ -165,12 +214,12 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
   end
 
   it "guards enqueue_digest with mark_delivered_once! and cleans up marker if DigestOrgNotificationAggregator.enqueue raises" do
-    _sway_locale, user_digest = setup
+    user_digest = create_local_user
     user_digest.update_columns(sms_notifications_enabled: false, is_phone_verified: false)
     create(:notification_preference, user: user_digest, key: "org_position_taken", enabled: true)
 
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     create(:organization_follow, user: user_digest, organization: org,
       notification_cadence: :daily, notify_on_new_position: true)
     position = create(:organization_bill_position, organization: org, bill: bill,
@@ -214,10 +263,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
   it "the master org_position_taken preference OFF suppresses delivery" do
     # With the master switch (NotificationPreference.org_position_taken) off, no
     # org-position notification goes out, whatever the follow settings say.
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     create(:organization_follow, user: user, organization: org,
       notify_on_new_position: true)
     # Turn the preference we enabled above back off.
@@ -236,10 +285,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
     # Solid Queue re-runs an orphaned job after a crash, so call can run
     # twice for one position. The saved marker must make the second run a
     # no-op on every immediate channel.
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     create(:organization_follow, user: user, organization: org,
       notification_cadence: :every_change, notify_on_new_position: true)
     position = create(:organization_bill_position, organization: org, bill: bill,
@@ -268,10 +317,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
   it "still sends a DISTINCT later change-type burst to the same follower (WR-04 key)" do
     # A truly different batch — a later support_change, say — has its own marker
     # key, so the new_position marker must NOT block it.
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     create(:organization_follow, user: user, organization: org,
       notification_cadence: :every_change,
       notify_on_new_position: true, notify_on_support_change: true)
@@ -291,10 +340,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
     # A Solid Queue re-run carries the IDENTICAL token captured when the job was
     # queued. The same position, change type and token hit the unique index, so
     # nothing is sent again.
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     create(:organization_follow, user: user, organization: org,
       notification_cadence: :every_change, notify_on_support_change: true)
     position = create(:organization_bill_position, organization: org, bill: bill,
@@ -317,10 +366,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
     # An org flipping its stance a SECOND time is a real new event: the
     # change type repeats, but a later updated_at gives a new token, so the
     # marker must NOT block it.
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization)
-    bill = create(:bill)
+    org = create(:organization, sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale)
     create(:organization_follow, user: user, organization: org,
       notification_cadence: :every_change, notify_on_support_change: true)
     position = create(:organization_bill_position, organization: org, bill: bill,
@@ -338,10 +387,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
   end
 
   it "the text message carries the bill title's headline, not its legal clause" do
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization, name: "Baltimore Renters United")
-    bill = create(:bill,
+    org = create(:organization, name: "Baltimore Renters United", sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale,
       title: "Sale of Property - 123 Main Street FOR the purpose of authorizing " \
              "the Mayor and City Council of Baltimore to sell, at either public " \
              "or private sale, all its interest in certain parcels of land.")
@@ -360,10 +409,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
 
   # @lat: [[bill-title-display#Which outbound messages carry the shortened title]]
   it "web push and native push carry the same headline the text message does" do
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization, name: "Baltimore Renters United")
-    bill = create(:bill,
+    org = create(:organization, name: "Baltimore Renters United", sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale,
       title: "Sale of Property - 123 Main Street FOR the purpose of authorizing the sale.")
     create(:organization_follow, user: user, organization: org,
       notification_cadence: :every_change, notify_on_new_position: true)
@@ -388,10 +437,10 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
   end
 
   it "a summary change reads the same on web push, native push and text message" do
-    _sway_locale, user = setup
+    user = create_local_user
     setup_notifiable_user(user)
-    org = create(:organization, name: "Baltimore Renters United")
-    bill = create(:bill, title: "Sale of Property")
+    org = create(:organization, name: "Baltimore Renters United", sway_locale: sway_locale)
+    bill = create(:bill, sway_locale: sway_locale, title: "Sale of Property")
     create(:organization_follow, user: user, organization: org,
       notification_cadence: :every_change, notify_on_summary_change: true)
     create(:push_notification_subscription, user: user, subscribed: true)
@@ -416,8 +465,8 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
   end
 
   describe "wording: Sway is the one recording the position" do
-    let(:organization) { create(:organization, name: "Baltimore Renters United") }
-    let(:bill) { create(:bill, title: "Sale of Property") }
+    let(:organization) { create(:organization, name: "Baltimore Renters United", sway_locale: sway_locale) }
+    let(:bill) { create(:bill, sway_locale: sway_locale, title: "Sale of Property") }
     let(:position) { create(:organization_bill_position, organization: organization, bill: bill) }
 
     def copy_for(change_types)

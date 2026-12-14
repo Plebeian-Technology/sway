@@ -31,6 +31,7 @@ const toCreatorOption = (
     return {
         value: organization.id,
         label: organization.name,
+        scope: organization.sway_locale_id === null ? "global" : "local",
         summary: position?.summary ?? "",
         support: (position?.support as TOrganizationOption["support"]) ?? Support.For,
         icon_url: organization.icon_url,
@@ -42,7 +43,7 @@ const toCreatorOption = (
 interface IPageProps {
     bill?: sway.IBill & { organizations?: sway.IOrganization[] };
     tab_key?: string;
-    organizations?: sway.IOrganization[];
+    organizations?: (sway.IOrganization & { bill_count: number; membership_count: number; follower_count: number })[];
     [key: string]: unknown;
 }
 
@@ -146,9 +147,22 @@ const BillCreatorOrganizations: React.FC<IProps> = ({ setCreatorDirty }) => {
             post(`/organizations?bill_creator_tab=${encodeURIComponent(tabKey)}`, {
                 preserveScroll: true,
                 async: false,
+                onSuccess: () => {
+                    if (selected.some((row) => row.icon_signed_id || row.remove_icon)) {
+                        setData(
+                            "organizations",
+                            selected.map((row) => ({
+                                ...row,
+                                icon_signed_id: undefined,
+                                remove_icon: false,
+                                confirm_shared_change: false,
+                            })),
+                        );
+                    }
+                },
             });
         },
-        [billId, post, tabKey],
+        [billId, post, tabKey, selected, setData],
     );
 
     const orgErrors = errors.organizations as TOrganizationError[] | undefined;
@@ -171,8 +185,8 @@ const BillCreatorOrganizations: React.FC<IProps> = ({ setCreatorDirty }) => {
                         onRemove={removeSelected}
                     />
                     <p className="text-xs text-muted-foreground">
-                        Add an existing organization from this locale, or type a name and press Enter to create a new
-                        one inline. Each selected organization appears below with its own sub-form.
+                        Choose an existing organization or create one. Local organizations can take positions in this
+                        bill’s locale. Global organizations can take positions in every locale.
                     </p>
                 </div>
 
@@ -188,6 +202,7 @@ const BillCreatorOrganizations: React.FC<IProps> = ({ setCreatorDirty }) => {
                                 <BillCreatorOrganization
                                     index={index}
                                     organization={organization}
+                                    impact={organizationsProp.find((candidate) => candidate.id === organization.value)}
                                     error={orgErrors?.[index]}
                                     billId={billId}
                                     tabKey={tabKey}

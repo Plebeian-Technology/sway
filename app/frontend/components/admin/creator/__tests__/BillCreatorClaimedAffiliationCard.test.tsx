@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const routerPost = vi.fn<(...args: unknown[]) => void>();
@@ -101,6 +101,44 @@ const fillSummary = (text = "Backs the bill") => {
 };
 
 describe("BillCreatorClaimedAffiliationCard", () => {
+    it("retries an ambiguous approval with the chosen organization and original letter position", async () => {
+        const claim = draft();
+        render(
+            <BillCreatorClaimedAffiliationCard
+                billId={1}
+                draft={claim}
+                organizations={[
+                    { id: 8, name: claim.org_name ?? "", sway_locale_id: null },
+                    { id: 9, name: claim.org_name ?? "", sway_locale_id: 3 },
+                ]}
+                runInFlight={false}
+                testimonyMissing={false}
+            />,
+        );
+        fillSummary();
+        fireEvent.click(screen.getByTestId("btn-approve-claimed-affiliation"));
+        const request = routerPost.mock.calls[0]?.[2] as { onError: (errors: unknown) => void; onFinish: () => void };
+        await act(async () => {
+            request.onError({ org_position_candidate_ids: [8, 9] });
+            request.onFinish();
+        });
+
+        expect(screen.getByRole("button", { name: /approve for.*local/i })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: /approve for.*global/i }));
+
+        expect(routerPost).toHaveBeenLastCalledWith(
+            "/bills/1/approve_org_position",
+            {
+                organization_id: 8,
+                org_name: claim.org_name,
+                claimed_affiliation_position: 3,
+                support: "support",
+                summary: "Backs the bill",
+            },
+            expect.anything(),
+        );
+    });
+
     it("carries the CLAIMED, NOT VERIFIED stamp", () => {
         render(
             <BillCreatorClaimedAffiliationCard

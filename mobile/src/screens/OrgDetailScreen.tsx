@@ -206,7 +206,7 @@ export default function OrgDetailScreen({ route }: OrgDetailScreenProps) {
     const localeLabel = localeLabelFor(bootstrapCtx?.bootstrap?.sway_locales, org.sway_locale_id, org.sway_locale_slug);
 
     const isSignedIn = data.current_user_follow_id !== undefined || data.is_member_of_org_ids !== undefined;
-    const isMember = isSignedIn && (data.is_member_of_org_ids?.includes(orgId) ?? false);
+    const isMember = isSignedIn && (data.is_member_of_org_ids?.includes(org.id) ?? false);
     const initialFollowId = data.current_user_follow_id ?? null;
 
     return (
@@ -236,12 +236,12 @@ export default function OrgDetailScreen({ route }: OrgDetailScreenProps) {
                 {isSignedIn ? (
                     // @lat: [[mobile-org-detail-screen#Why the follow section is keyed on the server-assigned follow id]]
                     <OrgDetailFollowSection
-                        key={`org-follow-section-${initialFollowId ?? "none"}`}
-                        orgId={orgId}
+                        key={`org-follow-section-${org.id}-${initialFollowId ?? "none"}`}
+                        orgId={org.id}
                         orgName={org.name}
                         initialFollowId={initialFollowId}
                         isMember={isMember}
-                        initialPrefs={data.user_follow_prefs?.[orgId]}
+                        initialPrefs={data.user_follow_prefs?.[org.id]}
                         defaultPrefs={data.current_user_org_defaults}
                     />
                 ) : null}

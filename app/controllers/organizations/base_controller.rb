@@ -1,4 +1,6 @@
 class Organizations::BaseController < ApplicationController
+  before_action :resolve_merged_organization
+
   inertia_share do
     # @type self: Organizations::BaseController
     {
@@ -51,6 +53,16 @@ class Organizations::BaseController < ApplicationController
 
   private
 
+  def resolve_merged_organization
+    merge = OrganizationMerge.find_by(former_organization_id: params[:organization_id])
+    return unless merge
+
+    params[:organization_id] = merge.organization_id.to_s
+    if controller_name == "memberships" || (controller_name == "membership_invites" && action_name == "accept")
+      params[:id] = merge.membership_ids.fetch(params[:id].to_s, params[:id]).to_s
+    end
+  end
+
   # @lat: [[query-parameter-namespaces#Backward compatibility and dual-reading]]
   def organization_tab_param
     return params[:org_tab].presence if params.key?(:org_tab)
@@ -74,6 +86,13 @@ class Organizations::BaseController < ApplicationController
     end
   end
 
+  # @lat: [[pagination#Search filters the capped list, not the full table]]
+  def position_locales
+    return [] if organization.sway_locale_id
+
+    SwayLocale.where(id: LegislativeSession.where(active: true).select(:sway_locale_id)).order(:id).to_a
+  end
+
   def membership_as_props
     membership = current_user_membership ||
       raise("membership_as_props requires a current_user_membership")
@@ -82,6 +101,7 @@ class Organizations::BaseController < ApplicationController
       **membership.to_sway_json.symbolize_keys,
       organization: organization.to_simple_builder.attributes!,
       role: membership.role,
+      house_organization: organization.house_organization?,
       positions:
         (
           positions.map do |p|

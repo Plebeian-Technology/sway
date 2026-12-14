@@ -88,6 +88,23 @@ describe("OrgDetailScreen (Phase 35 parity rebuild + Phase 61 follow restore)", 
         });
     });
 
+    test("labels a global organization", async () => {
+        mockGet.mockResolvedValue({
+            ...ORG_PAYLOAD,
+            organization: { ...ORG_PAYLOAD.organization, sway_locale_id: null, sway_locale_slug: null },
+        });
+        render(<OrgDetailScreen route={makeRoute()} navigation={makeNav()} />);
+
+        expect(await screen.findByText("Global")).toBeTruthy();
+    });
+
+    test("uses the current organization membership when opened at a former ID", async () => {
+        mockGet.mockResolvedValue({ ...ORG_PAYLOAD, is_member_of_org_ids: [ORG_PAYLOAD.organization.id] });
+        render(<OrgDetailScreen route={makeRoute(999999)} navigation={makeNav()} />);
+
+        expect(await screen.findByTestId("org-detail-member-label")).toBeTruthy();
+    });
+
     test("renders 'Following' control for signed-in following user (Phase 61 REQ-8)", async () => {
         render(<OrgDetailScreen route={makeRoute()} navigation={makeNav()} />);
         await waitFor(() => {

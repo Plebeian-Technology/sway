@@ -17,6 +17,8 @@ lat:
 | `:draft_index_mismatch` | `:index` does not point at the draft the caller named. |
 | `:evidence_retracted` | The named draft's testimony evidence was withdrawn. |
 | `:no_testimony` | The bill has no testimony left at all. |
+| `:organization_ambiguous` | [[news-article-evidence#Grounding decisions]] found multiple eligible matches. `org_position_candidate_ids` identifies the choices shown on the draft or affiliation card. |
+| `:invalid_organization_selection` | The supplied `organization_id` is outside the bill's eligible scope or fails deterministic name matching. |
 | `:organization_has_users` | The matched organization has user memberships and cannot be claimed by admin approval. |
 | `:run_in_flight` | A summary run is queued or already running on this bill. |
 | `:approved` | The organization and position were upserted, the draft was removed, and the decision was logged. |

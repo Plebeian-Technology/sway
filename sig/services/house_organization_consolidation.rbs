@@ -1,0 +1,18 @@
+class HouseOrganizationConsolidation
+  FOLLOW_EVENTS: Array[Symbol]
+  FOLLOW_PREFERENCES: Array[Symbol]
+  @source_ids: Array[Integer]
+  @canonical_id: Integer
+
+  def initialize: (canonical_id: Integer, source_ids: Array[Integer]) -> void
+  def inventory: () -> {canonical_id: Integer, source_ids: Array[Integer], merged_source_ids: Array[Integer], organizations: Array[Hash[Symbol, untyped]], conflicts: Array[String]}
+  def apply!: () -> void
+
+  private
+
+  def counts: (Organization) -> Hash[Symbol, untyped]
+  def conflicts: (Organization, Array[Integer]) -> Array[String]
+  def follow_conflicts: (Array[Integer], Hash[Integer, Array[UserOrganizationMembership]]) -> Array[String]
+  def attachments: (Integer | Array[Integer]) -> ActiveRecord::Relation
+  def move_source: (Integer) -> void
+end

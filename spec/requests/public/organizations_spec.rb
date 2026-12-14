@@ -50,15 +50,20 @@ RSpec.describe "Public::OrganizationsController", type: :request do
       expect(body[:applied_filters][:sway_locale_id]).to eq(sway_locale.id.to_s)
     end
 
-    it "filters by ?sway_locale_id=" do
-      create(:organization, name: "Alpha", sway_locale: sway_locale)
-      create(:organization, name: "Beta", sway_locale: other_locale)
+    it "returns the local chapter and the global organization once each for ?sway_locale_id=" do
+      chapter = create(:organization, name: "Alpha", sway_locale: sway_locale)
+      global = create(:organization, name: "Alpha", sway_locale: nil)
+      create(:organization, name: "Alpha", sway_locale: other_locale)
+      create(:organization, name: "Beta", sway_locale: nil)
 
-      get "/public/organizations", params: {sway_locale_id: sway_locale.id},
+      get "/public/organizations", params: {sway_locale_id: sway_locale.id, org_search: "alp"},
         headers: {"Accept" => "application/json"}
 
       body = JSON.parse(response.body, symbolize_names: true)
-      expect(body[:organizations].pluck(:name)).to contain_exactly("Alpha")
+      expect(body[:organizations]).to contain_exactly(
+        a_hash_including(id: chapter.id, sway_locale_id: sway_locale.id, sway_locale_slug: sway_locale.city),
+        a_hash_including(id: global.id, sway_locale_id: nil, sway_locale_slug: nil)
+      )
       expect(body[:applied_filters][:locale_id]).to eq(sway_locale.id.to_s)
       expect(body[:applied_filters][:sway_locale_id]).to eq(sway_locale.id.to_s)
     end
@@ -70,6 +75,13 @@ RSpec.describe "Public::OrganizationsController", type: :request do
         create(:organization, name: "Beta", sway_locale: sway_locale)
 
         expect(org_names_for(org_search: "HOUS")).to contain_exactly("Housing Coalition", "Lighthouse Fund")
+      end
+
+      it "matches accented names by case and keeps accents significant" do
+        create(:organization, name: "ÉCOLE Civic", sway_locale:)
+        create(:organization, name: "Ecole Civic", sway_locale:)
+
+        expect(org_names_for(org_search: "éco")).to contain_exactly("ÉCOLE Civic")
       end
 
       it "intersects with the locale filter" do
@@ -291,15 +303,16 @@ RSpec.describe "Public::OrganizationsController", type: :request do
       expect(inertia.props.keys).to include("organizations", "applied_filters")
     end
 
-    it "lists only the current locale's organizations on an Inertia request with no locale parameter" do
+    it "lists global and current-locale organizations on an Inertia request with no locale parameter" do
       create(:organization, name: "Alpha", sway_locale: sway_locale)
       create(:organization, name: "Beta", sway_locale: other_locale)
+      create(:organization, name: "Global Group", sway_locale: nil)
       cookies_hash[:sway_locale_id] = other_locale.id.to_s
 
       get "/public/organizations"
 
       expect(inertia).to render_component(Pages::ORGANIZATIONS)
-      expect(inertia.props[:organizations].pluck(:name)).to contain_exactly("Beta")
+      expect(inertia.props[:organizations].pluck(:name)).to contain_exactly("Beta", "Global Group")
       expect(inertia.props[:applied_filters][:sway_locale_id]).to eq(other_locale.id.to_s)
       expect(inertia.props[:applied_filters][:locale_id]).to eq(other_locale.id.to_s)
     end
@@ -317,6 +330,18 @@ RSpec.describe "Public::OrganizationsController", type: :request do
   end
 
   describe "GET /public/organizations/:id" do
+    it "uses the canonical organization for a former public URL" do
+      org = create(:organization, sway_locale: nil)
+      former_id = 999_999
+      OrganizationMerge.create!(former_organization_id: former_id, organization: org)
+
+      get "/public/organizations/#{former_id}", headers: {"Accept" => "application/json"}
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body, symbolize_names: true)
+      expect(body[:organization]).to include(id: org.id, sway_locale_id: nil, sway_locale_slug: nil)
+    end
+
     it "returns the org payload with explicit fields" do
       org = create(:organization, name: "Alpha", sway_locale: sway_locale)
 
@@ -496,6 +521,38 @@ RSpec.describe "Public::OrganizationsController", type: :request do
         "organization",
         "organization_bill_positions"
       )
+    end
+  end
+
+  describe "GET /api/organizations" do
+    it "returns local and global organizations with the existing JSON fields" do
+      local = create(:organization, sway_locale: sway_locale)
+      global = create(:organization, sway_locale: nil)
+      create(:organization, sway_locale: other_locale)
+      token = "test-bearer-#{SecureRandom.hex(8)}"
+      ApiKey.create!(bearer: user, token: token)
+
+      get "/api/organizations", params: {sway_locale_id: sway_locale.id},
+        headers: {"Authorization" => "Bearer #{token}", "Accept" => "application/json"}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to contain_exactly(
+        a_hash_including("id" => local.id, "sway_locale_id" => sway_locale.id, "positions" => []),
+        a_hash_including("id" => global.id, "sway_locale_id" => nil, "positions" => [])
+      )
+    end
+
+    it "uses the canonical organization for a former API URL" do
+      org = create(:organization, sway_locale: nil)
+      former_id = 999_999
+      OrganizationMerge.create!(former_organization_id: former_id, organization: org)
+      token = "test-bearer-#{SecureRandom.hex(8)}"
+      ApiKey.create!(bearer: user, token: token)
+
+      get "/api/organizations/#{former_id}", headers: {"Authorization" => "Bearer #{token}", "Accept" => "application/json"}
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("id" => org.id, "sway_locale_id" => nil)
     end
   end
 

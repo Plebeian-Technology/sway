@@ -9,6 +9,7 @@ import type { BillCreatorTabProps } from "../../../hooks/admin/useBillCreator";
 import { approvalBlockers, type ApprovalBlockers } from "./approvalBlockers";
 import { Pressable } from "../../ui/Pressable";
 import CampaignOrganizationLink, {
+    type EligibleOrganization,
     type LinkableCampaign,
     type OrganizationCandidate,
 } from "./CampaignOrganizationLink";
@@ -177,6 +178,7 @@ interface CampaignDraftCardProps {
     draft: CampaignDraft;
     approved: ApprovedCampaign | undefined;
     organizationCandidates: OrganizationCandidate[];
+    organizations: EligibleOrganization[];
     letters: CampaignLetter[] | undefined;
     lettersState: LettersState;
     onRequestLetters: () => void;
@@ -190,6 +192,7 @@ const CampaignDraftCard: React.FC<CampaignDraftCardProps> = ({
     draft,
     approved,
     organizationCandidates,
+    organizations,
     letters,
     lettersState,
     onRequestLetters,
@@ -354,6 +357,7 @@ const CampaignDraftCard: React.FC<CampaignDraftCardProps> = ({
                     billId={billId}
                     campaign={approved}
                     candidates={organizationCandidates}
+                    organizations={organizations}
                     runInFlight={guards.runInFlight}
                     refresh={refresh}
                 />
@@ -498,6 +502,7 @@ const CampaignDraftsSection: React.FC<BillCreatorTabProps> = ({ billId, data, re
                         billId={billId}
                         draft={draft}
                         approved={approvedCampaign}
+                        organizations={(data.organizations ?? []) as EligibleOrganization[]}
                         organizationCandidates={(approvedCampaign && candidatesByCampaignId[approvedCampaign.id]) || []}
                         letters={letterBundles?.get(draft.content_hash)}
                         lettersState={lettersState}

@@ -10,12 +10,14 @@ import { ROUTES } from "app/frontend/sway_constants";
 
 interface IPageProps {
     bills?: sway.IBill[];
+    position_locales?: Pick<sway.ISwayLocale, "id" | "name">[];
+    position_locale_id?: number | null;
     [key: string]: unknown;
 }
 
 const NewUserOrganizationPosition: React.FC = () => {
     const membership = useUserOrganizationMembership();
-    const bills = usePage<IPageProps>().props.bills ?? [];
+    const { bills = [], position_locales, position_locale_id } = usePage<IPageProps>().props;
 
     if (!membership?.organization?.id) {
         return <UserOrganizationMembership />;
@@ -30,6 +32,8 @@ const NewUserOrganizationPosition: React.FC = () => {
                 open
                 organizationId={membership.organization.id}
                 bills={bills}
+                positionLocales={position_locales}
+                positionLocaleId={position_locale_id}
                 membershipHref={membershipHref}
             />
         </>

@@ -75,6 +75,42 @@ describe("ClaimedAffiliationsSection", () => {
         mockApiPost.mockResolvedValue({});
     });
 
+    it("retries an ambiguous claim with the chosen organization and keeps it for a private-individual override", async () => {
+        mockApiPost
+            .mockRejectedValueOnce(refusal({ org_position_candidate_ids: [8, 9] }))
+            .mockRejectedValueOnce(
+                refusal({ org_position: "Approval needs confirmation.", private_individual_refusal: true }),
+            );
+        const { refresh } = renderSection(
+            tabData({
+                organizations: [
+                    { id: 8, name: "Block Association", sway_locale_id: null },
+                    { id: 9, name: "Block Association", sway_locale_id: 3 },
+                ],
+            }),
+        );
+        writeSummary("Backs the bill.");
+
+        fireEvent.press(screen.getByTestId(`${card}-approve`));
+        expect(await screen.findByText("Approve for Block Association (Local)")).toBeTruthy();
+        fireEvent.press(screen.getByText("Approve for Block Association (Global)"));
+
+        const payload = {
+            organization_id: 8,
+            org_name: "Block Association",
+            claimed_affiliation_position: 3,
+            support: "support",
+            summary: "Backs the bill.",
+        };
+        expect(mockApiPost).toHaveBeenLastCalledWith("/bills/42/approve_org_position", payload);
+        fireEvent.press(await screen.findByTestId(`${card}-override-confirm`));
+        expect(mockApiPost).toHaveBeenLastCalledWith("/bills/42/approve_org_position", {
+            ...payload,
+            override_private_individual: true,
+        });
+        await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    });
+
     it("renders nothing when the bill has no claimed affiliations", () => {
         renderSection(tabData({}, []));
 

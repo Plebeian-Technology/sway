@@ -51,11 +51,11 @@ export const SHELL_AND_CREATOR_TAB_NOTES = {
     },
     "creator.orgCombobox": {
         feature: "the organization list",
-        note: "Organizations are shared by every bill in this jurisdiction, and a new one can be made right here.",
+        note: "The list includes local organizations and global organizations that can take positions in every jurisdiction.",
     },
     "creator.orgRename": {
         feature: "renaming an organization",
-        note: "The new name shows up on every bill in this jurisdiction, not only on this one.",
+        note: "The new name appears on every bill linked to this organization across its entire scope.",
     },
     "creator.orgRemove": {
         feature: "removing an organization",

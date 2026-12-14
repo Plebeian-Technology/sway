@@ -46,6 +46,16 @@ describe("MembershipCard", () => {
         expect(getByText(/14/)).toBeTruthy();
     });
 
+    test("labels a global organization on a linked membership card", () => {
+        const membership = {
+            ...ACTIVE_MEMBERSHIP,
+            organization: { ...ACTIVE_MEMBERSHIP.organization, sway_locale_id: null },
+        };
+        const { getByText } = wrap(<MembershipCard membership={membership} variant="active" onPress={jest.fn()} />);
+
+        expect(getByText("Global")).toBeTruthy();
+    });
+
     test("active variant calls onPress when pressed", () => {
         const onPress = jest.fn();
         const { getByTestId } = wrap(

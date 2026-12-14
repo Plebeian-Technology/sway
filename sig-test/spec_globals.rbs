@@ -209,7 +209,8 @@ class SeedSwayOrganization
   NAME: String
   ICON_URL: String
 
-  def self.run: (untyped locales) -> Array[Organization]
+  def self.run: () -> Organization?
+  def self.local_candidates: () -> Organization::ActiveRecord_Relation
 end
 
 class SeedDevelopmentUserGraph

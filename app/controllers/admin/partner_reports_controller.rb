@@ -26,9 +26,11 @@ module Admin
     end
 
     def show
-      org = Organization.find_by(id: params[:id]) ||
-        Organization.joins(:article_bills).find_by(article_bills: {partner_slug: params[:id]}) ||
-        Organization.find(params[:id])
+      identifier = params[:id]
+      organization_id = identifier.to_s.match?(/\A\d+\z/) ? OrganizationMerge.resolve(identifier) : identifier
+      org = Organization.find_by(id: organization_id) ||
+        Organization.joins(:article_bills).find_by(article_bills: {partner_slug: identifier}) ||
+        Organization.find(identifier)
 
       report = PartnerEngagementReportService.new(organization: org).call
       serialized_report = PartnerEngagementReportResource.new(report).serializable_hash

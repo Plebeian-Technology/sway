@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000004) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -836,6 +836,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
     t.index ["user_id", "organization_id"], name: "idx_organization_follows_on_user_and_organization", unique: true
   end
 
+  create_table "organization_merges", force: :cascade do |t|
+    t.integer "former_organization_id", null: false
+    t.integer "organization_id", null: false
+    t.json "membership_ids", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["former_organization_id"], name: "index_organization_merges_on_former_organization_id", unique: true
+    t.index ["organization_id"], name: "index_organization_merges_on_organization_id"
+  end
+
   create_table "organization_notification_deliveries", force: :cascade do |t|
     t.string "change_type", null: false
     t.datetime "created_at", null: false
@@ -850,10 +860,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
     t.datetime "created_at", null: false
     t.string "icon_url"
     t.string "name", null: false
-    t.integer "sway_locale_id", null: false
+    t.integer "sway_locale_id"
     t.datetime "updated_at", null: false
-    t.index ["name", "sway_locale_id"], name: "index_organizations_on_name_and_sway_locale_id", unique: true
+    t.string "name_key", null: false
+    t.boolean "house", default: false, null: false
+    t.index ["house"], name: "index_organizations_on_house", unique: true, where: "house = 1"
+    t.index ["name_key", "sway_locale_id"], name: "index_organizations_on_normalized_local_name", unique: true, where: "sway_locale_id IS NOT NULL"
+    t.index ["name_key"], name: "index_organizations_on_normalized_global_name", unique: true, where: "sway_locale_id IS NULL"
     t.index ["sway_locale_id"], name: "index_organizations_on_sway_locale_id"
+    t.check_constraint "house = 0 OR (house = 1 AND sway_locale_id IS NULL)", name: "organizations_house_is_global"
+    t.check_constraint "name = trim(name) AND instr(name, '  ') = 0 AND instr(name, char(9)) = 0 AND instr(name, char(10)) = 0 AND instr(name, char(11)) = 0 AND instr(name, char(12)) = 0 AND instr(name, char(13)) = 0", name: "organizations_name_has_normalized_spacing"
   end
 
   create_table "passkeys", force: :cascade do |t|
@@ -1381,6 +1397,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
   add_foreign_key "organization_bill_positions", "organizations"
   add_foreign_key "organization_follows", "organizations"
   add_foreign_key "organization_follows", "users"
+  add_foreign_key "organization_merges", "organizations"
   add_foreign_key "organizations", "sway_locales"
   add_foreign_key "passkeys", "users"
   add_foreign_key "pipeline_activity_log_entries", "users", column: "actor_user_id"
