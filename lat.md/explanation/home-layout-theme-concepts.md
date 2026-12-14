@@ -25,3 +25,8 @@ Presents the public landing page as a high-contrast editorial sheet with pure bl
 
 A single-column reading column is bounded by a 65-character measure and a 900-pixel container. Narrative hero copy introduces civic participation, followed by a civic tally specimen contrasting solid and double-bordered hatched bars for color-independent vote comprehension, with passkey authentication anchored below.
 
+## ProtocolHomeLayout
+
+[[app/frontend/components/home/layouts/ProtocolHomeLayout.tsx#ProtocolHomeLayout]] pairs the campaign headline with passkey sign-in. The three steps follow sign-in in reading order so returning voters can reach it quickly on narrow screens.
+
+[[app/frontend/styles/themes/protocol.css]] draws on [Mozilla Protocol](https://github.com/mozilla/protocol/blob/main/assets/sass/protocol/includes/themes/_mozilla.scss). Mozilla Headline and Mozilla Text separate headings from reading text. The green highlight carries black type in both modes. Voting controls use separate shades for contrast on each background.

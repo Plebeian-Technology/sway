@@ -16,7 +16,7 @@ Checked in this order:
    `Users::PreferencesController#update`.
 3. Default — `"light"`.
 
-## Theme id: sway, banner, cornerstore, monochrome
+## Theme selection by signed cookie
 
 The server reads the signed `sway_theme_id` cookie. It deliberately has no DB column because carrying the chosen theme id across devices is out of scope. Default is `"sway"` (a light-mode theme).
 

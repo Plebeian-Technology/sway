@@ -27,7 +27,7 @@ The `banner`, `cornerstore`, and `monochrome` layouts load on demand through `Re
 
 `BillLayoutProps` (`layouts/types.ts`) carries presentation data for bill-detail layouts without performing data fetching. Page-level hooks manage polling and score synchronization and supply the resolved data down.
 
-Per-theme layouts can rearrange this data without re-running those page hooks. The per-theme layouts (`banner`, `cornerstore`, `monochrome`) are code-split so the browser downloads a theme's layout code only when a user activates that theme. `Bill.tsx` wraps the resolved layout in `<Suspense>`, hiding lazy loading from callers. Any theme absent from `BILL_LAYOUTS` (`sway`) falls back to `DefaultBillLayout`.
+Per-theme layouts can rearrange this data without re-running those page hooks. The per-theme layouts (`banner`, `cornerstore`, `monochrome`) are code-split so the browser downloads a theme's layout code only when a user activates that theme. `Bill.tsx` wraps the resolved layout in `<Suspense>`, hiding lazy loading from callers. Any theme absent from `BILL_LAYOUTS` (`sway` and `protocol`) falls back to `DefaultBillLayout`.
 
 ## Why VotePanel.tsx's For/Against buttons carry meaning in colour, not a token name
 

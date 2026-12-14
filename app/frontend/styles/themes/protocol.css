@@ -1,0 +1,206 @@
+/* @lat: [[theme-tokens#Why every theme is grounded in a real artifact]] */
+
+[data-theme="protocol"] {
+    color-scheme: light;
+
+    /* --- COLOR --- */
+    --background: #ffffff;
+    --foreground: #000000;
+    --card: #ffffff;
+    --card-foreground: #000000;
+    --popover: #ffffff;
+    --popover-foreground: #000000;
+    --primary: #000000;
+    --primary-foreground: #ffffff;
+    --secondary: #e7fff1;
+    --secondary-foreground: #000000;
+    --muted: #f0f0f4;
+    --muted-foreground: #42425a;
+    --accent: #00ff9d;
+    --accent-foreground: #000000;
+    --destructive: #b50024;
+    --border: #cfcfd8;
+    --border-soft: #e0e0e6;
+    --border-strong: #000000;
+    --input: #ffffff;
+    --ring: #0050bb;
+    --success: #00664b;
+    --success-foreground: #ffffff;
+    --warning: #854000;
+    --warning-foreground: #ffffff;
+    --info: #004ec2;
+    --info-foreground: #ffffff;
+    --surface-1: #f9f9fb;
+    --surface-2: #f0f0f4;
+    --surface-3: #e7e7ef;
+    --vote-for: #00664b;
+    --vote-against: #b50024;
+    --muted-icon: #52525e;
+    --avatar-border: #000000;
+    --chart-muted: #52525e;
+    --scrim: rgba(17, 17, 17, 0.55);
+
+    /* --- TYPE --- */
+    --font-display: "Mozilla Headline", "Helvetica Neue", Arial, sans-serif;
+    --font-body: "Mozilla Text", "Helvetica Neue", Arial, sans-serif;
+    --font-numeric: tabular-nums lining-nums;
+    --type-display: 3rem;
+    --type-h2: 1.75rem;
+    --type-h3: 1.5rem;
+    --type-lede: 1.1875rem;
+    --type-body: 1rem;
+    --type-small: 0.875rem;
+    --type-micro: 0.75rem;
+    --type-stat: 2.375rem;
+    --weight-body: 400;
+    --weight-medium: 500;
+    --weight-bold: 700;
+    --weight-display: 600;
+    --leading-display: 1.1;
+    --leading-heading: 1.25;
+    --leading-body: 1.5;
+    --tracking-display: -0.01em;
+    --tracking-body: 0em;
+    --tracking-caps: 0.05em;
+
+    /* --- DENSITY --- */
+    --space-unit: 0.25rem;
+    --measure: 65ch;
+    --content-max: 1152px;
+    --control-pad-x: 1rem;
+    --chart-label-gutter: 5.5rem;
+
+    /* --- SHAPE --- */
+    --radius: 4px;
+    --radius-sm: 2px;
+    --radius-md: 4px;
+
+    /* --- RULE --- */
+    --rule-hair: 1px;
+    --rule-mid: 2px;
+    --rule-thick: 3px;
+    --rule-style: solid;
+
+    /* --- TEXTURE --- */
+    --texture-page: none;
+
+    /* --- MOTION --- */
+    --dur-1: 100ms;
+    --dur-2: 200ms;
+    --dur-3: 300ms;
+    --ease-out: cubic-bezier(0.2, 0, 0.2, 1);
+
+    /* --- INTENSITY --- */
+    --neo-border-width: 2px;
+    --neo-shadow: none;
+}
+
+[data-theme="protocol"][data-intensity="bold"] {
+    --neo-border-width: 2px;
+    --neo-shadow: none;
+}
+
+[data-theme="protocol"][data-intensity="calm"] {
+    --neo-border-width: 1px;
+    --neo-shadow: none;
+}
+
+[data-theme="protocol"].dark {
+    color-scheme: dark;
+    --background: #000000;
+    --foreground: #ffffff;
+    --card: #151515;
+    --card-foreground: #ffffff;
+    --popover: #202020;
+    --popover-foreground: #ffffff;
+    --primary: #ffffff;
+    --primary-foreground: #000000;
+    --secondary: #113328;
+    --secondary-foreground: #ffffff;
+    --muted: #242429;
+    --muted-foreground: #cfcfd8;
+    --accent: #00ff9d;
+    --accent-foreground: #000000;
+    --destructive: #ff848b;
+    --border: #53535c;
+    --border-soft: #38383d;
+    --border-strong: #ffffff;
+    --input: #151515;
+    --ring: #80ebff;
+    --success: #54ffbd;
+    --success-foreground: #000000;
+    --warning: #ffbd4f;
+    --warning-foreground: #000000;
+    --info: #80ebff;
+    --info-foreground: #000000;
+    --surface-1: #151515;
+    --surface-2: #202020;
+    --surface-3: #2b2b30;
+    --vote-for: #54ffbd;
+    --vote-against: #ff848b;
+    --muted-icon: #b1b1bc;
+    --avatar-border: #ffffff;
+    --chart-muted: #b1b1bc;
+    --scrim: rgba(0, 0, 0, 0.72);
+}
+
+[data-theme="protocol"].dark[data-intensity="bold"] {
+    --neo-border-width: 2px;
+    --neo-shadow: none;
+}
+
+[data-theme="protocol"].dark[data-intensity="calm"] {
+    --neo-border-width: 1px;
+    --neo-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+    [data-theme="protocol"][data-theme-mode="auto"] {
+        color-scheme: dark;
+        --background: #000000;
+        --foreground: #ffffff;
+        --card: #151515;
+        --card-foreground: #ffffff;
+        --popover: #202020;
+        --popover-foreground: #ffffff;
+        --primary: #ffffff;
+        --primary-foreground: #000000;
+        --secondary: #113328;
+        --secondary-foreground: #ffffff;
+        --muted: #242429;
+        --muted-foreground: #cfcfd8;
+        --accent: #00ff9d;
+        --accent-foreground: #000000;
+        --destructive: #ff848b;
+        --border: #53535c;
+        --border-soft: #38383d;
+        --border-strong: #ffffff;
+        --input: #151515;
+        --ring: #80ebff;
+        --success: #54ffbd;
+        --success-foreground: #000000;
+        --warning: #ffbd4f;
+        --warning-foreground: #000000;
+        --info: #80ebff;
+        --info-foreground: #000000;
+        --surface-1: #151515;
+        --surface-2: #202020;
+        --surface-3: #2b2b30;
+        --vote-for: #54ffbd;
+        --vote-against: #ff848b;
+        --muted-icon: #b1b1bc;
+        --avatar-border: #ffffff;
+        --chart-muted: #b1b1bc;
+        --scrim: rgba(0, 0, 0, 0.72);
+    }
+
+    [data-theme="protocol"][data-theme-mode="auto"][data-intensity="bold"] {
+        --neo-border-width: 2px;
+        --neo-shadow: none;
+    }
+
+    [data-theme="protocol"][data-theme-mode="auto"][data-intensity="calm"] {
+        --neo-border-width: 1px;
+        --neo-shadow: none;
+    }
+}

@@ -11,7 +11,7 @@ Why the default and monochrome layouts carry distinct visual identities for repr
 
 Layout selection dispatches the directory view by active theme while isolating page state management.
 
-Theme-driven resolution relies on `legislatorsLayoutFor(themeId)` in `app/frontend/components/legislators/layouts/index.ts`. Standard themes (`sway`, `banner`, `cornerstore`) and unrecognized theme identifiers resolve synchronously to `DefaultLegislatorsLayout`. The `monochrome` theme resolves through a dynamic import wrapped in `React.lazy`, enabling deferred bundle loading.
+Theme-driven resolution relies on `legislatorsLayoutFor(themeId)` in `app/frontend/components/legislators/layouts/index.ts`. Standard themes (`sway`, `banner`, `cornerstore`, `protocol`) and unrecognized theme identifiers resolve synchronously to `DefaultLegislatorsLayout`. The `monochrome` theme resolves through a dynamic import wrapped in `React.lazy`, enabling deferred bundle loading.
 
 ## Legislators page container
 

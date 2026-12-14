@@ -1,6 +1,6 @@
 // @lat: [[theme-test-suite-silent-failure-guards#Theme-id allowlist: two hand-maintained lists with nothing generating one from the other#The THEMES manifest itself (app/frontend/styles/themes/index.ts)]]
 
-export type ThemeId = "sway" | "banner" | "cornerstore" | "monochrome";
+export type ThemeId = "sway" | "banner" | "cornerstore" | "monochrome" | "protocol";
 
 export interface Theme {
     readonly id: ThemeId;
@@ -35,6 +35,12 @@ export const THEMES: readonly Theme[] = [
         id: "monochrome",
         label: "Monochrome",
         fontStack: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        defaultIntensity: "bold",
+    },
+    {
+        id: "protocol",
+        label: "Protocol",
+        fontStack: '"Mozilla Text", "Helvetica Neue", Arial, sans-serif',
         defaultIntensity: "bold",
     },
 ] as const;
