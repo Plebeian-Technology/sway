@@ -32,6 +32,8 @@ class NotifyOrganizationFollowersService
 
   def notifiable_user_ids: () -> Array[[Integer, String]]
 
+  def eligible_for_bill_locale?: (User user) -> bool
+
   def dispatch_immediate: (User user, String title, String body) -> void
 
   def enqueue_digest: (User user, String cadence, String title, String body) -> void
