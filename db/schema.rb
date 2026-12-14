@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000001) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -850,10 +850,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
     t.datetime "created_at", null: false
     t.string "icon_url"
     t.string "name", null: false
-    t.integer "sway_locale_id", null: false
+    t.integer "sway_locale_id"
     t.datetime "updated_at", null: false
-    t.index ["name", "sway_locale_id"], name: "index_organizations_on_name_and_sway_locale_id", unique: true
+    t.index "LOWER(name)", name: "index_organizations_on_normalized_global_name", unique: true, where: "sway_locale_id IS NULL"
+    t.index "LOWER(name), sway_locale_id", name: "index_organizations_on_normalized_local_name", unique: true, where: "sway_locale_id IS NOT NULL"
     t.index ["sway_locale_id"], name: "index_organizations_on_sway_locale_id"
+    t.check_constraint "name = trim(name) AND instr(name, '  ') = 0 AND instr(name, char(9)) = 0 AND instr(name, char(10)) = 0 AND instr(name, char(11)) = 0 AND instr(name, char(12)) = 0 AND instr(name, char(13)) = 0", name: "organizations_name_has_normalized_spacing"
   end
 
   create_table "passkeys", force: :cascade do |t|

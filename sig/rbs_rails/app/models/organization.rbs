@@ -44,9 +44,9 @@ class ::Organization < ::ApplicationRecord
 
     def id_for_database: () -> ::Integer
 
-    def sway_locale_id: () -> ::Integer
+    def sway_locale_id: () -> ::Integer?
 
-    def sway_locale_id=: (::Integer) -> ::Integer
+    def sway_locale_id=: (::Integer?) -> ::Integer?
 
     def sway_locale_id?: () -> bool
 
@@ -80,9 +80,9 @@ class ::Organization < ::ApplicationRecord
 
     def clear_sway_locale_id_change: () -> void
 
-    def sway_locale_id_before_type_cast: () -> ::Integer
+    def sway_locale_id_before_type_cast: () -> ::Integer?
 
-    def sway_locale_id_for_database: () -> ::Integer
+    def sway_locale_id_for_database: () -> ::Integer?
 
     def name: () -> ::String
 
@@ -322,7 +322,7 @@ class ::Organization < ::ApplicationRecord
   def create_icon_blob: (?untyped) -> ::ActiveStorage::Blob
   def create_icon_blob!: (?untyped) -> ::ActiveStorage::Blob
   def reload_icon_blob: () -> ::ActiveStorage::Blob?
-  def sway_locale: () -> ::SwayLocale
+  def sway_locale: () -> ::SwayLocale?
   def sway_locale=: (::SwayLocale?) -> ::SwayLocale?
   def reload_sway_locale: () -> ::SwayLocale?
   def build_sway_locale: (?untyped) -> ::SwayLocale
@@ -341,9 +341,13 @@ class ::Organization < ::ApplicationRecord
   end
   include ::Organization::GeneratedAssociationMethods
 
+  def self.eligible_for_locale: (::Integer? locale_id) -> ::Organization::ActiveRecord_Relation
+  def self.with_name: (::String? name) -> ::Organization::ActiveRecord_Relation
   def self.with_attached_icon: () -> ::Organization::ActiveRecord_Relation
 
   module ::Organization::GeneratedRelationMethods
+    def eligible_for_locale: (::Integer? locale_id) -> ::Organization::ActiveRecord_Relation
+    def with_name: (::String? name) -> ::Organization::ActiveRecord_Relation
     def with_attached_icon: () -> ::Organization::ActiveRecord_Relation
   end
 

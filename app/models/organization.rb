@@ -10,19 +10,20 @@
 #  name           :string           not null
 #  created_at     :datetime         not null
 #  updated_at     :datetime         not null
-#  sway_locale_id :integer          not null
+#  sway_locale_id :integer
 #
 # Indexes
 #
-#  index_organizations_on_name_and_sway_locale_id  (name,sway_locale_id) UNIQUE
-#  index_organizations_on_sway_locale_id           (sway_locale_id)
+#  index_organizations_on_normalized_global_name  (LOWER(name)) UNIQUE WHERE sway_locale_id IS NULL
+#  index_organizations_on_normalized_local_name   (LOWER(name),sway_locale_id) UNIQUE WHERE sway_locale_id IS NOT NULL
+#  index_organizations_on_sway_locale_id          (sway_locale_id)
 #
 # Foreign Keys
 #
 #  sway_locale_id  (sway_locale_id => sway_locales.id)
 #
 class Organization < ApplicationRecord
-  belongs_to :sway_locale
+  belongs_to :sway_locale, optional: true
   has_one_attached :icon
 
   include MirrorsExternalAsset
@@ -40,7 +41,22 @@ class Organization < ApplicationRecord
   has_many :followers, through: :organization_follows, source: :user
   has_many :article_bills, dependent: :destroy
 
-  validates :name, uniqueness: {scope: :sway_locale_id, allow_nil: true}
+  normalizes :name, with: ->(name) { Organization.normalize_name(name) }
+  validates :name, presence: true, uniqueness: {scope: :sway_locale_id, case_sensitive: false}
+  validates :sway_locale, presence: true, if: :sway_locale_id?
+  validate :linked_bills_match_locale, on: :update, if: -> { sway_locale_id? && will_save_change_to_sway_locale_id? }
+
+  # @lat: [[domain-entities#Organizations and campaigns]]
+  scope :eligible_for_locale, ->(locale_id) { where(sway_locale_id: [nil, locale_id].uniq) }
+  scope :with_name, ->(name) { where("LOWER(organizations.name) = LOWER(?)", Organization.normalize_name(name)) }
+
+  def self.normalize_name(name)
+    name.to_s.squish
+  end
+
+  def eligible_for_locale?(locale_id)
+    sway_locale_id.nil? || sway_locale_id == locale_id
+  end
 
   # @lat: [[organizations-controller-notes#What PUBLIC_FIELDS is, and the rule around it]]
   PUBLIC_FIELDS = %i[id name icon_url sway_locale_id created_at].freeze
@@ -154,5 +170,17 @@ class Organization < ApplicationRecord
     end
 
     follow_tuples + member_tuples
+  end
+
+  private
+
+  def linked_bills_match_locale
+    foreign_bills = Bill.unscope(where: :archived_at).where.not(sway_locale_id: sway_locale_id)
+    linked_positions = organization_bill_positions.where(bill: foreign_bills)
+    linked_campaigns = Campaign.where(organization: self, bill: foreign_bills)
+    linked_articles = article_bills.where(bill: foreign_bills)
+    if linked_positions.exists? || linked_campaigns.exists? || linked_articles.exists?
+      errors.add(:sway_locale, "must include the locale of every linked bill")
+    end
   end
 end
