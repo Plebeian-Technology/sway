@@ -7,7 +7,7 @@
             "webauthnRpId": "app.sway.vote"
         },
         "android": {
-            "versionCode": 4
+            "versionCode": 5
         },
         "ios": {
             "buildNumber": "30"
