@@ -121,4 +121,42 @@ RSpec.describe "mobile/scripts/upload-ios.sh" do
     expect(status).to be_success, stderr
     expect(stdout).to include("UPLOAD SUCCEEDED with no errors")
   end
+
+  context "when altool reports a missing uploader resume file" do
+    let(:resume_error) do
+      <<~LOG
+        2026-12-13 22:19:44.620 ERROR: [ContentDelivery.Uploader.7B050396C0] Failed to create URL for 'CDUploaderStateInfoResumeFilePath'. The file doesn’t exist. (4) The file doesn’t exist.
+      LOG
+    end
+    let(:success_banner) { "UPLOAD SUCCEEDED with no errors\n" }
+
+    it "keeps the diagnostic visible and accepts a successful upload" do
+      stdout, stderr, status = run_upload(altool_output: resume_error + success_banner)
+
+      expect(status).to be_success, stderr
+      expect(stdout).to include(resume_error, success_banner)
+    end
+
+    it "fails without a success banner" do
+      _stdout, stderr, status = run_upload(altool_output: resume_error)
+
+      expect(status).not_to be_success
+      expect(stderr).to include("check the upload status in App Store Connect")
+    end
+
+    it "fails when altool also reports another error" do
+      output = resume_error + success_banner + "ERROR: Another upload error\n"
+      _stdout, stderr, status = run_upload(altool_output: output)
+
+      expect(status).not_to be_success
+      expect(stderr).to include("altool reported an error above")
+    end
+
+    it "fails when altool exits non-zero despite the success banner" do
+      _stdout, stderr, status = run_upload(altool_output: resume_error + success_banner, altool_exit: 31)
+
+      expect(status).not_to be_success
+      expect(stderr).to include("altool exited with status 31")
+    end
+  end
 end

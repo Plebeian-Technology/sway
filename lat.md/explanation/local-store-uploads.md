@@ -263,8 +263,11 @@ actually said rather than at whether it finished.
 (`YYYY-MM-DD HH:MM:SS.mmm ERROR:`) and exits non-zero on transport failures
 such as `ExitFailure (31)`. `mobile/scripts/upload-ios.sh` therefore captures
 both `PIPESTATUS[0]` and the output, prints the log, and fails on a non-zero
-exit status, any `ERROR:` token (with or without a timestamp prefix), a
-`product-errors` key, or an upload-failure banner.
+exit status, a `product-errors` key, an upload-failure banner, or an
+`ERROR:` line. The missing `CDUploaderStateInfoResumeFilePath` diagnostic
+can appear during a successful delivery. The wrapper keeps it in the log
+and accepts it only when `altool` exits zero, prints
+`UPLOAD SUCCEEDED with no errors`, and reports no other failures.
 
 ## Why the App Store Connect client mints its own token
 

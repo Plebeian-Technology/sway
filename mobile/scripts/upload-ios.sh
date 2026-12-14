@@ -76,7 +76,18 @@ altool_status="${PIPESTATUS[0]}"
 set -e
 
 # @lat: [[local-store-uploads#Why the iOS upload reads altool's output rather than its exit code]]
-if [ "$altool_status" -ne 0 ] || grep -qE '(^|[[:space:]])ERROR:|"product-errors"|UPLOAD FAILED|Failed to upload package\.' "$log"; then
+if [ "$altool_status" -ne 0 ] || ! awk '
+    /^[[:space:]]*UPLOAD SUCCEEDED with no errors[[:space:]]*$/ { succeeded = 1 }
+    /"product-errors"|UPLOAD FAILED|Failed to upload package\./ { failed = 1 }
+    /(^|[[:space:]])ERROR:/ {
+        if ($0 ~ /ERROR: \[ContentDelivery\.Uploader\.[[:xdigit:]]+\] Failed to create URL for \047CDUploaderStateInfoResumeFilePath\047\. .* \(4\) /) {
+            resume_file_missing = 1
+        } else {
+            failed = 1
+        }
+    }
+    END { exit (failed || (resume_file_missing && !succeeded)) }
+' "$log"; then
     if grep -q "Cannot determine the Apple ID from Bundle ID" "$log"; then
         cat >&2 <<MSG
 
@@ -93,7 +104,7 @@ MSG
     if [ "$altool_status" -ne 0 ]; then
         echo "upload-ios.sh: altool exited with status $altool_status; upload did not complete" >&2
     else
-        echo "upload-ios.sh: altool reported an error above; nothing was uploaded" >&2
+        echo "upload-ios.sh: altool reported an error above; check the upload status in App Store Connect" >&2
     fi
     exit 1
 fi
