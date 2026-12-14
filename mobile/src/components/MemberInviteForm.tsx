@@ -30,7 +30,7 @@ export function MemberInviteForm({ orgId, onInvited, testID }: MemberInviteFormP
 
     return (
         <View testID={testID ?? "member-invite-form"} className="mb-4">
-            <Text className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark mb-3">
+            <Text className="text-xl font-heading text-foreground-light dark:text-foreground-dark mb-3">
                 {PARITY_COPY.members.inviteLabel}
             </Text>
             <FormField

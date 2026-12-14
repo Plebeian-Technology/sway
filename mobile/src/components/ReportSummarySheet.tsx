@@ -15,8 +15,7 @@ import { CircleCheck } from "lucide-react-native";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { useReportSummary, type ReportSummaryOutcome } from "../hooks/useReportSummary";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import type { SummaryReportReason } from "../types/bill";
 import { Pressable } from "./ui/Pressable";
 
@@ -64,8 +63,7 @@ export function ReportSummarySheet(props: ReportSummarySheetProps) {
 }
 
 function ReportSummaryModal({ billId, onClose }: ReportSummarySheetProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const { submit, submitting } = useReportSummary(billId);
     const [reason, setReason] = useState<SummaryReportReason | null>(null);
     const [details, setDetails] = useState("");
@@ -106,7 +104,7 @@ function ReportSummaryModal({ billId, onClose }: ReportSummarySheetProps) {
                                 <CircleCheck size={40} color={t.success} />
                                 <Text
                                     accessibilityRole="header"
-                                    className="text-center text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                                    className="text-center text-xl font-heading text-foreground-light dark:text-foreground-dark"
                                 >
                                     {PARITY_COPY.bill.reportSubmittedTitle}
                                 </Text>
@@ -126,7 +124,7 @@ function ReportSummaryModal({ billId, onClose }: ReportSummarySheetProps) {
                                 <View className="gap-1">
                                     <Text
                                         accessibilityRole="header"
-                                        className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                                        className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
                                     >
                                         {PARITY_COPY.bill.reportDialogTitle}
                                     </Text>

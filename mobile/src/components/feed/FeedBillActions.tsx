@@ -3,8 +3,7 @@ import { Text, View } from "react-native";
 import { Check, Minus, Share2, X } from "lucide-react-native";
 
 import { PARITY_COPY } from "../../../../app/frontend/sway_constants/parityCopy";
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import { Pressable } from "../ui/Pressable";
 import type { IFeedBill, TFeedSupport } from "./types";
 
@@ -16,8 +15,7 @@ interface IProps {
 }
 
 const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onShareBill }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { protocol, radii, colors: t, fonts, colorScheme } = useThemeStyles();
 
     const renderUserVoteStatus = (support: TFeedSupport) => {
         if (support === "FOR") {
@@ -32,7 +30,7 @@ const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onS
                         flexDirection: "row",
                         alignItems: "center",
                         gap: 6,
-                        borderRadius: 6,
+                        borderRadius: radii.card,
                         borderWidth: 1,
                         borderColor: t.voteFor,
                         backgroundColor: t.successForeground,
@@ -41,7 +39,7 @@ const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onS
                     }}
                 >
                     <Check size={15} color={t.voteFor} strokeWidth={2.5} />
-                    <Text style={{ flexShrink: 1, fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.voteFor }}>
+                    <Text style={{ flexShrink: 1, fontFamily: fonts.emphasis, fontSize: 14, color: t.voteFor }}>
                         {PARITY_COPY.feed.voteLabels.youVotedPrefix}
                         {PARITY_COPY.feed.voteLabels.for}
                     </Text>
@@ -60,18 +58,20 @@ const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onS
                         flexDirection: "row",
                         alignItems: "center",
                         gap: 6,
-                        borderRadius: 6,
+                        borderRadius: radii.card,
                         borderWidth: 1,
                         borderColor: t.voteAgainst,
-                        backgroundColor: colorScheme === "dark" ? "#2d1619" : "#fdf2f3",
+                        backgroundColor: protocol
+                            ? `${t.voteAgainst}14`
+                            : colorScheme === "dark"
+                              ? "#2d1619"
+                              : "#fdf2f3",
                         paddingHorizontal: 12,
                         paddingVertical: 8,
                     }}
                 >
                     <X size={15} color={t.voteAgainst} strokeWidth={2.5} />
-                    <Text
-                        style={{ flexShrink: 1, fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.voteAgainst }}
-                    >
+                    <Text style={{ flexShrink: 1, fontFamily: fonts.emphasis, fontSize: 14, color: t.voteAgainst }}>
                         {PARITY_COPY.feed.voteLabels.youVotedPrefix}
                         {PARITY_COPY.feed.voteLabels.against}
                     </Text>
@@ -89,7 +89,7 @@ const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onS
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 6,
-                    borderRadius: 6,
+                    borderRadius: radii.card,
                     borderWidth: 1,
                     borderColor: t.border,
                     backgroundColor: t.surface2,
@@ -98,9 +98,7 @@ const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onS
                 }}
             >
                 <Minus size={15} color={t.mutedForeground} strokeWidth={2.5} />
-                <Text
-                    style={{ flexShrink: 1, fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.mutedForeground }}
-                >
+                <Text style={{ flexShrink: 1, fontFamily: fonts.emphasis, fontSize: 14, color: t.mutedForeground }}>
                     {PARITY_COPY.feed.voteLabels.youAbstained}
                 </Text>
             </View>
@@ -134,7 +132,7 @@ const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onS
                         minimumFontScale={0.75}
                         style={{
                             flexShrink: 1,
-                            fontFamily: "OpenSans-SemiBold",
+                            fontFamily: fonts.emphasis,
                             fontSize: 14,
                             color: t.primaryForeground,
                         }}
@@ -163,7 +161,7 @@ const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onS
                     numberOfLines={1}
                     adjustsFontSizeToFit
                     minimumFontScale={0.75}
-                    style={{ flexShrink: 1, fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.accent }}
+                    style={{ flexShrink: 1, fontFamily: fonts.emphasis, fontSize: 14, color: t.accent }}
                 >
                     {PARITY_COPY.bill.shareBill}
                 </Text>

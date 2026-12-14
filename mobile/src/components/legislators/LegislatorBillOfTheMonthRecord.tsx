@@ -4,8 +4,7 @@ import { Text, View } from "react-native";
 import { SkeletonCard } from "../SkeletonCard";
 import { StampedBadge } from "../StampedBadge";
 import { Pressable } from "../ui/Pressable";
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import { PARITY_COPY } from "../../../../app/frontend/sway_constants/parityCopy";
 import type { ILegislatorBillOfTheMonthVote } from "../../types/legislator";
 
@@ -38,8 +37,7 @@ export const LegislatorBillOfTheMonthRecord: React.FC<IProps> = ({
     onRetry,
     onSelectBill,
 }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     if (!votes && !loading && !error) return null;
 

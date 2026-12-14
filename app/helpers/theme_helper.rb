@@ -14,7 +14,7 @@ module ThemeHelper
   # @lat: [[theme-font-hrefs#Why the layout requests only the active theme's fonts]]
   THEME_FONT_HREFS = {
     "banner" => "https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap",
-    "cornerstore" => "https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Franklin:wght@400;700;800;900&display=swap",
+    "cornerstore" => "https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Mozilla+Headline:wght@400;500;600;700&family=Mozilla+Text:wght@400;500;600;700&display=swap",
     "protocol" => "https://fonts.googleapis.com/css2?family=Mozilla+Headline:wght@400;500;600;700&family=Mozilla+Text:wght@400;500;600;700&display=swap",
     "monochrome" => "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
   }.freeze

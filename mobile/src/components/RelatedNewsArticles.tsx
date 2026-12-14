@@ -3,8 +3,7 @@ import { Linking, Pressable, Text, View } from "react-native";
 import { ExternalLink } from "lucide-react-native";
 
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/Card";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { isSafeCitationUrl } from "../utils/safeUrl";
 import { WarningStamp } from "./WarningStamp";
 import type { RelatedNewsArticle } from "../types/bill";
@@ -43,8 +42,7 @@ export function RelatedNewsArticles({
     testID = "related-news-articles",
     onOpenUrl,
 }: RelatedNewsArticlesProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     if (!articles || articles.length === 0) {
         return null;

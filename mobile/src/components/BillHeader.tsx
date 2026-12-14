@@ -4,7 +4,7 @@ import { View, Text, Pressable } from "react-native";
 
 import { BillVoteStatus } from "./BillVoteStatus";
 import { StampedBadge } from "./StampedBadge";
-import { useTheme } from "../theme/ThemeProvider";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { billHeadline } from "../utils/billTitle";
 import { billStatusColor, billStatusLabel } from "../utils/billStatus";
 import type { BillVoteDates } from "../utils/billVoteStatus";
@@ -50,11 +50,11 @@ export function BillHeader({
     onSponsorPress,
     testID,
 }: BillHeaderProps) {
-    const { colorScheme } = useTheme();
+    const { colors, colorScheme } = useThemeStyles();
     const billNumber = bill.bill_number ?? bill.external_id ?? null;
     const titleSizeClass = hero ? "text-3xl" : "text-xl";
     const headline = bill.headline ?? billHeadline(bill.title);
-    const statusColor = bill.status_color ?? billStatusColor(bill.status, colorScheme);
+    const statusColor = bill.status_color ?? billStatusColor(bill.status, colorScheme, colors);
     const categories = bill.categories ?? [];
     const sponsorName = sponsor?.full_name;
     const sponsorLabel = sponsorName
@@ -78,7 +78,7 @@ export function BillHeader({
 
             <Text
                 testID="bill-header-title"
-                className={`${titleSizeClass} font-open-sans-semibold text-foreground-light dark:text-foreground-dark mb-2 leading-tight`}
+                className={`${titleSizeClass} font-heading text-foreground-light dark:text-foreground-dark mb-2 leading-tight`}
                 accessibilityRole="header"
             >
                 {headline}

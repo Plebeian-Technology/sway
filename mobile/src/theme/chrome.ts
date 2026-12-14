@@ -1,3 +1,4 @@
+import type { Palette } from "./design";
 // @lat: [[mobile-chrome-and-scroll-layout#Brand band colours]]
 import { swayTokens, type SwayColorScheme } from "./tokens";
 
@@ -11,8 +12,7 @@ export interface ChromeColors {
     bandEdgeWidth: number;
 }
 
-export const chromeColors = (colorScheme: SwayColorScheme): ChromeColors => {
-    const t = swayTokens[colorScheme];
+export const chromeColors = (colorScheme: SwayColorScheme, t: Palette = swayTokens[colorScheme]): ChromeColors => {
     const dark = colorScheme === "dark";
     return {
         band: dark ? t.surface3 : t.primary,

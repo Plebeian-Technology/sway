@@ -27,7 +27,7 @@ RSpec.describe "Per-theme webfonts", type: :request do
 
       expect(response.body).to include('data-theme="cornerstore"')
       expect(emitted_font_link).to include("Alfa+Slab+One")
-      expect(emitted_font_link).to include("Libre+Franklin")
+      expect(emitted_font_link).to include("Mozilla+Headline", "Mozilla+Text")
       expect(response.body).to include("fonts.gstatic.com")
     end
 

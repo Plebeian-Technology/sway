@@ -8,8 +8,7 @@ import { Pressable } from "./ui/Pressable";
 import { LegislatorChartsPanel } from "./LegislatorChartsPanel";
 import { StampedBadge } from "./StampedBadge";
 import { ScoreTilesRow } from "./ScoreTilesRow";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import type { LegislatorAgreeableScore, LegislatorRecord } from "../hooks/useLegislators";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
@@ -29,8 +28,7 @@ export interface LegislatorCardProps {
 export function LegislatorCard({ legislator, onPress, testID, mode = "current", historyEntry }: LegislatorCardProps) {
     const [chartsOpen, setChartsOpen] = useState(false);
     const [avatarFailed, setAvatarFailed] = useState(false);
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const score = historyEntry
         ? historyEntry.score
         : ((mode === "lifetime" ? legislator.lifetime_score : legislator.user_legislator_score) ?? null);

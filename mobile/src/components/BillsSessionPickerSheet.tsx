@@ -10,9 +10,7 @@ import {
     View,
     ViewStyle,
 } from "react-native";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
-import { shadowBold } from "../theme/effects";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { ListRow } from "./ui/ListRow";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import type { LegislativeSessionOption } from "../hooks/useBills";
@@ -34,8 +32,7 @@ export function BillsSessionPickerSheet({
     onSelect,
     testID,
 }: BillsSessionPickerSheetProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, shadow } = useThemeStyles();
     const [androidModalVisible, setAndroidModalVisible] = useState(false);
 
     const selectedSession =
@@ -62,7 +59,7 @@ export function BillsSessionPickerSheet({
     }, [sessions, onSelect]);
 
     const currentLabel = selectedSession ? formatLegislativeSessionLabel(selectedSession) : null;
-    const styles = [{ minHeight: 44 }, shadowBold(colorScheme)] as StyleProp<ViewStyle>[];
+    const styles = [{ minHeight: 44 }, shadow] as StyleProp<ViewStyle>[];
 
     return (
         <>
@@ -79,7 +76,7 @@ export function BillsSessionPickerSheet({
                         ? `${PARITY_COPY.bills.sessionLabel}: ${currentLabel}`
                         : `Select ${PARITY_COPY.bills.sessionLabel.toLowerCase()}`}
                 </Text>
-                <Text className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark">{"›"}</Text>
+                <Text className="text-xl font-heading text-accent-light dark:text-accent-dark">{"›"}</Text>
             </RNPressable>
 
             {Platform.OS === "android" && (
@@ -95,7 +92,7 @@ export function BillsSessionPickerSheet({
                         onPress={() => setAndroidModalVisible(false)}
                     >
                         <View className="absolute bottom-0 left-0 right-0 bg-card-light dark:bg-card-dark rounded-t-lg pb-8">
-                            <Text className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark px-4 pt-4 pb-2">
+                            <Text className="text-xl font-heading text-foreground-light dark:text-foreground-dark px-4 pt-4 pb-2">
                                 {PARITY_COPY.bills.sessionLabel}
                             </Text>
                             <FlatList

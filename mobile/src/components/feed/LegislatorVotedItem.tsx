@@ -3,8 +3,7 @@ import { Text, View } from "react-native";
 import { AlertTriangle, Check, CheckCircle2, Minus, X } from "lucide-react-native";
 
 import { PARITY_COPY } from "../../../../app/frontend/sway_constants/parityCopy";
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import FeedAvatar from "./FeedAvatar";
 import FeedBillActions from "./FeedBillActions";
 import FeedBillBlock from "./FeedBillBlock";
@@ -18,8 +17,7 @@ interface IProps {
 }
 
 const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { radii, colors: t, fonts } = useThemeStyles();
     const legislator = item.legislator;
     const localeName = item.sway_locale?.name ?? "";
 
@@ -44,7 +42,7 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
                     }}
                 >
                     <Check size={16} color={t.voteFor} />
-                    <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 15, color: t.voteFor }}>
+                    <Text style={{ fontFamily: fonts.emphasis, fontSize: 15, color: t.voteFor }}>
                         {PARITY_COPY.feed.voteLabels.for}
                     </Text>
                 </View>
@@ -62,7 +60,7 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
                     }}
                 >
                     <X size={16} color={t.voteAgainst} />
-                    <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 15, color: t.voteAgainst }}>
+                    <Text style={{ fontFamily: fonts.emphasis, fontSize: 15, color: t.voteAgainst }}>
                         {PARITY_COPY.feed.voteLabels.against}
                     </Text>
                 </View>
@@ -71,7 +69,7 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
         return (
             <View style={{ marginTop: 2, flexDirection: "row", alignItems: "center", justifyContent: justify, gap: 4 }}>
                 <Minus size={16} color={t.mutedForeground} />
-                <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 15, color: t.mutedForeground }}>
+                <Text style={{ fontFamily: fonts.emphasis, fontSize: 15, color: t.mutedForeground }}>
                     {PARITY_COPY.feed.voteLabels.abstain}
                 </Text>
             </View>
@@ -81,20 +79,18 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
     const renderInlineSupportWord = (support: TFeedSupport) => {
         if (support === "FOR") {
             return (
-                <Text style={{ fontFamily: "OpenSans-SemiBold", color: t.voteFor }}>
-                    {PARITY_COPY.feed.voteLabels.for}
-                </Text>
+                <Text style={{ fontFamily: fonts.emphasis, color: t.voteFor }}>{PARITY_COPY.feed.voteLabels.for}</Text>
             );
         }
         if (support === "AGAINST") {
             return (
-                <Text style={{ fontFamily: "OpenSans-SemiBold", color: t.voteAgainst }}>
+                <Text style={{ fontFamily: fonts.emphasis, color: t.voteAgainst }}>
                     {PARITY_COPY.feed.voteLabels.against}
                 </Text>
             );
         }
         return (
-            <Text style={{ fontFamily: "OpenSans-SemiBold", color: t.mutedForeground }}>
+            <Text style={{ fontFamily: fonts.emphasis, color: t.mutedForeground }}>
                 {PARITY_COPY.feed.voteLabels.abstain}
             </Text>
         );
@@ -104,7 +100,7 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
         if (item.user_support) {
             return (
                 <>
-                    <Text style={{ fontFamily: "OpenSans-SemiBold" }}>{legislator.full_name}</Text>{" "}
+                    <Text style={{ fontFamily: fonts.emphasis }}>{legislator.full_name}</Text>{" "}
                     {PARITY_COPY.feed.legislatorVotedWithUser}
                 </>
             );
@@ -113,7 +109,7 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
         if (item.legislator_support === "ABSTAIN") {
             return (
                 <>
-                    <Text style={{ fontFamily: "OpenSans-SemiBold" }}>{legislator.full_name}</Text>{" "}
+                    <Text style={{ fontFamily: fonts.emphasis }}>{legislator.full_name}</Text>{" "}
                     {PARITY_COPY.feed.legislatorAbstainedOnLocaleBill(localeName)}
                 </>
             );
@@ -122,14 +118,14 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
         if (item.legislator_support === "FOR" || item.legislator_support === "AGAINST") {
             return (
                 <>
-                    <Text style={{ fontFamily: "OpenSans-SemiBold" }}>{legislator.full_name}</Text>{" "}
+                    <Text style={{ fontFamily: fonts.emphasis }}>{legislator.full_name}</Text>{" "}
                     {PARITY_COPY.feed.legislatorVotedVerb}
                     {renderInlineSupportWord(item.legislator_support)} {PARITY_COPY.feed.aLocaleBill(localeName)}
                 </>
             );
         }
 
-        return <Text style={{ fontFamily: "OpenSans-SemiBold" }}>{legislator.full_name}</Text>;
+        return <Text style={{ fontFamily: fonts.emphasis }}>{legislator.full_name}</Text>;
     };
 
     return (
@@ -149,7 +145,7 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
                         flexDirection: "row",
                         alignItems: "stretch",
                         overflow: "hidden",
-                        borderRadius: 8,
+                        borderRadius: radii.tile,
                         borderWidth: 1,
                         borderColor: t.border,
                     }}
@@ -157,7 +153,7 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
                     <View
                         style={{ flex: 1, backgroundColor: t.background, paddingHorizontal: 12, paddingVertical: 12 }}
                     >
-                        <Text style={{ fontFamily: "OpenSans-Regular", fontSize: 12, color: t.mutedForeground }}>
+                        <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: t.mutedForeground }}>
                             {PARITY_COPY.feed.voteLabels.you}
                         </Text>
                         {renderVoteValue(item.user_support)}
@@ -177,7 +173,7 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
                             }}
                         >
                             <CheckCircle2 size={14} color={t.success} />
-                            <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 12, color: t.success }}>
+                            <Text style={{ fontFamily: fonts.emphasis, fontSize: 12, color: t.success }}>
                                 {PARITY_COPY.feed.voteLabels.agree}
                             </Text>
                         </View>
@@ -197,7 +193,7 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
                             }}
                         >
                             <AlertTriangle size={14} color={t.warning} />
-                            <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 12, color: t.warning }}>
+                            <Text style={{ fontFamily: fonts.emphasis, fontSize: 12, color: t.warning }}>
                                 {PARITY_COPY.feed.voteLabels.differ}
                             </Text>
                         </View>
@@ -211,7 +207,7 @@ const LegislatorVotedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill 
                         <Text
                             numberOfLines={1}
                             style={{
-                                fontFamily: "OpenSans-Regular",
+                                fontFamily: fonts.regular,
                                 fontSize: 12,
                                 color: t.mutedForeground,
                                 textAlign: "right",

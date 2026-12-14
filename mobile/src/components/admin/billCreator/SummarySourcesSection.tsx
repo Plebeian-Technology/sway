@@ -10,8 +10,7 @@ import { apiClient } from "../../../api/client";
 import { Routes } from "../../../api/routes";
 import type { BillCreatorTabProps } from "../../../hooks/admin/useBillCreator";
 import { useBootstrap } from "../../../hooks/useBootstrap";
-import { useTheme } from "../../../theme/ThemeProvider";
-import { swayTokens } from "../../../theme/tokens";
+import { useThemeStyles } from "../../../theme/useThemeStyles";
 import { LegislationDiffViewer } from "../../LegislationDiffViewer";
 import { Pressable } from "../../ui/Pressable";
 
@@ -283,8 +282,7 @@ const DocumentPanel: React.FC<{
     loading: boolean;
     swayLocaleName: string | null;
 }> = ({ row, documents, loading, swayLocaleName }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const testID = `admin-summary-source-${row.key}-document`;
     const text = documents === null ? null : documents[row.field];
     const sectionName = row.name.toLowerCase();

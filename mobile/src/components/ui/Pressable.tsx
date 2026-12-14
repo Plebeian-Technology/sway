@@ -2,8 +2,8 @@
 import React, { useCallback } from "react";
 import { Pressable as RNPressable, type StyleProp, type ViewStyle } from "react-native";
 import * as Haptics from "expo-haptics";
-import { useTheme } from "../../theme/ThemeProvider";
-import { shadowBold, pressFeedback } from "../../theme/effects";
+import { useThemeStyles } from "../../theme/useThemeStyles";
+import { pressFeedback } from "../../theme/effects";
 
 export type PressableVariant = "default" | "destructive" | "outline" | "ghost";
 export type PressableSize = "sm" | "md" | "lg";
@@ -64,7 +64,7 @@ export function Pressable({
     className,
     style,
 }: PressableProps) {
-    const { colorScheme } = useTheme();
+    const { shadow } = useThemeStyles();
     const merged = `rounded-xl ${SIZE_CLASSES[size]} items-center justify-center ${VARIANT_CLASSES[variant]}${className ? ` ${className}` : ""}`;
     const handlePress = useCallback(() => {
         // @lat: [[mobile-shared-primitives-design#ui/Pressable]]
@@ -83,7 +83,7 @@ export function Pressable({
             className={merged}
             style={({ pressed }) => [
                 { minHeight: SIZE_MIN_HEIGHT[size], opacity: disabled ? 0.5 : 1 },
-                variant !== "ghost" ? shadowBold(colorScheme) : null,
+                variant !== "ghost" ? shadow : null,
                 pressFeedback(pressed, disabled),
                 style,
             ]}

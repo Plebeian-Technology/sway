@@ -2,8 +2,7 @@ import React from "react";
 import { Text, View } from "react-native";
 import { Building2, Landmark, User } from "lucide-react-native";
 
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import { formatItemTimestamp } from "./dateGrouping";
 import type { IFeedItem } from "./types";
 
@@ -23,8 +22,7 @@ interface IProps {
 }
 
 const FeedItemShell: React.FC<IProps> = ({ item, avatar, whoLine, subtitle, subject, children }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, fonts } = useThemeStyles();
     const SubjectIcon = subject ? SUBJECT_ICONS[subject] : null;
 
     return (
@@ -52,7 +50,7 @@ const FeedItemShell: React.FC<IProps> = ({ item, avatar, whoLine, subtitle, subj
                         <Text
                             style={{
                                 flex: 1,
-                                fontFamily: "OpenSans-Regular",
+                                fontFamily: fonts.regular,
                                 fontSize: 15,
                                 lineHeight: 21,
                                 color: t.foreground,
@@ -61,7 +59,7 @@ const FeedItemShell: React.FC<IProps> = ({ item, avatar, whoLine, subtitle, subj
                             {whoLine}
                         </Text>
                     </View>
-                    <Text style={{ fontFamily: "OpenSans-Regular", fontSize: 12, color: t.mutedForeground }}>
+                    <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: t.mutedForeground }}>
                         {formatItemTimestamp(item.occurred_at, item.kind)}
                     </Text>
                 </View>
@@ -69,7 +67,7 @@ const FeedItemShell: React.FC<IProps> = ({ item, avatar, whoLine, subtitle, subj
                     <Text
                         style={{
                             marginTop: 2,
-                            fontFamily: "OpenSans-Regular",
+                            fontFamily: fonts.regular,
                             fontSize: 12,
                             color: t.mutedForeground,
                         }}

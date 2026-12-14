@@ -5,8 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import { Card, CardContent, CardHeader } from "./ui/Card";
 import { StampedBadge } from "./StampedBadge";
 import type { MembershipRecord } from "../hooks/useMemberships";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
 export interface MembershipCardProps {
@@ -19,8 +18,7 @@ export interface MembershipCardProps {
 }
 
 export function MembershipCard({ membership, variant, onPress, onAccept, onDecline, testID }: MembershipCardProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const cardTestID = testID ?? `membership-card-${membership.id}`;
     const orgName = membership.organization?.name ?? "Unknown organization";
     const memberCount = membership.organization?.member_count;
@@ -29,7 +27,7 @@ export function MembershipCard({ membership, variant, onPress, onAccept, onDecli
     const content = (
         <Card testID={cardTestID} className="mb-2">
             <CardHeader>
-                <Text className="text-xl font-open-sans-semibold text-card-foreground-light dark:text-card-foreground-dark">
+                <Text className="text-xl font-heading text-card-foreground-light dark:text-card-foreground-dark">
                     {orgName}
                 </Text>
                 {memberCount !== undefined ? (
@@ -87,7 +85,7 @@ export function MembershipCard({ membership, variant, onPress, onAccept, onDecli
                 {/* @lat: [[mobile-org-membership-components-design#MembershipCard]] */}
                 <Card className="mb-2">
                     <CardHeader>
-                        <Text className="text-xl font-open-sans-semibold text-card-foreground-light dark:text-card-foreground-dark">
+                        <Text className="text-xl font-heading text-card-foreground-light dark:text-card-foreground-dark">
                             {orgName}
                         </Text>
                         {memberCount !== undefined ? (

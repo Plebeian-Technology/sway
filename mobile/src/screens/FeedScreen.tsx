@@ -14,8 +14,7 @@ import { groupFeedItemsByDate } from "../components/feed/dateGrouping";
 import type { IFeedBill, IFeedItem } from "../components/feed/types";
 import { useFeed } from "../hooks/useFeed";
 import { useShareBill } from "../hooks/useShareBill";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 interface INavLike {
     navigate: (route: string, params?: Record<string, unknown>) => void;
@@ -31,8 +30,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 const FeedScreen: React.FC<IProps> = ({ navigation }) => {
     const nav = useNavigation();
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { radii, colors: t, fonts } = useThemeStyles();
 
     const [searchText, setSearchText] = useState("");
     const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -169,7 +167,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                     >
                         <Text
                             style={{
-                                fontFamily: "OpenSans-SemiBold",
+                                fontFamily: fonts.emphasis,
                                 fontSize: 13,
                                 color: t.foreground,
                             }}
@@ -189,7 +187,15 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                 />
             );
         },
-        [handlePressBill, handlePressLegislators, handleShareBill, t.background, t.border, t.foreground],
+        [
+            handlePressBill,
+            handlePressLegislators,
+            handleShareBill,
+            fonts.emphasis,
+            t.background,
+            t.border,
+            t.foreground,
+        ],
     );
 
     return (
@@ -212,7 +218,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                         alignItems: "center",
                         gap: 8,
                         minHeight: 44,
-                        borderRadius: 8,
+                        borderRadius: radii.tile,
                         borderWidth: 1,
                         borderColor: t.border,
                         backgroundColor: t.input,
@@ -233,7 +239,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                         returnKeyType="search"
                         style={{
                             flex: 1,
-                            fontFamily: "OpenSans-Regular",
+                            fontFamily: fonts.regular,
                             fontSize: 14,
                             color: t.foreground,
                             paddingVertical: 8,
@@ -285,7 +291,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                         <View testID="feed-search-empty" style={{ alignItems: "center", gap: 8, paddingVertical: 24 }}>
                             <Text
                                 style={{
-                                    fontFamily: "OpenSans-Regular",
+                                    fontFamily: fonts.regular,
                                     fontSize: 14,
                                     color: t.mutedForeground,
                                     textAlign: "center",
@@ -303,7 +309,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                             >
                                 <Text
                                     style={{
-                                        fontFamily: "OpenSans-Regular",
+                                        fontFamily: fonts.regular,
                                         fontSize: 14,
                                         color: t.mutedForeground,
                                         textAlign: "center",
@@ -321,7 +327,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                                 >
                                     <Text
                                         style={{
-                                            fontFamily: "OpenSans-SemiBold",
+                                            fontFamily: fonts.emphasis,
                                             fontSize: 14,
                                             color: t.primary,
                                             textDecorationLine: "underline",
@@ -367,7 +373,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                                         <Text
                                             style={{
                                                 flex: 1,
-                                                fontFamily: "OpenSans-Regular",
+                                                fontFamily: fonts.regular,
                                                 fontSize: 13,
                                                 color: t.destructive,
                                             }}
@@ -383,7 +389,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                                         >
                                             <Text
                                                 style={{
-                                                    fontFamily: "OpenSans-SemiBold",
+                                                    fontFamily: fonts.emphasis,
                                                     fontSize: 13,
                                                     color: t.accent,
                                                 }}
@@ -404,7 +410,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                                     >
                                         <Text
                                             style={{
-                                                fontFamily: "OpenSans-Regular",
+                                                fontFamily: fonts.regular,
                                                 fontSize: 13,
                                                 color: t.mutedForeground,
                                             }}
@@ -422,7 +428,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                                 <ActivityIndicator color={t.primary} />
                                 <Text
                                     style={{
-                                        fontFamily: "OpenSans-Regular",
+                                        fontFamily: fonts.regular,
                                         fontSize: 13,
                                         color: t.mutedForeground,
                                     }}
@@ -434,7 +440,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                             <View style={{ padding: 16, alignItems: "center" }}>
                                 <Text
                                     style={{
-                                        fontFamily: "OpenSans-Regular",
+                                        fontFamily: fonts.regular,
                                         fontSize: 13,
                                         color: t.destructive,
                                     }}
@@ -455,7 +461,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                             >
                                 <Text
                                     style={{
-                                        fontFamily: "OpenSans-Regular",
+                                        fontFamily: fonts.regular,
                                         fontSize: 13,
                                         color: t.mutedForeground,
                                         textAlign: "center",
@@ -473,7 +479,7 @@ const FeedScreen: React.FC<IProps> = ({ navigation }) => {
                                 >
                                     <Text
                                         style={{
-                                            fontFamily: "OpenSans-SemiBold",
+                                            fontFamily: fonts.emphasis,
                                             fontSize: 13,
                                             color: t.primary,
                                             textDecorationLine: "underline",

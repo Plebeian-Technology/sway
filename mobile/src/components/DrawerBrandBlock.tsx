@@ -2,16 +2,16 @@
 import React from "react";
 import { Image, Text, View } from "react-native";
 
-import { useTheme } from "../theme/ThemeProvider";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { chromeColors } from "../theme/chrome";
 
 export default function DrawerBrandBlock(): React.ReactElement {
-    const { colorScheme } = useTheme();
-    const chrome = chromeColors(colorScheme);
+    const { protocol, colors, colorScheme } = useThemeStyles();
+    const chrome = chromeColors(colorScheme, colors);
     return (
         <View
             testID="drawer-brand-block"
-            className="flex-row items-center gap-3 rounded-2xl px-4 py-3 mb-3"
+            className={`flex-row items-center gap-3 px-4 py-3 mb-3 ${protocol ? "rounded-card" : "rounded-2xl"}`}
             style={{
                 backgroundColor: chrome.band,
                 borderBottomWidth: chrome.bandEdgeWidth,
@@ -27,7 +27,7 @@ export default function DrawerBrandBlock(): React.ReactElement {
             />
             <View className="flex-1">
                 <Text
-                    className="text-2xl font-open-sans-semibold"
+                    className="text-2xl font-heading"
                     style={{ color: chrome.bandForeground }}
                     accessibilityRole="header"
                 >

@@ -128,7 +128,7 @@ export default function PasskeyManagementScreen() {
             testID="passkey-mgmt-screen"
         >
             <View className="p-6">
-                <Text className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                <Text className="text-2xl font-heading text-foreground-light dark:text-foreground-dark">
                     {PARITY_COPY.passkey.title}
                 </Text>
                 <Text className="text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-2">

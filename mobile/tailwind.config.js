@@ -1,12 +1,8 @@
-// NativeWind v4.x consumes Tailwind v3-style config. Tokens are auto-generated
-// from app/frontend/styles/themes/sway.css via scripts/extract_sway_tokens.mjs;
-// keep this file aligned with that emitter.
-const { swayTokens } = require("./src/theme/tokens");
-
-const dual = (lightKey, darkKey = lightKey) => ({
-    light: swayTokens.light[lightKey],
-    dark: swayTokens.dark[darkKey],
-});
+// @lat: [[theme-tokens#Native Protocol styling]]
+const dual = (key) => {
+    const value = `rgb(var(--color-${key}) / <alpha-value>)`;
+    return { light: value, dark: value };
+};
 
 module.exports = {
     content: ["./src/**/*.{ts,tsx}", "./App.tsx"],
@@ -15,7 +11,6 @@ module.exports = {
     theme: {
         extend: {
             colors: {
-                // 60-30-10 surface roles (UI-SPEC §Color)
                 dominant: dual("background"),
                 secondary: dual("secondary"),
                 accent: dual("primary"),
@@ -27,10 +22,8 @@ module.exports = {
                 "vote-for": dual("voteFor"),
                 "vote-against": dual("voteAgainst"),
                 "surface-3": dual("surface3"),
-                warning: "#ffd600",
+                warning: "rgb(var(--color-warning) / <alpha-value>)",
 
-                // NEW — Phase 33 PARITY-02 — register the 19 missing v2 tokens.
-                // Each entry uses the existing dual() helper from line 6.
                 card: dual("card"),
                 "card-foreground": dual("cardForeground"),
                 popover: dual("popover"),
@@ -49,16 +42,13 @@ module.exports = {
                 "info-foreground": dual("infoForeground"),
                 "surface-1": dual("surface1"),
                 "surface-2": dual("surface2"),
-                // `highlight` registers the yellow --accent token without colliding with the
-                // existing `accent` key which is intentionally mapped to `primary` (blue CTA).
-                // See 33-UI-SPEC.md §Color "Note on token naming ambiguity".
                 highlight: dual("accent"),
             },
             fontFamily: {
-                // PostScript names — see UI-SPEC Font Loading Contract.
-                "open-sans-light": ["OpenSans-Light"], // weight-300 body (D-07)
-                "open-sans": ["OpenSans-Regular"],
-                "open-sans-semibold": ["OpenSans-SemiBold"],
+                heading: ["var(--font-heading)"],
+                "open-sans-light": ["var(--font-body)"],
+                "open-sans": ["var(--font-regular)"],
+                "open-sans-semibold": ["var(--font-emphasis)"],
             },
             fontSize: {
                 xs: ["12px", { lineHeight: "1.5" }],
@@ -70,24 +60,18 @@ module.exports = {
                 "3xl": ["30px", { lineHeight: "1.2" }],
             },
             borderWidth: {
-                DEFAULT: "1px", // standard Sway border (--rule-hair / --rule-mid)
-                calm: "1px", // flat/no-emphasis variant
-                // NOTE: border-2 uses Tailwind's built-in width key (2px); no custom thick key needed
+                DEFAULT: "1px",
+                calm: "1px",
             },
             borderRadius: {
-                DEFAULT: "6px", // --radius: 6px (Bootstrap)
-                sm: "4px", // --radius-sm (badges, chips)
-                md: "5px", // --radius-md (inputs — legacy custom value)
-                lg: "6px", // large cards (same as default)
-                xl: "6px", // keep name for compat; was 18.4px
-                card: "6px", // all Card primitives (was 17.6px — visible change)
-                full: "9999px", // pill shape — unchanged
-                // NOTE: do NOT register 2xl here — rounded-t-2xl (16px) is a deliberate
-                // iOS sheet-handle idiom on AuthPromptSheet/DestructiveSheet ([platform] D-06)
+                DEFAULT: "var(--radius)",
+                sm: "var(--radius-small)",
+                md: "var(--radius-input)",
+                lg: "var(--radius)",
+                xl: "var(--radius)",
+                card: "var(--radius)",
+                full: "9999px",
             },
-            // IMPORTANT: do NOT add a shadow key here. NW4 does not translate CSS
-            // box-shadow to RN shadow* props (Pitfall 1). Shadow is applied via
-            // style={shadowBold(colorScheme)} from src/theme/effects.ts.
         },
     },
     plugins: [],

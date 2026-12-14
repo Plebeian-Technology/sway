@@ -25,7 +25,7 @@
 
 .csl-kicker {
     display: inline-block;
-    background: var(--destructive);
+    background: var(--primary);
     color: var(--primary-foreground);
     font-weight: var(--weight-display);
     font-size: var(--type-micro);
@@ -43,9 +43,9 @@
    screen before a single bill appeared. */
 .csl-headline {
     margin-top: calc(var(--space-unit) * 4);
-    font-family: var(--font-display);
+    font-family: "Alfa Slab One", var(--font-display);
     font-size: var(--type-h2);
-    font-weight: var(--weight-display);
+    font-weight: 400;
     line-height: var(--leading-display);
     letter-spacing: var(--tracking-display);
     text-transform: uppercase;

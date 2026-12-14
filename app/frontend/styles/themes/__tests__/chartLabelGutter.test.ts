@@ -8,7 +8,7 @@ import { THEME_NAMES, themeCss } from "app/frontend/styles/themes/__tests__/them
 // @lat: [[theme-tokens#Why the chart label gutter is a theme token]]
 const WIDEST_DISTRICT_LABEL_PX: Record<string, number> = {
     banner: 83.5,
-    cornerstore: 88.65,
+    cornerstore: 69.56,
     monochrome: 78.5,
     protocol: 69.56,
     sway: 71.36,

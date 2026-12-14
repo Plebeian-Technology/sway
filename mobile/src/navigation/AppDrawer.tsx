@@ -14,8 +14,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { useOptionalBootstrap } from "../hooks/useBootstrap";
 import { useUserProfile } from "../hooks/useUserProfile";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { chromeColors } from "../theme/chrome";
 import DrawerBrandBlock from "../components/DrawerBrandBlock";
 import { SwayLocalePickerSheet } from "../components/SwayLocalePickerSheet";
@@ -94,9 +93,8 @@ const DrawerContent: React.FC<DrawerContentComponentProps> = (props) => {
 const renderDrawerContent = (props: DrawerContentComponentProps): React.ReactElement => <DrawerContent {...props} />;
 
 const AppDrawer: React.FC = () => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
-    const chrome = chromeColors(colorScheme);
+    const { radii, colors: t, fonts, colorScheme } = useThemeStyles();
+    const chrome = chromeColors(colorScheme, t);
     const insets = useSafeAreaInsets();
     const { user } = useUserProfile();
 
@@ -118,7 +116,7 @@ const AppDrawer: React.FC = () => {
                         drawerActiveTintColor: t.primaryForeground,
                         drawerActiveBackgroundColor: t.primary,
                         drawerInactiveTintColor: t.foreground,
-                        drawerItemStyle: { borderRadius: 12, marginVertical: 2 },
+                        drawerItemStyle: { borderRadius: radii.drawer, marginVertical: 2 },
                         overlayColor: t.scrim,
                         drawerStyle: { backgroundColor: t.card },
                         drawerContentContainerStyle: {
@@ -127,7 +125,7 @@ const AppDrawer: React.FC = () => {
                             paddingStart: DRAWER_CONTENT_SPACING,
                             paddingEnd: DRAWER_CONTENT_SPACING,
                         },
-                        drawerLabelStyle: { fontFamily: "OpenSans-SemiBold", fontSize: 16 },
+                        drawerLabelStyle: { fontFamily: fonts.emphasis, fontSize: 16 },
                         sceneStyle: { backgroundColor: t.background },
                     })}
                 >

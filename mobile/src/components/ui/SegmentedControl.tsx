@@ -3,8 +3,7 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import { readableForeground } from "../StampedBadge";
 
 export interface SegmentedControlProps {
@@ -22,8 +21,7 @@ export function SegmentedControl({
     testID,
     accessibilityLabel,
 }: SegmentedControlProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const activeForeground = readableForeground(t.primary);
     const rootTestID = testID ?? "segmented-control";
 

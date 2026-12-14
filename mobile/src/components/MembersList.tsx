@@ -6,8 +6,7 @@ import { DestructiveSheet } from "./DestructiveSheet";
 import { Pressable } from "./ui/Pressable";
 import { StampedBadge } from "./StampedBadge";
 import { EmptyState } from "./ui/EmptyState";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
 export interface OrgMemberRecord {
@@ -29,8 +28,7 @@ export interface MembersListProps {
 
 export function MembersList({ orgId, members, isAdmin = false, currentUserId, onLeave, testID }: MembersListProps) {
     const [showLeaveSheet, setShowLeaveSheet] = useState(false);
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     const header = isAdmin ? (
         <View className="px-4 pt-4">
@@ -89,7 +87,7 @@ export function MembersList({ orgId, members, isAdmin = false, currentUserId, on
                                         onPress={() => setShowLeaveSheet(true)}
                                         accessibilityLabel={PARITY_COPY.members.leaveOrgLabel}
                                     >
-                                        <Text className="text-xs font-open-sans-semibold text-white">
+                                        <Text className="text-xs font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
                                             {PARITY_COPY.members.leaveOrgLabel}
                                         </Text>
                                     </Pressable>

@@ -4,9 +4,8 @@ import { Pressable as RNPressable, Text, View } from "react-native";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { usePublicTestimonyLetters } from "../hooks/usePublicTestimony";
-import { useTheme } from "../theme/ThemeProvider";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { pressFeedback } from "../theme/effects";
-import { swayTokens } from "../theme/tokens";
 import type { PublicTestimonyCounts, PublicTestimonyStance } from "../types/bill";
 import { BrowseTestimonySheet, type TStanceFilter } from "./BrowseTestimonySheet";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/Card";
@@ -32,8 +31,7 @@ const PILLS: { stance: PublicTestimonyStance; label: string }[] = [
 ];
 
 export function PublicTestimonySection({ billId, counts, isSignedIn, billTitle, testID }: PublicTestimonySectionProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const rootTestID = testID ?? "public-testimony-section";
     const [filter, setFilter] = useState<TStanceFilter | null>(null);
 

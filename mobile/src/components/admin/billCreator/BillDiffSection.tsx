@@ -13,8 +13,7 @@ import { ApiRequestError } from "../../../api/errors";
 import { Routes } from "../../../api/routes";
 import type { BillCreatorTabProps } from "../../../hooks/admin/useBillCreator";
 import { useBootstrap } from "../../../hooks/useBootstrap";
-import { useTheme } from "../../../theme/ThemeProvider";
-import { swayTokens } from "../../../theme/tokens";
+import { useThemeStyles } from "../../../theme/useThemeStyles";
 import type { BillDiff, BillDiffSummary } from "../../../types/bill";
 import { LegislationDiffSheet } from "../../LegislationDiffSheet";
 import { Pressable } from "../../ui/Pressable";
@@ -28,8 +27,7 @@ const labelText = "text-sm font-open-sans-semibold text-foreground-light dark:te
 const mutedText = "text-xs font-open-sans text-muted-foreground-light dark:text-muted-foreground-dark";
 
 const BillDiffSection: React.FC<BillCreatorTabProps> = ({ billId, data }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const { bootstrap } = useBootstrap();
 
     const summary = (data.bill_diff_summary ?? null) as BillDiffSummary | null;

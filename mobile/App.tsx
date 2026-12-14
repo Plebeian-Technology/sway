@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { NavigationContainer, NavigationContainerRef } from "@react-navigation/native";
+import { DarkTheme, DefaultTheme, NavigationContainer, NavigationContainerRef } from "@react-navigation/native";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -7,7 +7,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import GooglePlacesSDK from "react-native-google-places-sdk";
 
-import { ThemeProvider } from "./src/theme/ThemeProvider";
+import { useThemeStyles } from "./src/theme/useThemeStyles";
+import { ThemeProvider, ThemeSurface } from "./src/theme/ThemeProvider";
 import RootNavigator from "./src/navigation/RootNavigator";
 import { linking } from "./src/navigation/linking";
 import { BootstrapProvider } from "./src/state/BootstrapContext";
@@ -49,6 +50,36 @@ function useGooglePlacesInit(): void {
     }, []);
 }
 
+function AppNavigation({ navRef }: { navRef: React.RefObject<NavigationContainerRef<any> | null> }) {
+    const { colorScheme, colors, fonts } = useThemeStyles();
+    const base = colorScheme === "dark" ? DarkTheme : DefaultTheme;
+    const theme = React.useMemo(
+        () => ({
+            ...base,
+            colors: {
+                primary: colors.primary,
+                background: colors.background,
+                card: colors.card,
+                text: colors.foreground,
+                border: colors.border,
+                notification: colors.destructive,
+            },
+            fonts: {
+                regular: { ...base.fonts.regular, fontFamily: fonts.regular },
+                medium: { ...base.fonts.medium, fontFamily: fonts.emphasis },
+                bold: { ...base.fonts.bold, fontFamily: fonts.heading },
+                heavy: { ...base.fonts.heavy, fontFamily: fonts.heading },
+            },
+        }),
+        [base, colors, fonts],
+    );
+    return (
+        <NavigationContainer ref={navRef} linking={linking} theme={theme}>
+            <RootNavigator />
+        </NavigationContainer>
+    );
+}
+
 export default function App(props?: { swayUITest?: SwayUITestLaunchProps }) {
     const [initialUITestConfig] = useState<SwayUITestLaunchProps | undefined>(() => props?.swayUITest);
     const needsLaunchPrep = hasUITestLaunchConfig(initialUITestConfig);
@@ -58,6 +89,9 @@ export default function App(props?: { swayUITest?: SwayUITestLaunchProps }) {
         return false;
     });
     const [fontsLoaded, fontsError] = useFonts({
+        "MozillaHeadline-SemiBold": require("./assets/fonts/MozillaHeadline-SemiBold.ttf"),
+        "MozillaText-Regular": require("./assets/fonts/MozillaText-Regular.ttf"),
+        "MozillaText-SemiBold": require("./assets/fonts/MozillaText-SemiBold.ttf"),
         "OpenSans-Light": require("./assets/fonts/OpenSans-Light.ttf"),
         "OpenSans-Regular": require("./assets/fonts/OpenSans-Regular.ttf"),
         "OpenSans-SemiBold": require("./assets/fonts/OpenSans-SemiBold.ttf"),
@@ -86,13 +120,13 @@ export default function App(props?: { swayUITest?: SwayUITestLaunchProps }) {
             <SafeAreaProvider>
                 <BootstrapProvider>
                     <ThemeProvider>
-                        <DeviceRegistrationProvider>
-                            <PushWiring navRef={navRef} />
-                            <UpdateBanner />
-                            <NavigationContainer ref={navRef} linking={linking}>
-                                <RootNavigator />
-                            </NavigationContainer>
-                        </DeviceRegistrationProvider>
+                        <ThemeSurface>
+                            <DeviceRegistrationProvider>
+                                <PushWiring navRef={navRef} />
+                                <UpdateBanner />
+                                <AppNavigation navRef={navRef} />
+                            </DeviceRegistrationProvider>
+                        </ThemeSurface>
                     </ThemeProvider>
                 </BootstrapProvider>
             </SafeAreaProvider>

@@ -43,10 +43,7 @@ export const ScoreTilesRow: React.FC<ScoreTilesRowProps> = ({ score, testID, cla
                     >
                         {label}
                     </Text>
-                    <Text
-                        className={`text-2xl font-open-sans-semibold ${color}`}
-                        style={{ fontVariant: ["tabular-nums"] }}
-                    >
+                    <Text className={`text-2xl font-heading ${color}`} style={{ fontVariant: ["tabular-nums"] }}>
                         {value}
                     </Text>
                 </View>

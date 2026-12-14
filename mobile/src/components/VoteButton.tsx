@@ -3,8 +3,7 @@ import React from "react";
 import { Pressable, Text } from "react-native";
 import * as Haptics from "expo-haptics";
 import { pressFeedback } from "../theme/effects";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { readableForeground } from "./StampedBadge";
 
 export type UserVoteChoice = "for" | "against" | null;
@@ -41,8 +40,7 @@ export function VoteButton({ userVote, onPress, disabled, disabledHint, billTitl
             : "text-vote-against-light dark:text-vote-against-dark";
     const bgClass = active ? toneFill : "bg-card-light dark:bg-card-dark";
     const fgClass = active ? "" : toneText;
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const activeForeground = readableForeground(lower === "for" ? t.voteFor : t.voteAgainst);
 
     return (

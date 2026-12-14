@@ -118,7 +118,7 @@ export function NewPositionModal({
         >
             <SafeAreaView className="flex-1 bg-dominant-light dark:bg-dominant-dark">
                 <View className="flex-row items-center justify-between px-4 py-3 border-b border-border-light dark:border-border-dark">
-                    <Text className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                    <Text className="text-2xl font-heading text-foreground-light dark:text-foreground-dark">
                         {PARITY_COPY.positions.newModalTitle}
                     </Text>
                     <Pressable variant="ghost" onPress={handleClose} disabled={isSubmitting} accessibilityLabel="Close">
@@ -210,7 +210,7 @@ export function NewPositionModal({
                                             <Text
                                                 className={`text-sm font-open-sans-semibold ${
                                                     support === "AGAINST"
-                                                        ? "text-white"
+                                                        ? "text-primary-foreground-light dark:text-primary-foreground-dark"
                                                         : "text-foreground-light dark:text-foreground-dark"
                                                 }`}
                                             >

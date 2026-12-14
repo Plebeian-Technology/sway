@@ -46,7 +46,9 @@ const Figure = ({ label, value, note }: { label: string; value: string; note: st
         <Text className="text-sm font-open-sans-semibold text-muted-foreground-light dark:text-muted-foreground-dark">
             {label}
         </Text>
-        <Text className="text-2xl font-open-sans-bold text-foreground-light dark:text-foreground-dark">{value}</Text>
+        <Text className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+            {value}
+        </Text>
         <Text className="text-xs font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
             {note}
         </Text>

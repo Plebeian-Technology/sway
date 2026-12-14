@@ -85,7 +85,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
     />
     <Text
       accessibilityRole="header"
-      className="flex-1 text-xl font-open-sans-semibold"
+      className="flex-1 text-xl font-heading"
       numberOfLines={2}
       style={
         {
@@ -232,7 +232,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
             Address
           </Text>
           <Text
-            className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+            className="text-xl font-heading text-accent-light dark:text-accent-dark"
           >
             ›
           </Text>
@@ -287,7 +287,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
             My Memberships
           </Text>
           <Text
-            className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+            className="text-xl font-heading text-accent-light dark:text-accent-dark"
           >
             ›
           </Text>
@@ -342,7 +342,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
             Notification Preferences
           </Text>
           <Text
-            className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+            className="text-xl font-heading text-accent-light dark:text-accent-dark"
           >
             ›
           </Text>
@@ -397,7 +397,67 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
             Passkey Management
           </Text>
           <Text
-            className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+            className="text-xl font-heading text-accent-light dark:text-accent-dark"
+          >
+            ›
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="App design: Sway. Tap to switch to Protocol."
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          className="min-h-[52px] flex-row items-center gap-3 px-4 py-2 border-b border-border-soft-light dark:border-border-soft-dark"
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          testID="profile-row-design"
+        >
+          <View
+            accessibilityElementsHidden={true}
+            className="w-9 h-9 rounded-lg items-center justify-center bg-surface-3-light dark:bg-surface-3-dark"
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View
+              testID="lucide-palette"
+            />
+          </View>
+          <Text
+            className="flex-1 text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+          >
+            App design
+          </Text>
+          <Text
+            className="text-sm font-open-sans text-muted-foreground-light dark:text-muted-foreground-dark"
+          >
+            Sway
+          </Text>
+          <Text
+            className="text-xl font-heading text-accent-light dark:text-accent-dark"
           >
             ›
           </Text>
@@ -457,7 +517,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
             Auto
           </Text>
           <Text
-            className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+            className="text-xl font-heading text-accent-light dark:text-accent-dark"
           >
             ›
           </Text>
@@ -539,7 +599,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
             Sign Out
           </Text>
           <Text
-            className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+            className="text-xl font-heading text-accent-light dark:text-accent-dark"
           >
             ›
           </Text>
@@ -594,7 +654,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
             Sign Out All Devices
           </Text>
           <Text
-            className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+            className="text-xl font-heading text-accent-light dark:text-accent-dark"
           >
             ›
           </Text>
@@ -649,7 +709,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
             Delete Account
           </Text>
           <Text
-            className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+            className="text-xl font-heading text-accent-light dark:text-accent-dark"
           >
             ›
           </Text>

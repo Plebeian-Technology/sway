@@ -31,9 +31,7 @@ import { FormField } from "../components/ui/FormField";
 import { Pressable } from "../components/ui/Pressable";
 import { useSecondsUntil } from "../hooks/useSecondsUntil";
 import type { AuthStackParamList } from "../navigation/types";
-import { shadowBold } from "../theme/effects";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { PHONE_INPUT_TRANSFORMER, removeNonDigits } from "../utils/phone";
 
 const CODE_STEP_MESSAGES = {
@@ -94,8 +92,9 @@ type Nav = NativeStackNavigationProp<AuthStackParamList, "Auth">;
 
 export default function AuthScreen() {
     const nav = useNavigation<Nav>();
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, shadow, protocol } = useThemeStyles();
+    const { headline } = PARITY_COPY.auth.hero;
+    const lastWord = headline.lastIndexOf(" ") + 1;
 
     // @lat: [[mobile-auth-and-onboarding-flow#AuthScreen]]
     const [phone, setPhone] = useState("");
@@ -267,7 +266,7 @@ export default function AuthScreen() {
                         resizeMode="cover"
                     />
                     <View className="flex-1">
-                        <Text className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                        <Text className="text-xl font-heading text-foreground-light dark:text-foreground-dark">
                             Sway
                         </Text>
                     </View>
@@ -276,9 +275,18 @@ export default function AuthScreen() {
                 <View className="gap-2.5 mb-5" testID="auth-hero">
                     <Text
                         accessibilityRole="header"
-                        className="text-3xl font-open-sans-semibold leading-tight text-foreground-light dark:text-foreground-dark"
+                        className="text-3xl font-heading leading-tight text-foreground-light dark:text-foreground-dark"
                     >
-                        {PARITY_COPY.auth.hero.headline}
+                        {protocol ? (
+                            <>
+                                {headline.slice(0, lastWord)}
+                                <Text style={{ backgroundColor: t.primary, color: t.primaryForeground }}>
+                                    {headline.slice(lastWord)}
+                                </Text>
+                            </>
+                        ) : (
+                            headline
+                        )}
                     </Text>
                     <Text className="text-base font-open-sans-light leading-6 text-muted-foreground-light dark:text-muted-foreground-dark">
                         {PARITY_COPY.auth.hero.paragraph}
@@ -292,7 +300,7 @@ export default function AuthScreen() {
                                 accessibilityElementsHidden={true}
                                 importantForAccessibility="no-hide-descendants"
                                 className="w-11 h-11 rounded-xl bg-accent-light dark:bg-accent-dark items-center justify-center"
-                                style={shadowBold(colorScheme)}
+                                style={shadow}
                             >
                                 <KeyRound size={20} color={t.primaryForeground} />
                             </View>

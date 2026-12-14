@@ -252,7 +252,7 @@ export default function PipelineProgressSection({ billId, data, refresh }: BillC
                 >
                     <View
                         testID="admin-pipeline-progress-bar-fill"
-                        className="h-3 rounded-full bg-primary-light dark:bg-primary-dark"
+                        className="h-3 rounded-full bg-accent-light dark:bg-accent-dark"
                         style={{ width: `${percent}%` }}
                     />
                 </View>

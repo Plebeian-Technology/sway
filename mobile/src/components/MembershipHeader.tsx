@@ -2,8 +2,7 @@ import React from "react";
 import { Text, View } from "react-native";
 
 import { StampedBadge } from "./StampedBadge";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 export interface MembershipHeaderProps {
     membership?: {
@@ -25,8 +24,7 @@ export interface MembershipHeaderProps {
 }
 
 export function MembershipHeader({ membership, organization, children, testID }: MembershipHeaderProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     // @lat: [[mobile-org-membership-components-design#MembershipHeader]]
     const org = organization ?? membership?.organization;
     const orgName = org?.name ?? "Organization";
@@ -37,9 +35,7 @@ export function MembershipHeader({ membership, organization, children, testID }:
     return (
         <View testID={testID ?? "membership-header"} className="flex-1">
             <View className="px-4 py-6 border-b border-border-light dark:border-border-dark">
-                <Text className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
-                    {orgName}
-                </Text>
+                <Text className="text-2xl font-heading text-foreground-light dark:text-foreground-dark">{orgName}</Text>
                 <View className="flex-row items-center gap-2 mt-2">
                     <Text className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
                         Your role:

@@ -1,8 +1,8 @@
 // @lat: [[mobile-shared-primitives-design#ui/Card]]
 import React from "react";
 import { Pressable as RNPressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { useTheme } from "../../theme/ThemeProvider";
-import { shadowBold, pressFeedback } from "../../theme/effects";
+import { useThemeStyles } from "../../theme/useThemeStyles";
+import { pressFeedback } from "../../theme/effects";
 
 export interface CardProps {
     children: React.ReactNode;
@@ -23,8 +23,9 @@ const BASE_CLASSES =
 const ACCENT_EDGE_WIDTH = 5;
 
 export function Card({ children, onPress, testID, accessibilityLabel, className, style, accentColor }: CardProps) {
-    const { colorScheme } = useTheme();
+    const { protocol, shadow, colors } = useThemeStyles();
     const merged = `${BASE_CLASSES}${className ? ` ${className}` : ""}`;
+    const frame = protocol ? { borderColor: colors.border } : shadow;
     const accentStyle: ViewStyle | null = accentColor
         ? { borderLeftWidth: ACCENT_EDGE_WIDTH, borderLeftColor: accentColor }
         : null;
@@ -37,7 +38,7 @@ export function Card({ children, onPress, testID, accessibilityLabel, className,
                 accessibilityLabel={accessibilityLabel}
                 onPress={onPress}
                 className={merged}
-                style={({ pressed }) => [shadowBold(colorScheme), accentStyle, pressFeedback(pressed), style]}
+                style={({ pressed }) => [frame, accentStyle, pressFeedback(pressed), style]}
             >
                 {children}
             </RNPressable>
@@ -49,7 +50,7 @@ export function Card({ children, onPress, testID, accessibilityLabel, className,
             accessible={!!accessibilityLabel}
             accessibilityLabel={accessibilityLabel}
             className={merged}
-            style={[shadowBold(colorScheme), accentStyle, style]}
+            style={[frame, accentStyle, style]}
         >
             {children}
         </View>
@@ -64,7 +65,7 @@ export function CardTitle({ children, className }: { children: React.ReactNode; 
     return (
         <Text
             accessibilityRole="header"
-            className={`text-xl font-open-sans-semibold text-card-foreground-light dark:text-card-foreground-dark${className ? ` ${className}` : ""}`}
+            className={`text-xl font-heading text-card-foreground-light dark:text-card-foreground-dark${className ? ` ${className}` : ""}`}
         >
             {children}
         </Text>

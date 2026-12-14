@@ -28,8 +28,7 @@ import {
 } from "../api/errors";
 import { Routes } from "../api/routes";
 import { useDeviceRegistration } from "../state/DeviceRegistrationContext";
-import { useTheme } from "../theme/ThemeProvider";
-import { shadowBold } from "../theme/effects";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 interface ToggleRowSpec {
     key: NotificationPrefKey;
@@ -215,7 +214,7 @@ type OrgDefaultsForm = ReturnType<typeof useOrgDefaultsForm>;
 
 // @lat: [[org-notification-cascade-and-defaults#Mobile: NotificationPrefsScreen organization position updates card]]
 function OrgDefaultsCard({ form }: { form: OrgDefaultsForm }) {
-    const { colorScheme } = useTheme();
+    const { shadow } = useThemeStyles();
     const {
         loading,
         loadError,
@@ -320,12 +319,12 @@ function OrgDefaultsCard({ form }: { form: OrgDefaultsForm }) {
                                                 ? "bg-accent-light dark:bg-accent-dark border-accent-light dark:border-accent-dark"
                                                 : "bg-surface-3-light dark:bg-surface-3-dark border-border-strong-light dark:border-border-strong-dark"
                                         }`}
-                                        style={isSelected ? shadowBold(colorScheme) : undefined}
+                                        style={isSelected ? shadow : undefined}
                                     >
                                         <Text
                                             className={`text-sm font-open-sans-semibold ${
                                                 isSelected
-                                                    ? "text-white"
+                                                    ? "text-primary-foreground-light dark:text-primary-foreground-dark"
                                                     : "text-foreground-light dark:text-foreground-dark"
                                             }`}
                                         >
@@ -558,7 +557,7 @@ export default function NotificationPrefsScreen() {
                 testID="notification-prefs-screen"
             >
                 <View className="p-6">
-                    <Text className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                    <Text className="text-2xl font-heading text-foreground-light dark:text-foreground-dark">
                         {PARITY_COPY.notifications.title}
                     </Text>
                     <Text className="text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-2">
@@ -643,7 +642,7 @@ export default function NotificationPrefsScreen() {
                     disabled={saving || orgForm.loading || orgForm.loadError !== null}
                     className="min-h-[44px]"
                 >
-                    <Text className="text-sm font-open-sans-semibold text-white">
+                    <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
                         {saving ? PARITY_COPY.notifications.saving : PARITY_COPY.orgNotifications.savePreferences}
                     </Text>
                 </Pressable>

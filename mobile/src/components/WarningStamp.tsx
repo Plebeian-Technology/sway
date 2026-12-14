@@ -1,8 +1,7 @@
 import React from "react";
 import { Text, View } from "react-native";
 
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 // @lat: [[news-mobile-testimony#Clear visual demarcation and distinction from organization positions]]
 
@@ -15,8 +14,8 @@ const FILL_ALPHA_HEX = { light: "0f", dark: "26" } as const;
 const BORDER_ALPHA_HEX = "66";
 
 export function WarningStamp({ label, testID }: WarningStampProps) {
-    const { colorScheme } = useTheme();
-    const warning = swayTokens[colorScheme].warning;
+    const { colors, colorScheme } = useThemeStyles();
+    const warning = colors.warning;
 
     return (
         <View

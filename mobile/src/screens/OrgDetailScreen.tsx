@@ -126,7 +126,9 @@ function OrgDetailFollowSection({
                         onPress={handleFollowPress}
                         accessibilityLabel={`${PARITY_COPY.orgs.track} ${orgName}`}
                     >
-                        <Text className="text-sm font-open-sans-semibold text-white">{PARITY_COPY.orgs.track}</Text>
+                        <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
+                            {PARITY_COPY.orgs.track}
+                        </Text>
                     </Pressable>
                 )}
                 {followError ? (
@@ -213,7 +215,7 @@ export default function OrgDetailScreen({ route }: OrgDetailScreenProps) {
             refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refresh()} />}
         >
             <View testID="org-detail-header" className="mb-4">
-                <Text className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark mb-1">
+                <Text className="text-2xl font-heading text-foreground-light dark:text-foreground-dark mb-1">
                     {org.name}
                 </Text>
                 {localeLabel ? (

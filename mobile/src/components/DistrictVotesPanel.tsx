@@ -4,8 +4,7 @@ import { Text, View } from "react-native";
 
 import { CardTitle } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import {
     districtMajority,
     representativesText,
@@ -123,7 +122,7 @@ const ReaderDistrictBlock: React.FC<{
     row: DistrictVoteRow;
     userVoteSupport: "for" | "against" | null | undefined;
 }> = ({ row, userVoteSupport }) => {
-    const { colorScheme } = useTheme();
+    const { colors } = useThemeStyles();
     const statement = alignmentStatement(row, userVoteSupport);
     const tally = row.suppressed
         ? PARITY_COPY.bill.voteComparisonPlaceholder.notEnoughVotes
@@ -135,7 +134,7 @@ const ReaderDistrictBlock: React.FC<{
             accessible
             accessibilityLabel={`Your district, ${row.label}: ${tally}.${statement ? ` ${statement}` : ""}`}
             className="gap-2 rounded-lg px-3 py-3"
-            style={{ backgroundColor: swayTokens[colorScheme].surface3 }}
+            style={{ backgroundColor: colors.surface3 }}
         >
             <SectionLabel>Your district</SectionLabel>
             <Text className="text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
@@ -195,13 +194,13 @@ const ReaderDistrictBlock: React.FC<{
 };
 
 export function DistrictVotesPanel({ votes, userVoteSupport, testID }: DistrictVotesPanelProps) {
-    const { colorScheme } = useTheme();
+    const { colors } = useThemeStyles();
     const [expanded, setExpanded] = useState(false);
 
     const { rows, readerRows } = votes;
     if (rows.length === 0 && readerRows.length === 0) return null;
 
-    const highlight = swayTokens[colorScheme].surface3;
+    const highlight = colors.surface3;
     const visibleRows = expanded ? rows : rows.filter((row, index) => index < COLLAPSED_ROWS || row.isReaderDistrict);
     const hiddenCount = rows.length - visibleRows.length;
     const canToggle = rows.length > COLLAPSED_ROWS && (expanded || hiddenCount > 0);

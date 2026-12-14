@@ -2,9 +2,7 @@
 import React from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
-import { shadowBold } from "../theme/effects";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 export interface AuthPromptSheetProps {
     visible: boolean;
@@ -26,8 +24,7 @@ export function AuthPromptSheet({
     body = DEFAULT_BODY,
     testID = "auth-prompt-sheet",
 }: AuthPromptSheetProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, shadow } = useThemeStyles();
     return (
         <Modal
             visible={visible}
@@ -54,7 +51,7 @@ export function AuthPromptSheet({
                     className="bg-secondary-light dark:bg-secondary-dark rounded-t-2xl border border-border-light dark:border-border-dark"
                 >
                     <View className="p-6">
-                        <Text className="text-3xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark mb-3">
+                        <Text className="text-3xl font-heading text-foreground-light dark:text-foreground-dark mb-3">
                             {heading}
                         </Text>
                         <Text className="text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mb-6">
@@ -67,9 +64,11 @@ export function AuthPromptSheet({
                             accessibilityLabel="Sign in"
                             testID="btn-auth-prompt-sign-in"
                             className="min-h-[44px] border border-border-light dark:border-border-dark bg-accent-light dark:bg-accent-dark rounded-lg items-center justify-center mb-3"
-                            style={shadowBold(colorScheme)}
+                            style={shadow}
                         >
-                            <Text className="text-white text-sm font-open-sans-semibold py-3">Sign in</Text>
+                            <Text className="text-primary-foreground-light dark:text-primary-foreground-dark text-sm font-open-sans-semibold py-3">
+                                Sign in
+                            </Text>
                         </Pressable>
 
                         <Pressable

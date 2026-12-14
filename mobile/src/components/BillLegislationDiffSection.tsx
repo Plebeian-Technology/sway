@@ -7,8 +7,7 @@ import { formatLawTarget, isBillDiffFresh } from "../../../app/frontend/sway_uti
 import { apiClient } from "../api/client";
 import { ApiRequestError } from "../api/errors";
 import { Routes } from "../api/routes";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import type { BillDiff, BillDiffSummary } from "../types/bill";
 import { LegislationDiffSheet } from "./LegislationDiffSheet";
 import { Card } from "./ui/Card";
@@ -29,8 +28,7 @@ export const BillLegislationDiffSection: React.FC<BillLegislationDiffSectionProp
     summary,
     swayLocaleName,
 }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     const [openForBillId, setOpenForBillId] = useState<number | null>(null);
     const [diff, setDiff] = useState<BillDiff | null>(null);
@@ -111,7 +109,7 @@ export const BillLegislationDiffSection: React.FC<BillLegislationDiffSectionProp
             <Card testID="mobile-bill-legislation-diff-section">
                 <View className="gap-3">
                     <View className="gap-1">
-                        <Text className="text-base font-open-sans-bold" style={{ color: t.foreground }}>
+                        <Text className="text-base font-open-sans-semibold" style={{ color: t.foreground }}>
                             {PARITY_COPY.bill.legislationDiff.heading}
                         </Text>
                         <View className="flex-row flex-wrap items-center gap-2">

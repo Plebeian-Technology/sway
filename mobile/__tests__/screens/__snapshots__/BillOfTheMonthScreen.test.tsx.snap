@@ -85,7 +85,7 @@ exports[`BillOfTheMonthScreen matches snapshot — empty state 1`] = `
     />
     <Text
       accessibilityRole="header"
-      className="flex-1 text-xl font-open-sans-semibold"
+      className="flex-1 text-xl font-heading"
       numberOfLines={2}
       style={
         {
@@ -157,7 +157,7 @@ exports[`BillOfTheMonthScreen matches snapshot — empty state 1`] = `
         Baltimore, Maryland, United States
       </Text>
       <Text
-        className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+        className="text-xl font-heading text-accent-light dark:text-accent-dark"
       >
         ›
       </Text>
@@ -176,7 +176,7 @@ exports[`BillOfTheMonthScreen matches snapshot — empty state 1`] = `
       />
     </View>
     <Text
-      className="text-center text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+      className="text-center text-xl font-heading text-foreground-light dark:text-foreground-dark"
     >
       No Bill of the Month is featured right now. Check back soon.
     </Text>

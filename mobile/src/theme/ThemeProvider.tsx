@@ -1,11 +1,25 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { Appearance, useColorScheme } from "react-native";
-import { colorScheme as nativewindColorScheme } from "nativewind";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { Appearance, View, useColorScheme } from "react-native";
+import { colorScheme as nativewindColorScheme, vars } from "nativewind";
+import * as SecureStore from "expo-secure-store";
+import { themeVariables, type ThemeId } from "./design";
+
+const THEME_KEY = "sway.theme.id";
+
+function readThemeId(): ThemeId {
+    try {
+        return SecureStore.getItem(THEME_KEY) === "protocol" ? "protocol" : "sway";
+    } catch {
+        return "sway";
+    }
+}
 
 // @lat: [[theme-token-contract#Mobile's twin: swayTokens#ThemeProvider's theme-mode context]]
 export type ThemeMode = "auto" | "light" | "dark";
 
 interface ThemeContextValue {
+    themeId: ThemeId;
+    setThemeId: (id: ThemeId) => void;
     colorScheme: "light" | "dark";
     mode: ThemeMode;
     setMode: (m: ThemeMode) => void;
@@ -13,6 +27,8 @@ interface ThemeContextValue {
 
 // @lat: [[theme-token-contract#Mobile's twin: swayTokens#ThemeProvider's theme-mode context]]
 const DEFAULT_THEME_VALUE: ThemeContextValue = {
+    themeId: "sway",
+    setThemeId: () => {},
     colorScheme: "light",
     mode: "light",
     setMode: () => {},
@@ -74,6 +90,20 @@ export function ThemeProvider({ children, initialMode }: ThemeProviderProps) {
     }, [mode]);
 
     const colorScheme: "light" | "dark" = mode === "auto" ? system : mode;
-    const value = useMemo<ThemeContextValue>(() => ({ colorScheme, mode, setMode }), [colorScheme, mode]);
+    const [themeId, selectTheme] = useState(readThemeId);
+    const setThemeId = useCallback((id: ThemeId) => {
+        SecureStore.setItem(THEME_KEY, id);
+        selectTheme(id);
+    }, []);
+    const value = useMemo<ThemeContextValue>(
+        () => ({ colorScheme, mode, setMode, themeId, setThemeId }),
+        [colorScheme, mode, themeId, setThemeId],
+    );
     return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+export function ThemeSurface({ children }: { children: React.ReactNode }) {
+    const { themeId, colorScheme } = useTheme();
+    const variables = useMemo(() => vars(themeVariables(themeId, colorScheme)), [themeId, colorScheme]);
+    return <View style={[{ flex: 1 }, variables]}>{children}</View>;
 }

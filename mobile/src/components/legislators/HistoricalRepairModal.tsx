@@ -4,8 +4,7 @@ import React from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 import { ShieldAlert } from "lucide-react-native";
 
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import { StampedBadge } from "../StampedBadge";
 import type { IHistoricalRepairModalProps } from "../../types/legislator";
 
@@ -16,8 +15,7 @@ export function HistoricalRepairModal({
     visible,
     onClose,
 }: IHistoricalRepairModalProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     if (!explanation) {
         return null;
@@ -60,7 +58,7 @@ export function HistoricalRepairModal({
                         {formattedDelta ? <StampedBadge label={`Delta: ${formattedDelta}`} color={t.info} /> : null}
                     </View>
 
-                    <Text className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark mb-1">
+                    <Text className="text-xl font-heading text-foreground-light dark:text-foreground-dark mb-1">
                         {explanation.title}
                     </Text>
 

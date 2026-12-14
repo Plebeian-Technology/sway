@@ -84,7 +84,7 @@ exports[`OrgsListScreen (Phase 35 parity rebuild — RED) snapshot: empty state 
     />
     <Text
       accessibilityRole="header"
-      className="flex-1 text-xl font-open-sans-semibold"
+      className="flex-1 text-xl font-heading"
       numberOfLines={2}
       style={
         {
@@ -169,7 +169,7 @@ exports[`OrgsListScreen (Phase 35 parity rebuild — RED) snapshot: empty state 
             Baltimore, Maryland, United States
           </Text>
           <Text
-            className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+            className="text-xl font-heading text-accent-light dark:text-accent-dark"
           >
             ›
           </Text>
@@ -188,7 +188,7 @@ exports[`OrgsListScreen (Phase 35 parity rebuild — RED) snapshot: empty state 
           />
         </View>
         <Text
-          className="text-center text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+          className="text-center text-xl font-heading text-foreground-light dark:text-foreground-dark"
         >
           No organizations found for Baltimore, Maryland.
         </Text>

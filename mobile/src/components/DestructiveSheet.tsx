@@ -2,9 +2,7 @@
 import React from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
-import { shadowBold } from "../theme/effects";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 export interface DestructiveSheetProps {
     visible: boolean;
@@ -27,8 +25,7 @@ export function DestructiveSheet({
     busy,
     testID = "destructive-sheet",
 }: DestructiveSheetProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, shadow } = useThemeStyles();
     return (
         <Modal
             visible={visible}
@@ -57,7 +54,7 @@ export function DestructiveSheet({
                     <View className="p-6">
                         <Text
                             testID="destructive-sheet-title"
-                            className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark mb-3"
+                            className="text-xl font-heading text-foreground-light dark:text-foreground-dark mb-3"
                         >
                             {title}
                         </Text>
@@ -76,9 +73,9 @@ export function DestructiveSheet({
                             accessibilityState={{ disabled: !!busy }}
                             testID="btn-destructive-confirm"
                             className="min-h-[44px] border border-border-light dark:border-border-dark bg-destructive-light dark:bg-destructive-dark rounded-lg items-center justify-center mb-3"
-                            style={shadowBold(colorScheme)}
+                            style={shadow}
                         >
-                            <Text className="text-white text-sm font-open-sans-semibold py-3">
+                            <Text className="text-primary-foreground-light dark:text-primary-foreground-dark text-sm font-open-sans-semibold py-3">
                                 {busy ? "…" : actionLabel}
                             </Text>
                         </Pressable>

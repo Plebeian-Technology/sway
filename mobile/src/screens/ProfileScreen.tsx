@@ -3,16 +3,16 @@ import React, { useCallback, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { DrawerActions, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Bell, KeyRound, LogOut, MapPin, SunMoon, Trash, UserRound, Users, UserX } from "lucide-react-native";
+import { Bell, KeyRound, LogOut, MapPin, Palette, SunMoon, Trash, UserRound, Users, UserX } from "lucide-react-native";
 
 import BrandHeader from "../components/BrandHeader";
 import { DestructiveSheet } from "../components/DestructiveSheet";
 import { useSession } from "../hooks/useSession";
 import { useUserProfile } from "../hooks/useUserProfile";
 import { useThemeSync } from "../hooks/useThemeSync";
+import { useThemeStyles } from "../theme/useThemeStyles";
+import { designs } from "../theme/design";
 import { useTheme, type ThemeMode } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
-import { shadowBold } from "../theme/effects";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import type { ProfileStackParamList } from "../navigation/types";
 
@@ -39,8 +39,7 @@ interface RowProps {
 
 // @lat: [[mobile-chrome-and-scroll-layout#Profile rows are grouped cards with icon tiles]]
 function Row({ label, onPress, icon: Icon, accessory, destructive, testID, accessibilityLabel }: RowProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const tone = destructive ? t.destructive : t.primary;
     return (
         <Pressable
@@ -71,17 +70,18 @@ function Row({ label, onPress, icon: Icon, accessory, destructive, testID, acces
                     {accessory}
                 </Text>
             ) : null}
-            <Text className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark">{"›"}</Text>
+            <Text className="text-xl font-heading text-accent-light dark:text-accent-dark">{"›"}</Text>
         </Pressable>
     );
 }
 
 export default function ProfileScreen() {
     const nav = useNavigation<Nav>();
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, shadow } = useThemeStyles();
     const { signOut, signOutAll } = useSession();
     const { user } = useUserProfile();
+    const { themeId, setThemeId } = useTheme();
+    const nextDesign = themeId === "protocol" ? "sway" : "protocol";
     const { mode, setMode } = useThemeSync();
 
     const [showSignOutAll, setShowSignOutAll] = useState(false);
@@ -129,7 +129,7 @@ export default function ProfileScreen() {
                     <View
                         testID="profile-identity"
                         className="mx-4 mt-4 flex-row items-center gap-3 rounded-card bg-card-light dark:bg-card-dark border border-border-soft-light dark:border-border-soft-dark px-4 py-3"
-                        style={[shadowBold(colorScheme), { borderLeftWidth: 5, borderLeftColor: t.primary }]}
+                        style={[shadow, { borderLeftWidth: 5, borderLeftColor: t.primary }]}
                     >
                         <View className="w-12 h-12 rounded-full items-center justify-center bg-accent-light dark:bg-accent-dark">
                             <UserRound size={26} color={t.primaryForeground} strokeWidth={2.25} />
@@ -160,7 +160,7 @@ export default function ProfileScreen() {
                 </Text>
                 <View
                     className="mx-4 rounded-card overflow-hidden bg-card-light dark:bg-card-dark border border-border-soft-light dark:border-border-soft-dark"
-                    style={shadowBold(colorScheme)}
+                    style={shadow}
                 >
                     <Row
                         label={PARITY_COPY.profile.rows.address}
@@ -187,6 +187,20 @@ export default function ProfileScreen() {
                         testID="profile-row-passkey-management"
                     />
                     <Row
+                        label="App design"
+                        icon={Palette}
+                        accessory={designs[themeId].label}
+                        testID="profile-row-design"
+                        accessibilityLabel={`App design: ${designs[themeId].label}. Tap to switch to ${designs[nextDesign].label}.`}
+                        onPress={() => {
+                            try {
+                                setThemeId(nextDesign);
+                            } catch {
+                                Alert.alert("Could not save app design", "Please try again.");
+                            }
+                        }}
+                    />
+                    <Row
                         label={PARITY_COPY.profile.rows.theme}
                         icon={SunMoon}
                         onPress={onCycleTheme}
@@ -204,7 +218,7 @@ export default function ProfileScreen() {
                 </Text>
                 <View
                     className="mx-4 rounded-card overflow-hidden bg-card-light dark:bg-card-dark border border-border-soft-light dark:border-border-soft-dark"
-                    style={shadowBold(colorScheme)}
+                    style={shadow}
                 >
                     <Row
                         label={PARITY_COPY.profile.rows.signOut}

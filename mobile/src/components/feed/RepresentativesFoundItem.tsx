@@ -3,8 +3,7 @@ import { Text, View } from "react-native";
 import { MapPin } from "lucide-react-native";
 
 import { PARITY_COPY } from "../../../../app/frontend/sway_constants/parityCopy";
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import { Pressable } from "../ui/Pressable";
 import FeedItemShell from "./FeedItemShell";
 import type { IFeedItem } from "./types";
@@ -15,8 +14,7 @@ interface IProps {
 }
 
 const RepresentativesFoundItem: React.FC<IProps> = ({ item, onPressLegislators }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, fonts } = useThemeStyles();
 
     return (
         <FeedItemShell
@@ -37,9 +35,7 @@ const RepresentativesFoundItem: React.FC<IProps> = ({ item, onPressLegislators }
             }
             whoLine={
                 <>
-                    <Text style={{ fontFamily: "OpenSans-SemiBold" }}>
-                        {PARITY_COPY.feed.representativesFoundActor}
-                    </Text>{" "}
+                    <Text style={{ fontFamily: fonts.emphasis }}>{PARITY_COPY.feed.representativesFoundActor}</Text>{" "}
                     {PARITY_COPY.feed.representativesFoundAction}
                 </>
             }
@@ -56,13 +52,13 @@ const RepresentativesFoundItem: React.FC<IProps> = ({ item, onPressLegislators }
                 >
                     {item.legislators.map((rep) => (
                         <View key={rep.id}>
-                            <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.foreground }}>
+                            <Text style={{ fontFamily: fonts.emphasis, fontSize: 14, color: t.foreground }}>
                                 {rep.full_name}
                             </Text>
                             {rep.title || rep.district_name ? (
                                 <Text
                                     style={{
-                                        fontFamily: "OpenSans-Regular",
+                                        fontFamily: fonts.regular,
                                         fontSize: 12,
                                         color: t.mutedForeground,
                                     }}
@@ -82,7 +78,7 @@ const RepresentativesFoundItem: React.FC<IProps> = ({ item, onPressLegislators }
                     onPress={onPressLegislators}
                     accessibilityLabel={PARITY_COPY.feed.seeYourRepresentatives}
                 >
-                    <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.accent }}>
+                    <Text style={{ fontFamily: fonts.emphasis, fontSize: 14, color: t.accent }}>
                         {PARITY_COPY.feed.seeYourRepresentatives}
                     </Text>
                 </Pressable>

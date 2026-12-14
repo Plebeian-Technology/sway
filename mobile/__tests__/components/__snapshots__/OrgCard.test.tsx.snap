@@ -60,7 +60,7 @@ exports[`OrgCard (Phase 35 D-09 Card-primitive refactor + Phase 61 follow restor
     className="gap-2"
   >
     <Text
-      className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+      className="text-xl font-heading text-foreground-light dark:text-foreground-dark"
     >
       Civic Alliance
     </Text>
@@ -125,7 +125,7 @@ exports[`OrgCard (Phase 35 D-09 Card-primitive refactor + Phase 61 follow restor
       testID="org-card-follow-btn-7"
     >
       <Text
-        className="text-sm font-open-sans-semibold text-white"
+        className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark"
       >
         Track
       </Text>

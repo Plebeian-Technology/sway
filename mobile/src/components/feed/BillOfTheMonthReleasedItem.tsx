@@ -1,3 +1,4 @@
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import React from "react";
 import { Text } from "react-native";
 
@@ -16,6 +17,7 @@ interface IProps {
 }
 
 const BillOfTheMonthReleasedItem: React.FC<IProps> = ({ item, onPressBill, onShareBill }) => {
+    const { fonts } = useThemeStyles();
     const localeName = item.sway_locale?.name ?? "";
     const monthName = formatReleaseMonthUtc(item.occurred_at);
 
@@ -26,7 +28,7 @@ const BillOfTheMonthReleasedItem: React.FC<IProps> = ({ item, onPressBill, onSha
             avatar={<FeedAvatar kind="locale" localeName={localeName} localeSlug={item.sway_locale?.slug} />}
             whoLine={
                 <>
-                    <Text style={{ fontFamily: "OpenSans-SemiBold" }}>{localeName}</Text>{" "}
+                    <Text style={{ fontFamily: fonts.emphasis }}>{localeName}</Text>{" "}
                     {PARITY_COPY.feed.billOfTheMonthReleasedSuffix(monthName)}
                 </>
             }

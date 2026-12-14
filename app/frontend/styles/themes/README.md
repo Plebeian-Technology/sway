@@ -14,7 +14,7 @@ you add or remove a theme.
 |---|---|---|
 | `sway` | `sway.css` | **Default.** Light. A faithful reproduction of the real pre-redesign app (Bootstrap 5): Sway blue `#3C6EF7`, Open Sans weight 300, background `#f7f9fc`, ~5px radius, soft grey shadows. Formerly `legacy-v2`. |
 | `banner` | `banner.css` | **Hidden.** See below. |
-| `cornerstore` | `cornerstore.css` | Libre Franklin. Note the spelling — no trailing `n`. |
+| `cornerstore` | `cornerstore.css` | Web-only poster layouts with Alfa Slab One, Mozilla Headline and Mozilla Text. |
 | `monochrome` | `monochrome.css` | Inter / IBM Plex Mono. Printing ink on paper, zero hue. |
 | `protocol` | `protocol.css` | [Mozilla Protocol](https://github.com/mozilla/protocol) with Mozilla Headline, Mozilla Text and Sway blue highlights. |
 

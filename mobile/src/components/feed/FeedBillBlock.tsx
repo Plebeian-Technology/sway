@@ -3,8 +3,7 @@ import { Text, View } from "react-native";
 
 import { cleanFeedSummary } from "../../../../app/frontend/components/feed/feedSummary";
 import { PARITY_COPY } from "../../../../app/frontend/sway_constants/parityCopy";
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import { shortBillTitle } from "../../utils/billTitle";
 import { Markdown, markdownExceedsLimit } from "../Markdown";
 import { Pressable } from "../ui/Pressable";
@@ -20,8 +19,7 @@ interface IProps {
 }
 
 const FeedBillBlock: React.FC<IProps> = ({ bill, showSummary = false, onPressBill }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, fonts } = useThemeStyles();
     const displayTitle = shortBillTitle(bill.title);
     const hasSummary = showSummary && cleanFeedSummary(bill.summary) !== null;
 
@@ -41,13 +39,13 @@ const FeedBillBlock: React.FC<IProps> = ({ bill, showSummary = false, onPressBil
                     width: "100%",
                 }}
             >
-                <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 12, color: t.mutedForeground }}>
+                <Text style={{ fontFamily: fonts.emphasis, fontSize: 12, color: t.mutedForeground }}>
                     {bill.external_id}
                 </Text>
                 <Text
                     style={{
                         marginTop: 4,
-                        fontFamily: "OpenSans-SemiBold",
+                        fontFamily: fonts.emphasis,
                         fontSize: 16,
                         lineHeight: 22,
                         color: t.foreground,
@@ -67,7 +65,7 @@ const FeedBillBlock: React.FC<IProps> = ({ bill, showSummary = false, onPressBil
                             <Text
                                 accessibilityRole="link"
                                 onPress={() => onPressBill(bill.id)}
-                                style={{ marginTop: 4, fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.accent }}
+                                style={{ marginTop: 4, fontFamily: fonts.emphasis, fontSize: 14, color: t.accent }}
                             >
                                 {PARITY_COPY.bill.showMore}
                             </Text>
@@ -79,7 +77,7 @@ const FeedBillBlock: React.FC<IProps> = ({ bill, showSummary = false, onPressBil
                         testID="ai-unreviewed-notice"
                         style={{
                             marginTop: 8,
-                            fontFamily: "OpenSans-SemiBold",
+                            fontFamily: fonts.emphasis,
                             fontSize: 12,
                             color: t.mutedForeground,
                         }}
@@ -91,7 +89,7 @@ const FeedBillBlock: React.FC<IProps> = ({ bill, showSummary = false, onPressBil
             <View style={{ marginTop: 8, flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Text
                     style={{
-                        fontFamily: "OpenSans-Regular",
+                        fontFamily: fonts.regular,
                         fontSize: 12,
                         color: t.mutedForeground,
                         fontVariant: ["tabular-nums"],
@@ -101,7 +99,7 @@ const FeedBillBlock: React.FC<IProps> = ({ bill, showSummary = false, onPressBil
                 </Text>
                 <Text
                     style={{
-                        fontFamily: "OpenSans-Regular",
+                        fontFamily: fonts.regular,
                         fontSize: 12,
                         color: t.mutedForeground,
                         fontVariant: ["tabular-nums"],

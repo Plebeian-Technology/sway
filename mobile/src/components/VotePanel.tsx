@@ -10,9 +10,7 @@ import { Pressable } from "./ui/Pressable";
 import { useSession } from "../hooks/useSession";
 import { useCastUserVote } from "../hooks/useCastUserVote";
 import { ApiRequestError } from "../api/errors";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
-import { shadowBold } from "../theme/effects";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import * as voteCache from "../cache/voteCache";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { billHeadline } from "../utils/billTitle";
@@ -66,8 +64,7 @@ export function VotePanel({
     className = "mt-6 mb-2",
     testID,
 }: VotePanelProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { radii, colors: t, fonts, shadow } = useThemeStyles();
     const { isAuthenticated } = useSession();
     const { submit, isOnline } = useCastUserVote();
     const headline = bill.headline ?? billHeadline(bill.title);
@@ -186,7 +183,7 @@ export function VotePanel({
                         flexDirection: "row",
                         alignItems: "center",
                         gap: 8,
-                        borderRadius: 6,
+                        borderRadius: radii.card,
                         borderWidth: 1,
                         borderColor: t.success,
                         backgroundColor: t.successForeground,
@@ -198,7 +195,7 @@ export function VotePanel({
                     <Text
                         style={{
                             flex: 1,
-                            fontFamily: "OpenSans-SemiBold",
+                            fontFamily: fonts.emphasis,
                             fontSize: 14,
                             color: t.success,
                         }}
@@ -247,9 +244,9 @@ export function VotePanel({
                     <View
                         testID="vote-panel-confirm"
                         className="w-full max-w-sm bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-card px-6 py-6 gap-4"
-                        style={shadowBold(colorScheme)}
+                        style={shadow}
                     >
-                        <Text className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                        <Text className="text-xl font-heading text-foreground-light dark:text-foreground-dark">
                             Confirm your vote
                         </Text>
                         <Text className="text-base font-open-sans-light leading-6 text-muted-foreground-light dark:text-muted-foreground-dark">

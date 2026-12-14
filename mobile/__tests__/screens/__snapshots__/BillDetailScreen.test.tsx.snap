@@ -14,7 +14,7 @@ exports[`BillDetailScreen matches snapshot — error state 1`] = `
     />
   </View>
   <Text
-    className="text-center text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+    className="text-center text-xl font-heading text-foreground-light dark:text-foreground-dark"
   >
     Could not load this bill. Pull to refresh.
   </Text>

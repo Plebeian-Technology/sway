@@ -17,6 +17,8 @@ On desktop (`lg:grid-cols-12`), the hero statement and three horizontal value-pr
 
 Presents the public landing page as a bold neighbourhood poster with three concise civic promises alongside passkey sign-in.
 
+[[app/frontend/styles/themes/cornerstore.css]] combines Protocol’s Mozilla Text, Mozilla Headline and blue surfaces with square poster frames and hard offset shadows. Alfa Slab One marks the highlighted word in the home headline, bill mastheads and vote blocks. The two-column layout gives sign-in equal prominence on wide screens.
+
 Its `PROMISES` list stays unordered because the three statements describe parallel value propositions rather than sequential steps.
 
 ## MonochromeHomeLayout

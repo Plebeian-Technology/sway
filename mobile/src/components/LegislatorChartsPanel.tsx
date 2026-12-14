@@ -4,8 +4,7 @@ import { Text, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Rect } from "react-native-svg";
 
 import { VoteComparisonPlaceholder } from "./VoteComparisonPlaceholder";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { isVoteComparisonSuppressed } from "../utils/districtVotes";
 
 export interface LegislatorScore {
@@ -47,8 +46,7 @@ const DEFAULT_CONTAINER_WIDTH = 300;
 
 export function LegislatorChartsPanel({ score, group = false, title, testID }: LegislatorChartsPanelProps) {
     const [containerWidth, setContainerWidth] = useState<number>(DEFAULT_CONTAINER_WIDTH);
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     const toneColors = useMemo<Record<Tone, string>>(
         () => ({

@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const SOURCE = "app/frontend/styles/themes/sway.css";
+const THEMES_DIR = "app/frontend/styles/themes";
 const OUT = "mobile/src/theme/tokens.ts";
 const OUT_CJS = "mobile/src/theme/tokens.js";
 
@@ -53,7 +53,7 @@ function extractBlock(css, headerRegex) {
     const headerMatch = css.match(headerRegex);
     if (!headerMatch) {
         throw new Error(
-            `extract_sway_tokens: could not locate block matching ${headerRegex} in ${SOURCE}`,
+            `extract_sway_tokens: could not locate block matching ${headerRegex} in ${THEMES_DIR}`,
         );
     }
     const start = headerMatch.index + headerMatch[0].length;
@@ -88,58 +88,41 @@ function pickColors(parsed) {
     const out = {};
     for (const k of TOKEN_KEYS) {
         if (parsed[k] === undefined) continue;
+        if (k !== "scrim" && !/^#[0-9a-f]{6}$/i.test(parsed[k])) {
+            throw new Error(`Expected a six-digit hex value for --${k}, got ${parsed[k]}`);
+        }
         out[kebabToCamel(k)] = parsed[k];
     }
     return out;
 }
 
-function emit(light, dark) {
-    const header = "// @lat: [[theme-tokens#Why the mobile app generates its palette from sway.css]]";
-    return (
-        header +
-        "\n" +
-        "export const swayTokens = {\n" +
-        `    light: ${JSON.stringify(light, null, 8).replace(/\n/g, "\n    ")},\n` +
-        `    dark: ${JSON.stringify(dark, null, 8).replace(/\n/g, "\n    ")},\n` +
-        "} as const;\n" +
-        "\nexport type SwayColorScheme = keyof typeof swayTokens;\n"
-    );
+function readTheme(id) {
+    const css = fs.readFileSync(path.join(THEMES_DIR, `${id}.css`), "utf8");
+    const colors = (suffix) => {
+        const selector = `[data-theme="${id}"]${suffix}`;
+        const header = new RegExp(String.raw`\[data-theme="${id}"\]${suffix ? "\\.dark" : ""}\s*\{`);
+        const parsed = parseTokens(extractBlock(css, header));
+        const missing = TOKEN_KEYS.filter((key) => parsed[key] === undefined);
+        if (missing.length) throw new Error(`${selector} missing colors: ${missing.join(", ")}`);
+        return pickColors(parsed);
+    };
+    return { light: colors(""), dark: colors(".dark") };
 }
 
-function main() {
-    const css = fs.readFileSync(SOURCE, "utf8");
-
-    const lightBlock = extractBlock(css, /\[data-theme="sway"\]\s*\{/);
-    const darkBlock = extractBlock(css, /\[data-theme="sway"\]\.dark\s*\{/);
-
-    const lightParsed = parseTokens(lightBlock);
-    const darkParsed = parseTokens(darkBlock);
-
-    const lightColors = pickColors(lightParsed);
-    const darkColors = { ...lightColors, ...pickColors(darkParsed) };
-
-    const missing = TOKEN_KEYS.filter((k) => lightParsed[k] === undefined);
-    if (missing.length) {
-        throw new Error(
-            `extract_sway_tokens: missing required tokens in light block: ${missing.join(", ")}`,
-        );
-    }
-
-    fs.mkdirSync(path.dirname(OUT), { recursive: true });
-    fs.writeFileSync(OUT, emit(lightColors, darkColors));
-    process.stdout.write(`wrote ${OUT}\n`);
-
-    const cjsBody =
-        "// @lat: [[theme-tokens#Why the mobile app generates its palette from sway.css]]\n" +
-        "const swayTokens = " +
-        JSON.stringify(
-            { light: lightColors, dark: darkColors },
-            null,
-            4,
-        ) +
-        ";\n\nmodule.exports = { swayTokens };\n";
-    fs.writeFileSync(OUT_CJS, cjsBody);
-    process.stdout.write(`wrote ${OUT_CJS}\n`);
-}
-
-main();
+const header = "// @lat: [[theme-tokens#Why the mobile app generates its palette from sway.css]]";
+const themes = { swayTokens: readTheme("sway"), protocolTokens: readTheme("protocol") };
+const declarations = Object.entries(themes)
+    .map(([name, palette]) => `const ${name} = ${JSON.stringify(palette, null, 4)}`);
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+fs.writeFileSync(OUT, [
+    header,
+    ...declarations.map((line) => `export ${line} as const;\n`),
+    "export type SwayColorScheme = keyof typeof swayTokens;",
+    "",
+].join("\n"));
+fs.writeFileSync(OUT_CJS, [
+    header,
+    ...declarations.map((line) => `${line};\n`),
+    "module.exports = { swayTokens, protocolTokens };",
+    "",
+].join("\n"));

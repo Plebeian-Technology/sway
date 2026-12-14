@@ -4,8 +4,7 @@ import { Text, View } from "react-native";
 import { Card } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";
 import { readableForeground } from "./StampedBadge";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { billHeadline } from "../utils/billTitle";
 import { Markdown } from "./Markdown";
 import { isVoteComparisonSuppressed } from "../utils/districtVotes";
@@ -40,8 +39,7 @@ export interface BillCardProps {
 const SUMMARY_EXCERPT_CHARS = 160;
 
 export function BillCard({ bill, onPress, testID }: BillCardProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const headline = bill.headline ?? billHeadline(bill.title);
     const hasSummary = Boolean(bill.summary?.replace(/NEWLINE|ENDING/g, " ").trim());
 

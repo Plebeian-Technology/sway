@@ -262,7 +262,7 @@ const DraftPositionCard: React.FC<DraftPositionCardProps> = ({
                             <Text
                                 testID={`${testID}-source`}
                                 accessibilityRole="link"
-                                className="text-xs font-open-sans-semibold text-primary-light dark:text-primary-dark"
+                                className="text-xs font-open-sans-semibold text-accent-light dark:text-accent-dark"
                                 onPress={() => void Linking.openURL(sourceUrl).catch(() => {})}
                             >
                                 {sourceLabel}

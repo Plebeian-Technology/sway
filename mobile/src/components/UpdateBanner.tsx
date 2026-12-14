@@ -4,16 +4,14 @@ import { View, Text, Pressable, Linking } from "react-native";
 import { X } from "lucide-react-native";
 
 import { useBootstrap } from "../state/BootstrapContext";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 const DOWNLOAD_URL = "https://sway.vote/download";
 
 export function UpdateBanner() {
     const { needsUpdate } = useBootstrap();
     const [dismissed, setDismissed] = useState(false);
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     if (!needsUpdate || dismissed) return null;
 

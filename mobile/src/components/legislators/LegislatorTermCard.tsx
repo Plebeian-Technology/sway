@@ -4,8 +4,7 @@ import React, { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ChevronDown, ChevronUp, Vote } from "lucide-react-native";
 
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import { StampedBadge } from "../StampedBadge";
 import { Card, CardHeader, CardTitle, CardContent } from "../ui/Card";
 import { LegislatorChartsPanel } from "../LegislatorChartsPanel";
@@ -24,8 +23,7 @@ export function LegislatorTermCard({
     onPressExplanation,
     onSignInPress,
 }: ILegislatorTermCardProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     const [chartsOpen, setChartsOpen] = useState(false);
     const [repairModalOpen, setRepairModalOpen] = useState(false);
@@ -44,7 +42,7 @@ export function LegislatorTermCard({
             <CardHeader className="space-y-3 pb-3">
                 <View className="flex-col gap-2">
                     <View className="space-y-1">
-                        <CardTitle className="text-xl font-open-sans-semibold">{term.session_label}</CardTitle>
+                        <CardTitle className="text-xl font-heading">{term.session_label}</CardTitle>
                         <Text className="text-xs font-open-sans-semibold uppercase tracking-wider text-muted-foreground-light dark:text-muted-foreground-dark">
                             {term.district_name ?? "At-Large"} · {termWindowText}
                         </Text>
@@ -93,7 +91,7 @@ export function LegislatorTermCard({
                                     <StampedBadge label="Personal" color={t.primary} />
                                 </View>
                                 <Text
-                                    className="text-xl font-open-sans-bold tabular-nums text-primary-light dark:text-primary-dark"
+                                    className="text-xl font-heading tabular-nums text-accent-light dark:text-accent-dark"
                                     style={{ fontVariant: ["tabular-nums"] }}
                                 >
                                     {userCalc.displayPct}
@@ -153,9 +151,9 @@ export function LegislatorTermCard({
                             onPress={onSignInPress}
                             accessibilityRole="button"
                             accessibilityLabel="Sign in to compare votes"
-                            className="min-h-[44px] bg-primary-light dark:bg-primary-dark rounded-xl items-center justify-center px-4 self-start"
+                            className="min-h-[44px] bg-accent-light dark:bg-accent-dark rounded-xl items-center justify-center px-4 self-start"
                         >
-                            <Text className="text-xs font-open-sans-bold uppercase tracking-wider text-white">
+                            <Text className="text-xs font-open-sans-semibold uppercase tracking-wider text-primary-foreground-light dark:text-primary-foreground-dark">
                                 Sign in
                             </Text>
                         </Pressable>
@@ -173,7 +171,7 @@ export function LegislatorTermCard({
                             </Text>
                             {districtCalc.suppressed ? null : (
                                 <Text
-                                    className="text-xl font-open-sans-bold tabular-nums text-foreground-light dark:text-foreground-dark"
+                                    className="text-xl font-heading tabular-nums text-foreground-light dark:text-foreground-dark"
                                     style={{ fontVariant: ["tabular-nums"] }}
                                 >
                                     {districtCalc.displayPct}
@@ -209,7 +207,7 @@ export function LegislatorTermCard({
                             </Text>
                             {localeCalc.suppressed ? null : (
                                 <Text
-                                    className="text-xl font-open-sans-bold tabular-nums text-foreground-light dark:text-foreground-dark"
+                                    className="text-xl font-heading tabular-nums text-foreground-light dark:text-foreground-dark"
                                     style={{ fontVariant: ["tabular-nums"] }}
                                 >
                                     {localeCalc.displayPct}
@@ -245,7 +243,7 @@ export function LegislatorTermCard({
                             testID={`term-charts-toggle-${term.id}`}
                             className="flex-row items-center gap-2 min-h-[44px] bg-surface-2-light dark:bg-surface-2-dark border border-border-strong rounded-xl px-3 self-start"
                         >
-                            <Text className="text-xs font-open-sans-bold uppercase tracking-wider text-foreground-light dark:text-foreground-dark">
+                            <Text className="text-xs font-open-sans-semibold uppercase tracking-wider text-foreground-light dark:text-foreground-dark">
                                 {chartsOpen ? "Hide term charts" : "Show term charts"}
                             </Text>
                             {chartsOpen ? (

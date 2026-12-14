@@ -16,8 +16,7 @@ import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { StampedBadge } from "../components/StampedBadge";
 import { LegislatorTermCard } from "../components/legislators/LegislatorTermCard";
 import { LegislatorBillOfTheMonthRecord } from "../components/legislators/LegislatorBillOfTheMonthRecord";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { isSafeCitationUrl } from "../utils/safeUrl";
 import { isCongressLocale, resolveActiveLocaleId, toFormattedLocaleName } from "../utils/locale";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
@@ -49,8 +48,7 @@ interface Props {
 export default function LegislatorDetailScreen({ route, navigation }: Props) {
     const id = Number(route.params.id);
     const { bootstrap, selectedSwayLocaleId } = useBootstrap();
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { radii, colors: t } = useThemeStyles();
 
     const activeLocaleId = resolveActiveLocaleId(
         selectedSwayLocaleId,
@@ -247,7 +245,7 @@ export default function LegislatorDetailScreen({ route, navigation }: Props) {
                     style={{
                         width: 96,
                         height: 112,
-                        borderRadius: 6,
+                        borderRadius: radii.card,
                         borderWidth: 1,
                         borderColor: t.avatarBorder,
                         backgroundColor: t.input,
@@ -271,7 +269,7 @@ export default function LegislatorDetailScreen({ route, navigation }: Props) {
                 <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                         <Text
-                            className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                            className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
                             accessibilityRole="header"
                         >
                             {legislator.full_name ?? "Legislator"}
@@ -481,8 +479,7 @@ interface ContactRowProps {
 }
 
 function ContactRow({ icon, label, hint, onPress, testID }: ContactRowProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     if (!label) return null;
     return (
         <Pressable

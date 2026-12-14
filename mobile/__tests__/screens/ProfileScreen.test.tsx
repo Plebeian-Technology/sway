@@ -27,6 +27,8 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { NavigationContainer } from "@react-navigation/native";
 
+import * as SecureStore from "expo-secure-store";
+import { ThemeProvider } from "../../src/theme/ThemeProvider";
 import ProfileScreen from "../../src/screens/ProfileScreen";
 
 const mockNavigate = jest.fn();
@@ -55,6 +57,22 @@ describe("ProfileScreen", () => {
             </NavigationContainer>,
         );
     }
+
+    test("switches app design on this device without changing the saved appearance mode", () => {
+        render(
+            <ThemeProvider>
+                <NavigationContainer>
+                    <ProfileScreen />
+                </NavigationContainer>
+            </ThemeProvider>,
+        );
+        fireEvent.press(screen.getByTestId("profile-row-design"));
+        expect(screen.getByLabelText("App design: Protocol. Tap to switch to Sway.")).toBeTruthy();
+        expect(SecureStore.setItem).toHaveBeenCalledWith("sway.theme.id", "protocol");
+        expect(mockSetMode).not.toHaveBeenCalled();
+        fireEvent.press(screen.getByTestId("profile-row-design"));
+        expect(SecureStore.setItem).toHaveBeenLastCalledWith("sway.theme.id", "sway");
+    });
 
     test("renders the 8 menu rows in the verbatim Phase 37 order", () => {
         renderIt();

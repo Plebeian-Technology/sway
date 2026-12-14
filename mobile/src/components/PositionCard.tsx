@@ -9,8 +9,7 @@ import { StampedBadge } from "./StampedBadge";
 import { PositionSourceLine } from "./PositionSourceLine";
 import { organizationPositionTag } from "../../../app/frontend/sway_utils/organizationPositionLabels";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { billHeadline } from "../utils/billTitle";
 import { isSafeCitationUrl } from "../utils/safeUrl";
 
@@ -41,8 +40,7 @@ export interface PositionCardProps {
 }
 
 export function PositionCard({ position, organizationName, testID }: PositionCardProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const isSupport = position.support === "FOR";
     const badgeColor = isSupport ? t.voteFor : t.voteAgainst;
     const badgeLabel = isSupport ? PARITY_COPY.positions.supports : PARITY_COPY.positions.opposes;

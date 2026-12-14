@@ -3,8 +3,7 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 export interface TabItem {
     key: string;
@@ -27,8 +26,7 @@ const tapHaptic = (): void => {
 };
 
 export function BroadsideTabStrip({ tabs, activeKey, onChange, testID }: BroadsideTabStripProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { protocol, radii, colors: t, fonts, colorScheme } = useThemeStyles();
 
     return (
         <View
@@ -37,7 +35,7 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, testID }: Broadsi
             style={{
                 flexDirection: "row",
                 backgroundColor: colorScheme === "dark" ? t.input : t.surface2,
-                borderRadius: 10,
+                borderRadius: radii.tabs,
                 borderCurve: "continuous",
                 borderWidth: 1,
                 borderColor: t.border,
@@ -64,7 +62,7 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, testID }: Broadsi
                                 minHeight: 44,
                                 alignItems: "center",
                                 justifyContent: "center",
-                                borderRadius: 7,
+                                borderRadius: radii.chip,
                                 borderCurve: "continuous",
                                 paddingHorizontal: 8,
                                 backgroundColor: isActive
@@ -74,7 +72,7 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, testID }: Broadsi
                                     : "transparent",
                                 opacity: !isActive && pressed ? 0.7 : 1,
                             },
-                            isActive
+                            isActive && !protocol
                                 ? {
                                       shadowColor: "#000000",
                                       shadowOffset: { width: 0, height: 1 },
@@ -92,7 +90,7 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, testID }: Broadsi
                             adjustsFontSizeToFit
                             minimumFontScale={0.75}
                             style={{
-                                fontFamily: isActive ? "OpenSans-SemiBold" : "OpenSans-Regular",
+                                fontFamily: isActive ? fonts.emphasis : fonts.regular,
                                 fontSize: 14,
                                 color: isActive ? t.primary : t.mutedForeground,
                             }}

@@ -19,10 +19,18 @@ const PROMISES = [
     },
 ];
 
+const { headline, paragraph } = PARITY_COPY.auth.hero;
+const lastWord = headline.lastIndexOf(" ") + 1;
+
 const CornerstoreHomeLayout: React.FC = () => (
     <div className="csh-stage">
-        <h1 className="csh-headline">{PARITY_COPY.auth.hero.headline}</h1>
-        <p className="csh-deck">{PARITY_COPY.auth.hero.paragraph}</p>
+        <div>
+            <h1 className="csh-headline">
+                {headline.slice(0, lastWord)}
+                <strong>{headline.slice(lastWord)}</strong>
+            </h1>
+            <p className="csh-deck">{paragraph}</p>
+        </div>
 
         <div className="csh-signin">
             <PasskeyPanel />

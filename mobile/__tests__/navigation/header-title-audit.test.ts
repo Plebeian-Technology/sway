@@ -10,8 +10,8 @@ const ORGS_STACK_SRC = fs.readFileSync(path.join(__dirname, "..", "..", "src", "
 
 describe("Phase 38 PARITY-18 — header back-title + PARITY_COPY title alignment", () => {
     it("OrgsStack pushed screen uses 'Organizations' backTitle (not 'Orgs')", () => {
-        expect(ORGS_STACK_SRC).toMatch(/pushedScreenOptions\(colorScheme,\s*"Organizations"\)/);
-        expect(ORGS_STACK_SRC).not.toMatch(/pushedScreenOptions\(colorScheme,\s*"Orgs"\)/);
+        expect(ORGS_STACK_SRC).toMatch(/pushedScreenOptions\(colorScheme,\s*"Organizations",\s*colors\)/);
+        expect(ORGS_STACK_SRC).not.toMatch(/pushedScreenOptions\(colorScheme,\s*"Orgs"[,)]/);
     });
 
     it("PARITY_COPY canonical titles for in-scope screens are locked", () => {

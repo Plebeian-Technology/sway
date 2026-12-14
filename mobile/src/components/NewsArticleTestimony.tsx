@@ -2,8 +2,7 @@ import React from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { ExternalLink } from "lucide-react-native";
 
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { isSafeCitationUrl } from "../utils/safeUrl";
 import { CitedMarkdown } from "./CitedMarkdown";
 import { WarningStamp } from "./WarningStamp";
@@ -38,8 +37,7 @@ export function getAttribution(testimony: NewsArticleTestimonyType): { authorByl
 }
 
 export function NewsArticleTestimony({ testimonies, stance, testID, onOpenUrl, className }: NewsArticleTestimonyProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     if (!testimonies || testimonies.length === 0) {
         return null;

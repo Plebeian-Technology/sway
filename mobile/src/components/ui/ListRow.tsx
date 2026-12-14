@@ -49,7 +49,7 @@ export function ListRow({
                 {onPress ? (
                     <Text
                         testID={testID ? `${testID}-chevron` : "list-row-chevron"}
-                        className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark"
+                        className="text-xl font-heading text-accent-light dark:text-accent-dark"
                     >
                         {"›"}
                     </Text>

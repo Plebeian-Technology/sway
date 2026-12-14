@@ -5,21 +5,22 @@ lat:
 
 # ProfileScreen and DeleteAccountScreen
 
-Layout of ProfileScreen's eight rows and the wording/order DeleteAccountScreen must keep exactly.
+Layout of ProfileScreen's nine rows and the wording/order DeleteAccountScreen must keep exactly.
 
 ## ProfileScreen
 
-`ProfileScreen` (`mobile/src/screens/ProfileScreen.tsx`) is the profile hub. Eight rows, put together from the same items the web drawer shows, with the theme control sitting inline rather than on its own screen:
+`ProfileScreen` (`mobile/src/screens/ProfileScreen.tsx`) is the profile hub. Nine rows, put together from the same items the web drawer shows, with the theme control sitting inline rather than on its own screen:
 
 1. Address → `AddressScreen`
 2. My Memberships → `MembershipsList`
 3. Notification Preferences → `NotificationPrefsScreen`
 4. Passkey Management → `PasskeyManagementScreen`
-5. Theme (Auto / Light / Dark) → changes right here, no navigation
-6. Sign Out → `useSession.signOut`
-7. Sign Out All Devices (destructive) → confirmation sheet →
+5. App design switches between Sway and Protocol on this device via [[mobile/src/theme/ThemeProvider.tsx#ThemeProvider]].
+6. Theme (Auto / Light / Dark) → changes right here, no navigation
+7. Sign Out → `useSession.signOut`
+8. Sign Out All Devices (destructive) → confirmation sheet →
    `useSession.signOutAll`
-8. Delete Account (destructive) → `DeleteAccountScreen`
+9. Delete Account (destructive) → `DeleteAccountScreen`
 
 - Tapping the theme row steps Auto → Light → Dark → Auto through `useThemeSync` (`THEME_CYCLE` matches the server's `User::THEME_MODES`). `setMode` rolls back on failure, so the catch block on `ProfileScreen` is a silent no-op. The text at the right of that row shows the current mode, taken from `PARITY_COPY.theme.{mode}.label`.
 

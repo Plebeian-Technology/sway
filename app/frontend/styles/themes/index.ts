@@ -28,7 +28,7 @@ export const THEMES: readonly Theme[] = [
     {
         id: "cornerstore",
         label: "Corner Store",
-        fontStack: '"Libre Franklin", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        fontStack: '"Mozilla Text", "Helvetica Neue", Arial, sans-serif',
         defaultIntensity: "bold",
     },
     {

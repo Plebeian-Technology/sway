@@ -82,7 +82,7 @@ const errorText = "text-xs font-open-sans-light text-destructive-light dark:text
 
 const TONE_CLASSES = {
     neutral: "text-muted-foreground-light dark:text-muted-foreground-dark",
-    primary: "text-primary-light dark:text-primary-dark",
+    primary: "text-accent-light dark:text-accent-dark",
     success: "text-success-light dark:text-success-dark",
     warning: "text-warning-foreground-light dark:text-warning-foreground-dark",
     danger: "text-destructive-light dark:text-destructive-dark",

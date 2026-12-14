@@ -14,7 +14,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
         className="p-6"
       >
         <Text
-          className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+          className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
         >
           Notifications
         </Text>
@@ -470,7 +470,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
               testID="org-defaults-cadence-every_change"
             >
               <Text
-                className="text-sm font-open-sans-semibold text-white"
+                className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark"
               >
                 Every change
               </Text>
@@ -627,7 +627,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
       testID="org-defaults-save"
     >
       <Text
-        className="text-sm font-open-sans-semibold text-white"
+        className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark"
       >
         Save preferences
       </Text>
@@ -650,7 +650,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
         className="p-6"
       >
         <Text
-          className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+          className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
         >
           Notifications
         </Text>
@@ -1166,7 +1166,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
               testID="org-defaults-cadence-every_change"
             >
               <Text
-                className="text-sm font-open-sans-semibold text-white"
+                className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark"
               >
                 Every change
               </Text>
@@ -1323,7 +1323,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
       testID="org-defaults-save"
     >
       <Text
-        className="text-sm font-open-sans-semibold text-white"
+        className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark"
       >
         Save preferences
       </Text>

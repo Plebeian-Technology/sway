@@ -6,8 +6,7 @@ import { Card, CardContent, CardFooter, CardHeader } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";
 import { StampedBadge } from "./StampedBadge";
 import { DestructiveSheet } from "./DestructiveSheet";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import type { PendingChangeRecord } from "../hooks/usePendingChanges";
 
@@ -29,8 +28,7 @@ export function PendingChangeCard({
     testID,
 }: PendingChangeCardProps) {
     const [showRejectSheet, setShowRejectSheet] = useState(false);
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     const supportColor = (support: string): string => (support === "FOR" ? t.voteFor : t.voteAgainst);
 
@@ -114,7 +112,7 @@ export function PendingChangeCard({
                             disabled={busy}
                             accessibilityLabel={PARITY_COPY.pendingChanges.rejectLabel}
                         >
-                            <Text className="text-sm font-open-sans-semibold text-white">
+                            <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
                                 {PARITY_COPY.pendingChanges.rejectLabel}
                             </Text>
                         </Pressable>

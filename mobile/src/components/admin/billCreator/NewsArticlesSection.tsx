@@ -76,7 +76,7 @@ const ArticleTitle: React.FC<{ article: NewsArticle }> = ({ article }) => {
         <Text
             testID={`admin-news-article-${article.id}-link`}
             accessibilityRole="link"
-            className="text-sm font-open-sans-semibold text-primary-light dark:text-primary-dark"
+            className="text-sm font-open-sans-semibold text-accent-light dark:text-accent-dark"
             onPress={() => void Linking.openURL(url).catch(() => {})}
         >
             {title}

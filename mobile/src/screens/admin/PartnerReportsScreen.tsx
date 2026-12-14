@@ -39,7 +39,7 @@ export default function PartnerReportsScreen() {
             <View className="px-4 pt-6 pb-4">
                 <Text
                     accessibilityRole="header"
-                    className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                    className="text-xl font-heading text-foreground-light dark:text-foreground-dark"
                 >
                     Partner Reports
                 </Text>

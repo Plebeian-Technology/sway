@@ -4,8 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { formatLawTarget } from "../../../app/frontend/sway_utils/legislationDiff";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import type { BillDiff, BillDiffSummary } from "../types/bill";
 import { LegislationDiffViewer } from "./LegislationDiffViewer";
 import { SkeletonCard } from "./SkeletonCard";
@@ -41,8 +40,7 @@ export const LegislationDiffSheet: React.FC<LegislationDiffSheetProps> = ({
     showAdminStatuses = false,
     testID = "mobile-legislation-diff-sheet",
 }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const headerSummary = diff ?? summary;
 
     if (!visible) return null;
@@ -61,7 +59,7 @@ export const LegislationDiffSheet: React.FC<LegislationDiffSheetProps> = ({
                     <View className="flex-1 gap-1">
                         <Text
                             accessibilityRole="header"
-                            className="text-xl font-open-sans-bold text-foreground-light dark:text-foreground-dark"
+                            className="text-xl font-heading text-foreground-light dark:text-foreground-dark"
                         >
                             {PARITY_COPY.bill.legislationDiff.heading}
                         </Text>

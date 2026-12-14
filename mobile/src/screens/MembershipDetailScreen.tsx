@@ -118,7 +118,9 @@ export default function MembershipDetailScreen() {
                 accessibilityRole="button"
                 className="ml-3 px-3 py-1 rounded bg-destructive-light dark:bg-destructive-dark"
             >
-                <Text className="text-sm font-open-sans-semibold text-white">Retry</Text>
+                <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
+                    Retry
+                </Text>
             </Pressable>
         </View>
     ) : null;
@@ -141,7 +143,9 @@ export default function MembershipDetailScreen() {
                     accessibilityRole="button"
                     className="ml-3 px-3 py-1 rounded bg-destructive-light dark:bg-destructive-dark"
                 >
-                    <Text className="text-sm font-open-sans-semibold text-white">Retry</Text>
+                    <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
+                        Retry
+                    </Text>
                 </Pressable>
             </View>
         ) : null;

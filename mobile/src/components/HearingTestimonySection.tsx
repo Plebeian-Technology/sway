@@ -6,8 +6,7 @@ import { ExternalLink, Share2 } from "lucide-react-native";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";
 import { useShareBill } from "../hooks/useShareBill";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
 import { isOnOfficialSourceHost, openSourceLink } from "../utils/officialSourceLink";
@@ -97,8 +96,7 @@ export function HearingTestimonySection({
     onNavigateToBills,
     onShareBill,
 }: HearingTestimonySectionProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const { shareBill } = useShareBill();
 
     const handleShareBill = () => {

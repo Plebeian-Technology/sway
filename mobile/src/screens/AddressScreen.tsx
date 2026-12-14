@@ -265,7 +265,7 @@ export default function AddressScreen() {
         >
             {isOnboarding && (
                 <View testID="address-onboarding-heading" className="mb-6">
-                    <Text className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                    <Text className="text-2xl font-heading text-foreground-light dark:text-foreground-dark">
                         {PARITY_COPY.address.complete.heading}
                     </Text>
                     <Text className="mt-1 text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
@@ -276,7 +276,7 @@ export default function AddressScreen() {
 
             {!isOnboarding && (
                 <View className="mb-6">
-                    <Text className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                    <Text className="text-2xl font-heading text-foreground-light dark:text-foreground-dark">
                         Address
                     </Text>
                     <Text className="mt-1 text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">

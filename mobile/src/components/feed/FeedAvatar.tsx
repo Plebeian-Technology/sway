@@ -4,8 +4,7 @@ import { SvgUri } from "react-native-svg";
 
 import { getInitials, getLocaleAbbreviation } from "../../../../app/frontend/components/feed/avatarText";
 import { getApiBaseUrl } from "../../constants/api";
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import type { IFeedLegislator } from "./types";
 
 interface IProps {
@@ -17,15 +16,14 @@ interface IProps {
 }
 
 const FeedAvatar: React.FC<IProps> = ({ kind, localeName = "", localeSlug, legislator, organizationName = "" }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, fonts, radii } = useThemeStyles();
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
     if (kind === "locale") {
         const abbreviation = (
             <Text
                 style={{
-                    fontFamily: "OpenSans-SemiBold",
+                    fontFamily: fonts.emphasis,
                     fontSize: 12,
                     letterSpacing: 0.5,
                     color: t.primary,
@@ -40,7 +38,7 @@ const FeedAvatar: React.FC<IProps> = ({ kind, localeName = "", localeSlug, legis
                 style={{
                     width: 44,
                     height: 44,
-                    borderRadius: 8,
+                    borderRadius: radii.tile,
                     backgroundColor: t.surface3,
                     alignItems: "center",
                     justifyContent: "center",
@@ -70,13 +68,13 @@ const FeedAvatar: React.FC<IProps> = ({ kind, localeName = "", localeSlug, legis
                 style={{
                     width: 44,
                     height: 44,
-                    borderRadius: 8,
+                    borderRadius: radii.tile,
                     backgroundColor: t.surface2,
                     alignItems: "center",
                     justifyContent: "center",
                 }}
             >
-                <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 12, color: t.foreground }}>
+                <Text style={{ fontFamily: fonts.emphasis, fontSize: 12, color: t.foreground }}>
                     {getInitials(organizationName)}
                 </Text>
             </View>
@@ -116,7 +114,7 @@ const FeedAvatar: React.FC<IProps> = ({ kind, localeName = "", localeSlug, legis
                 justifyContent: "center",
             }}
         >
-            <Text style={{ fontFamily: "OpenSans-SemiBold", fontSize: 14, color: t.mutedForeground }}>
+            <Text style={{ fontFamily: fonts.emphasis, fontSize: 14, color: t.mutedForeground }}>
                 {getInitials(fullName)}
             </Text>
         </View>

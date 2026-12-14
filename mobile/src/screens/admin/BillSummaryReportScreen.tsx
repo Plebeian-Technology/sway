@@ -139,7 +139,7 @@ export default function BillSummaryReportScreen({ route }: Props) {
                         </Text>
                         <Text
                             accessibilityRole="header"
-                            className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                            className="text-xl font-heading text-foreground-light dark:text-foreground-dark"
                         >
                             {`${data.bill_external_id}: ${data.bill_title}`}
                         </Text>

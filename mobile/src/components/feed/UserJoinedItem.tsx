@@ -2,8 +2,7 @@ import React from "react";
 import { Image, Text } from "react-native";
 
 import { PARITY_COPY } from "../../../../app/frontend/sway_constants/parityCopy";
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import FeedItemShell from "./FeedItemShell";
 import type { IFeedItem } from "./types";
 
@@ -12,8 +11,7 @@ interface IProps {
 }
 
 const UserJoinedItem: React.FC<IProps> = ({ item }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, fonts } = useThemeStyles();
 
     return (
         <FeedItemShell
@@ -29,7 +27,7 @@ const UserJoinedItem: React.FC<IProps> = ({ item }) => {
             }
             whoLine={
                 <>
-                    <Text style={{ fontFamily: "OpenSans-SemiBold" }}>{PARITY_COPY.feed.userJoinedActor}</Text>{" "}
+                    <Text style={{ fontFamily: fonts.emphasis }}>{PARITY_COPY.feed.userJoinedActor}</Text>{" "}
                     {PARITY_COPY.feed.userJoinedAction}
                 </>
             }
@@ -37,7 +35,7 @@ const UserJoinedItem: React.FC<IProps> = ({ item }) => {
             <Text
                 style={{
                     marginTop: 8,
-                    fontFamily: "OpenSans-Light",
+                    fontFamily: fonts.body,
                     fontSize: 14,
                     lineHeight: 20,
                     color: t.mutedForeground,

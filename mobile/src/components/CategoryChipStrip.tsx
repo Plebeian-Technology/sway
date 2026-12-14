@@ -1,8 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { FlatList, Modal, Pressable as RNPressable, Text, TextInput, View } from "react-native";
 import { Pressable } from "./ui/Pressable";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { pressFeedback } from "../theme/effects";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
@@ -28,8 +27,7 @@ export interface CategoryChipStripProps {
 
 // @lat: [[bills-category-filter#What the phone shows instead]]
 export function CategoryChipStrip({ categories, selected, onToggle, onClear, testID }: CategoryChipStripProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
 
@@ -80,7 +78,7 @@ export function CategoryChipStrip({ categories, selected, onToggle, onClear, tes
                         </View>
                     ) : null}
                 </View>
-                <Text className="text-xl font-open-sans-semibold text-accent-light dark:text-accent-dark">{"›"}</Text>
+                <Text className="text-xl font-heading text-accent-light dark:text-accent-dark">{"›"}</Text>
             </Pressable>
 
             <Modal
@@ -103,7 +101,7 @@ export function CategoryChipStrip({ categories, selected, onToggle, onClear, tes
                         className="absolute bottom-0 left-0 right-0 bg-card-light dark:bg-card-dark rounded-t-lg pb-8"
                         style={{ maxHeight: "80%" }}
                     >
-                        <Text className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark px-4 pt-4 pb-2">
+                        <Text className="text-xl font-heading text-foreground-light dark:text-foreground-dark px-4 pt-4 pb-2">
                             {PARITY_COPY.bills.categoriesLabel}
                         </Text>
 

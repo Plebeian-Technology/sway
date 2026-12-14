@@ -4,8 +4,7 @@ import { Modal, Platform, Pressable as RNPressable, ScrollView, Text, View } fro
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import type { PublicTestimonyCounts, PublicTestimonyLetter, PublicTestimonyStance } from "../types/bill";
 import { StampedBadge, readableForeground } from "./StampedBadge";
 import { SkeletonCard } from "./SkeletonCard";
@@ -69,8 +68,7 @@ function BrowseTestimonyModal({
     testID,
     letterEditing,
 }: BrowseTestimonySheetProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const rootTestID = testID ?? "browse-testimony-sheet";
     const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
     const [activeTab, setActiveTab] = useState<TStanceFilter>(initialFilter);
@@ -222,7 +220,7 @@ function BrowseTestimonyModal({
                     <View className="flex-1 gap-1">
                         <Text
                             accessibilityRole="header"
-                            className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                            className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
                         >
                             {COPY.title}
                         </Text>

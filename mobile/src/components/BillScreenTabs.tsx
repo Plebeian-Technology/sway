@@ -23,8 +23,7 @@ import { VotePanel } from "./VotePanel";
 import { Card } from "./ui/Card";
 import { EmptyState } from "./ui/EmptyState";
 import { FadeInItem } from "./ui/FadeInItem";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { billHeadline, hasMoreThanHeadline } from "../utils/billTitle";
 import {
     isVoteComparisonSuppressed,
@@ -130,8 +129,7 @@ const DetailErrorCard: React.FC<{ testID: string; onRetry: () => void }> = ({ te
 
 // @lat: [[bill-summary-reporting#Reader reporting of inaccurate summaries#Reporting from the mobile Bill tab]]
 const ReportSummaryControl: React.FC<{ billId: number; isSignedIn: boolean }> = ({ billId, isSignedIn }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const [open, setOpen] = useState(false);
     const close = () => setOpen(false);
 

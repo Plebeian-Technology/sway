@@ -17,17 +17,17 @@ import RegistrationFunnelScreen from "../screens/admin/RegistrationFunnelScreen"
 import SharedAddressesScreen from "../screens/admin/SharedAddressesScreen";
 import SystemPromptsScreen from "../screens/admin/SystemPromptsScreen";
 import UserAddressChangesScreen from "../screens/admin/UserAddressChangesScreen";
-import { useTheme } from "../theme/ThemeProvider";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { navigatorScreenOptions, pushedScreenOptions } from "./headerOptions";
 import type { AdminStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<AdminStackParamList>();
 
 export default function AdminStack() {
-    const { colorScheme } = useTheme();
-    const fromHub = pushedScreenOptions(colorScheme, "Admin");
+    const { colors, colorScheme } = useThemeStyles();
+    const fromHub = pushedScreenOptions(colorScheme, "Admin", colors);
     return (
-        <Stack.Navigator screenOptions={navigatorScreenOptions(colorScheme)}>
+        <Stack.Navigator screenOptions={navigatorScreenOptions(colorScheme, colors)}>
             <Stack.Screen name="AdminHub" component={AdminHubScreen} />
             <Stack.Screen name="AdminSharedAddresses" component={SharedAddressesScreen} options={fromHub} />
             <Stack.Screen name="AdminUserAddressChanges" component={UserAddressChangesScreen} options={fromHub} />
@@ -39,13 +39,13 @@ export default function AdminStack() {
             <Stack.Screen
                 name="AdminBillSummaryReport"
                 component={BillSummaryReportScreen}
-                options={pushedScreenOptions(colorScheme, "Reports")}
+                options={pushedScreenOptions(colorScheme, "Reports", colors)}
             />
             <Stack.Screen name="AdminPartnerReports" component={PartnerReportsScreen} options={fromHub} />
             <Stack.Screen
                 name="AdminPartnerReport"
                 component={PartnerReportScreen}
-                options={pushedScreenOptions(colorScheme, "Partners")}
+                options={pushedScreenOptions(colorScheme, "Partners", colors)}
             />
             <Stack.Screen name="AdminRegistrationFunnel" component={RegistrationFunnelScreen} options={fromHub} />
             <Stack.Screen name="AdminPipelineRuns" component={PipelineRunsScreen} options={fromHub} />
@@ -53,7 +53,7 @@ export default function AdminStack() {
             <Stack.Screen
                 name="AdminBillCreator"
                 component={BillCreatorScreen}
-                options={pushedScreenOptions(colorScheme, "Bills")}
+                options={pushedScreenOptions(colorScheme, "Bills", colors)}
             />
         </Stack.Navigator>
     );

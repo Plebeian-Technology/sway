@@ -12,8 +12,7 @@ import type {
     LatencyMetrics,
     RegistrationFunnel,
 } from "../../hooks/admin/useRegistrationFunnel";
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import { SectionHeading } from "./PartnerReportSections";
 
 const HIGH_STEP_CONVERSION = 70;
@@ -107,7 +106,7 @@ export const Filters = ({
 const Figure = ({ label, value, note, testID }: { label: string; value: string; note: string; testID: string }) => (
     <Card className="mx-4 mb-3">
         <Text className={`text-sm font-open-sans-semibold ${MUTED}`}>{label}</Text>
-        <Text testID={testID} className={`text-2xl font-open-sans-bold ${FOREGROUND}`}>
+        <Text testID={testID} className={`text-2xl font-open-sans-semibold ${FOREGROUND}`}>
             {value}
         </Text>
         <Text className={`text-xs font-open-sans-light ${MUTED}`}>{note}</Text>
@@ -150,8 +149,7 @@ export const HeadlineFigures = ({ funnel }: { funnel: RegistrationFunnel }) => {
 const clampPercent = (value: number) => Math.min(100, Math.max(0, value));
 
 const StepRow = ({ step, index }: { step: FunnelStep; index: number }) => {
-    const { colorScheme } = useTheme();
-    const tokens = swayTokens[colorScheme];
+    const { colors: tokens } = useThemeStyles();
     return (
         <View className="gap-2 mb-4">
             <View className="flex-row items-center gap-2">
@@ -180,7 +178,7 @@ const StepRow = ({ step, index }: { step: FunnelStep; index: number }) => {
             <View className="h-3 overflow-hidden rounded-full bg-muted-light dark:bg-muted-dark">
                 <View
                     testID={`admin-registration-funnel-bar-${step.step}`}
-                    className="h-3 rounded-full bg-primary-light dark:bg-primary-dark"
+                    className="h-3 rounded-full bg-accent-light dark:bg-accent-dark"
                     style={{ width: `${clampPercent(step.conversion_rate_from_start)}%` }}
                 />
             </View>
@@ -203,8 +201,7 @@ export const FunnelSteps = ({ steps }: { steps: FunnelStep[] }) => (
 );
 
 const FrictionRow = ({ point, rank }: { point: FrictionPoint; rank: number }) => {
-    const { colorScheme } = useTheme();
-    const tokens = swayTokens[colorScheme];
+    const { colors: tokens } = useThemeStyles();
     const rateColor =
         point.drop_off_rate >= HIGH_FRICTION_RATE
             ? tokens.destructive
@@ -215,7 +212,7 @@ const FrictionRow = ({ point, rank }: { point: FrictionPoint; rank: number }) =>
         <Card testID={`admin-registration-funnel-friction-${rank}`} className="mx-4 mb-3 gap-1">
             <View className="flex-row items-center gap-2">
                 <Text
-                    className="text-xs font-open-sans-bold"
+                    className="text-xs font-open-sans-semibold"
                     style={{ color: rank === 1 ? tokens.destructive : tokens.mutedForeground }}
                 >
                     {`#${rank}`}
@@ -273,14 +270,13 @@ export const FrictionPoints = ({
 const LatencyFigure = ({ label, value, note }: { label: string; value: string; note: string }) => (
     <Card className="mx-4 mb-3">
         <Text className={`text-sm font-open-sans-semibold ${MUTED}`}>{label}</Text>
-        <Text className={`text-2xl font-open-sans-bold ${FOREGROUND}`}>{value}</Text>
+        <Text className={`text-2xl font-open-sans-semibold ${FOREGROUND}`}>{value}</Text>
         <Text className={`text-xs font-open-sans-light ${MUTED}`}>{note}</Text>
     </Card>
 );
 
 const LatencyVerdict = ({ latency }: { latency: LatencyMetrics }) => {
-    const { colorScheme } = useTheme();
-    const tokens = swayTokens[colorScheme];
+    const { colors: tokens } = useThemeStyles();
     if (latency.sample_count === 0) {
         return (
             <Text className={`px-4 pb-3 text-sm font-open-sans-light ${MUTED}`}>

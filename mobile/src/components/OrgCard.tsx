@@ -5,8 +5,7 @@ import { Text } from "react-native";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { Card, CardHeader } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { AuthPromptSheet } from "./AuthPromptSheet";
 import { OrgPreferenceSheet } from "./OrgPreferenceSheet";
 import type { OrgFollowPrefs } from "../hooks/useOrganizationFollow";
@@ -53,7 +52,7 @@ export function OrgCard({
     onRequestSignIn,
     testID,
 }: OrgCardProps) {
-    const { colorScheme } = useTheme();
+    const { colors } = useThemeStyles();
     const [showAuthSheet, setShowAuthSheet] = useState<boolean>(false);
     const localeLabel =
         swayLocaleLabel ?? (org.sway_locale_slug ? toFormattedLocaleName(org.sway_locale_slug, false) : undefined);
@@ -90,10 +89,10 @@ export function OrgCard({
                 testID={testID ?? `org-card-${org.id}`}
                 accessibilityLabel={`Open organization ${org.name}`}
                 className="mb-3"
-                accentColor={swayTokens[colorScheme].primary}
+                accentColor={colors.primary}
             >
                 <CardHeader>
-                    <Text className="text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                    <Text className="text-xl font-heading text-foreground-light dark:text-foreground-dark">
                         {org.name}
                     </Text>
                     {localeLabel ? (
@@ -145,7 +144,9 @@ export function OrgCard({
                             onPress={handleFollowPress}
                             accessibilityLabel={`${PARITY_COPY.orgs.track} ${org.name}`}
                         >
-                            <Text className="text-sm font-open-sans-semibold text-white">{PARITY_COPY.orgs.track}</Text>
+                            <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
+                                {PARITY_COPY.orgs.track}
+                            </Text>
                         </Pressable>
                     )}
                     {followError ? (

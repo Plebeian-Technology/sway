@@ -8,8 +8,7 @@ import { Pressable } from "./ui/Pressable";
 import { canOpenSourceLink } from "./HearingTestimonySection";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { Markdown, markdownExceedsLimit } from "./Markdown";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { openSourceLink } from "../utils/officialSourceLink";
 
 // @lat: [[mobile-bill-surface-components-design#BillSummarySection]]
@@ -43,8 +42,7 @@ export function BillSummarySection({
     allowedSourceHosts,
     testID,
 }: BillSummarySectionProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const [expanded, setExpanded] = useState(false);
 
     // @lat: [[mobile-bill-surface-components-design#BillSummarySection]]

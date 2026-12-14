@@ -1,3 +1,4 @@
+import type { Palette } from "../theme/design";
 // @lat: [[mobile-tab-navigation-architecture#headerOptions.ts, the shared header settings]]
 import React from "react";
 import { Image } from "react-native";
@@ -14,8 +15,10 @@ const HEADER_TITLE = (): React.ReactElement =>
         resizeMode: "cover",
     });
 
-export function navigatorScreenOptions(colorScheme: "light" | "dark"): NativeStackNavigationOptions {
-    const palette = colorScheme === "dark" ? swayTokens.dark : swayTokens.light;
+export function navigatorScreenOptions(
+    colorScheme: "light" | "dark",
+    palette: Palette = swayTokens[colorScheme],
+): NativeStackNavigationOptions {
     return {
         headerShown: false,
         contentStyle: { backgroundColor: palette.background },
@@ -23,8 +26,12 @@ export function navigatorScreenOptions(colorScheme: "light" | "dark"): NativeSta
 }
 
 // @lat: [[mobile-chrome-and-scroll-layout#The brand band runs up under the status bar]]
-export function pushedScreenOptions(colorScheme: "light" | "dark", backTitle: string): NativeStackNavigationOptions {
-    const chrome = chromeColors(colorScheme);
+export function pushedScreenOptions(
+    colorScheme: "light" | "dark",
+    backTitle: string,
+    palette: Palette = swayTokens[colorScheme],
+): NativeStackNavigationOptions {
+    const chrome = chromeColors(colorScheme, palette);
     return {
         headerShown: true,
         headerTitle: HEADER_TITLE,

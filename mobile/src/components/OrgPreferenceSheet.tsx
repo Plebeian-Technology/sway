@@ -3,9 +3,7 @@ import React, { useCallback, useState } from "react";
 import { Modal, Pressable as RNPressable, ScrollView, Text, View } from "react-native";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
-import { shadowBold } from "../theme/effects";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { PreferenceToggle } from "./PreferenceToggle";
 import { Pressable } from "./ui/Pressable";
 import type { OrgFollowPrefs } from "../hooks/useOrganizationFollow";
@@ -46,8 +44,7 @@ export function OrgPreferenceSheet({
     onClose,
     testID = "org-preference-sheet",
 }: OrgPreferenceSheetProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t, shadow } = useThemeStyles();
 
     // @lat: [[mobile-org-membership-components-design#OrgCard#OrgPreferenceSheet wiring]]
     const [notifyNewPosition, setNotifyNewPosition] = useState<boolean>(
@@ -172,12 +169,12 @@ export function OrgPreferenceSheet({
                                                         ? "bg-accent-light dark:bg-accent-dark border-accent-light dark:border-accent-dark"
                                                         : "bg-surface-3-light dark:bg-surface-3-dark border-border-strong-light dark:border-border-strong-dark"
                                                 }`}
-                                                style={isSelected ? shadowBold(colorScheme) : undefined}
+                                                style={isSelected ? shadow : undefined}
                                             >
                                                 <Text
                                                     className={`text-sm font-open-sans-semibold ${
                                                         isSelected
-                                                            ? "text-white"
+                                                            ? "text-primary-foreground-light dark:text-primary-foreground-dark"
                                                             : "text-foreground-light dark:text-foreground-dark"
                                                     }`}
                                                 >
@@ -206,7 +203,7 @@ export function OrgPreferenceSheet({
                                 disabled={saving}
                                 className="min-h-[44px]"
                             >
-                                <Text className="text-sm font-open-sans-semibold text-white py-3">
+                                <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark py-3">
                                     {PARITY_COPY.orgNotifications.savePreferences}
                                 </Text>
                             </Pressable>

@@ -3,8 +3,7 @@ import React from "react";
 import { Text, View } from "react-native";
 import { Inbox } from "lucide-react-native";
 import { Pressable } from "./Pressable";
-import { useTheme } from "../../theme/ThemeProvider";
-import { swayTokens } from "../../theme/tokens";
+import { useThemeStyles } from "../../theme/useThemeStyles";
 
 export interface EmptyStateProps {
     title: string;
@@ -27,15 +26,10 @@ export function EmptyState({
     accessibilityLabel,
     compact = false,
 }: EmptyStateProps) {
-    const { colorScheme } = useTheme();
+    const { colors } = useThemeStyles();
     // @lat: [[mobile-shared-primitives-design#ui/EmptyState]]
     const resolvedIcon = icon ?? (
-        <Inbox
-            size={compact ? 24 : 40}
-            strokeWidth={1.5}
-            color={swayTokens[colorScheme].mutedIcon}
-            accessibilityRole="none"
-        />
+        <Inbox size={compact ? 24 : 40} strokeWidth={1.5} color={colors.mutedIcon} accessibilityRole="none" />
     );
     return (
         <View
@@ -44,7 +38,7 @@ export function EmptyState({
             className={`items-center ${compact ? "py-4" : "py-12"} gap-2`}
         >
             <View className="mb-2">{resolvedIcon}</View>
-            <Text className="text-center text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+            <Text className="text-center text-xl font-heading text-foreground-light dark:text-foreground-dark">
                 {title}
             </Text>
             {body ? (

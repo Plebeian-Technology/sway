@@ -4,8 +4,7 @@ import { ActivityIndicator, FlatList, RefreshControl, Text, TextInput, View } fr
 import { DrawerActions, useNavigation } from "@react-navigation/native";
 
 import BrandHeader from "../components/BrandHeader";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { useBillCategories, useBills, type BillRecord, type BillsListMode } from "../hooks/useBills";
 import { useBootstrap } from "../hooks/useBootstrap";
 import { BillCard, type BillCardBill } from "../components/BillCard";
@@ -56,7 +55,7 @@ function resolveRouteMode(route?: RouteLike): BillsListMode | undefined {
 
 export default function BillsListScreen({ navigation, route }: Props) {
     const nav = useNavigation();
-    const { colorScheme } = useTheme();
+    const { colors } = useThemeStyles();
     const { bootstrap, selectedSwayLocaleId, refetch } = useBootstrap();
     const listRef = useRef<FlatList<BillRecord>>(null);
 
@@ -291,7 +290,7 @@ export default function BillsListScreen({ navigation, route }: Props) {
                     value={search}
                     onChangeText={setSearch}
                     placeholder={PARITY_COPY.bills.searchPlaceholder}
-                    placeholderTextColor={swayTokens[colorScheme].mutedForeground}
+                    placeholderTextColor={colors.mutedForeground}
                     accessibilityLabel={PARITY_COPY.bills.searchLabel}
                     autoCapitalize="none"
                     autoCorrect={false}

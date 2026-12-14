@@ -77,7 +77,7 @@ const RevisionRow: React.FC<{
     return (
         <View
             testID={`admin-summary-revision-${revision.id}`}
-            className={`${panelClass} ${isSelected ? "border-primary-light dark:border-primary-dark" : ""}`}
+            className={`${panelClass} ${isSelected ? "border-accent-light dark:border-accent-dark" : ""}`}
         >
             <Text className={`font-mono ${mutedText}`}>{timestamp(revision)}</Text>
             <View className="flex-row flex-wrap gap-1">

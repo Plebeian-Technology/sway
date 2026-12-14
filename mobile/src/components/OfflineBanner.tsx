@@ -2,8 +2,7 @@ import React from "react";
 import { View, Text } from "react-native";
 import { WifiOff } from "lucide-react-native";
 
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 export interface OfflineBannerProps {
     message?: string;
@@ -13,8 +12,7 @@ export interface OfflineBannerProps {
 const DEFAULT_COPY = "You're offline — votes require a connection.";
 
 export function OfflineBanner({ message, testID = "offline-banner" }: OfflineBannerProps) {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     return (
         <View
             accessibilityRole="alert"

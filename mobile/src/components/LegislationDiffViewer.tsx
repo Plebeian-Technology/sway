@@ -13,8 +13,7 @@ import {
     type IBillDiffSection,
     type IInlineSpan,
 } from "../../../app/frontend/sway_utils/legislationDiff";
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 type DiffMode = "unified" | "split";
 
@@ -64,8 +63,7 @@ interface DiffLinesProps {
 }
 
 const DiffChunkBody: React.FC<DiffLinesProps> = ({ lines, mode }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
 
     const unifiedRows = useMemo(() => (mode === "unified" ? buildUnifiedRows(lines) : []), [lines, mode]);
     const splitRows = useMemo(() => (mode === "split" ? buildSplitRows(lines) : []), [lines, mode]);
@@ -217,8 +215,7 @@ interface SectionBlockProps {
 }
 
 const SectionBlock: React.FC<SectionBlockProps> = ({ section, mode, expanded, onToggle, showAdminStatuses }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const [expandedGaps, setExpandedGaps] = useState<Record<string, boolean>>({});
     const chunks = useMemo(() => buildDiffChunks(section.lines), [section.lines]);
     const statusLabel = showAdminStatuses ? statusLabelFor(section.status) : null;
@@ -343,8 +340,7 @@ export const LegislationDiffViewer: React.FC<LegislationDiffViewerProps> = ({
     defaultMode = "unified",
     hideSummaryCount = false,
 }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     const { width } = useWindowDimensions();
     const canSplit = width >= SPLIT_MIN_WIDTH;
 

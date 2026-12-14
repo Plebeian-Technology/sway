@@ -1,3 +1,4 @@
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import React from "react";
 import { Text } from "react-native";
 
@@ -11,6 +12,7 @@ interface IProps {
 }
 
 const LegislativeTermBeganItem: React.FC<IProps> = ({ item }) => {
+    const { fonts } = useThemeStyles();
     const localeName = item.sway_locale?.name ?? "";
 
     return (
@@ -19,9 +21,7 @@ const LegislativeTermBeganItem: React.FC<IProps> = ({ item }) => {
             subject="locale"
             avatar={<FeedAvatar kind="locale" localeName={localeName} localeSlug={item.sway_locale?.slug} />}
             whoLine={
-                <Text style={{ fontFamily: "OpenSans-SemiBold" }}>
-                    {PARITY_COPY.feed.legislativeTermBegan(localeName)}
-                </Text>
+                <Text style={{ fontFamily: fonts.emphasis }}>{PARITY_COPY.feed.legislativeTermBegan(localeName)}</Text>
             }
         />
     );

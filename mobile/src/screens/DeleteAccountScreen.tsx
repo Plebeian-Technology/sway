@@ -41,7 +41,7 @@ export default function DeleteAccountScreen() {
             contentInsetAdjustmentBehavior="automatic"
             testID="delete-account-screen"
         >
-            <Text className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark mb-2">
+            <Text className="text-2xl font-heading text-foreground-light dark:text-foreground-dark mb-2">
                 Delete account
             </Text>
 
@@ -64,7 +64,9 @@ export default function DeleteAccountScreen() {
                 accessibilityLabel="Delete Account"
                 testID="btn-open-delete-account-sheet"
             >
-                <Text className="text-center text-sm font-open-sans-semibold text-white">Delete Account</Text>
+                <Text className="text-center text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
+                    Delete Account
+                </Text>
             </Pressable>
 
             <DestructiveSheet

@@ -3,7 +3,7 @@ import React from "react";
 import { Image, Text, View } from "react-native";
 import { Menu } from "lucide-react-native";
 import { Pressable } from "./ui/Pressable";
-import { useTheme } from "../theme/ThemeProvider";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { chromeColors } from "../theme/chrome";
 
 // @lat: [[mobile-chrome-and-scroll-layout#The pinned header is one 56pt row]]
@@ -22,11 +22,11 @@ export default function BrandHeader({
     onMenuPress,
     titleAction,
 }: Props): React.ReactElement {
-    const { colorScheme } = useTheme();
-    const chrome = chromeColors(colorScheme);
+    const { colors, colorScheme } = useThemeStyles();
+    const chrome = chromeColors(colorScheme, colors);
     const titleText = (
         <Text
-            className="flex-1 text-xl font-open-sans-semibold"
+            className="flex-1 text-xl font-heading"
             style={{ color: chrome.bandForeground }}
             numberOfLines={2}
             accessibilityRole="header"

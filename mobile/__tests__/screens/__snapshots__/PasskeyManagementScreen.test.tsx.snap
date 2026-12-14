@@ -11,7 +11,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders empty
       className="p-6"
     >
       <Text
-        className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+        className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
       >
         Passkey Management
       </Text>
@@ -137,7 +137,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders empty
         />
       </View>
       <Text
-        className="text-center text-xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+        className="text-center text-xl font-heading text-foreground-light dark:text-foreground-dark"
       >
         No passkeys on this account.
       </Text>
@@ -157,7 +157,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders error
       className="p-6"
     >
       <Text
-        className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+        className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
       >
         Passkey Management
       </Text>
@@ -291,7 +291,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
       className="p-6"
     >
       <Text
-        className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+        className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
       >
         Passkey Management
       </Text>
@@ -572,7 +572,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loadi
       className="p-6"
     >
       <Text
-        className="text-2xl font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+        className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
       >
         Passkey Management
       </Text>

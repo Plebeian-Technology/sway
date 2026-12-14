@@ -10,18 +10,18 @@ import DeleteAccountScreen from "../screens/DeleteAccountScreen";
 import MembershipsListScreen from "../screens/MembershipsListScreen";
 import MembershipDetailScreen from "../screens/MembershipDetailScreen";
 import MembershipInviteConfirmScreen from "../screens/MembershipInviteConfirmScreen";
-import { useTheme } from "../theme/ThemeProvider";
+import { useThemeStyles } from "../theme/useThemeStyles";
 import { navigatorScreenOptions, pushedScreenOptions } from "./headerOptions";
 import type { ProfileStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
 
 export default function ProfileStack() {
-    const { colorScheme } = useTheme();
-    const fromProfile = pushedScreenOptions(colorScheme, "Profile");
-    const fromMemberships = pushedScreenOptions(colorScheme, "Memberships");
+    const { colors, colorScheme } = useThemeStyles();
+    const fromProfile = pushedScreenOptions(colorScheme, "Profile", colors);
+    const fromMemberships = pushedScreenOptions(colorScheme, "Memberships", colors);
     return (
-        <Stack.Navigator screenOptions={navigatorScreenOptions(colorScheme)}>
+        <Stack.Navigator screenOptions={navigatorScreenOptions(colorScheme, colors)}>
             {/* @lat: [[mobile-tab-navigation-architecture#ProfileStack#Why the main profile screen is named "ProfileHub"]] */}
             <Stack.Screen name="ProfileHub" component={ProfileScreen} />
             <Stack.Screen name="Address" component={AddressScreen} options={fromProfile} />

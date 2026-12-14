@@ -1,6 +1,4 @@
-/* Corner Store's vote control: two screen-printed blocks that press into the
-   page when chosen. Wood type (Alfa Slab One) appears here, at poster scale,
-   rather than in the app chrome — see the type note in themes/cornerstore.css. */
+/* @lat: [[home-layout-theme-concepts#CornerstoreHomeLayout]] */
 
 .cs-panel {
     margin-top: calc(var(--space-unit) * 6);

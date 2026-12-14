@@ -1,3 +1,4 @@
+import { useThemeStyles } from "../../theme/useThemeStyles";
 import React from "react";
 import { Text } from "react-native";
 
@@ -21,6 +22,7 @@ const resolvePositionVerb = (support: string): string => {
 };
 
 const OrganizationPositionTakenItem: React.FC<IProps> = ({ item, onPressBill, onShareBill }) => {
+    const { fonts } = useThemeStyles();
     const organization = item.organization;
     const localeName = item.sway_locale?.name ?? "";
 
@@ -38,7 +40,7 @@ const OrganizationPositionTakenItem: React.FC<IProps> = ({ item, onPressBill, on
             whoLine={
                 <>
                     {PARITY_COPY.feed.organizationPositionRecordedPrefix}{" "}
-                    <Text style={{ fontFamily: "OpenSans-SemiBold" }}>{organization.name}</Text>{" "}
+                    <Text style={{ fontFamily: fonts.emphasis }}>{organization.name}</Text>{" "}
                     {PARITY_COPY.feed.organizationPositionTaken(positionVerb, localeName)}
                 </>
             }

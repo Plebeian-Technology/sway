@@ -2,16 +2,14 @@
 import React from "react";
 import { ActivityIndicator, Image, View } from "react-native";
 
-import { useTheme } from "../theme/ThemeProvider";
-import { swayTokens } from "../theme/tokens";
+import { useThemeStyles } from "../theme/useThemeStyles";
 
 interface IProps {
     testID?: string;
 }
 
 const LoadingScreen: React.FC<IProps> = ({ testID }) => {
-    const { colorScheme } = useTheme();
-    const t = swayTokens[colorScheme];
+    const { colors: t } = useThemeStyles();
     return (
         <View
             className="flex-1 items-center justify-center gap-6 bg-dominant-light dark:bg-dominant-dark"
