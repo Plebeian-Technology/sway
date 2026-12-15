@@ -9,6 +9,7 @@ Recipes for tasks that recur, written as ordered steps. Each one assumes the rea
 - [Consolidate reviewed house organizations](consolidate-house-organization.md) — Preview approved IDs, resolve conflicts and verify the merged records.
 - [Litestream — replication and restore runbook](litestream-restore.md) — **The addresses and account names are not in this file.** They describe one installation, and this repository is public.
 - [Measure OCR on testimony scans](measure-ocr-on-testimony-scans.md) — Measure production host OCR cost on scanned testimony PDFs that failed native text extraction because they carry no text layer.
+- [[pi-inventory]] — Collect Raspberry Pi hardware reports over SSH.
 - [Move Sway to a new host](move-to-a-new-host.md) — Move a running Sway installation, its SQLite database included, from the host that serves it now \(the old host\) to a different machine \(the new host\). The site is down for the length of the window.
 - [Newsroom partner integration](newsroom-partner-integration.md) — How partner newsrooms embed interactive Sway bill cards into legislative coverage, configure attribution parameters, and track civic engagement while safeguarding voter privacy.
 - [Publish the GitHub Wiki from lat.md](publish-the-github-wiki.md) — The Diátaxis documentation in \`lat.md/\` compiles into GitHub's \`<repo>.wiki.git\` repository through \[\[scripts/github_wiki_builder.rb#GitHubWikiBuilder\]\] and \`scripts/build-github-wiki.rb\`. Why the builder rewrites links and flattens filenames is explained in \[\[github-wiki-sync\]\].
