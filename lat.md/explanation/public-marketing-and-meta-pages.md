@@ -9,6 +9,12 @@ lat:
 
 These controllers host pages outside the main application authentication perimeter, ensuring reviewers and external visitors can access verification, legal, and licensing documents.
 
+## Why the App Store support page renders on the server
+
+[[app/controllers/marketing_controller.rb#MarketingController#support]] serves the public contact page at `/support` so App Store users can find help without signing in or running JavaScript.
+
+The page shows an email link to `support@sway.vote` in the HTML response, so the store listing can point directly to a contact that is visible as soon as the page loads.
+
 ## Why MarketingController sms, privacy and terms exist
 
 Regulatory and carrier verification for Twilio A2P 10DLC requires public access to SMS opt-in terms and disclosures without requiring an account.

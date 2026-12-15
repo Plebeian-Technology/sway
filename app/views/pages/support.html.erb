@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Sway Support</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <%= favicon_link_tag "/favicon.ico" %>
+    <%= vite_stylesheet_tag "application" %>
+  </head>
+  <body class="bg-white text-gray-900">
+    <main class="mx-auto max-w-xl px-6 py-14">
+      <h1 class="text-4xl font-bold tracking-tight">Sway Support</h1>
+      <p class="mt-4 text-lg">For help with the Sway app, email <%= mail_to "support@sway.vote", class: "font-semibold underline" %>.</p>
+    </main>
+  </body>
+</html>

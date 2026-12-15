@@ -8,6 +8,7 @@ interface ::_RbsRailsPathHelpers
   def rails_info_path: (*untyped) -> ::String
   def csp_report_path: (*untyped) -> ::String
   def mobile_download_path: (*untyped) -> ::String
+  def support_path: (*untyped) -> ::String
   def sms_disclosure_path: (*untyped) -> ::String
   def privacy_policy_path: (*untyped) -> ::String
   def terms_of_service_path: (*untyped) -> ::String
@@ -187,6 +188,7 @@ interface ::_RbsRailsPathHelpers
   def rails_info_url: (*untyped) -> ::String
   def csp_report_url: (*untyped) -> ::String
   def mobile_download_url: (*untyped) -> ::String
+  def support_url: (*untyped) -> ::String
   def sms_disclosure_url: (*untyped) -> ::String
   def privacy_policy_url: (*untyped) -> ::String
   def terms_of_service_url: (*untyped) -> ::String

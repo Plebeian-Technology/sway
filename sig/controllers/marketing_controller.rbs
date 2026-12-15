@@ -5,6 +5,7 @@ class MarketingController < ApplicationController
   @android_package: String
 
   def mobile_download: () -> untyped
+  def support: () -> untyped
   def sms: () -> untyped
   def privacy: () -> untyped
   def terms: () -> untyped

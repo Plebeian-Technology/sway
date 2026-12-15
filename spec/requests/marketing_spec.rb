@@ -7,6 +7,16 @@ require "rails_helper"
 # not Inertia, because this page must work without the React bundle — app store
 # reviewers and search crawlers need to find the badges.
 RSpec.describe "Marketing", type: :request do
+  describe "GET /support" do
+    it "shows an email contact to an unauthenticated visitor" do
+      get "/support"
+
+      expect(response).to have_http_status(:ok)
+      contact = Nokogiri::HTML(response.body).at_css('a[href="mailto:support@sway.vote"]')
+      expect(contact&.text).to eq("support@sway.vote")
+    end
+  end
+
   describe "GET /download" do
     context "as an unauthenticated visitor" do
       # MarketingController falls back to the literal "<APPLE_APP_ID>"

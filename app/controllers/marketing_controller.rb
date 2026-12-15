@@ -17,6 +17,11 @@ class MarketingController < ApplicationController
     render template: "pages/mobile_download", layout: "application"
   end
 
+  # @lat: [[public-marketing-and-meta-pages#Why the App Store support page renders on the server]]
+  def support
+    render template: "pages/support", layout: false
+  end
+
   # @lat: [[public-marketing-and-meta-pages#Why MarketingController sms, privacy and terms exist]]
   def sms
     render inertia: Pages::SMS, props: {sms_phone: Sway::TwilioClient.display_from_phone}

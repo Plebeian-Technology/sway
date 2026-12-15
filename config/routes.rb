@@ -78,6 +78,7 @@ Rails.application.routes.draw do
 
   # @lat: [[public-disclosure-pages#Public disclosure pages#Why the component tests are the only cover for the text]]
   get "download", to: "marketing#mobile_download", as: :mobile_download
+  get "support", to: "marketing#support"
 
   # @lat: [[public-disclosure-pages#Public disclosure pages#Why the component tests are the only cover for the text]]
   get "sms", to: "marketing#sms", as: :sms_disclosure
