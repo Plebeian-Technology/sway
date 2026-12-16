@@ -1,5 +1,7 @@
 import * as Sentry from "@sentry/react-native";
 import Constants from "expo-constants";
+import { isDevice } from "expo-device";
+import { Platform } from "react-native";
 import { logDev } from "../utils/logging";
 import { dsnForThisPlatform, isLocalErrorCollectorDsn } from "./local_error_dsn";
 import { scrubErrorEvent } from "./scrub_error_event";
@@ -49,10 +51,7 @@ function initLocalErrorCollector(): void {
     const dsn = dsnForThisPlatform(stored);
 
     if (!isLocalErrorCollectorDsn(dsn)) {
-        console.warn(
-            `RUSTRAK_DSN_MOBILE does not point at the dev machine (${dsn}), so error reporting is OFF. ` +
-                "A physical device cannot reach the collector; use a simulator or emulator.",
-        );
+        console.warn(`RUSTRAK_DSN_MOBILE does not point at the dev machine (${dsn}), so error reporting is OFF.`);
         return;
     }
 
@@ -72,6 +71,8 @@ function initLocalErrorCollector(): void {
 }
 
 export function initSentry(): void {
+    if (Platform.OS === "ios" && !isDevice) return;
+
     if (__DEV__) {
         initLocalErrorCollector();
         return;

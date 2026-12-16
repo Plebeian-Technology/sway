@@ -10,13 +10,13 @@ lat:
 - No session replay, so a user's on-screen actions are never recorded.
 - Only 20% of traces are sampled in production, to keep bandwidth and cost
   down.
+- [[mobile/src/observability/sentry.ts#initSentry]] skips initialization on the iOS Simulator for both development and release-mode bundles.
 - Development never reaches Sentry. It reports to a collector on the
   machine running the dev server instead, so local noise stays out of the
   production data and no error leaves that machine (see
-  [[docs/explanation/local-error-reporting-design.md|Local error reporting design]]). This
-  reaches the iOS simulator and the Android emulator. A phone on the
-  network cannot reach it, by choice: the collector listens on loopback
-  only, so nothing off that machine can read the errors.
+  [[docs/explanation/local-error-reporting-design.md|Local error reporting design]]).
+  The Android emulator can reach the collector. The collector listens on
+  loopback, so a phone on the network cannot reach it.
 
 For how the push-token breadcrumb hook (`scrubPushTokenBreadcrumb`) keeps native push tokens out of Sentry events, see [[docs/explanation/sway-error-scrubber-design.md|SwayErrorScrubber design notes]].
 

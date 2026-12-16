@@ -1,10 +1,43 @@
 // @lat: [[mobile-test-infrastructure-notes#sentry.test.ts: mocking expo-constants and importing initSentry once]]
 jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { extra: {} } } }));
 
+let mockIsDevice = true;
+jest.mock("expo-device", () => ({
+    get isDevice() {
+        return mockIsDevice;
+    },
+}));
+
 import * as Sentry from "@sentry/react-native";
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 
 import { initSentry } from "../src/observability/sentry";
+
+test.each([true, false])("skips Sentry on iOS Simulator with __DEV__ set to %s", (dev) => {
+    const restorePlatform = jest.replaceProperty(Platform, "OS", "ios").restore;
+    const devGlobal = globalThis as { __DEV__?: boolean };
+    const originalDev = devGlobal.__DEV__;
+    const config = Constants.expoConfig as { extra: Record<string, unknown> };
+    const originalExtra = config.extra;
+    mockIsDevice = false;
+    devGlobal.__DEV__ = dev;
+    config.extra = {
+        rustrakDsn: "http://abc123@localhost:8482/1",
+        sentryDsn: "https://key@o1.ingest.sentry.io/1",
+    };
+    (Sentry.init as jest.Mock).mockClear();
+    try {
+        initSentry();
+
+        expect(Sentry.init).not.toHaveBeenCalled();
+    } finally {
+        restorePlatform();
+        mockIsDevice = true;
+        devGlobal.__DEV__ = originalDev;
+        config.extra = originalExtra;
+    }
+});
 
 // @lat: [[mobile-test-infrastructure-notes#sentry.test.ts: mocking expo-constants and importing initSentry once]]
 describe("initSentry in development", () => {
