@@ -134,11 +134,25 @@ module AscClient
     row["id"]
   end
 
-  def find_ios_version(app_id)
+  def find_ios_version(app_id, allow_missing: false)
     versions = Array(get("/v1/apps/#{app_id}/appStoreVersions?filter[platform]=IOS&limit=10")["data"])
-    die("no iOS appStoreVersion found for app #{app_id}") if versions.empty?
+    if versions.empty?
+      return nil if allow_missing
+
+      die("no iOS App Store version found for app #{app_id}. Create a draft before updating its metadata or screenshots.")
+    end
     editable = versions.find { |v| EDITABLE_VERSION_STATES.include?(v.dig("attributes", "appStoreState")) }
     editable || versions.first
+  end
+
+  def create_ios_version(app_id, version_string)
+    post("/v1/appStoreVersions", {
+      data: {
+        type: "appStoreVersions",
+        attributes: {platform: "IOS", versionString: version_string, releaseType: "MANUAL"},
+        relationships: {app: {data: {type: "apps", id: app_id}}}
+      }
+    }).fetch("data")
   end
 
   def find_localization(list, preferred_locale: "en-US")
@@ -200,7 +214,13 @@ module AscClient
 
   def run_status(bundle_id)
     app_id = resolve_app_id(bundle_id)
-    version = find_ios_version(app_id)
+    version = find_ios_version(app_id, allow_missing: true)
+    puts "App: #{bundle_id} (id #{app_id})"
+    unless version
+      puts "iOS Version: none. Create a draft before syncing the listing."
+      return
+    end
+
     version_attrs = version["attributes"] || {}
     ver_locs = Array(get("/v1/appStoreVersions/#{version["id"]}/appStoreVersionLocalizations")["data"])
     ver_loc = find_localization(ver_locs)
@@ -213,9 +233,9 @@ module AscClient
     info_loc_attrs = info_loc ? (info_loc["attributes"] || {}) : {}
 
     sets = ver_loc ? Array(get("/v1/appStoreVersionLocalizations/#{ver_loc["id"]}/appScreenshotSets?include=appScreenshots")["data"]) : []
-    build = get("/v1/appStoreVersions/#{version["id"]}/build")["data"]
+    version_detail = get("/v1/appStoreVersions/#{version["id"]}?include=build")
+    build = Array(version_detail["included"]).find { |item| item["type"] == "builds" }
 
-    puts "App: #{bundle_id} (id #{app_id})"
     puts "iOS Version: #{version_attrs["versionString"]} (#{version_attrs["appStoreState"]})"
     puts "Attached build: #{build ? build.dig("attributes", "version") : "none"}"
     puts "Copyright: #{version_attrs["copyright"] || "(missing)"}"
@@ -269,7 +289,6 @@ module AscClient
     app_id = resolve_app_id(bundle_id)
     version = find_ios_version(app_id)
     ver_loc = find_localization(Array(get("/v1/appStoreVersions/#{version["id"]}/appStoreVersionLocalizations")["data"]))
-    die("no appStoreVersionLocalization found for version #{version["id"]}") if ver_loc.nil?
 
     infos = Array(get("/v1/apps/#{app_id}/appInfos?limit=10")["data"])
     info = infos.first
@@ -282,7 +301,16 @@ module AscClient
       puts "Updated appStoreVersion #{version["id"]}: #{version_attrs.keys.join(", ")}"
     end
 
-    unless ver_loc_attrs.empty?
+    if ver_loc.nil?
+      created = post("/v1/appStoreVersionLocalizations", {
+        data: {
+          type: "appStoreVersionLocalizations",
+          attributes: ver_loc_attrs.merge(locale: "en-US"),
+          relationships: {appStoreVersion: {data: {type: "appStoreVersions", id: version["id"]}}}
+        }
+      }).fetch("data")
+      puts "Created US English appStoreVersionLocalization #{created.fetch("id")}"
+    elsif !ver_loc_attrs.empty?
       patch("/v1/appStoreVersionLocalizations/#{ver_loc["id"]}", {
         data: {type: "appStoreVersionLocalizations", id: ver_loc["id"], attributes: ver_loc_attrs}
       })

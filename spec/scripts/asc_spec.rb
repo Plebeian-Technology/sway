@@ -4,6 +4,35 @@ require "rails_helper"
 require Rails.root.join("mobile", "scripts", "asc")
 
 RSpec.describe AscClient do
+  describe ".run_status" do
+    it "reports the app and a missing draft without writing to App Store Connect" do
+      allow(described_class).to receive(:resolve_app_id).with("vote.sway.app").and_return("1667044338")
+      allow(described_class).to receive(:get)
+        .with("/v1/apps/1667044338/appStoreVersions?filter[platform]=IOS&limit=10")
+        .and_return("data" => [])
+      expect(described_class).not_to receive(:post)
+
+      expect { described_class.run_status("vote.sway.app") }
+        .to output(/App: vote\.sway\.app \(id 1667044338\)\niOS Version: none/).to_stdout
+    end
+  end
+
+  describe ".create_ios_version" do
+    it "creates an iOS draft with manual release for the existing app" do
+      payload = {
+        data: {
+          type: "appStoreVersions",
+          attributes: {platform: "IOS", versionString: "1.0.0", releaseType: "MANUAL"},
+          relationships: {app: {data: {type: "apps", id: "1667044338"}}}
+        }
+      }
+      draft = {"id" => "ios-draft"}
+      expect(described_class).to receive(:post).with("/v1/appStoreVersions", payload).and_return("data" => draft)
+
+      expect(described_class.create_ios_version("1667044338", "1.0.0")).to eq(draft)
+    end
+  end
+
   describe ".parse_listing_markdown" do
     let(:markdown) do
       <<~MD

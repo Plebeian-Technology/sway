@@ -15,7 +15,11 @@ abort "Expected sway.vote as the App Name in #{listing_path}" unless name == "sw
 
 AscCredentials.load_from_bitwarden!
 app_id = AscClient.resolve_app_id(bundle_id)
-version = AscClient.find_ios_version(app_id)
+version = AscClient.find_ios_version(app_id, allow_missing: true)
+if version.nil?
+  version = AscClient.create_ios_version(app_id, "1.0.0")
+  puts "Created iOS 1.0.0 draft with manual release."
+end
 unless version.dig("attributes", "versionString") == "1.0.0" &&
     version.dig("attributes", "appStoreState") == "PREPARE_FOR_SUBMISSION"
   abort "Expected iOS 1.0.0 in Prepare for Submission"

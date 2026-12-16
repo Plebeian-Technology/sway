@@ -93,6 +93,6 @@ Neither upload publishes anything on its own. On iOS that is Apple's pipeline: e
 The scripts in [[scripts/ios]] prepare the iOS 1.0.0 listing through the App Store Connect API using the Bitwarden CLI and an unlocked vault session.
 
 1. Export `BW_SESSION` for the vault containing `SWAY_APP_STORE_CONNECT_API_KEY_ID` and `SWAY_APP_STORE_CONNECT_ISSUER_ID`. Keep the matching `.p8` key in the location described in [[submit-the-mobile-app#Build and upload]].
-2. Run `scripts/ios/asc-status` to check the editable version and preview the listing. Use `--dry-run` to preview the local text without making API requests.
-3. Run `scripts/ios/asc-sync-listing` to save `sway.vote` as the US English name and sync the listing text from `mobile/store/app-store/listing.md`.
+2. Run `scripts/ios/asc-status` to check for an iOS App Store version and preview the listing. Use `--dry-run` to preview the local text without making API requests.
+3. Run `scripts/ios/asc-sync-listing` to save `sway.vote` as the US English name and sync the listing text from `mobile/store/app-store/listing.md`. If the app has no iOS App Store version, the script creates the 1.0.0 draft with manual release.
 4. Run `scripts/ios/asc-upload-screenshots SCREENSHOTS_DIR --dry-run` to check final captures, then repeat without `--dry-run` once to append the set. The App Store icon comes from the uploaded build.
