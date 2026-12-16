@@ -288,8 +288,6 @@ export const PARITY_COPY = {
             codePlaceholder: "123456",
             cancelCta: "Cancel",
             previewSway: "Preview Sway",
-            // @lat: [[identity-and-access#Identity and access#The admin gate is a lint rule#Adding a passkey re-verifies by SMS first]]
-            previewSwayUrl: "https://sway.vote/bill_of_the_month",
             continuePhone: "Continue with Phone",
             confirmCode: "Confirm code",
             resendCode: "Send a new code",

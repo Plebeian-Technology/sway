@@ -9,7 +9,7 @@ These hooks keep mobile screen data current and track network reachability: useF
 
 ## useFocusedSync
 
-`useFocusedSync` (`mobile/src/hooks/useFocusedSync.ts`) keeps a screen's data current, but only while that screen is visible.
+`useFocusedSync` keeps data current while the screen has focus and its `enabled` option is true. The option defaults to true.
 
 - It rolls three tasks into one: a timer that refetches on a schedule, a live WebSocket subscription for score updates, and a listener that notices when the network returns. React Navigation's `useFocusEffect` shuts down all three when the screen leaves focus.
 

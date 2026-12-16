@@ -7,7 +7,6 @@ import {
     ActivityIndicator,
     Image,
     KeyboardAvoidingView,
-    Linking,
     Platform,
     ScrollView,
     Text,
@@ -254,8 +253,8 @@ export default function AuthScreen() {
         setNotice(null);
     };
 
-    // @lat: [[mobile-auth-and-onboarding-flow#AuthScreen#Why "Preview Sway" opens a browser instead of navigating]]
-    const handlePreviewSway = () => void Linking.openURL(PARITY_COPY.auth.passkeyPanel.previewSwayUrl);
+    // @lat: [[mobile-auth-and-onboarding-flow#AuthScreen#Preview Sway opens the native guest route]]
+    const handlePreviewSway = () => nav.navigate("PreviewSway");
 
     return (
         <KeyboardAvoidingView
@@ -516,7 +515,7 @@ export default function AuthScreen() {
                                 size="lg"
                                 testID="auth-secondary-cta"
                                 variant="outline"
-                                accessibilityRole="link"
+                                accessibilityRole="button"
                                 onPress={handlePreviewSway}
                                 accessibilityLabel={PARITY_COPY.auth.passkeyPanel.previewSway}
                             >

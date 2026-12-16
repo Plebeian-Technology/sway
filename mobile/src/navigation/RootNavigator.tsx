@@ -1,5 +1,5 @@
 // @lat: [[mobile-auth-and-onboarding-flow#RootNavigator]]
-import React from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
 
 import AppDrawer from "./AppDrawer";
@@ -10,18 +10,20 @@ import { useSession } from "../hooks/useSession";
 import { useUserProfile } from "../hooks/useUserProfile";
 import { EmptyState } from "../components/ui/EmptyState";
 import LoadingScreen from "../screens/LoadingScreen";
+import PreviewVoteScreen, { type PreviewVoteDraft } from "../screens/PreviewVoteScreen";
 
 export default function RootNavigator() {
     const { isAuthenticated, loading: sessionLoading } = useSession();
     const { user, loading: userLoading, refresh } = useUserProfile();
+    const [previewVote, setPreviewVote] = useState<PreviewVoteDraft | null>(null);
     const mainScreensReady = !sessionLoading && isAuthenticated && user?.is_registration_complete === true;
-    usePendingDeepLink(mainScreensReady);
+    usePendingDeepLink(mainScreensReady && previewVote === null);
 
     if (sessionLoading || (isAuthenticated && userLoading && user === null)) {
         return <LoadingScreen testID="root-navigator-loading" />;
     }
     if (!isAuthenticated) {
-        return <AuthStack />;
+        return <AuthStack onContinueWithPreviewVote={setPreviewVote} />;
     }
     if (user === null) {
         return (
@@ -39,6 +41,9 @@ export default function RootNavigator() {
     // @lat: [[identity-and-access#Registration is asynchronous by necessity]]
     if (user.is_registration_complete !== true) {
         return <OnboardingStack />;
+    }
+    if (previewVote !== null) {
+        return <PreviewVoteScreen vote={previewVote} onDone={() => setPreviewVote(null)} />;
     }
     return <AppDrawer />;
 }

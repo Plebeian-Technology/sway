@@ -10,11 +10,11 @@ Related architectural concepts include [[identity-and-access]], [[embeddable-bil
 
 ## Web and mobile preview destinations
 
-The web Preview Sway control stays inside the application; the mobile control opens the public website through its existing external URL.
+Preview Sway opens the Bill of the Month in the current application on web, iOS, and Android.
 
-The web candidates are the in-app `/bill_of_the_month` route and `https://sway.vote/bill_of_the_month`. [[app/frontend/components/auth/PasskeyPanel.tsx#PasskeyPanel]] uses an Inertia link to the monthly route declared by [[app/frontend/sway_constants/routes.ts#ROUTES]]. [[mobile/src/screens/AuthScreen.tsx#AuthScreen]] continues to open the external address from [[app/frontend/sway_constants/parityCopy.ts#PARITY_COPY]].
+[[app/frontend/components/auth/PasskeyPanel.tsx#PasskeyPanel]] uses the Inertia route, where the browser saves a [[low-friction-voting#Provisional vote capture and cookie lifecycle|provisional vote]]. On mobile, [[mobile-auth-and-onboarding-flow#AuthScreen#Preview Sway opens the native guest route]] allows the reader to explore the bill and pick a stance in the signed-out stack.
 
-Keeping the web entry in-app preserves the public bill and provisional-vote journey described in [[low-friction-voting#Provisional vote capture and cookie lifecycle]]. That preview belongs to the same guest-interaction scope. The mobile entry follows its separate signed-out navigation boundary, documented in [[identity-and-access#The sign-in challenge says which ceremony to run#Mobile authentication screen]].
+On mobile, continuing to sign in keeps the bill and stance in memory across the auth and onboarding screens. After registration is complete, [[mobile/src/screens/PreviewVoteScreen.tsx#PreviewVoteScreen]] offers review, submission through the standard vote endpoint, or dismissal. Closing the app process discards the choice, and the official vote is recorded only after the signed-in reader submits it.
 
 ## Provisional vote capture and cookie lifecycle
 

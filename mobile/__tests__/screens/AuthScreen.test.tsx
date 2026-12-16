@@ -1031,25 +1031,17 @@ describe("AuthScreen", () => {
         await waitFor(() => expect(getByText(PARITY_COPY.auth.passkeyPanel.validationPhone)).toBeTruthy());
     });
 
-    test("Preview Sway invokes Linking.openURL with the canonical web URL (Codex Concern 1)", async () => {
-        // Watch Linking.openURL, the same way UpdateBanner.test.tsx does.
+    test("Preview Sway navigates to the signed-out preview screen", () => {
         const openURLSpy = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+        try {
+            const { getByRole } = wrap(<AuthScreen />);
+            fireEvent.press(getByRole("button", { name: PARITY_COPY.auth.passkeyPanel.previewSway }));
 
-        const { getByTestId } = wrap(<AuthScreen />);
-
-        // At the start, before the code box appears, the second button reads "Preview Sway".
-        fireEvent.press(getByTestId("auth-secondary-cta"));
-
-        expect(openURLSpy).toHaveBeenCalledWith(PARITY_COPY.auth.passkeyPanel.previewSwayUrl);
-        // A second, looser check: that address is on the sway.vote domain.
-        expect(openURLSpy).toHaveBeenCalledWith(expect.stringContaining("sway.vote/bill_of_the_month"));
-
-        // It must NOT navigate to "BillOfTheMonth". That screen sits in a
-        // different stack, and for a signed-out user the tabs holding it are
-        // never mounted, so the app would fall over.
-        expect(mockNavigate).not.toHaveBeenCalledWith("BillOfTheMonth");
-
-        openURLSpy.mockRestore();
+            expect(mockNavigate).toHaveBeenCalledWith("PreviewSway");
+            expect(openURLSpy).not.toHaveBeenCalled();
+        } finally {
+            openURLSpy.mockRestore();
+        }
     });
 
     test("opens the public privacy policy before sign-in", () => {

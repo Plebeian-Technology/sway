@@ -87,6 +87,7 @@ export interface BillScreenTabsProps {
     onNavigateToLegislators: () => void;
     onNavigateToBills: () => void;
     onSponsorPress?: () => void;
+    previewVotePanel?: React.ReactNode;
     hero?: boolean;
     heroTestID: string;
     summariesTestID: string;
@@ -183,6 +184,7 @@ export function BillScreenTabs({
     onNavigateToLegislators,
     onNavigateToBills,
     onSponsorPress,
+    previewVotePanel,
     hero = false,
     heroTestID,
     summariesTestID,
@@ -214,7 +216,11 @@ export function BillScreenTabs({
                     showVoteStatus={false}
                     onSponsorPress={sponsorPress}
                 />
-                <VotePanel bill={bill} user_vote={userVote} onVoted={onVoted} className="mt-2" />
+                {previewVotePanel ? (
+                    <View className="mt-2">{previewVotePanel}</View>
+                ) : (
+                    <VotePanel bill={bill} user_vote={userVote} onVoted={onVoted} className="mt-2" />
+                )}
                 <BillVoteStatus bill={bill} />
             </Card>,
         ),
@@ -229,7 +235,9 @@ export function BillScreenTabs({
                     swayLocaleSlug={swayLocaleSlug}
                     genericPortalUrls={genericPortalUrls}
                 />
-                {canReportSummary ? <ReportSummaryControl billId={bill.id} isSignedIn={isSignedIn} /> : null}
+                {canReportSummary && !previewVotePanel ? (
+                    <ReportSummaryControl billId={bill.id} isSignedIn={isSignedIn} />
+                ) : null}
             </View>,
         ),
         section(
@@ -250,7 +258,7 @@ export function BillScreenTabs({
         section(
             "vote",
             <Card>
-                <VotePanel bill={bill} user_vote={userVote} onVoted={onVoted} className="" />
+                {previewVotePanel ?? <VotePanel bill={bill} user_vote={userVote} onVoted={onVoted} className="" />}
             </Card>,
         ),
         section(
@@ -275,15 +283,17 @@ export function BillScreenTabs({
         ),
         section(
             "next-step",
-            <HearingTestimonySection
-                bill={bill}
-                userVote={userVote}
-                swayLocaleSlug={swayLocaleSlug}
-                genericPortalUrls={genericPortalUrls}
-                onNavigateToLegislators={onNavigateToLegislators}
-                onNavigateToBills={onNavigateToBills}
-                testID="take-next-step"
-            />,
+            previewVotePanel ? null : (
+                <HearingTestimonySection
+                    bill={bill}
+                    userVote={userVote}
+                    swayLocaleSlug={swayLocaleSlug}
+                    genericPortalUrls={genericPortalUrls}
+                    onNavigateToLegislators={onNavigateToLegislators}
+                    onNavigateToBills={onNavigateToBills}
+                    testID="take-next-step"
+                />
+            ),
         ),
     ];
 

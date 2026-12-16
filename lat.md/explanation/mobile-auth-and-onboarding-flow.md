@@ -47,25 +47,19 @@ An expired session and the app starting signed out do not clear it. An invite li
 
 ## AuthStack
 
-`AuthStack` (`mobile/src/navigation/AuthStack.tsx`) is the sign-in flow, which is only two screens:
+[[mobile/src/navigation/AuthStack.tsx#AuthStack]] owns the screens available before sign-in.
 
 - `Auth` — everything happens here (`AuthScreen.tsx`)
 - `DeviceUnsupported` — the dead end for a phone that cannot use passkeys
+- `PreviewSway` — the native Bill of the Month for signed-out readers
 
 Signing in used to be a march through six screens. It is one now.
 
-`RootNavigator` shows this stack whenever nobody is signed in. Once sign-in succeeds, the passkey code announces `signed_in` and `RootNavigator` switches to the main drawer, so no screen in here ever has to navigate its own way out. Because the app drawer is not mounted during sign-in, [[mobile/src/navigation/AuthStack.tsx#AuthStack]] guards all four `SafeAreaView` edges (`top`, `bottom`, `left`, `right`) to keep content clear of both the top notch and the home indicator.
-
-Keeping the list of route names down to `{ Auth, DeviceUnsupported }` is what makes TypeScript reject any attempt to navigate to one of the screens that no longer exists.
+`RootNavigator` shows this stack whenever nobody is signed in. Sign-in moves the reader out of the stack through the session event. The stack guards all four `SafeAreaView` edges (`top`, `bottom`, `left`, `right`) while the app drawer is unmounted.
 
 ### types.ts's AuthStackParamList
 
-The sign-in stack was collapsed down to two screens:
-
-- `Auth` — one screen doing the job of the web passkey panel
-- `DeviceUnsupported` — dead end for devices that cannot use passkeys
-
-Keeping this list short acts as a tripwire at compile time: TypeScript rejects any `nav.navigate` call aimed at a route that was deleted (`SignIn`, `PhoneEntry`, `PasskeyAuth`, `SmsFallback`, `SwayRegistration`) or that lives in a different stack (`BillOfTheMonth`, `AppDrawer`, and so on).
+The signed-out route type limits navigation to screens registered in AuthStack. TypeScript rejects calls to former sign-in routes and to `BillOfTheMonth` in the signed-in drawer.
 
 ## AuthScreen
 
@@ -121,11 +115,11 @@ Mapping from error to outcome:
 
 The sentences for server codes live in `AuthScreen.tsx` because the web passkey panel has no equivalent states. The passkey sentences that differ by client sit in `parityCopy.ts` (`passkeyDismissedMobile`, `passkeyNoProviderAndroid`, `passkeyUnidentifiedMobile` and the `passkeyCreateUnsupported` pair), next to the web wording they replace. Each failure ends on a screen the user can act from: either the code box with the Confirm code button, or the phone form with the passkey button.
 
-### Why "Preview Sway" opens a browser instead of navigating
+### Preview Sway opens the native guest route
 
-The "Preview Sway" button opens a web URL with `Linking.openURL` instead of navigating inside the app.
+Preview Sway opens the native Bill of the Month in AuthStack on iOS and Android.
 
-`RootNavigator` only mounts the auth stack while nobody is signed in, so the app drawer — which holds the Bill of the Month screen — is not mounted alongside it; navigating to `"BillOfTheMonth"` would compile but land on no route at runtime. Opening the public URL gives the same full page load the web link does. This is a deliberate mobile/web difference, tagged `[platform]`.
+The route reuses the featured bill screen with the public bootstrap and bill detail responses. The guest view keeps the locale picker, bill summary, and public comparisons, with a back action in the stack header. The vote control follows [[low-friction-voting#Web and mobile preview destinations]].
 
 ## DeviceUnsupportedScreen
 

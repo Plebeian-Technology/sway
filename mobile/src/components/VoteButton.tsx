@@ -22,9 +22,19 @@ export interface VoteButtonProps {
     billTitle: string;
     label: "For" | "Against";
     testID?: string;
+    preview?: boolean;
 }
 
-export function VoteButton({ userVote, onPress, disabled, disabledHint, billTitle, label, testID }: VoteButtonProps) {
+export function VoteButton({
+    userVote,
+    onPress,
+    disabled,
+    disabledHint,
+    billTitle,
+    label,
+    testID,
+    preview,
+}: VoteButtonProps) {
     const lower = label.toLowerCase() as "for" | "against";
     const active = userVote === lower;
     // @lat: [[mobile-chrome-and-scroll-layout#Vote buttons wear the vote colour]]
@@ -52,14 +62,16 @@ export function VoteButton({ userVote, onPress, disabled, disabledHint, billTitl
             }}
             disabled={disabled}
             accessibilityRole="button"
-            accessibilityLabel={`Vote ${lower} ${billTitle}`}
+            accessibilityLabel={preview ? `Choose ${label} on ${billTitle}` : `Vote ${lower} ${billTitle}`}
             // @lat: [[user-vote-submission#Disabled mobile vote hints]]
             accessibilityHint={
-                userVote !== null
-                    ? "Your vote has already been recorded."
-                    : disabled
-                      ? disabledHint
-                      : `Casts a "${lower}" vote on ${billTitle}.`
+                preview
+                    ? "Selects a preview choice."
+                    : userVote !== null
+                      ? "Your vote has already been recorded."
+                      : disabled
+                        ? disabledHint
+                        : `Casts a "${lower}" vote on ${billTitle}.`
             }
             accessibilityState={{ selected: active, disabled: !!disabled }}
             testID={testID ?? `btn-vote-${lower}`}

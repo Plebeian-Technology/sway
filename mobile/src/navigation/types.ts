@@ -14,6 +14,7 @@ export type RootParamList = {
 export type AuthStackParamList = {
     Auth: undefined;
     DeviceUnsupported: undefined;
+    PreviewSway: undefined;
 };
 
 // @lat: [[mobile-auth-and-onboarding-flow#OnboardingStack#types.ts's OnboardingStackParamList]]

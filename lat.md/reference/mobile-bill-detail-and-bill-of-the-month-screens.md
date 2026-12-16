@@ -54,7 +54,7 @@ The Votes and Summaries tabs follow the detail response; the Bill tab draws from
 
 ## Staying current
 
-Both screens poll, subscribe to score updates and refetch after a vote; the pull-to-refresh spinner differs by screen.
+Both screens poll and subscribe to score updates while signed in. The signed-out preview supports pull-to-refresh.
 
 - The reasons for `useFocusedSync`, the 15-second poll and the after-vote refetch delay are in [[bill-page-polling-props-rationale#Mobile: useFocusedSync on BillDetailScreen and BillOfTheMonthScreen]].
 - [[mobile-sync-hooks#useFocusedSync]] polls every 15 seconds, subscribes to the `ScoreChannel` WebSocket channel and reloads on its `refresh_scores` message, and reloads when the network comes back, all only while the screen has focus.

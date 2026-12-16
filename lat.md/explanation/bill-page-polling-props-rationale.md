@@ -57,10 +57,12 @@ The ActionCable (Rails' WebSocket framework) consumer already reconnects automat
 
 ## Mobile: useFocusedSync on BillDetailScreen and BillOfTheMonthScreen
 
-Both `BillDetailScreen` and `BillOfTheMonthScreen` (`mobile/src/screens/BillDetailScreen.tsx`, `mobile/src/screens/BillOfTheMonthScreen.tsx`) stay current the same way.
+The signed-in `BillDetailScreen` and `BillOfTheMonthScreen` stay current through focus-bound polling and score subscriptions.
 
 `useFocusedSync({ refresh, pollMs: 15000 })` polls every 15 seconds, subscribes to the score websocket channel, and refetches when the network comes back. All of that runs only while the screen has focus, so a screen the user navigated away from stops polling — the mobile side of the same 15000ms agreement described above.
 
 `BillOfTheMonthScreen` has two data sources, so it calls `useFocusedSync` twice, each call with its own refresh and its own timer, score subscription and network listener: the screen shell reloads bootstrap, which carries the featured bill's own fields, and the body keyed by the featured bill reloads the bill detail, which carries the sponsor, scores, district tallies, positions, news and constituent-letter counts. One call could not serve both, because the detail hooks live in the body and exist only once there is a featured bill ([[mobile-bill-surface-components-design#BillScreenTabs#Why the featured screen fetches the bill detail too]]).
+
+The signed-out preview disables both sync instances and fetches public data through bootstrap and the bill detail request. Pull-to-refresh reloads those sources on demand without opening an anonymous score subscription.
 
 After a vote, `handleVoted` waits 1500ms and then refetches: the bill on `BillDetailScreen`, and bootstrap and the bill detail on `BillOfTheMonthScreen`, so the reader's vote and the scores it moved are fresh in both. The timer is cancelled if the screen goes away first.

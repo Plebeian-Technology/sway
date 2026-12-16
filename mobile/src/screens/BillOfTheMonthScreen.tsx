@@ -1,6 +1,6 @@
 // @lat: [[user-vote-submission#Mobile bill screen refresh]]
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, RefreshControl, View } from "react-native";
+import { ScrollView, RefreshControl, Text, View } from "react-native";
 import { DrawerActions, useNavigation, type NavigationProp, type ParamListBase } from "@react-navigation/native";
 
 import { useBill } from "../hooks/useBill";
@@ -15,8 +15,12 @@ import { SwayLocalePickerSheet } from "../components/SwayLocalePickerSheet";
 import { EmptyState } from "../components/ui/EmptyState";
 import { SkeletonCard } from "../components/SkeletonCard";
 import { OfflineBanner } from "../components/OfflineBanner";
+import { VoteButton, type UserVoteChoice } from "../components/VoteButton";
+import { Pressable } from "../components/ui/Pressable";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import type { BillDiffSummary, PublicTestimonyCounts } from "../types/bill";
+import type { PreviewVoteDraft } from "./PreviewVoteScreen";
+import { billHeadline } from "../utils/billTitle";
 import type { DistrictRef } from "../utils/districtVotes";
 import { Locale, resolveSelectedLocaleId } from "../utils/locale";
 
@@ -25,7 +29,8 @@ interface NavLike {
 }
 
 interface Props {
-    navigation: NavLike;
+    navigation?: NavLike;
+    onContinueWithPreviewVote?: (vote: PreviewVoteDraft) => void;
 }
 
 type UserVoteRecord = { support?: "for" | "against" | "FOR" | "AGAINST" | null } | null;
@@ -41,6 +46,7 @@ interface BodyProps {
     swayLocaleSlug: string;
     genericPortalUrls?: string[];
     onLocaleSelect: (id: number) => void;
+    onContinueWithPreviewVote?: Props["onContinueWithPreviewVote"];
 }
 
 const BillOfTheMonthBody: React.FC<BodyProps> = ({
@@ -52,19 +58,22 @@ const BillOfTheMonthBody: React.FC<BodyProps> = ({
     swayLocaleSlug,
     genericPortalUrls,
     onLocaleSelect,
+    onContinueWithPreviewVote,
 }) => {
     const nav = useNavigation();
     // @lat: [[mobile-bill-detail-and-bill-of-the-month-screens#BillOfTheMonthScreen's data source quirks]]
     const bill = useBill(botm.id as number);
     const { refresh: refreshBill } = bill;
     const { isAuthenticated } = useSession();
+    const isPreview = onContinueWithPreviewVote !== undefined;
+    const [previewChoice, setPreviewChoice] = useState<UserVoteChoice>(null);
 
     const refetchDetail = useCallback(() => {
         void refreshBill();
     }, [refreshBill]);
 
     // @lat: [[bill-page-polling-props-rationale#Mobile: useFocusedSync on BillDetailScreen and BillOfTheMonthScreen]]
-    useFocusedSync({ refresh: refetchDetail, pollMs: 15000 });
+    useFocusedSync({ refresh: refetchDetail, pollMs: 15000, enabled: !isPreview });
 
     const [pullRefreshing, setPullRefreshing] = useState(false);
     useEffect(() => {
@@ -97,13 +106,69 @@ const BillOfTheMonthBody: React.FC<BodyProps> = ({
         ...((detail?.bill ?? {}) as Record<string, unknown>),
     } as unknown as BillScreenTabsBill;
     const sponsor = (detail?.sponsor ?? null) as { full_name?: string } | null;
-    const userVote = (detail ? (detail.user_vote ?? null) : (botm.user_vote ?? null)) as UserVoteRecord;
+    const userVote = isPreview
+        ? null
+        : ((detail ? (detail.user_vote ?? null) : (botm.user_vote ?? null)) as UserVoteRecord);
     const billScore = (detail?.bill_score ?? null) as BillScreenTabsBillScore | null;
     const organizations = (detail?.organizations ?? []) as OrgPosition[];
     const readerDistricts = (detail?.districts ?? []) as DistrictRef[];
     const publicTestimonyCounts = (detail?.public_testimony_counts ?? null) as PublicTestimonyCounts | null;
     const billDiffSummary = (detail?.bill_diff_summary ?? null) as BillDiffSummary | null;
     const sponsorId = billPayload.legislator_id;
+    const previewTitle = billHeadline(billPayload.title);
+    const previewVotePanel = onContinueWithPreviewVote && (
+        <View className="gap-3">
+            <Text
+                className="text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                accessibilityRole="header"
+            >
+                {PARITY_COPY.votePanel.title}
+            </Text>
+            {billPayload.active === true ? (
+                <>
+                    <View className="flex-row gap-3">
+                        <VoteButton
+                            preview
+                            userVote={previewChoice}
+                            billTitle={previewTitle}
+                            label="For"
+                            onPress={() => setPreviewChoice("for")}
+                        />
+                        <VoteButton
+                            preview
+                            userVote={previewChoice}
+                            billTitle={previewTitle}
+                            label="Against"
+                            onPress={() => setPreviewChoice("against")}
+                        />
+                    </View>
+                    <Text className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
+                        Sign in to review and submit your choice.
+                    </Text>
+                    {previewChoice && (
+                        <Pressable
+                            testID="preview-vote-continue"
+                            onPress={() =>
+                                onContinueWithPreviewVote({
+                                    billId: billPayload.id,
+                                    title: previewTitle,
+                                    support: previewChoice,
+                                })
+                            }
+                        >
+                            <Text className="font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
+                                Continue to sign in
+                            </Text>
+                        </Pressable>
+                    )}
+                </>
+            ) : (
+                <Text className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
+                    {PARITY_COPY.votePanel.archivedBill}
+                </Text>
+            )}
+        </View>
+    );
 
     return (
         <ScrollView
@@ -130,7 +195,7 @@ const BillOfTheMonthBody: React.FC<BodyProps> = ({
                 genericPortalUrls={genericPortalUrls}
                 publicTestimonyCounts={publicTestimonyCounts}
                 billDiffSummary={billDiffSummary}
-                isSignedIn={isAuthenticated}
+                isSignedIn={!isPreview && isAuthenticated}
                 detailLoaded={detail !== null}
                 detailError={bill.error}
                 onRetry={refetchDetail}
@@ -138,13 +203,14 @@ const BillOfTheMonthBody: React.FC<BodyProps> = ({
                 onNavigateToLegislators={() => nav.getParent()?.navigate("Legislators" as never)}
                 onNavigateToBills={() => nav.getParent()?.navigate("Bills" as never)}
                 onSponsorPress={
-                    sponsorId != null
+                    !isPreview && sponsorId != null
                         ? () =>
                               nav
                                   .getParent<NavigationProp<ParamListBase>>()
                                   ?.navigate("Legislators", { screen: "LegislatorDetail", params: { id: sponsorId } })
                         : undefined
                 }
+                previewVotePanel={previewVotePanel}
                 hero
                 heroTestID="botm-hero"
                 summariesTestID="botm-summaries"
@@ -153,11 +219,12 @@ const BillOfTheMonthBody: React.FC<BodyProps> = ({
     );
 };
 
-export default function BillOfTheMonthScreen({ navigation: _navigation }: Props) {
+export default function BillOfTheMonthScreen({ onContinueWithPreviewVote }: Props) {
     const nav = useNavigation();
     // @lat: [[mobile-bill-detail-and-bill-of-the-month-screens#BillOfTheMonthScreen's data source quirks]]
-    const { bootstrap, loading, refetch: refreshBootstrap, selectedSwayLocaleId } = useBootstrap();
+    const { bootstrap, loading, error, refetch: refreshBootstrap, selectedSwayLocaleId } = useBootstrap();
     const { isOnline, isResolved } = useCastUserVote();
+    const isPreview = onContinueWithPreviewVote !== undefined;
 
     const bootstrapExt = bootstrap as unknown as Record<string, unknown> | null;
     const botm = (bootstrapExt?.bill_of_the_month as Record<string, unknown> | null) ?? null;
@@ -187,7 +254,7 @@ export default function BillOfTheMonthScreen({ navigation: _navigation }: Props)
     }, [refreshBootstrap]);
 
     // @lat: [[bill-page-polling-props-rationale#Mobile: useFocusedSync on BillDetailScreen and BillOfTheMonthScreen]]
-    useFocusedSync({ refresh: refetch, pollMs: 15000 });
+    useFocusedSync({ refresh: refetch, pollMs: 15000, enabled: !isPreview });
 
     // @lat: [[sway-locale-id-param-cookie-guard#Mobile: BillOfTheMonthScreen's locale picker]]
     const handleLocaleSelect = useCallback(
@@ -197,7 +264,7 @@ export default function BillOfTheMonthScreen({ navigation: _navigation }: Props)
         [refreshBootstrap],
     );
 
-    const openDrawer = () => nav.dispatch(DrawerActions.openDrawer());
+    const openDrawer = isPreview ? undefined : () => nav.dispatch(DrawerActions.openDrawer());
 
     const localeMismatchLoading =
         loading &&
@@ -271,7 +338,16 @@ export default function BillOfTheMonthScreen({ navigation: _navigation }: Props)
                         onSelect={handleLocaleSelect}
                     />
                 </View>
-                <EmptyState title={PARITY_COPY.billOfTheMonth.empty} testID="botm-empty" />
+                {isPreview && error ? (
+                    <EmptyState
+                        title={PARITY_COPY.bill.detailError}
+                        ctaLabel={PARITY_COPY.legislators.historyRetry}
+                        onCtaPress={refetch}
+                        testID="botm-preview-error"
+                    />
+                ) : (
+                    <EmptyState title={PARITY_COPY.billOfTheMonth.empty} testID="botm-empty" />
+                )}
             </View>
         );
     }
@@ -290,6 +366,7 @@ export default function BillOfTheMonthScreen({ navigation: _navigation }: Props)
                 swayLocaleSlug={swayLocaleSlug}
                 genericPortalUrls={genericPortalUrls}
                 onLocaleSelect={handleLocaleSelect}
+                onContinueWithPreviewVote={onContinueWithPreviewVote}
             />
         </View>
     );

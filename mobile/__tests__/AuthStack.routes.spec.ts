@@ -9,10 +9,11 @@ const AUTH_STACK_SRC = fs.readFileSync(path.join(__dirname, "..", "src", "naviga
 
 const TYPES_SRC = fs.readFileSync(path.join(__dirname, "..", "src", "navigation", "types.ts"), "utf8");
 
-describe("AuthStack two-route regression guard", () => {
-    it("AuthStackParamList declares exactly Auth and DeviceUnsupported routes", () => {
+describe("AuthStack route regression guard", () => {
+    it("AuthStackParamList declares Auth, DeviceUnsupported and PreviewSway", () => {
         expect(TYPES_SRC).toContain("Auth: undefined;");
         expect(TYPES_SRC).toContain("DeviceUnsupported: undefined;");
+        expect(TYPES_SRC).toContain("PreviewSway: undefined;");
 
         expect(TYPES_SRC).not.toMatch(/SignIn\s*:/);
         expect(TYPES_SRC).not.toMatch(/PhoneEntry\s*:/);
@@ -29,14 +30,8 @@ describe("AuthStack two-route regression guard", () => {
         expect(AUTH_STACK_SRC).not.toContain("SwayRegistrationScreen");
     });
 
-    it("AuthStack source file declares exactly two Stack.Screen elements", () => {
-        const matches = AUTH_STACK_SRC.match(/Stack\.Screen\s+name=/g);
-        const count = matches ? matches.length : 0;
-        expect(count).toBe(2);
-    });
-
-    it('AuthStack source file declares name="Auth" and name="DeviceUnsupported" routes', () => {
-        expect(AUTH_STACK_SRC).toContain('name="Auth"');
-        expect(AUTH_STACK_SRC).toContain('name="DeviceUnsupported"');
+    it("mounts all three signed-out routes", () => {
+        const names = Array.from(AUTH_STACK_SRC.matchAll(/Stack\.Screen\s+name="([^"]+)"/g), ([, name]) => name);
+        expect(names).toEqual(["Auth", "DeviceUnsupported", "PreviewSway"]);
     });
 });

@@ -18,13 +18,21 @@ interface UseFocusedSyncOptions {
     // milliseconds
     pollMs?: number;
     channel?: string;
+    enabled?: boolean;
 }
 
-export function useFocusedSync({ refresh, pollMs = 15000, channel = "ScoreChannel" }: UseFocusedSyncOptions): void {
+export function useFocusedSync({
+    refresh,
+    pollMs = 15000,
+    channel = "ScoreChannel",
+    enabled = true,
+}: UseFocusedSyncOptions): void {
     const wasOfflineRef = useRef<boolean>(false);
 
     useFocusEffect(
         useCallback(() => {
+            if (!enabled) return;
+
             let cancelled = false;
             let subscription: CableSubscription | undefined;
             let netInfoUnsub: (() => void) | undefined;
@@ -58,6 +66,6 @@ export function useFocusedSync({ refresh, pollMs = 15000, channel = "ScoreChanne
                 } catch {}
                 netInfoUnsub?.();
             };
-        }, [refresh, pollMs, channel]),
+        }, [refresh, pollMs, channel, enabled]),
     );
 }

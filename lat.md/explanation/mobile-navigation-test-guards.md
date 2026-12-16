@@ -17,9 +17,9 @@ Do not mark any test in these files with `.skip` or `xtest` — a failure is the
 
 ### AuthStack.routes.spec.ts: guard rail for the sign-in navigation stack
 
-It must hold exactly two screens, Auth and DeviceUnsupported.
+The guard pins the Auth, DeviceUnsupported, and PreviewSway routes in the signed-out stack.
 
-These four tests were written before the sign-in flow was shortened, so at first they all failed on purpose — the stack still had six screens. They start passing on their own once the extra screens are removed, and from then on they stop the stack from growing back.
+The source checks catch reintroduced legacy sign-in screens and ensure the preview route is mounted before authentication.
 
 ### header-title-audit.test.ts: guard rail for the back-button title in the header
 

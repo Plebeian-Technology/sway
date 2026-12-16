@@ -182,6 +182,41 @@ describe("BillOfTheMonthScreen", () => {
         expect(screen.getByText(/Sponsored by Sen\. Smith/)).toBeTruthy();
     });
 
+    test("a signed-out reader previews the bill and carries a choice into sign-in without casting a vote", () => {
+        const submit = jest.fn();
+        const continueToSignIn = jest.fn();
+        mockUseBootstrap.mockReturnValue(makeBootstrap());
+        mockUseSession.mockReturnValue({ isAuthenticated: false });
+        mockUseCastUserVote.mockReturnValue({ submit, isOnline: true, isResolved: true });
+        wrap(<BillOfTheMonthScreen onContinueWithPreviewVote={continueToSignIn} />);
+
+        expect(screen.getByText("Open Records Act")).toBeTruthy();
+        expect(screen.queryByTestId("brand-header-menu")).toBeNull();
+        expect(screen.queryByTestId("preview-vote-continue")).toBeNull();
+        fireEvent.press(screen.getByRole("button", { name: "Choose For on Open Records Act" }));
+        fireEvent.press(screen.getByTestId("tab-votes"));
+        fireEvent.press(screen.getByRole("button", { name: "Choose Against on Open Records Act" }));
+        fireEvent.press(screen.getByTestId("preview-vote-continue"));
+
+        expect(continueToSignIn).toHaveBeenCalledWith({
+            billId: FULL_BOTM.id,
+            title: "Open Records Act",
+            support: "against",
+        });
+        expect(submit).not.toHaveBeenCalled();
+    });
+
+    test("a signed-out reader can retry a failed initial preview load", () => {
+        const refetch = jest.fn();
+        mockUseBootstrap.mockReturnValue({ ...makeBootstrap(), bootstrap: null, error: new Error("offline"), refetch });
+        mockUseSession.mockReturnValue({ isAuthenticated: false });
+        wrap(<BillOfTheMonthScreen onContinueWithPreviewVote={jest.fn()} />);
+
+        expect(screen.getByTestId("botm-preview-error")).toBeTruthy();
+        fireEvent.press(screen.getByRole("button", { name: PARITY_COPY.legislators.historyRetry }));
+        expect(refetch).toHaveBeenCalled();
+    });
+
     test("the Votes tab reads the locale score and the Summaries tab the organization positions from the detail response", () => {
         mockUseBootstrap.mockReturnValue(makeBootstrap());
         wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
