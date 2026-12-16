@@ -4,6 +4,7 @@ class FetchLawService
     class LawSectionKeyCollisionError < StandardError
     end
 
+    def self.ensure_same_corpus!: (sway_locale: SwayLocale, key: String, existing_path: String?, source_path: String) -> void
     def self.call: (
       sway_locale: SwayLocale,
       key: String,

@@ -3,6 +3,7 @@
 require "json"
 require "fileutils"
 require "nokogiri"
+require "tmpdir"
 
 # @lat: [[legislation-pipeline#Upstream jurisdiction adapters]]
 module Legislation
@@ -57,50 +58,8 @@ module Legislation
         when :akoma_ntoso, :git_repo, :git_tarball
           load_akoma_ntoso_corpus(run: run, sway_locale: sway_locale, law_root: law_root, service: service)
         when :uslm_xml, :congress_service
-          if defined?(Legislation::CongressLawCorpusService)
-            stats = {"sections_upserted" => 0, "files_written" => 0, "articles_processed" => 0}
-            section_index = {}
-            seen_titles = Set.new
-            @parsed_sections = 0
-            @variant_titles = {}
+          return load_congress_corpus(sway_locale: sway_locale, law_root: law_root) if defined?(Legislation::CongressLawCorpusService)
 
-            yielded = false
-            begin
-              LawSection.transaction do
-                Legislation::CongressLawCorpusService.new(law_root: law_root).call do |raw_root|
-                  yielded = true
-                  Pathname.glob(raw_root.join("**", "*.xml").to_s).sort.each do |path|
-                    before_count = @parsed_sections
-                    ingest_xml(path, law_root, sway_locale, stats, section_index, seen_titles)
-                    if @parsed_sections == before_count
-                      raise StageError, "fetch_law: US Code XML contains no statutory sections"
-                    end
-                  end
-                  Pathname.glob(raw_root.join("**", "*.json").to_s).sort.each do |path|
-                    ingest_json(path, law_root, sway_locale, stats, section_index, seen_titles)
-                  end
-                  raise StageError, "fetch_law: US Code corpus contains no statutory sections" if section_index.empty?
-                end
-              end
-            rescue JSON::ParserError => e
-              raise StageError, "fetch_law: malformed US Code corpus: #{e.message.to_s[0, 300]}"
-            end
-
-            if yielded
-              stats["articles_processed"] = seen_titles.size
-
-              index_file = Legislation::Paths.law_section_index_file(sway_locale: sway_locale)
-              FileUtils.mkdir_p(index_file.dirname)
-              Legislation::AtomicWrite.write(index_file) do |temporary_index|
-                File.write(temporary_index, JSON.pretty_generate(section_index))
-              end
-              return {
-                "sections_upserted" => stats.fetch("sections_upserted", 0),
-                "files_written" => stats.fetch("files_written", 0),
-                "articles_processed" => stats.fetch("articles_processed", 0)
-              }
-            end
-          end
           load_raw_corpus(sway_locale: sway_locale, law_root: law_root)
         when :generic_xml, :generic_rest, :generic_html, :local_raw, :filesystem, :local
           if @parsing == :pdf_statute_sections
@@ -114,6 +73,78 @@ module Legislation
       end
 
       private
+
+      # @lat: [[legislation-pipeline#Congress law corpus acquisition]]
+      def load_congress_corpus(sway_locale:, law_root:)
+        stats = {"sections_upserted" => 0, "files_written" => 0, "articles_processed" => 0}
+        section_index = {} #: Hash[String, Hash[String, String]]
+        seen_titles = Set.new #: Set[String]
+        @parsed_sections = 0
+        @variant_titles = {}
+
+        Legislation::CongressLawCorpusService.new(law_root: law_root).call do |raw_root|
+          Dir.mktmpdir(".congress-sections-", law_root.to_s) do |directory|
+            staged_root = Pathname.new(directory)
+            Pathname.glob(raw_root.join("**", "*.xml").to_s).sort.each do |path|
+              before_count = @parsed_sections
+              ingest_xml(path, staged_root, nil, stats, section_index, seen_titles)
+              if @parsed_sections == before_count
+                raise StageError, "fetch_law: US Code XML contains no statutory sections"
+              end
+            end
+            Pathname.glob(raw_root.join("**", "*.json").to_s).sort.each do |path|
+              ingest_json(path, staged_root, nil, stats, section_index, seen_titles)
+            end
+            raise StageError, "fetch_law: US Code corpus contains no statutory sections" if section_index.empty?
+
+            persist_congress_sections(sway_locale, staged_root, section_index)
+            section_index.each_value do |section|
+              relative_path = section.fetch("path")
+              target = law_root.join(relative_path)
+              target.dirname.mkpath
+              File.rename(staged_root.join(relative_path), target)
+            end
+          end
+        end
+
+        index_file = Legislation::Paths.law_section_index_file(sway_locale: sway_locale)
+        index_file.dirname.mkpath
+        Legislation::AtomicWrite.write(index_file) do |temporary_index|
+          File.write(temporary_index, JSON.pretty_generate(section_index))
+        end
+
+        {
+          "sections_upserted" => stats.fetch("sections_upserted"),
+          "files_written" => stats.fetch("files_written"),
+          "articles_processed" => seen_titles.size
+        }
+      rescue JSON::ParserError => e
+        raise StageError, "fetch_law: malformed US Code corpus: #{e.message.to_s[0, 300]}"
+      end
+
+      def persist_congress_sections(sway_locale, staged_root, section_index)
+        LawSection.transaction do
+          section_index.each_slice(250) do |batch|
+            existing_paths = LawSection.where(sway_locale: sway_locale, key: batch.map(&:first)).pluck(:key, :source_path).to_h
+            rows = batch.map do |key, section|
+              source_path = section.fetch("path")
+              FetchLawService::LawSectionUpsert.ensure_same_corpus!(
+                sway_locale: sway_locale, key: key, existing_path: existing_paths[key], source_path: source_path
+              )
+              {
+                sway_locale_id: sway_locale.id,
+                key: key,
+                article: section.fetch("article"),
+                section: File.basename(source_path, ".md"),
+                title: section.fetch("title"),
+                body: staged_root.join(source_path).read,
+                source_path: source_path
+              }
+            end
+            LawSection.upsert_all(rows, unique_by: :idx_law_sections_on_locale_key, returning: false)
+          end
+        end
+      end
 
       def load_pdf_corpus(sway_locale:, law_root:)
         raw_root = resolve_configured_local_dir(law_root)
@@ -668,7 +699,7 @@ module Legislation
         art_str = article.to_s
         sec_str = section.to_s
 
-        if %i[uslm_xml uslm].include?(@parsing) || @engine == :uslm_xml
+        if sway_locale.nil? || %i[uslm_xml uslm].include?(@parsing) || @engine == :uslm_xml
           if art_str.blank? || art_str.match?(/[\/\\\x00]/) || %w[. ..].include?(art_str) || sec_str.blank? || sec_str.match?(/[\/\\\x00]/) || %w[. ..].include?(sec_str)
             raise StageError, "fetch_law: unsafe US Code section identifier"
           end
@@ -695,19 +726,21 @@ module Legislation
           status = "active"
         end
 
-        begin
-          FetchLawService::LawSectionUpsert.call(
-            sway_locale: sway_locale,
-            key: key,
-            article: art_str,
-            section: sec_str,
-            title: title,
-            body: body,
-            source_path: source_path
-          )
-        rescue ActiveRecord::RecordInvalid => e
-          SwayLogging.warn("[GenericLawAdapter] validation failed for section #{key}: #{e.message}")
-          return
+        if sway_locale
+          begin
+            FetchLawService::LawSectionUpsert.call(
+              sway_locale: sway_locale,
+              key: key,
+              article: art_str,
+              section: sec_str,
+              title: title,
+              body: body,
+              source_path: source_path
+            )
+          rescue ActiveRecord::RecordInvalid => e
+            SwayLogging.warn("[GenericLawAdapter] validation failed for section #{key}: #{e.message}")
+            return
+          end
         end
         stats["sections_upserted"] += 1 unless previous
 
@@ -718,7 +751,7 @@ module Legislation
 
         section_index[key] = {
           "path" => source_path,
-          "article" => article,
+          "article" => art_str,
           "title" => title,
           "status" => status
         }

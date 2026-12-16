@@ -436,7 +436,7 @@ Force-failing a global run can return the operator to the Bill Creator Pipeline 
 
 The administrative failure reason is stored before the state-machine event so the failed run retains why an operator stopped it.
 
-[[app/controllers/pipeline_runs_controller.rb#PipelineRunsController#force_fail]] writes `error_message` before `force_fail!`, replacing any prior pipeline error text with the explicit operator action.
+[[app/controllers/pipeline_runs_controller.rb#PipelineRunsController#force_fail]] assigns the operator reason before firing the state-machine event. The reason, terminal transition and operator audit entry commit together. Both stop actions reload and check the run under the write lock. If SQLite exhausts its wait for the lock, the web shows a retry message and the bearer API returns a retryable 503.
 
 #### The orphan lookup wrapper remains test-visible
 
@@ -738,11 +738,17 @@ A cold Congress law cache downloads the current nonreserved US Code title archiv
 
 The official download catalog supplies release-specific ZIP links on `uscode.house.gov`. Titles labeled `[Reserved]` are excluded because their catalog links can return an HTML page instead of an archive. Downloads accept only that HTTPS host and its releasepoint paths, reject redirects, and stream each archive to disk with compressed, expanded-title, and aggregate byte limits. ZIP entries have fixed title filenames rather than arbitrary extraction paths, and their expanded sizes and checksums must match the archive.
 
-Acquisition stages every title in a temporary directory and publishes `raw` only after all downloads and parsing succeed. A file lock serializes competing bootstraps. Failed acquisition or parsing rolls back database writes and leaves no published raw corpus or successful section index; partial markdown files are never readiness evidence. A retry starts a fresh staging directory.
+Acquisition stages every title in a temporary directory and publishes `raw` after import succeeds. A file lock serializes competing bootstraps. Downloads and parsing prepare markdown in a separate temporary directory. A failure during either step leaves previously published law artifacts intact.
 
 Official USLM is namespaced and contains title and section numbers in elements rather than the attributes in older local exports. The parser reads one section at a time, takes canonical identifiers from the statutory main title, and ignores quoted or note sections to prevent overwriting law with commentary. Historical appendix archives use a different structure and are excluded from automatic acquisition; the downloaded corpus covers numbered titles. Statutory text omits editorial notes and source credits, preserves paragraph boundaries, and retains upstream section status. Empty or malformed corpora fail visibly instead of producing a successful empty index.
 
 Some US Code titles publish multiple enacted provisions with the same canonical section number. Their text remains together in one canonical `LawSection`, separated by headings and a markdown rule; a later provision never overwrites an earlier one. The index is active if any variant is active, and counts reflect unique citations. Merging considers only sections encountered in the current ingestion, so repeating a run does not append the variants again.
+
+### The SQLite writer is reserved for persistence
+
+The Congress importer bulk-upserts the staged sections in one transaction. Keeping downloads, ZIP extraction, XML parsing and file publication outside that transaction shortens the time other writes wait for SQLite's single writer.
+
+The section bodies stay on disk during staging and are read in batches for persistence, which bounds memory use. The upsert keeps existing section IDs and rejects collisions with other corpora before committing. The index is published after the section files are in place.
 
 ## Maryland PDF law corpus acquisition
 

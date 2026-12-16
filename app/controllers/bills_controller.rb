@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class BillsController < ApplicationController
+  include PipelineStopResponses
+
   include SwayGoogleCloudStorage
   include LegislationPipelineRunSourcing
   include RecordsBillViews
@@ -650,13 +652,22 @@ class BillsController < ApplicationController
   def cancel_pipeline_run_bill
     run = LegislationPipelineRun.find(params[:id])
     back_path = pipeline_back_path(run.bill_id)
-    if run.can_mark_cancelled?
+    cancelled = run.with_lock do
+      next false unless run.can_mark_cancelled?
+
       run.error_message = nil
       run.mark_cancelled!
+    end
+
+    if cancelled
       respond_after_write(back_path, status: :see_other, notice: "Pipeline run cancelled")
     else
       respond_after_write(back_path, status: :see_other, alert: "Cannot cancel run in status=#{run.status}")
     end
+  rescue ActiveRecord::StatementTimeout => e
+    raise unless e.cause.is_a?(SQLite3::BusyException)
+
+    respond_to_pipeline_stop_contention(back_path || pipeline_runs_path)
   end
 
   # @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart]]

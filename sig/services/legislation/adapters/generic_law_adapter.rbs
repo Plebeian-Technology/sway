@@ -41,6 +41,8 @@ module Legislation
 
       private
 
+      def load_congress_corpus: (sway_locale: SwayLocale, law_root: Pathname) -> FetchLawService::stats_payload
+      def persist_congress_sections: (SwayLocale sway_locale, Pathname staged_root, Hash[String, Hash[String, String]] section_index) -> void
       def load_pdf_corpus: (sway_locale: SwayLocale, law_root: Pathname) -> FetchLawService::stats_payload
       def resolve_configured_local_dir: (Pathname law_root) -> Pathname
       def configured_raw_root: (Pathname law_root) -> Pathname
@@ -53,12 +55,12 @@ module Legislation
       def persist_pdf_sections: (Array[Hash[Symbol, String]] sections, Set[String] article_codes, SwayLocale sway_locale, Pathname law_root) -> FetchLawService::stats_payload
       def extract_config: (untyped input) -> Hash[Symbol, untyped]
       def load_raw_corpus: (sway_locale: SwayLocale, law_root: Pathname) -> FetchLawService::stats_payload
-      def ingest_xml: (Pathname path, Pathname law_root, SwayLocale sway_locale, Hash[String, Integer] stats, Hash[String, Hash[String, String]] section_index, Set[String] seen_articles) -> void
+      def ingest_xml: (Pathname path, Pathname law_root, SwayLocale? sway_locale, Hash[String, Integer] stats, Hash[String, Hash[String, String]] section_index, Set[String] seen_articles) -> void
       def uslm_file?: (Pathname | String path) -> bool
-      def ingest_uslm_file: (Pathname path, Pathname law_root, SwayLocale sway_locale, Hash[String, Integer] stats, Hash[String, Hash[String, String]] section_index, Set[String] seen_titles) -> void
+      def ingest_uslm_file: (Pathname path, Pathname law_root, SwayLocale? sway_locale, Hash[String, Integer] stats, Hash[String, Hash[String, String]] section_index, Set[String] seen_titles) -> void
       def statutory_body: (untyped section_node) -> String
-      def ingest_json: (Pathname path, Pathname law_root, SwayLocale sway_locale, Hash[String, Integer] stats, Hash[String, Hash[String, String]] section_index, Set[String] seen_articles) -> void
-      def record_section: (String article, String? section, String title, String body, Pathname law_root, SwayLocale sway_locale, Hash[String, Integer] stats, Hash[String, Hash[String, String]] section_index, ?status: String) -> void
+      def ingest_json: (Pathname path, Pathname law_root, SwayLocale? sway_locale, Hash[String, Integer] stats, Hash[String, Hash[String, String]] section_index, Set[String] seen_articles) -> void
+      def record_section: (String article, String? section, String title, String body, Pathname law_root, SwayLocale? sway_locale, Hash[String, Integer] stats, Hash[String, Hash[String, String]] section_index, ?status: String) -> void
       def load_akoma_ntoso_corpus: (run: LegislationPipelineRun?, sway_locale: SwayLocale, law_root: Pathname, ?service: FetchLawService?) -> FetchLawService::stats_payload
     end
   end

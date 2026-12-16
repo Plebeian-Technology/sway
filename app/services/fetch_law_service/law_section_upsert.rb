@@ -11,15 +11,7 @@ class FetchLawService
 
       # @lat: [[law-section-upsert-key-collision#The cost, and how LawSectionKeyCollisionError catches it]]
       if law_section.persisted?
-        existing_corpus = law_section.source_path.to_s.split("/").first
-        incoming_corpus = source_path.to_s.split("/").first
-        if existing_corpus.present? && incoming_corpus.present? && existing_corpus != incoming_corpus
-          raise LawSectionKeyCollisionError,
-            "LawSection key #{key.inspect} collides across corpora in locale " \
-            "#{sway_locale.id} (existing #{existing_corpus.inspect} vs incoming " \
-            "#{incoming_corpus.inspect}); the corpus-agnostic key would overwrite " \
-            "one corpus's section with the other's."
-        end
+        ensure_same_corpus!(sway_locale: sway_locale, key: key, existing_path: law_section.source_path, source_path: source_path)
       end
 
       law_section.assign_attributes(
@@ -31,6 +23,18 @@ class FetchLawService
       )
       law_section.save!
       law_section
+    end
+
+    def self.ensure_same_corpus!(sway_locale:, key:, existing_path:, source_path:)
+      existing_corpus = existing_path.to_s.split("/").first
+      incoming_corpus = source_path.to_s.split("/").first
+      return if existing_corpus.blank? || incoming_corpus.blank? || existing_corpus == incoming_corpus
+
+      raise LawSectionKeyCollisionError,
+        "LawSection key #{key.inspect} collides across corpora in locale " \
+        "#{sway_locale.id} (existing #{existing_corpus.inspect} vs incoming " \
+        "#{incoming_corpus.inspect}); the corpus-agnostic key would overwrite " \
+        "one corpus's section with the other's."
     end
   end
 end

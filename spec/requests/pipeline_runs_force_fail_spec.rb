@@ -25,6 +25,18 @@ RSpec.describe "PipelineRunsForceFail", type: :request do
       expect(PipelineActivityLogEntry.where(event_type: "force_fail_triggered").count).to eq(1)
     end
 
+    it "rolls back the force-fail reason and transition if writing its audit entry hits a SQLite lock" do
+      allow(PipelineActivityLogger).to receive(:log_force_fail_triggered!) do
+        raise ActiveRecord::StatementTimeout.new("database is locked"), cause: SQLite3::BusyException.new
+      end
+
+      post "/pipeline_runs/#{run.id}/force_fail", params: {confirm_phrase: "force fail"}
+
+      expect(response).to redirect_to(pipeline_runs_path)
+      expect(flash[:alert]).to include("Retry stopping the pipeline")
+      expect(run.reload).to have_attributes(status: "running", error_message: nil, completed_at: nil)
+    end
+
     it "rejects when confirm_phrase mismatch" do
       post "/pipeline_runs/#{run.id}/force_fail", params: {confirm_phrase: "wrong"}
       expect(run.reload.status).to eq("running")

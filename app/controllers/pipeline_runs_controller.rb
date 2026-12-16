@@ -2,6 +2,8 @@
 
 # @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#The admin surface is index-only]]
 class PipelineRunsController < ApplicationController
+  include PipelineStopResponses
+
   before_action :verify_is_sway_admin
 
   def index
@@ -26,23 +28,32 @@ class PipelineRunsController < ApplicationController
       pipeline_runs_path
     end
 
-    unless run.can_force_fail?
+    if run.can_force_fail? && params[:confirm_phrase].to_s.strip != "force fail"
+      return respond_after_write(back_path, errors: {pipeline: "Confirmation phrase mismatch"})
+    end
+
+    # @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#The admin surface is index-only#Force-fail records its reason before transition]]
+    failed = run.can_force_fail? && run.with_lock do
+      next false unless run.can_force_fail?
+
+      run.error_message = "Force-failed by admin user #{current_user.id}"
+      run.force_fail!
+      PipelineActivityLogger.log_force_fail_triggered!(run: run, actor: current_user)
+      true
+    end
+
+    unless failed
       return respond_after_write(
         back_path,
         errors: {pipeline: "Run ##{run.id} is not in-flight (status: #{run.status})"}
       )
     end
 
-    confirm = params[:confirm_phrase].to_s.strip
-    unless confirm == "force fail"
-      return respond_after_write(back_path, errors: {pipeline: "Confirmation phrase mismatch"})
-    end
-
-    # @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#The admin surface is index-only#Force-fail records its reason before transition]]
-    run.update!(error_message: "Force-failed by admin user #{current_user.id}")
-    run.force_fail!
-    PipelineActivityLogger.log_force_fail_triggered!(run: run, actor: current_user)
     respond_after_write(back_path, notice: "Run ##{run.id} force-failed", json: force_failed_run_json(run))
+  rescue ActiveRecord::StatementTimeout => e
+    raise unless e.cause.is_a?(SQLite3::BusyException)
+
+    respond_to_pipeline_stop_contention(back_path || pipeline_runs_path)
   end
 
   # @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#The admin surface is index-only]]

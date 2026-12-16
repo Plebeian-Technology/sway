@@ -88,6 +88,32 @@ RSpec.describe "Congress corpus acquisition regressions" do
     expect(index.keys).not_to include("art_42__sec_999")
   end
 
+  # @lat: [[legislation-pipeline#Congress law corpus acquisition#The SQLite writer is reserved for persistence]]
+  it "downloads and prepares every section before opening the write transaction" do
+    expect(LawSection).to receive(:transaction).and_wrap_original do |transaction, &write|
+      expect(http).to have_received(:get).with(archive_url)
+      staged_sections = Dir.glob(law_root.join(".congress-sections-*/code/42/*.md").to_s)
+      expect(staged_sections.map { |path| File.basename(path) }).to match_array(%w[1983.md 1984.md])
+      transaction.call(&write)
+    end
+
+    FetchLawService.new(run: run).call
+  end
+
+  it "preserves a section from another corpus when the bulk import encounters a citation collision" do
+    existing = FetchLawService::LawSectionUpsert.call(
+      sway_locale: congress_locale, key: "art_42__sec_1984", article: "42", section: "1984",
+      title: "Prior title", body: "Prior body", source_path: "charter/42/1984.md"
+    )
+
+    expect { FetchLawService.new(run: run).call }
+      .to raise_error(FetchLawService::LawSectionUpsert::LawSectionKeyCollisionError)
+    expect(LawSection.where(sway_locale: congress_locale).pluck(:id, :body)).to eq([[existing.id, "Prior body"]])
+    expect(law_root.join("raw")).not_to exist
+    expect(law_root.join("code")).not_to exist
+    expect(law_root.join("section_index.json")).not_to exist
+  end
+
   it "reuses the published corpus without another HTTP request or duplicate sections" do
     FetchLawService.new(run: run).call
     expect(http).not_to receive(:get)

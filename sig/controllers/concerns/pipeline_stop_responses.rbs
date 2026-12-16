@@ -1,0 +1,5 @@
+module PipelineStopResponses : ApplicationController
+  private
+
+  def respond_to_pipeline_stop_contention: (String path) -> void
+end

@@ -1,4 +1,5 @@
 class BillsController < ApplicationController
+    include PipelineStopResponses
     # Cumulative page-window size for #index
     BILLS_INDEX_PAGE_SIZE: Integer
 

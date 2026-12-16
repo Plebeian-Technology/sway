@@ -1,6 +1,7 @@
 # Phase 52 Plan 09 (SPEC R13, D-19/D-20): admin-gated PipelineRuns surface.
 # Round 2 review: no `untyped` tokens in public method signatures.
 class PipelineRunsController < ApplicationController
+  include PipelineStopResponses
 
   # GET /pipeline_runs
   def index: -> void
