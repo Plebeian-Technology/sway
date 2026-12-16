@@ -1,6 +1,7 @@
 // @lat: [[mobile-org-membership-components-design#PendingChangeCard]]
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./ui/Text";
 
 import { Card, CardContent, CardFooter, CardHeader } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";

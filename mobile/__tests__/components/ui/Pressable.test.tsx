@@ -1,8 +1,9 @@
 import React from "react";
-import { Text } from "react-native";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import { ThemeProvider } from "../../../src/theme/ThemeProvider";
+import { NativePressable } from "../../../src/components/ui/NativePressable";
 import { Pressable } from "../../../src/components/ui/Pressable";
+import { Text } from "../../../src/components/ui/Text";
 
 jest.mock("expo-haptics", () => ({
     impactAsync: jest.fn().mockResolvedValue(undefined),
@@ -13,6 +14,20 @@ const wrap = (ui: React.ReactElement, mode: "light" | "dark" = "light") =>
     render(<ThemeProvider initialMode={mode}>{ui}</ThemeProvider>);
 
 describe("Pressable (PARITY-03)", () => {
+    test("a supplied long press handler runs in place of the tap", async () => {
+        const onPress = jest.fn();
+        const onLongPress = jest.fn();
+        render(
+            <NativePressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button">
+                <Text>Details</Text>
+            </NativePressable>,
+        );
+        const user = userEvent.setup();
+        await user.longPress(screen.getByText("Details"), { duration: 600 });
+        expect(onLongPress).toHaveBeenCalledTimes(1);
+        expect(onPress).not.toHaveBeenCalled();
+    });
+
     test("renders and fires onPress when pressed", () => {
         const onPress = jest.fn();
         wrap(

@@ -1,7 +1,8 @@
 // @lat: [[unlinked-bill-presentation#Separation of URL safety from link validity]]
 // @lat: [[unlinked-bill-presentation#Cross-platform parity in unlinked presentation]]
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./ui/Text";
 import { ExternalLink, Share2 } from "lucide-react-native";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";

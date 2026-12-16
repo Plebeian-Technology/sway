@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-surface-components-design#BillVoteStatus]]
 import React from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
+import { Text } from "./ui/Text";
 
 import { billVoteStatus, type BillVoteDates } from "../utils/billVoteStatus";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";

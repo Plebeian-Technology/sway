@@ -1,6 +1,7 @@
 // @lat: [[mobile-shared-primitives-design#BrandHeader]]
 import React from "react";
-import { Image, Text, View } from "react-native";
+import { Image, View } from "react-native";
+import { Text } from "./ui/Text";
 import { Menu } from "lucide-react-native";
 import { Pressable } from "./ui/Pressable";
 import { useThemeStyles } from "../theme/useThemeStyles";

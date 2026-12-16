@@ -1,6 +1,7 @@
 // @lat: [[mobile-profile-and-delete-account-screens#DeleteAccountScreen]]
 import React, { useState } from "react";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
+import { Text } from "../components/ui/Text";
 
 import { apiClient } from "../api/client";
 import { Routes } from "../api/routes";

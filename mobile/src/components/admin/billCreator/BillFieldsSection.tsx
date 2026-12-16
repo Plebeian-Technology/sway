@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The bill fields section]]
 import React, { useEffect, useRef, useState } from "react";
-import { Linking, Text, TextInput, View } from "react-native";
+import { Linking, TextInput, View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { Routes } from "../../../api/routes";
 import { Markdown } from "../../Markdown";

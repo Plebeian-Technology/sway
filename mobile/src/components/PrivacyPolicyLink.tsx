@@ -1,4 +1,6 @@
-import { Linking, Pressable, Text } from "react-native";
+import { Linking } from "react-native";
+import { NativePressable as Pressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 
 export default function PrivacyPolicyLink() {
     return (

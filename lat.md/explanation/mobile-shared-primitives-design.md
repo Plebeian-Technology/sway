@@ -27,9 +27,9 @@ The menu button is a 44pt square, and the shared Pressable base padding of `px-4
 
 A segmented row of tabs on a recessed track with styling for the active and inactive controls.
 
-Light mode pairs a `surface2` track with a `card` active tab; dark mode pairs an `input` track with a `surface2` active tab so the active pill stays visually raised and meets WCAG AA contrast.
+The default variant pairs a `surface2` track with a `card` active tab in light mode and an `input` track with a `surface2` active tab in dark mode.
 
-The prominent variant gives each tab a 56pt minimum height and a 16pt semibold label. The active tab uses the theme's primary fill and foreground, and inactive tabs use an outlined card surface so each press target is visible. The three controls span the content width to leave room for the longest label on narrow screens.
+The prominent bill variant groups equal-width segments in a single recessed track. The active segment uses the theme foreground as its fill and the page background as its text color. This gives the selection a distinct silhouette and strong contrast in both Sway and Protocol. Inactive segments use the track at rest and take on a tinted background while pressed. System labels can grow and wrap with accessibility text size. The minimum target height is 44pt on iOS and 48dp on Android.
 
 Accessibility:
 
@@ -38,13 +38,13 @@ Accessibility:
 - the active tab carries accessibilityState={{ selected: true }}
 - the others carry accessibilityState={{ selected: false }}
 
-Each tab meets the 44pt minimum touch height, uses continuous corner rounding, and triggers a light fire-and-forget haptic when switching to an inactive tab. Each label stays on one line: its font scaling is capped at 1.3 times and it shrinks down to 75% to fit, so the longest bill-screen label, "Summaries", stays inside its third of the strip at large type sizes.
+Tabs use continuous corner rounding and trigger a light fire-and-forget haptic when switching to an inactive tab. The default variant keeps its single-line labels and capped scaling.
 
 ### No animation
 
-None needed.
+Selection changes take effect on the tap.
 
-The active tab switches directly between the elevated active surface and a transparent resting surface rather than animating a sliding pill. That keeps the component free of animation state and uses React Native built-ins only.
+The active tab switches directly between the active surface and the resting track. This keeps the control responsive without movement and uses React Native built-ins.
 
 ## StampedBadge
 
@@ -134,6 +134,14 @@ The standard single row used by settings screens and lists on mobile.
 How it should look is fixed by the shared design spec. Modelled on [[mobile/src/components/LegislatorCard.tsx#LegislatorCard]], which set the pattern for the press handling and the screen-reader wiring. An optional `description` prop in [[mobile/src/components/ui/ListRow.tsx#ListRowProps]] renders a muted second line beneath `label` — used by [[mobile/src/components/PreferenceToggle.tsx#PreferenceToggle]] to explain what each notification switch controls — while omitting it keeps the single-line row shape.
 
 Rows respond to a plain tap only: no swipe gestures, no long-press. That is a deliberate choice to keep the app simple. Rows are flat. Only cards get a drop shadow.
+
+## ui/Text
+
+[[mobile/src/components/ui/Text.tsx#Text]] enables native text selection by default throughout the app, including labels inside buttons and tabs. Text inputs keep their native editing and selection menus.
+
+Android supports range selection within a text block. On iOS, React Native's paragraph view offers Copy for the entire block. Separate paragraphs and table cells have separate menus. Inline styles and citations stay part of the surrounding text.
+
+React Native can fire a tap on release after a long press. [[mobile/src/components/ui/NativePressable.tsx#NativePressable]], links and the bill picker reserve that gesture for selection through [[mobile/src/components/ui/NativePressable.tsx#reserveLongPressForSelection]]. A short tap still opens the link or activates the control. [[mobile/.oxlintrc.json]] directs app imports through the shared components to keep new screens consistent.
 
 ## ui/Pressable
 

@@ -1,5 +1,6 @@
 import React from "react";
-import { Image, Text } from "react-native";
+import { Image } from "react-native";
+import { Text } from "../ui/Text";
 
 import { PARITY_COPY } from "../../../../app/frontend/sway_constants/parityCopy";
 import { useThemeStyles } from "../../theme/useThemeStyles";

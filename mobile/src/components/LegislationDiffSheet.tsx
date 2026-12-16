@@ -1,5 +1,6 @@
 import React from "react";
-import { Modal, Platform, ScrollView, Text, View } from "react-native";
+import { Modal, Platform, ScrollView, View } from "react-native";
+import { Text } from "./ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";

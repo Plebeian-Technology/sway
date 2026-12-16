@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-surface-components-design#BillCard]]
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./ui/Text";
 import { Card } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";
 import { readableForeground } from "./StampedBadge";

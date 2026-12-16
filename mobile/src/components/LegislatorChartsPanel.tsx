@@ -1,6 +1,7 @@
 // @lat: [[mobile-legislator-components-design#LegislatorChartsPanel]]
 import React, { useMemo, useState } from "react";
-import { Text, View, type LayoutChangeEvent } from "react-native";
+import { View, type LayoutChangeEvent } from "react-native";
+import { Text } from "./ui/Text";
 import Svg, { Rect } from "react-native-svg";
 
 import { VoteComparisonPlaceholder } from "./VoteComparisonPlaceholder";

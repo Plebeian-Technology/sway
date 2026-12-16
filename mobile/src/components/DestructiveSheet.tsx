@@ -1,6 +1,8 @@
 // @lat: [[mobile-chrome-sheets-design#DestructiveSheet]]
 import React from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, View } from "react-native";
+import { NativePressable as Pressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 
 import { useThemeStyles } from "../theme/useThemeStyles";
 

@@ -55,7 +55,7 @@ Without that tiebreaker, a locale where most bills are unscored would end in a l
 
 ## Why the picker caption is a plain span, not a Radix Label
 
-A plain caption, not `<Label htmlFor>` — Radix's Label blocks double-click text selection and opens the control on click. Screen readers still tie it via aria-labelledby; text stays copyable.
+A plain caption stays copyable and leaves opening the picker to the picker button. Screen readers associate the caption with the picker through `aria-labelledby`.
 
 ## Why the caption row wraps
 

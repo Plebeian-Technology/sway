@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, TextInput, View } from "react-native";
+import { Text } from "../components/ui/Text";
 import { DrawerActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { Search, X } from "lucide-react-native";
 

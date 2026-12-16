@@ -61,18 +61,13 @@ describe("CitedMarkdown", () => {
     });
 
     // @lat: [[news-mobile-testimony#News mobile testimony#URL safety and markdown citation parsing]]
-    test("renders the root text selectable when selectable is set", () => {
-        render(<CitedMarkdown content="Copyable argument." testID="argument" selectable />);
+    test("renders the root text selectable by default", () => {
+        render(<CitedMarkdown content="Copyable argument." testID="argument" />);
         expect(screen.getByTestId("argument").props.selectable).toBe(true);
     });
 
-    test("renders the root text not selectable by default", () => {
-        render(<CitedMarkdown content="Locked argument." testID="argument" />);
-        expect(screen.getByTestId("argument").props.selectable).toBe(false);
-    });
-
-    test("keeps citation links pressable when selectable is set", () => {
-        render(<CitedMarkdown content="See [Outlet One](https://one.com/story) for details." selectable />);
+    test("keeps citation links pressable in selectable text", () => {
+        render(<CitedMarkdown content="See [Outlet One](https://one.com/story) for details." />);
 
         fireEvent.press(screen.getByRole("link", { name: "Outlet One" }));
         expect(openURLSpy).toHaveBeenCalledWith("https://one.com/story");

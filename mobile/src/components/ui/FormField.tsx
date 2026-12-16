@@ -1,6 +1,7 @@
 // @lat: [[mobile-shared-primitives-design#ui/FormField]]
 import React, { useEffect, useRef, useState } from "react";
-import { Text, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from "react-native";
+import { TextInput, View, type KeyboardTypeOptions, type TextInputProps } from "react-native";
+import { Text } from "./Text";
 
 export interface FormFieldProps {
     label: string;

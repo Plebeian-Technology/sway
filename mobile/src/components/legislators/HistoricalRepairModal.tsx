@@ -1,7 +1,9 @@
 // @lat: [[current-legislator-term#Which term a legislator is serving now#Planned automatic legislator updates#Historical repair explanations]]
 // @lat: [[legislator-history-serialization#Why historical score corrections are embedded directly in term payloads]]
 import React from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, View } from "react-native";
+import { NativePressable as Pressable } from "../ui/NativePressable";
+import { Text } from "../ui/Text";
 import { ShieldAlert } from "lucide-react-native";
 
 import { useThemeStyles } from "../../theme/useThemeStyles";

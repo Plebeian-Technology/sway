@@ -1,6 +1,7 @@
 // @lat: [[mobile-markdown-rendering#Rendering]]
 import React, { useMemo } from "react";
-import { Linking, Platform, Text, View } from "react-native";
+import { Linking, Platform, View } from "react-native";
+import { Text } from "./ui/Text";
 import type { Definition, Nodes, PhrasingContent, Root, RootContent, Table } from "mdast";
 import { isSafeCitationUrl } from "../utils/safeUrl";
 import { parseMarkdown, snippetTree, truncateMarkdown, visibleText } from "../utils/markdownTree";

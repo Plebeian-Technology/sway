@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The sending services section]]
 import React, { useState } from "react";
-import { Alert, Text, View } from "react-native";
+import { Alert, View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { Routes } from "../../../api/routes";
 import { useAdminMutation } from "../../../hooks/admin/useAdminMutation";

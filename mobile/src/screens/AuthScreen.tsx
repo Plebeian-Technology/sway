@@ -9,7 +9,6 @@ import {
     KeyboardAvoidingView,
     Platform,
     ScrollView,
-    Text,
     useWindowDimensions,
     View,
 } from "react-native";
@@ -30,6 +29,7 @@ import PrivacyPolicyLink from "../components/PrivacyPolicyLink";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
 import { FormField } from "../components/ui/FormField";
 import { Pressable } from "../components/ui/Pressable";
+import { Text } from "../components/ui/Text";
 import { useSecondsUntil } from "../hooks/useSecondsUntil";
 import type { AuthStackParamList } from "../navigation/types";
 import { useThemeStyles } from "../theme/useThemeStyles";
@@ -100,9 +100,8 @@ export default function AuthScreen() {
     const nav = useNavigation<Nav>();
     const { height } = useWindowDimensions();
     const heroItems = height < SHORT_AUTH_WINDOW_HEIGHT ? HERO_ITEMS : [NOISE_HERO_ITEM, ...HERO_ITEMS];
-    const { colors: t, shadow, protocol } = useThemeStyles();
+    const { colors: t, shadow } = useThemeStyles();
     const { headline } = PARITY_COPY.auth.hero;
-    const lastWord = headline.lastIndexOf(" ") + 1;
 
     // @lat: [[mobile-auth-and-onboarding-flow#AuthScreen]]
     const [showPhoneForm, setShowPhoneForm] = useState(false);
@@ -287,16 +286,7 @@ export default function AuthScreen() {
                         accessibilityRole="header"
                         className="text-3xl font-heading leading-tight text-foreground-light dark:text-foreground-dark"
                     >
-                        {protocol ? (
-                            <>
-                                {headline.slice(0, lastWord)}
-                                <Text style={{ backgroundColor: t.primary, color: t.primaryForeground }}>
-                                    {headline.slice(lastWord)}
-                                </Text>
-                            </>
-                        ) : (
-                            headline
-                        )}
+                        {headline}
                     </Text>
                 </View>
 

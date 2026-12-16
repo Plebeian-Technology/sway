@@ -1,6 +1,7 @@
 // @lat: [[mobile-org-membership-components-design#PositionCard]]
 import React from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking, View } from "react-native";
+import { Text } from "./ui/Text";
 
 import { Card, CardContent, CardFooter, CardHeader } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";

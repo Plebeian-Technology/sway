@@ -1,6 +1,6 @@
 import { useThemeStyles } from "../../theme/useThemeStyles";
 import React from "react";
-import { Text } from "react-native";
+import { Text } from "../ui/Text";
 
 import { PARITY_COPY } from "../../../../app/frontend/sway_constants/parityCopy";
 import FeedAvatar from "./FeedAvatar";

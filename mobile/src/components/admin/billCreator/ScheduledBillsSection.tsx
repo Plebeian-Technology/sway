@@ -1,6 +1,8 @@
 // @lat: [[mobile-bill-creator#Sections#The schedule section]]
 import React, { useMemo, useState } from "react";
-import { Pressable as RNPressable, Text, View } from "react-native";
+import { View } from "react-native";
+import { NativePressable as RNPressable } from "../../ui/NativePressable";
+import { Text } from "../../ui/Text";
 
 import { calendarDayToDate, localToday } from "../../../utils/calendarDay";
 import { Pressable } from "../../ui/Pressable";

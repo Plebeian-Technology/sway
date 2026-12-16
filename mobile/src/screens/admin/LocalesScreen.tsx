@@ -1,6 +1,7 @@
 // @lat: [[mobile-admin-area#The locales screen]]
 import React, { useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "../../components/ui/Text";
 
 import { Routes } from "../../api/routes";
 import { Card } from "../../components/ui/Card";

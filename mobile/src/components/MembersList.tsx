@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { FlatList, Text, View } from "react-native";
+import { FlatList, View } from "react-native";
+import { Text } from "./ui/Text";
 
 import { MemberInviteForm } from "./MemberInviteForm";
 import { DestructiveSheet } from "./DestructiveSheet";

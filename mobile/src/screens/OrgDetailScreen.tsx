@@ -1,6 +1,7 @@
 // @lat: [[mobile-org-detail-screen#OrgDetailScreen]]
 import React, { useCallback, useEffect, useState } from "react";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "../components/ui/Text";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { apiClient } from "../api/client";

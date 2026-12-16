@@ -15,6 +15,7 @@ exports[`BillDetailScreen matches snapshot — error state 1`] = `
   </View>
   <Text
     className="text-center text-xl font-heading text-foreground-light dark:text-foreground-dark"
+    selectable={true}
   >
     Could not load this bill. Pull to refresh.
   </Text>
@@ -78,6 +79,7 @@ exports[`BillDetailScreen matches snapshot — error state 1`] = `
     >
       <Text
         className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark"
+        selectable={true}
       >
         Try again
       </Text>

@@ -1,6 +1,7 @@
 // @lat: [[mobile-org-membership-components-design#MemberInviteForm]]
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./ui/Text";
 
 import { FormField } from "./ui/FormField";
 import { Pressable } from "./ui/Pressable";

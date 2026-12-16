@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The summary audio section]]
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../../ui/Text";
 import * as DocumentPicker from "expo-document-picker";
 
 import { directUpload } from "../../../api/directUpload";

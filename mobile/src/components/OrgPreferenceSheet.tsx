@@ -1,6 +1,8 @@
 // @lat: [[mobile-org-membership-components-design#OrgCard#OrgPreferenceSheet wiring]]
 import React, { useCallback, useState } from "react";
-import { Modal, Pressable as RNPressable, ScrollView, Text, View } from "react-native";
+import { Modal, ScrollView, View } from "react-native";
+import { NativePressable as RNPressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { useThemeStyles } from "../theme/useThemeStyles";

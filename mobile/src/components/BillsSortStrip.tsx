@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-surface-components-design#BillsSortStrip]]
 import React from "react";
-import { ScrollView, Text } from "react-native";
+import { ScrollView } from "react-native";
+import { Text } from "./ui/Text";
 import { Pressable } from "./ui/Pressable";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import type { BillsSortValue } from "../utils/billsList";

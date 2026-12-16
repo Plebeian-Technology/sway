@@ -1,6 +1,7 @@
 // @lat: [[mobile-legislators-list-screen#LegislatorsListScreen]]
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, RefreshControl, ScrollView, Text, View } from "react-native";
+import { FlatList, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "../components/ui/Text";
 import { DrawerActions, useNavigation } from "@react-navigation/native";
 
 import BrandHeader from "../components/BrandHeader";

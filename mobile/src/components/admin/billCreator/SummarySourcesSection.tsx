@@ -1,6 +1,8 @@
 // @lat: [[mobile-bill-creator#Sections#The summary sources section]]
 import React, { useMemo, useRef, useState } from "react";
-import { Platform, Pressable as RNPressable, Text, View } from "react-native";
+import { Platform, View } from "react-native";
+import { NativePressable as RNPressable } from "../../ui/NativePressable";
+import { Text } from "../../ui/Text";
 
 import {
     parseMarkdownDiffDocument,

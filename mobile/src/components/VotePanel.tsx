@@ -1,6 +1,7 @@
 // @lat: [[user-vote-submission#Mobile vote controls]]
 import React, { useEffect, useState } from "react";
-import { Modal, View, Text } from "react-native";
+import { Modal, View } from "react-native";
+import { Text } from "./ui/Text";
 import * as Haptics from "expo-haptics";
 import { CheckCircle2 } from "lucide-react-native";
 

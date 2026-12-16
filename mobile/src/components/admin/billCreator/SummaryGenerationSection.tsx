@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The summary generation section]]
 import React, { useEffect, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { PARITY_COPY } from "../../../../../app/frontend/sway_constants/parityCopy";
 import { apiClient } from "../../../api/client";

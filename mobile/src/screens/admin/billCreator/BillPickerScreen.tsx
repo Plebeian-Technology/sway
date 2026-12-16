@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#The bill picker]]
 import React, { useMemo, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "../../../components/ui/Text";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 

@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#The tabs]]
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../../../../components/ui/Text";
 
 import CampaignDraftsSection from "../../../../components/admin/billCreator/CampaignDraftsSection";
 import ClaimedAffiliationsSection from "../../../../components/admin/billCreator/ClaimedAffiliationsSection";

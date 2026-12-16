@@ -1,6 +1,7 @@
 // @lat: [[mobile-admin-area#The registration funnel screen]]
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../../components/ui/Text";
 
 import { Card } from "../../components/ui/Card";
 import { Pressable } from "../../components/ui/Pressable";

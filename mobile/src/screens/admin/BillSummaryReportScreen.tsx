@@ -1,6 +1,7 @@
 // @lat: [[mobile-admin-area#The bill summary report screen]]
 import React, { useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "../../components/ui/Text";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Routes } from "../../api/routes";

@@ -1,5 +1,6 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../ui/Text";
 import { AlertTriangle, Check, CheckCircle2, Minus, X } from "lucide-react-native";
 
 import { PARITY_COPY } from "../../../../app/frontend/sway_constants/parityCopy";

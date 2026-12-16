@@ -1,5 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { FlatList, Modal, Pressable as RNPressable, Text, TextInput, View } from "react-native";
+import { FlatList, Modal, TextInput, View } from "react-native";
+import { NativePressable as RNPressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 import { Pressable } from "./ui/Pressable";
 import { useThemeStyles } from "../theme/useThemeStyles";
 import { pressFeedback } from "../theme/effects";

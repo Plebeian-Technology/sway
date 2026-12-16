@@ -1,5 +1,5 @@
 import React from "react";
-import { Text } from "react-native";
+import { Platform, Text } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import BillSectionTabs from "../../src/components/BillSectionTabs";
@@ -30,29 +30,32 @@ describe("BillSectionTabs", () => {
         ["sway", "dark"],
         ["protocol", "light"],
         ["protocol", "dark"],
-    ] as const)("makes the tabs distinct controls in %s %s mode", (theme, mode) => {
+    ] as const)("keeps the selected segment visible on a shared track in %s %s mode", (theme, mode) => {
         jest.mocked(SecureStore.getItem).mockReturnValueOnce(theme);
         renderTabs(mode);
-        const { palette, fonts } = designs[theme];
-        const colors = palette[mode];
+        const colors = designs[theme].palette[mode];
+        const touchHeight = Platform.OS === "android" ? 48 : 44;
 
-        expect(screen.getByTestId("broadside-tab-strip")).toHaveStyle({ padding: 0, borderWidth: 0 });
+        expect(screen.getByTestId("broadside-tab-strip")).toHaveStyle({ backgroundColor: colors.surface2, padding: 4 });
         expect(screen.getByRole("tab", { name: "Bill", selected: true })).toHaveStyle({
-            minHeight: 56,
-            backgroundColor: colors.primary,
+            minHeight: touchHeight,
+            flex: 1,
+            backgroundColor: colors.foreground,
         });
-        expect(screen.getByText("Bill")).toHaveStyle({ color: colors.primaryForeground, fontSize: 16 });
+        expect(screen.getByText("Bill")).toHaveStyle({ color: colors.background, fontWeight: "700" });
         expect(screen.getByRole("tab", { name: "Summaries", selected: false })).toHaveStyle({
-            minHeight: 56,
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.borderStrong,
+            minHeight: touchHeight,
+            flex: 1,
+            backgroundColor: "transparent",
         });
         expect(screen.getByText("Summaries")).toHaveStyle({
-            color: colors.cardForeground,
-            fontSize: 16,
-            fontFamily: fonts.emphasis,
+            color: colors.foreground,
+            fontWeight: "500",
         });
+        const label = screen.getByText("Summaries");
+        expect(label.props.selectable).toBe(true);
+        expect(label.props.numberOfLines).toBeUndefined();
+        expect(label.props.maxFontSizeMultiplier).toBeUndefined();
     });
 
     test("shows only the Bill content by default", () => {
@@ -64,7 +67,7 @@ describe("BillSectionTabs", () => {
 
     test("pressing the Votes tab shows only the Votes content and selects that tab", () => {
         renderTabs();
-        fireEvent.press(screen.getByTestId("tab-votes"));
+        fireEvent.press(screen.getByText("Votes"));
 
         expect(screen.getByText("Votes content")).toBeTruthy();
         expect(screen.queryByText("Bill content")).toBeNull();

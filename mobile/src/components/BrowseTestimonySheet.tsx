@@ -1,6 +1,8 @@
 // @lat: [[mobile-bill-surface-components-design#BrowseTestimonySheet]]
 import React, { useRef, useState } from "react";
-import { Modal, Platform, Pressable as RNPressable, ScrollView, Text, View } from "react-native";
+import { Modal, Platform, ScrollView, View } from "react-native";
+import { NativePressable as RNPressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";

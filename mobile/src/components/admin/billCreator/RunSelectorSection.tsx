@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The run selector section]]
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { exactTime, parseTime, relativeTime } from "../../../utils/runTime";
 import { Pressable } from "../../ui/Pressable";

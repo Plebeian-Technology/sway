@@ -10,17 +10,13 @@ const steps = [
 // @lat: [[home-layout-theme-concepts#ProtocolHomeLayout]]
 const ProtocolHomeLayout: React.FC = () => {
     const { headline, paragraph } = PARITY_COPY.auth.hero;
-    const lastWord = headline.lastIndexOf(" ") + 1;
 
     return (
         <div className="space-y-10 py-4 sm:space-y-16 sm:py-8">
             <section className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
                 <div className="lg:col-span-7">
                     <h1 className="text-[clamp(2rem,8.5vw,4.75rem)] leading-[1.1] font-black tracking-[-0.01em]">
-                        {headline.slice(0, lastWord)}
-                        <span className="inline-block bg-accent px-[0.08em] text-accent-foreground">
-                            {headline.slice(lastWord)}
-                        </span>
+                        {headline}
                     </h1>
                     <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-pretty">{paragraph}</p>
                 </div>

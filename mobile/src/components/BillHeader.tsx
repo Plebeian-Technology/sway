@@ -1,6 +1,8 @@
 // @lat: [[mobile-bill-surface-components-design#BillHeader]]
 import React from "react";
-import { View, Text, Pressable } from "react-native";
+import { View } from "react-native";
+import { Text } from "./ui/Text";
+import { NativePressable as Pressable } from "./ui/NativePressable";
 
 import { BillVoteStatus } from "./BillVoteStatus";
 import { StampedBadge } from "./StampedBadge";

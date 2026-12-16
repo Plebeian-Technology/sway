@@ -1,6 +1,7 @@
 // @lat: [[mobile-admin-area#The LLM model catalog]]
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../../components/ui/Text";
 
 import { Routes } from "../../api/routes";
 import { Card } from "../../components/ui/Card";

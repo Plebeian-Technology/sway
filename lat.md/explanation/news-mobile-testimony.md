@@ -32,7 +32,7 @@ External citation links and in-prose commentary citations undergo strict URL sch
 
 Native devices route external navigation through operating system URL handlers. Using WHATWG URL parsing, the component confirms citation links use HTTP or HTTPS protocols and contain no embedded credentials. Dangerous schemes like JavaScript or file URIs render as inert text. In-prose links within commentary arguments are parsed via cited markdown rendering.
 
-The argument text is selectable, so a reader can long-press to copy it. Selection is set on the argument's root text only; the citation links inside it stay tappable, which the tests check with a press on each link.
+The argument and its inline citations form a single [[mobile-shared-primitives-design#ui/Text|selectable text block]]. Readers can long-press to copy the argument or tap a citation to follow the link.
 
 ## Zero-node suppression and screen lifecycle
 

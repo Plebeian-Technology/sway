@@ -1,6 +1,8 @@
 // @lat: [[mobile-org-membership-components-design#MembershipCard]]
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { View } from "react-native";
+import { NativePressable as Pressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 
 import { Card, CardContent, CardHeader } from "./ui/Card";
 import { StampedBadge } from "./StampedBadge";

@@ -1,6 +1,8 @@
 // @lat: [[mobile-address-autocomplete-design#Why the native SDK instead of a plain fetch]]
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, TextInput, View } from "react-native";
+import { NativePressable as Pressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 import GooglePlacesSDK, { PlacePrediction, Place, PLACE_FIELDS } from "react-native-google-places-sdk";
 
 const DEBOUNCE_MS = 250;

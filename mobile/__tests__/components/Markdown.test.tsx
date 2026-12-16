@@ -20,16 +20,11 @@ describe("Markdown", () => {
         expect(render(<Markdown content="[1]: https://example.com/only-def" />).toJSON()).toBeNull();
     });
 
-    test("makes paragraphs, headings and list items selectable only when asked", () => {
-        const content = "# Heading\n\nA paragraph.\n\n- list item";
-        const { unmount } = render(<Markdown content={content} />);
-        for (const text of ["Heading", "A paragraph.", "list item"]) {
-            expect(screen.getByText(text).props.selectable).toBeFalsy();
-        }
-        unmount();
-
-        render(<Markdown content={content} selectable />);
-        for (const text of ["Heading", "A paragraph.", "list item"]) {
+    test("makes each block selectable by default, including multiple lines of code", () => {
+        const content =
+            "# Heading\n\nA paragraph.\n\n- list item\n\n| Org |\n| --- |\n| Name |\n\n```\nline 1\nline 2\n```";
+        render(<Markdown content={content} />);
+        for (const text of ["Heading", "A paragraph.", "list item", "Org", "Name", /line 1\s+line 2/]) {
             expect(screen.getByText(text).props.selectable).toBe(true);
         }
     });

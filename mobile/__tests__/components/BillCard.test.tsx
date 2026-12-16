@@ -3,7 +3,7 @@
  * These tests cover all 12 of its expected behaviors.
  */
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 
 import { ThemeProvider } from "../../src/theme/ThemeProvider";
 import { BillCard } from "../../src/components/BillCard";
@@ -31,6 +31,20 @@ const baseBill = {
 
 describe("BillCard (D-12 refactor)", () => {
     // @lat: [[mobile-jest-first-pass-test-notes#BillCard.test.tsx]]
+
+    test("selecting the headline, summary or button label leaves the bill closed until tapped", async () => {
+        const onPress = jest.fn();
+        const user = userEvent.setup();
+        wrap(<BillCard bill={baseBill} onPress={onPress} />);
+        const labels = [baseBill.title, baseBill.summary, "Open bill"].map((label) => screen.getByText(label));
+        for (const label of labels) {
+            expect(label.props.selectable).toBe(true);
+            await user.longPress(label, { duration: 600 });
+        }
+        expect(onPress).not.toHaveBeenCalled();
+        for (const label of labels) await user.press(label);
+        expect(onPress).toHaveBeenCalledTimes(labels.length);
+    });
 
     test("renders bill title", () => {
         wrap(<BillCard bill={baseBill} onPress={() => {}} />);

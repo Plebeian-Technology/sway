@@ -1,6 +1,8 @@
 // @lat: [[mobile-bill-surface-components-design#BillScreenTabs]]
 import React, { useState } from "react";
-import { Pressable as RNPressable, Text, View } from "react-native";
+import { View } from "react-native";
+import { NativePressable as RNPressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 import { Flag } from "lucide-react-native";
 
 import { AuthPromptSheet } from "./AuthPromptSheet";

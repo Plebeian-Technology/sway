@@ -1,6 +1,7 @@
 // @lat: [[mobile-shared-primitives-design#ui/Pressable]]
 import React, { useCallback } from "react";
-import { Pressable as RNPressable, type StyleProp, type ViewStyle } from "react-native";
+import { type StyleProp, type ViewStyle } from "react-native";
+import { NativePressable as RNPressable } from "./NativePressable";
 import * as Haptics from "expo-haptics";
 import { useThemeStyles } from "../../theme/useThemeStyles";
 import { pressFeedback } from "../../theme/effects";

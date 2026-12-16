@@ -1,6 +1,8 @@
 // @lat: [[mobile-shared-primitives-design#ui/ListRow]]
 import React from "react";
-import { Pressable as RNPressable, Text, View } from "react-native";
+import { View } from "react-native";
+import { NativePressable as RNPressable } from "./NativePressable";
+import { Text } from "./Text";
 import { pressFeedback } from "../../theme/effects";
 
 export interface ListRowProps {

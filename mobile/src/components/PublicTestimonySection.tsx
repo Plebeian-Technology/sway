@@ -1,6 +1,8 @@
 // @lat: [[mobile-bill-surface-components-design#PublicTestimonySection]]
 import React, { useEffect, useState } from "react";
-import { Pressable as RNPressable, Text, View } from "react-native";
+import { View } from "react-native";
+import { NativePressable as RNPressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { usePublicTestimonyLetters } from "../hooks/usePublicTestimony";

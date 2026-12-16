@@ -1,6 +1,8 @@
 // @lat: [[mobile-membership-state#Single Authoritative State Boundary]]
 import React, { useMemo, useState } from "react";
-import { FlatList, Modal, Platform, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { FlatList, Modal, Platform, TextInput, TouchableOpacity, View } from "react-native";
+import { Text } from "./ui/Text";
+import { reserveLongPressForSelection } from "./ui/NativePressable";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FormField } from "./ui/FormField";
@@ -292,6 +294,7 @@ export function NewPositionModal({
                     }
                     renderItem={({ item }: { item: BillRecord }) => (
                         <TouchableOpacity
+                            onLongPress={reserveLongPressForSelection}
                             testID={`bill-picker-item-${item.id}`}
                             onPress={() => {
                                 setSelectedBillId(item.id);

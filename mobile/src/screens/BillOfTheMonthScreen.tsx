@@ -1,6 +1,7 @@
 // @lat: [[user-vote-submission#Mobile bill screen refresh]]
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, RefreshControl, Text, View } from "react-native";
+import { ScrollView, RefreshControl, View } from "react-native";
+import { Text } from "../components/ui/Text";
 import { DrawerActions, useNavigation, type NavigationProp, type ParamListBase } from "@react-navigation/native";
 
 import { useBill } from "../hooks/useBill";

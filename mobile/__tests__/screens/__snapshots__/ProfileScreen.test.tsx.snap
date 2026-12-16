@@ -87,6 +87,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
       accessibilityRole="header"
       className="flex-1 text-xl font-heading"
       numberOfLines={2}
+      selectable={true}
       style={
         {
           "color": "#ffffff",
@@ -139,11 +140,13 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
         >
           <Text
             className="text-lg font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
           >
             Voter One
           </Text>
           <Text
             className="text-sm font-open-sans text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
             style={
               {
                 "fontVariant": [
@@ -158,6 +161,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
       </View>
       <Text
         className="text-xs font-open-sans-semibold text-accent-light dark:text-accent-dark px-5 pt-5 pb-2"
+        selectable={true}
         style={
           {
             "letterSpacing": 1.6,
@@ -228,11 +232,13 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
           </View>
           <Text
             className="flex-1 text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
           >
             Address
           </Text>
           <Text
             className="text-xl font-heading text-accent-light dark:text-accent-dark"
+            selectable={true}
           >
             ›
           </Text>
@@ -283,11 +289,13 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
           </View>
           <Text
             className="flex-1 text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
           >
             My Memberships
           </Text>
           <Text
             className="text-xl font-heading text-accent-light dark:text-accent-dark"
+            selectable={true}
           >
             ›
           </Text>
@@ -338,11 +346,13 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
           </View>
           <Text
             className="flex-1 text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
           >
             Notification Preferences
           </Text>
           <Text
             className="text-xl font-heading text-accent-light dark:text-accent-dark"
+            selectable={true}
           >
             ›
           </Text>
@@ -393,11 +403,13 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
           </View>
           <Text
             className="flex-1 text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
           >
             Passkey Management
           </Text>
           <Text
             className="text-xl font-heading text-accent-light dark:text-accent-dark"
+            selectable={true}
           >
             ›
           </Text>
@@ -448,16 +460,19 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
           </View>
           <Text
             className="flex-1 text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
           >
             App design
           </Text>
           <Text
             className="text-sm font-open-sans text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Sway
           </Text>
           <Text
             className="text-xl font-heading text-accent-light dark:text-accent-dark"
+            selectable={true}
           >
             ›
           </Text>
@@ -508,16 +523,19 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
           </View>
           <Text
             className="flex-1 text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
           >
             Theme
           </Text>
           <Text
             className="text-sm font-open-sans text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Auto
           </Text>
           <Text
             className="text-xl font-heading text-accent-light dark:text-accent-dark"
+            selectable={true}
           >
             ›
           </Text>
@@ -525,6 +543,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
       </View>
       <Text
         className="text-xs font-open-sans-semibold text-accent-light dark:text-accent-dark px-5 pt-5 pb-2"
+        selectable={true}
         style={
           {
             "letterSpacing": 1.6,
@@ -595,11 +614,13 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
           </View>
           <Text
             className="flex-1 text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
           >
             Sign Out
           </Text>
           <Text
             className="text-xl font-heading text-accent-light dark:text-accent-dark"
+            selectable={true}
           >
             ›
           </Text>
@@ -650,11 +671,13 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
           </View>
           <Text
             className="flex-1 text-base font-open-sans-semibold text-destructive-light dark:text-destructive-dark"
+            selectable={true}
           >
             Sign Out All Devices
           </Text>
           <Text
             className="text-xl font-heading text-accent-light dark:text-accent-dark"
+            selectable={true}
           >
             ›
           </Text>
@@ -705,11 +728,13 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
           </View>
           <Text
             className="flex-1 text-base font-open-sans-semibold text-destructive-light dark:text-destructive-dark"
+            selectable={true}
           >
             Delete Account
           </Text>
           <Text
             className="text-xl font-heading text-accent-light dark:text-accent-dark"
+            selectable={true}
           >
             ›
           </Text>
@@ -750,6 +775,7 @@ exports[`ProfileScreen matches snapshot — loaded state (mode=auto) 1`] = `
       >
         <Text
           className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark underline"
+          selectable={true}
         >
           Privacy Policy
         </Text>

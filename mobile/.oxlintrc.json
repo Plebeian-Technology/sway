@@ -109,6 +109,21 @@
     },
     "overrides": [
         {
+            "files": ["App.tsx", "src/**"],
+            "excludeFiles": ["src/components/ui/Text.tsx", "src/components/ui/NativePressable.tsx"],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "name": "react-native",
+                        "importNames": ["Text", "Pressable"],
+                        "allowTypeImports": true,
+                        "message": "Use ui/Text and ui/NativePressable so readers can copy text without activating a control."
+                    }
+                ]
+            }
+        },
+        {
             "files": ["**/metro.config.js"],
             "env": {
                 "node": true

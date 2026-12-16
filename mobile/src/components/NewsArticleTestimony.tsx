@@ -1,5 +1,7 @@
 import React from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, View } from "react-native";
+import { NativePressable as Pressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 import { ExternalLink } from "lucide-react-native";
 
 import { useThemeStyles } from "../theme/useThemeStyles";

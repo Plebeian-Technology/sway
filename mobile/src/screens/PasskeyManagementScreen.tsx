@@ -1,6 +1,7 @@
 // @lat: [[passkey-management-page-overview#Mobile: PasskeyManagementScreen]]
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, View } from "react-native";
+import { Text } from "../components/ui/Text";
 import { KeyRound } from "lucide-react-native";
 
 import { apiClient } from "../api/client";

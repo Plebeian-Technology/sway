@@ -13,6 +13,7 @@ import type { ComponentType } from "react";
 import { logDev } from "app/frontend/sway_utils";
 import PublicApp from "app/frontend/PublicApp";
 import { resolvePageLoader } from "app/frontend/pageResolver";
+import { registerTextSelectionGuard } from "app/frontend/sway_utils/registerTextSelectionGuard";
 
 const pages = import.meta.glob([
     "../pages/public/**/*.tsx",
@@ -23,6 +24,7 @@ const pages = import.meta.glob([
 type InertiaPageComponent = ComponentType<any>;
 
 document.addEventListener("DOMContentLoaded", () => {
+    registerTextSelectionGuard();
     const Sentry = import("@sentry/react");
 
     createInertiaApp({

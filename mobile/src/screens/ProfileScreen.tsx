@@ -1,6 +1,8 @@
 // @lat: [[mobile-profile-and-delete-account-screens#ProfileScreen]]
 import React, { useCallback, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
+import { NativePressable as Pressable } from "../components/ui/NativePressable";
+import { Text } from "../components/ui/Text";
 import { DrawerActions, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Bell, KeyRound, LogOut, MapPin, Palette, SunMoon, Trash, UserRound, Users, UserX } from "lucide-react-native";

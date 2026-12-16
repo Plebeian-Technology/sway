@@ -1,6 +1,7 @@
 // @lat: [[mobile-org-membership-components-design#OrgPositionsSection]]
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./ui/Text";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/Card";
 import { Markdown } from "./Markdown";
 import { NewsArticleTestimony } from "./NewsArticleTestimony";

@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-surface-components-design#BillScoreBar]]
 import React, { useEffect } from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
+import { Text } from "./ui/Text";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
 
 import { CardTitle } from "./ui/Card";

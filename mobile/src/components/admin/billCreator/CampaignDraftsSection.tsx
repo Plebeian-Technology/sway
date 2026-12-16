@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The campaign drafts section]]
 import React, { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { apiClient } from "../../../api/client";
 import { Routes } from "../../../api/routes";

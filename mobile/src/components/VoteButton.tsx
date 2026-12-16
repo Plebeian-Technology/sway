@@ -1,6 +1,7 @@
 // @lat: [[user-vote-submission#Mobile vote controls]]
 import React from "react";
-import { Pressable, Text } from "react-native";
+import { NativePressable as Pressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 import * as Haptics from "expo-haptics";
 import { pressFeedback } from "../theme/effects";
 import { useThemeStyles } from "../theme/useThemeStyles";

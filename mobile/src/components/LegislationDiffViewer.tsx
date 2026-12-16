@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { Platform, Pressable as RNPressable, Text, useWindowDimensions, View } from "react-native";
+import { Platform, useWindowDimensions, View } from "react-native";
+import { NativePressable as RNPressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 import { ChevronDown, ChevronRight, ChevronsUpDown } from "lucide-react-native";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";

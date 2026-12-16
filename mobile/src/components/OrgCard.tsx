@@ -1,6 +1,6 @@
 // @lat: [[mobile-org-membership-components-design#OrgCard]]
 import React, { useState } from "react";
-import { Text } from "react-native";
+import { Text } from "./ui/Text";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { Card, CardHeader } from "./ui/Card";

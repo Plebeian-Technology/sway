@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The organizations section]]
 import React, { useMemo, useRef, useState } from "react";
-import { Alert, Image, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Image, Switch, TextInput, View } from "react-native";
+import { Text } from "../../ui/Text";
 import * as DocumentPicker from "expo-document-picker";
 
 import { directUpload } from "../../../api/directUpload";

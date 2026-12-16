@@ -1,6 +1,8 @@
 // @lat: [[mobile-shared-primitives-design#ui/SegmentedControl]]
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { View } from "react-native";
+import { NativePressable as Pressable } from "./NativePressable";
+import { Text } from "./Text";
 import * as Haptics from "expo-haptics";
 
 import { useThemeStyles } from "../../theme/useThemeStyles";

@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "../../components/ui/Text";
 
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useRegistrationFunnel, type FunnelTraffic } from "../../hooks/admin/useRegistrationFunnel";

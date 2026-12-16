@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The testimony section#Overriding a letter's stance]]
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { PARITY_COPY } from "../../../../../app/frontend/sway_constants/parityCopy";
 import { Routes } from "../../../api/routes";

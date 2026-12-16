@@ -1,6 +1,8 @@
 // @lat: [[mobile-admin-area#The system prompts screen]]
 import React, { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
+import { NativePressable as Pressable } from "../../components/ui/NativePressable";
+import { Text } from "../../components/ui/Text";
 
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";

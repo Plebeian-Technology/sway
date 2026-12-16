@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The news articles section]]
 import React, { useState } from "react";
-import { Linking, Text, TextInput, View } from "react-native";
+import { Linking, TextInput, View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { Routes } from "../../../api/routes";
 import { useAdminMutation } from "../../../hooks/admin/useAdminMutation";

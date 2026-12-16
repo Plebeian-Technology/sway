@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The bill fields section#Declaring news evidence]]
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { Pressable } from "../../ui/Pressable";
 

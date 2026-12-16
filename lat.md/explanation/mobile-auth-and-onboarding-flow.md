@@ -67,6 +67,8 @@ The signed-out route type limits navigation to screens registered in AuthStack. 
 
 The [[mobile/src/components/PrivacyPolicyLink.tsx#PrivacyPolicyLink|Privacy Policy link]] is available before sign-in so readers can see how their phone number will be used before sharing it.
 
+The campaign headline uses one foreground color across the phrase, including in Protocol.
+
 It replaces a five-screen funnel (SignIn → PhoneEntry → PasskeyAuth → SmsFallback → SwayRegistration) with one screen. Its first view gives discoverable passkey sign-in the primary button. **Continue with phone number** opens the phone form, where the passkey action stays available above it.
 
 The sign-in, phone, code and preview buttons use the large [[mobile-shared-primitives-design#ui/Pressable|button size]]. Windows shorter than [[mobile/src/screens/AuthScreen.tsx#SHORT_AUTH_WINDOW_HEIGHT]] omit the **Cut through the noise** card below the form to shorten the page.

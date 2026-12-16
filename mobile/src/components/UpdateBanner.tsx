@@ -1,6 +1,8 @@
 // @lat: [[mobile-chrome-sheets-design#UpdateBanner]]
 import { useState } from "react";
-import { View, Text, Pressable, Linking } from "react-native";
+import { View, Linking } from "react-native";
+import { Text } from "./ui/Text";
+import { NativePressable as Pressable } from "./ui/NativePressable";
 import { X } from "lucide-react-native";
 
 import { useBootstrap } from "../state/BootstrapContext";

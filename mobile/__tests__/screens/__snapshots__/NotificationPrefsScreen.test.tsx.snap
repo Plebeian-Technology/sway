@@ -15,11 +15,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
       >
         <Text
           className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
+          selectable={true}
         >
           Notifications
         </Text>
         <Text
           className="text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-2"
+          selectable={true}
         >
           Choose how Sway reaches you. Bill of the Month is on by default; the others are opt-in.
         </Text>
@@ -67,11 +69,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   Bill of the Month announcements
                 </Text>
                 <Text
                   className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                  selectable={true}
                 >
                   We'll let you know when a new Bill of the Month is released.
                 </Text>
@@ -124,11 +128,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   Sway recorded a position from an organization you track
                 </Text>
                 <Text
                   className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                  selectable={true}
                 >
                   When Sway records a position from an organization you track on a new bill.
                 </Text>
@@ -190,11 +196,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
         >
           <Text
             className="text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
           >
             Push Notifications
           </Text>
           <Text
             className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
             testID="push-registering-status"
           >
             Registering this device…
@@ -227,17 +235,20 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
         >
           <Text
             className="text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
             testID="org-defaults-card-title"
           >
             Organization position updates
           </Text>
           <Text
             className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Get notified when Sway records or updates a position from an organization you track.
           </Text>
           <Text
             className="text-xs font-open-sans-semibold tracking-widest uppercase text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Default for newly tracked organizations
           </Text>
@@ -260,11 +271,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   New position on a bill
                 </Text>
                 <Text
                   className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                  selectable={true}
                 >
                   Notify by default when Sway records a new position from this organization.
                 </Text>
@@ -317,11 +330,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   Change in support (for/against)
                 </Text>
                 <Text
                   className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                  selectable={true}
                 >
                   Notify by default when Sway records a change in this organization's for/against position.
                 </Text>
@@ -374,11 +389,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   Summary update
                 </Text>
                 <Text
                   className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                  selectable={true}
                 >
                   Notify by default when Sway records a change to this organization's position summary.
                 </Text>
@@ -414,6 +431,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
           </View>
           <Text
             className="text-xs font-open-sans-semibold tracking-widest uppercase text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Default delivery
           </Text>
@@ -471,6 +489,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
             >
               <Text
                 className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark"
+                selectable={true}
               >
                 Every change
               </Text>
@@ -512,6 +531,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
             >
               <Text
                 className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                selectable={true}
               >
                 Daily digest
               </Text>
@@ -553,6 +573,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
             >
               <Text
                 className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                selectable={true}
               >
                 Weekly digest
               </Text>
@@ -628,6 +649,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) gran
     >
       <Text
         className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark"
+        selectable={true}
       >
         Save preferences
       </Text>
@@ -651,11 +673,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
       >
         <Text
           className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
+          selectable={true}
         >
           Notifications
         </Text>
         <Text
           className="text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-2"
+          selectable={true}
         >
           Choose how Sway reaches you. Bill of the Month is on by default; the others are opt-in.
         </Text>
@@ -703,11 +727,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   Bill of the Month announcements
                 </Text>
                 <Text
                   className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                  selectable={true}
                 >
                   We'll let you know when a new Bill of the Month is released.
                 </Text>
@@ -760,11 +786,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   Sway recorded a position from an organization you track
                 </Text>
                 <Text
                   className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                  selectable={true}
                 >
                   When Sway records a position from an organization you track on a new bill.
                 </Text>
@@ -826,11 +854,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
         >
           <Text
             className="text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
           >
             Push Notifications
           </Text>
           <Text
             className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Push notifications are enabled on this device.
           </Text>
@@ -891,6 +921,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
           >
             <Text
               className="text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+              selectable={true}
             >
               Send test notification
             </Text>
@@ -923,17 +954,20 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
         >
           <Text
             className="text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
             testID="org-defaults-card-title"
           >
             Organization position updates
           </Text>
           <Text
             className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Get notified when Sway records or updates a position from an organization you track.
           </Text>
           <Text
             className="text-xs font-open-sans-semibold tracking-widest uppercase text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Default for newly tracked organizations
           </Text>
@@ -956,11 +990,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   New position on a bill
                 </Text>
                 <Text
                   className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                  selectable={true}
                 >
                   Notify by default when Sway records a new position from this organization.
                 </Text>
@@ -1013,11 +1049,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   Change in support (for/against)
                 </Text>
                 <Text
                   className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                  selectable={true}
                 >
                   Notify by default when Sway records a change in this organization's for/against position.
                 </Text>
@@ -1070,11 +1108,13 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   Summary update
                 </Text>
                 <Text
                   className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-1"
+                  selectable={true}
                 >
                   Notify by default when Sway records a change to this organization's position summary.
                 </Text>
@@ -1110,6 +1150,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
           </View>
           <Text
             className="text-xs font-open-sans-semibold tracking-widest uppercase text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Default delivery
           </Text>
@@ -1167,6 +1208,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
             >
               <Text
                 className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark"
+                selectable={true}
               >
                 Every change
               </Text>
@@ -1208,6 +1250,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
             >
               <Text
                 className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                selectable={true}
               >
                 Daily digest
               </Text>
@@ -1249,6 +1292,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
             >
               <Text
                 className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                selectable={true}
               >
                 Weekly digest
               </Text>
@@ -1324,6 +1368,7 @@ exports[`NotificationPrefsScreen snapshots (Phase 37 Plan 06 evidence pack) load
     >
       <Text
         className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark"
+        selectable={true}
       >
         Save preferences
       </Text>

@@ -1,6 +1,8 @@
 // @lat: [[mobile-membership-state#Single Authoritative State Boundary]]
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { NativePressable as Pressable } from "../components/ui/NativePressable";
+import { Text } from "../components/ui/Text";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 

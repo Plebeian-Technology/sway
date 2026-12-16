@@ -1,6 +1,7 @@
 // @lat: [[mobile-auth-and-onboarding-flow#AddressScreen]]
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Platform, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, ScrollView, View } from "react-native";
+import { Text } from "../components/ui/Text";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Constants from "expo-constants";

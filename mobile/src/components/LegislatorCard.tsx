@@ -1,6 +1,7 @@
 // @lat: [[mobile-legislator-components-design#LegislatorCard]]
 import React, { useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Image, View } from "react-native";
+import { Text } from "./ui/Text";
 import { User } from "lucide-react-native";
 
 import { Card, CardHeader, CardContent, CardFooter } from "./ui/Card";

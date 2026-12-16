@@ -12,11 +12,13 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders empty
     >
       <Text
         className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
+        selectable={true}
       >
         Passkey Management
       </Text>
       <Text
         className="text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-2"
+        selectable={true}
       >
         Passkeys let you sign in without typing a code.
       </Text>
@@ -50,6 +52,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders empty
         >
           <Text
             className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Add this device so you can sign in on it without your phone. We'll text a code to confirm it's you.
           </Text>
@@ -116,6 +119,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders empty
               />
               <Text
                 className="text-primary-foreground-light dark:text-primary-foreground-dark text-sm font-open-sans-semibold"
+                selectable={true}
               >
                 Add a passkey
               </Text>
@@ -138,6 +142,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders empty
       </View>
       <Text
         className="text-center text-xl font-heading text-foreground-light dark:text-foreground-dark"
+        selectable={true}
       >
         No passkeys on this account.
       </Text>
@@ -158,11 +163,13 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders error
     >
       <Text
         className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
+        selectable={true}
       >
         Passkey Management
       </Text>
       <Text
         className="text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-2"
+        selectable={true}
       >
         Passkeys let you sign in without typing a code.
       </Text>
@@ -196,6 +203,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders error
         >
           <Text
             className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Add this device so you can sign in on it without your phone. We'll text a code to confirm it's you.
           </Text>
@@ -262,6 +270,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders error
               />
               <Text
                 className="text-primary-foreground-light dark:text-primary-foreground-dark text-sm font-open-sans-semibold"
+                selectable={true}
               >
                 Add a passkey
               </Text>
@@ -272,6 +281,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders error
     </View>
     <Text
       className="text-sm font-open-sans-semibold text-destructive-light dark:text-destructive-dark p-6"
+      selectable={true}
       testID="passkey-error"
     >
       boom
@@ -292,11 +302,13 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
     >
       <Text
         className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
+        selectable={true}
       >
         Passkey Management
       </Text>
       <Text
         className="text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-2"
+        selectable={true}
       >
         Passkeys let you sign in without typing a code.
       </Text>
@@ -330,6 +342,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
         >
           <Text
             className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Add this device so you can sign in on it without your phone. We'll text a code to confirm it's you.
           </Text>
@@ -396,6 +409,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
               />
               <Text
                 className="text-primary-foreground-light dark:text-primary-foreground-dark text-sm font-open-sans-semibold"
+                selectable={true}
               >
                 Add a passkey
               </Text>
@@ -448,6 +462,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   iPhone 15
                 </Text>
@@ -462,11 +477,13 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
           >
             <Text
               className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+              selectable={true}
             >
               Device: iCloud Keychain (Managed)
             </Text>
             <Text
               className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+              selectable={true}
               style={
                 {
                   "fontVariant": [
@@ -479,6 +496,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
             </Text>
             <Text
               className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+              selectable={true}
               style={
                 {
                   "fontVariant": [
@@ -512,6 +530,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
               >
                 <Text
                   className="text-base font-open-sans text-foreground-light dark:text-foreground-dark"
+                  selectable={true}
                 >
                   MacBook Air
                 </Text>
@@ -526,11 +545,13 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
           >
             <Text
               className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+              selectable={true}
             >
               Device: Unknown device
             </Text>
             <Text
               className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+              selectable={true}
               style={
                 {
                   "fontVariant": [
@@ -543,6 +564,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
             </Text>
             <Text
               className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+              selectable={true}
               style={
                 {
                   "fontVariant": [
@@ -573,11 +595,13 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loadi
     >
       <Text
         className="text-2xl font-heading text-foreground-light dark:text-foreground-dark"
+        selectable={true}
       >
         Passkey Management
       </Text>
       <Text
         className="text-base font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark mt-2"
+        selectable={true}
       >
         Passkeys let you sign in without typing a code.
       </Text>
@@ -611,6 +635,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loadi
         >
           <Text
             className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+            selectable={true}
           >
             Add this device so you can sign in on it without your phone. We'll text a code to confirm it's you.
           </Text>
@@ -677,6 +702,7 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loadi
               />
               <Text
                 className="text-primary-foreground-light dark:text-primary-foreground-dark text-sm font-open-sans-semibold"
+                selectable={true}
               >
                 Add a passkey
               </Text>

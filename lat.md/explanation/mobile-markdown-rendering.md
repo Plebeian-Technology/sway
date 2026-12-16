@@ -21,7 +21,7 @@ Identical bill summaries on screens such as bill detail and featured bills check
 
 [[mobile/src/components/Markdown.tsx#Markdown]] turns each mdast node into React Native views and text, and never interprets raw HTML.
 
-Link targets go through [[mobile/src/utils/safeUrl.ts#isSafeCitationUrl]], so an unsafe scheme shows as plain text with no link role. Reference-style links resolve through the document's definitions. Raw HTML appears as literal text, and images appear as their alt text because the layouts have no room for remote pictures. Block text classes come from the caller because React Native text styles do not inherit through views. A `selectable` prop makes the paragraphs and headings selectable text; the organization position cards pass it so a reader can copy a position.
+Link targets go through [[mobile/src/utils/safeUrl.ts#isSafeCitationUrl]], so an unsafe scheme shows as plain text with no link role. Reference-style links resolve through the document's definitions. Raw HTML appears as literal text, and images appear as their alt text because the layouts have no room for remote pictures. Block text classes come from the caller because React Native text styles do not inherit through views. Each block uses [[mobile-shared-primitives-design#ui/Text]] so readers can copy headings, paragraphs, lists, table cells and code.
 
 The parsers are ES modules, so the Jest config in [[mobile/jest.config.js]] lists them among the packages it transforms. News testimony keeps [[mobile/src/components/CitedMarkdown.tsx#CitedMarkdown]], which only needs links.
 

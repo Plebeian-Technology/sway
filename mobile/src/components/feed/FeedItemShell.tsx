@@ -1,5 +1,6 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../ui/Text";
 import { Building2, Landmark, User } from "lucide-react-native";
 
 import { useThemeStyles } from "../../theme/useThemeStyles";

@@ -62,19 +62,19 @@ const UnifiedChunkRows: React.FC<IUnifiedChunkProps> = ({ lines }) => {
                 return (
                     <tr key={key} className={`align-top ${rowBg}`}>
                         <td
-                            className={`w-10 select-none border-r border-border/50 px-2 py-0.5 text-right font-mono text-[11px] leading-5 tabular-nums ${gutterBg}`}
+                            className={`w-10 border-r border-border/50 px-2 py-0.5 text-right font-mono text-[11px] leading-5 tabular-nums ${gutterBg}`}
                         >
                             {line.old_line ?? ""}
                         </td>
                         <td
-                            className={`w-10 select-none border-r border-border/50 px-2 py-0.5 text-right font-mono text-[11px] leading-5 tabular-nums ${gutterBg}`}
+                            className={`w-10 border-r border-border/50 px-2 py-0.5 text-right font-mono text-[11px] leading-5 tabular-nums ${gutterBg}`}
                         >
                             {line.new_line ?? ""}
                         </td>
                         <td className="px-2.5 py-0.5 font-mono text-xs leading-5 text-foreground whitespace-pre-wrap break-words">
                             <span
                                 aria-hidden="true"
-                                className={`mr-2 inline-block w-2.5 select-none font-semibold ${isAdd ? "text-success" : isDel ? "text-destructive" : "text-muted-foreground"}`}
+                                className={`mr-2 inline-block w-2.5 font-semibold ${isAdd ? "text-success" : isDel ? "text-destructive" : "text-muted-foreground"}`}
                             >
                                 {sign}
                             </span>
@@ -119,7 +119,7 @@ const SplitChunkRows: React.FC<ISplitChunkProps> = ({ lines }) => {
                 return (
                     <tr key={key} className="align-top">
                         <td
-                            className={`w-10 select-none border-r border-border/50 px-2 py-0.5 text-right font-mono text-[11px] leading-5 tabular-nums ${leftGutter}`}
+                            className={`w-10 border-r border-border/50 px-2 py-0.5 text-right font-mono text-[11px] leading-5 tabular-nums ${leftGutter}`}
                         >
                             {left?.old_line ?? ""}
                         </td>
@@ -130,7 +130,7 @@ const SplitChunkRows: React.FC<ISplitChunkProps> = ({ lines }) => {
                                 <>
                                     <span
                                         aria-hidden="true"
-                                        className={`mr-1.5 inline-block w-2.5 select-none font-semibold ${leftDel ? "text-destructive" : "text-muted-foreground"}`}
+                                        className={`mr-1.5 inline-block w-2.5 font-semibold ${leftDel ? "text-destructive" : "text-muted-foreground"}`}
                                     >
                                         {leftDel ? "-" : " "}
                                     </span>
@@ -142,7 +142,7 @@ const SplitChunkRows: React.FC<ISplitChunkProps> = ({ lines }) => {
                             )}
                         </td>
                         <td
-                            className={`w-10 select-none border-r border-border/50 px-2 py-0.5 text-right font-mono text-[11px] leading-5 tabular-nums ${rightGutter}`}
+                            className={`w-10 border-r border-border/50 px-2 py-0.5 text-right font-mono text-[11px] leading-5 tabular-nums ${rightGutter}`}
                         >
                             {right?.new_line ?? ""}
                         </td>
@@ -153,7 +153,7 @@ const SplitChunkRows: React.FC<ISplitChunkProps> = ({ lines }) => {
                                 <>
                                     <span
                                         aria-hidden="true"
-                                        className={`mr-1.5 inline-block w-2.5 select-none font-semibold ${rightAdd ? "text-success" : "text-muted-foreground"}`}
+                                        className={`mr-1.5 inline-block w-2.5 font-semibold ${rightAdd ? "text-success" : "text-muted-foreground"}`}
                                     >
                                         {rightAdd ? "+" : " "}
                                     </span>

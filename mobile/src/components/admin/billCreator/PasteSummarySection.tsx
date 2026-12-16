@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The paste summary section]]
 import React, { useRef, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { PASTE_SUMMARY_SCHEMA_EXAMPLE } from "../../../../../app/frontend/components/admin/creator/llm-summary/pasteSummarySchemaExample";
 import { resolveJsonPointerOffset } from "../../../../../app/frontend/components/admin/creator/paste-summary/resolveJsonPointerOffset";

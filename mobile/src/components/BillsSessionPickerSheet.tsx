@@ -1,15 +1,7 @@
 import React, { useCallback, useState } from "react";
-import {
-    ActionSheetIOS,
-    FlatList,
-    Modal,
-    Platform,
-    Pressable as RNPressable,
-    StyleProp,
-    Text,
-    View,
-    ViewStyle,
-} from "react-native";
+import { ActionSheetIOS, FlatList, Modal, Platform, StyleProp, View, ViewStyle } from "react-native";
+import { NativePressable as RNPressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 import { useThemeStyles } from "../theme/useThemeStyles";
 import { ListRow } from "./ui/ListRow";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";

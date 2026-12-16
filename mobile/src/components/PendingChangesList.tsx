@@ -1,6 +1,7 @@
 // @lat: [[mobile-membership-state#Single Authoritative State Boundary]]
 import React, { useState } from "react";
-import { Alert, FlatList, Text, View } from "react-native";
+import { Alert, FlatList, View } from "react-native";
+import { Text } from "./ui/Text";
 
 import { PendingChangeCard } from "./PendingChangeCard";
 import { EmptyState } from "./ui/EmptyState";

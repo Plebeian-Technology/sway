@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The testimony coverage section]]
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { countNoun } from "../../../../../app/frontend/sway_utils/countNoun";
 import { formatDateTime } from "../../../../../app/frontend/sway_utils/datetimes";

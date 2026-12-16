@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-surface-components-design#DistrictVotesPanel]]
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./ui/Text";
 
 import { CardTitle } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";

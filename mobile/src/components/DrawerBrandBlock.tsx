@@ -1,6 +1,7 @@
 // @lat: [[mobile-chrome-and-scroll-layout#The drawer panel opens with a brand block]]
 import React from "react";
-import { Image, Text, View } from "react-native";
+import { Image, View } from "react-native";
+import { Text } from "./ui/Text";
 
 import { useThemeStyles } from "../theme/useThemeStyles";
 import { chromeColors } from "../theme/chrome";

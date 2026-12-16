@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, View } from "react-native";
+import { Text } from "./ui/Text";
 import { FileDiff } from "lucide-react-native";
 
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";

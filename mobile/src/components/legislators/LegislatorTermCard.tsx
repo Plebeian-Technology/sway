@@ -1,7 +1,9 @@
 // @lat: [[legislator-history-serialization#Read-only historical term agreement serialization]]
 // @lat: [[legislator-history-serialization#Why unvoted terms are rendered with distinct coverage indicators]]
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { View } from "react-native";
+import { NativePressable as Pressable } from "../ui/NativePressable";
+import { Text } from "../ui/Text";
 import { ChevronDown, ChevronUp, Vote } from "lucide-react-native";
 
 import { useThemeStyles } from "../../theme/useThemeStyles";

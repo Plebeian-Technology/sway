@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The pipeline stages section]]
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { Routes } from "../../../api/routes";
 import type { BillCreatorTabProps } from "../../../hooks/admin/useBillCreator";

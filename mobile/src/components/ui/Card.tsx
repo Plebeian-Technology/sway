@@ -1,6 +1,8 @@
 // @lat: [[mobile-shared-primitives-design#ui/Card]]
 import React from "react";
-import { Pressable as RNPressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { View, type StyleProp, type ViewStyle } from "react-native";
+import { NativePressable as RNPressable } from "./NativePressable";
+import { Text } from "./Text";
 import { useThemeStyles } from "../../theme/useThemeStyles";
 import { pressFeedback } from "../../theme/effects";
 

@@ -21,6 +21,7 @@ import { createRoot } from "react-dom/client";
 import type { ComponentType } from "react";
 import { logDev } from "app/frontend/sway_utils";
 import { registerFlashToasts } from "app/frontend/sway_utils/flashToasts";
+import { registerTextSelectionGuard } from "app/frontend/sway_utils/registerTextSelectionGuard";
 
 import App from "app/frontend/App";
 import AuthLayout from "app/frontend/components/layouts/AuthLayout";
@@ -43,6 +44,7 @@ type InertiaPageComponent = ComponentType<any> & {
 document.addEventListener("DOMContentLoaded", () => {
     ActiveStorage.start();
     registerFlashToasts();
+    registerTextSelectionGuard();
     const isEmbedPage = window.location.pathname.startsWith("/embed/");
 
     // @lat: [[application-entrypoint-bootstrap-notes#Why the entrypoint bails out when the document carries no Inertia payload]]

@@ -1,6 +1,7 @@
 // @lat: [[news-mobile-citations#Mobile summary citations#In-prose citation parsing]]
 import React from "react";
-import { Linking, Text } from "react-native";
+import { Linking } from "react-native";
+import { Text } from "./ui/Text";
 import { isSafeCitationUrl } from "../utils/safeUrl";
 
 export interface CitedMarkdownProps {
@@ -157,7 +158,7 @@ export function CitedMarkdown({
     testID,
     className,
     linkClassName,
-    selectable = false,
+    selectable,
     onOpenUrl,
 }: CitedMarkdownProps) {
     if (!content) return null;

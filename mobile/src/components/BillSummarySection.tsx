@@ -1,7 +1,9 @@
 // @lat: [[mobile-bill-surface-components-design#BillSummarySection]]
 // @lat: [[news-mobile-citations#Mobile summary citations#Atomic link boundary preservation]]
 import React, { useMemo, useState } from "react";
-import { LayoutAnimation, Platform, Pressable as RNPressable, Text, UIManager, View } from "react-native";
+import { LayoutAnimation, Platform, UIManager, View } from "react-native";
+import { NativePressable as RNPressable } from "./ui/NativePressable";
+import { Text } from "./ui/Text";
 import { ExternalLink } from "lucide-react-native";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/Card";
 import { Pressable } from "./ui/Pressable";

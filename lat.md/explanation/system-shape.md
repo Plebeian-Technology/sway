@@ -29,6 +29,16 @@ boundary is the subject of [[client-caches-and-identity]].
 The UI is Radix primitives over Tailwind, with a vendored shadcn island in
 `app/frontend/components/ui/` that keeps its own conventions.
 
+### Selectable interface text
+
+Visible text stays selectable and copyable by default, including headings, labels, and data. Selection suppression belongs on the specific gesture target that requires it.
+
+The shared [[app/frontend/components/ui/label.tsx#Label]] uses a native label so a click still activates its associated control and a double-click can select a word. The legislation diff includes line numbers and change markers in the browser's selectable text so a copied excerpt can retain its context.
+
+[[app/frontend/styles/application.css]] explicitly enables selection on link, button, tab, and switch labels because controls can resist selection with browser defaults. WebKit and Chromium use text selection when dragging a link that does not opt into dragging. The base layer lets an interaction-specific utility override selection for a dedicated gesture target.
+
+Browsers can dispatch a click when a mouse drag selects text over a control. [[app/frontend/sway_utils/registerTextSelectionGuard.ts#registerTextSelectionGuard]] suppresses that click when the drag changes the selection and intersects the control. Ordinary clicks and keyboard activation keep their native behavior.
+
 ### A component file exports components and nothing else
 
 Helpers used by a component live in their own file rather than beside it.

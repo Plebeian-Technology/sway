@@ -1,6 +1,7 @@
 // @lat: [[organization-affiliation-labels#Organization affiliation labels#A compiled position names its source]]
 import React from "react";
-import { Linking, Text } from "react-native";
+import { Linking } from "react-native";
+import { Text } from "./ui/Text";
 
 import { Pressable } from "./ui/Pressable";
 import {

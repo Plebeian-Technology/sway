@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import { Image, Linking, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Image, Linking, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "../components/ui/Text";
 import { useFocusEffect } from "@react-navigation/native";
 import { ChevronRight, ExternalLink, Mail, MapPin, Phone, X, User } from "lucide-react-native";
 

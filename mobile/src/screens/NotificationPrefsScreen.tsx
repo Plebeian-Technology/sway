@@ -1,15 +1,8 @@
 // @lat: [[mobile-notification-prefs-screen#NotificationPrefsScreen]]
 import React, { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import {
-    AccessibilityInfo,
-    ActivityIndicator,
-    AppState,
-    Linking,
-    Pressable as RNPressable,
-    ScrollView,
-    Text,
-    View,
-} from "react-native";
+import { AccessibilityInfo, ActivityIndicator, AppState, Linking, ScrollView, View } from "react-native";
+import { NativePressable as RNPressable } from "../components/ui/NativePressable";
+import { Text } from "../components/ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Notifications from "expo-notifications";
 

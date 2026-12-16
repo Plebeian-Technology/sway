@@ -1,6 +1,7 @@
 // @lat: [[mobile-admin-area#The partner reports screen]]
 import React from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking, View } from "react-native";
+import { Text } from "../../components/ui/Text";
 
 import { Card } from "../../components/ui/Card";
 import type { PartnerArticleReport, PartnerReport } from "../../hooks/admin/usePartnerReports";

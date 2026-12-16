@@ -95,9 +95,9 @@ Nothing in the panel sets a stored section against a rebuilt one. Each prompt bu
 
 ## Why the section titles are headings rather than labels
 
-Each section title is a real heading rather than a Radix `Label`. The two that name a text area are tied to it with `aria-labelledby`; the third named nothing and is simply a heading.
+Each section title is a heading. The two that name a text area are tied to it with `aria-labelledby`; the third has no associated field.
 
-Radix's Label cancels any mouse-down whose detail count is above one. That is deliberate upstream — it stops the browser selecting the label's own words when someone double-clicks to focus the field beneath it — but a title inside one can therefore never be selected by double-click at all. On this screen that cost is the point of the screen: an operator works a queue of bills by copying text out of it, and the words over each box are what they quote when they hand a bill to somebody else.
+An operator can select and copy these headings when handing a bill to someone else. The same selection policy applies to [[system-shape#One process, two languages#Selectable interface text|form labels]].
 
 The primitive was not earning the cost either. Of the three sites, one carried no `htmlFor` and sat beside its control rather than around it, so it labelled nothing and existed only for its font weight. That one keeps no association, because there was never one to keep.
 

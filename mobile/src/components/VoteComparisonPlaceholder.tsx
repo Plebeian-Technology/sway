@@ -1,6 +1,7 @@
 // @lat: [[voter-privacy-threshold#The mobile bill screen hides what the web hides]]
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./ui/Text";
 import * as Clipboard from "expo-clipboard";
 
 import { Pressable } from "./ui/Pressable";

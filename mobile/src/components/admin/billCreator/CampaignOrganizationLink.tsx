@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The campaign drafts section#Linking a campaign to an organization]]
 import React, { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
+import { Text } from "../../ui/Text";
 
 import { Routes } from "../../../api/routes";
 import { useAdminMutation } from "../../../hooks/admin/useAdminMutation";
