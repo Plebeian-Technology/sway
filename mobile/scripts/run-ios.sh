@@ -5,8 +5,6 @@ set -euo pipefail
 
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 
-scripts/xcode-node-env.sh
-
 tunnel_host="${EXPO_PUBLIC_DEV_TUNNEL_HOST:-}"
 if [ -z "$tunnel_host" ]; then
     tunnel_host="$(
@@ -24,5 +22,15 @@ else
     export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://localhost:3333}"
 fi
 
+entitlements="ios/Sway/Sway.entitlements"
+if [ -n "$tunnel_host" ] && {
+    ! grep -Fq -- "<string>webcredentials:${tunnel_host}?mode=developer</string>" "$entitlements" 2>/dev/null ||
+    ! grep -Fq -- "<string>applinks:${tunnel_host}?mode=developer</string>" "$entitlements" 2>/dev/null
+}; then
+    echo "run-ios: refreshing iOS entitlements for $tunnel_host" >&2
+    scripts/with-vault-env.sh APPLE_BUNDLE_ID -- expo prebuild --platform ios --no-install
+fi
+
+scripts/xcode-node-env.sh
 echo "run-ios: API at $EXPO_PUBLIC_API_URL" >&2
 exec scripts/with-vault-env.sh APPLE_BUNDLE_ID -- expo run:ios "$@"

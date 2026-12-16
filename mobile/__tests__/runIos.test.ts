@@ -28,7 +28,7 @@ describe("mobile/scripts/run-ios.sh", () => {
         mkdirSync(binDir);
         writeFileSync(
             join(binDir, "expo"),
-            '#!/bin/sh\nprintf "%s|%s|%s" "$EXPO_PUBLIC_API_URL" "$EXPO_PUBLIC_DEV_TUNNEL_HOST" "$*"\n',
+            '#!/bin/sh\nif [ "$1" = prebuild ]; then\n  printf "prebuild for %s: %s\\n" "$EXPO_PUBLIC_DEV_TUNNEL_HOST" "$*" >&2\n  exit 0\nfi\nprintf "%s|%s|%s" "$EXPO_PUBLIC_API_URL" "$EXPO_PUBLIC_DEV_TUNNEL_HOST" "$*"\n',
         );
         chmodSync(join(binDir, "expo"), 0o755);
     });
@@ -51,6 +51,21 @@ describe("mobile/scripts/run-ios.sh", () => {
 
         expect(result.status).toBe(0);
         expect(result.stdout).toBe("https://tunnel.example.test|tunnel.example.test|run:ios --device x");
+        expect(result.stderr).toContain("prebuild for tunnel.example.test: prebuild --platform ios --no-install");
+    });
+
+    it.each([true, false])("refreshes an existing native project only when needed (domains match: %s)", (matches) => {
+        const host = matches ? "tunnel.example.test" : "previous.example.test";
+        mkdirSync(join(root, "mobile", "ios", "Sway"), { recursive: true });
+        writeFileSync(
+            join(root, "mobile", "ios", "Sway", "Sway.entitlements"),
+            `<string>webcredentials:${host}?mode=developer</string>\n<string>applinks:${host}?mode=developer</string>\n`,
+        );
+
+        const result = run({ EXPO_PUBLIC_DEV_TUNNEL_HOST: "tunnel.example.test" });
+
+        expect(result.status).toBe(0);
+        expect(result.stderr.includes("prebuild for tunnel.example.test")).toBe(!matches);
     });
 
     it("falls back to localhost, and says so, without a tunnel", () => {
