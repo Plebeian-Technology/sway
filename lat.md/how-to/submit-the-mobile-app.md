@@ -87,3 +87,12 @@ Builds compile and upload from the machine doing the release, and the binary rea
 11. Set `MOBILE_MIN_VERSION` to the version declared in `mobile/app.config.ts` and `MOBILE_LATEST_VERSION` to the submitted build, then redeploy so the app's own update prompt tells the truth.
 
 Neither upload publishes anything on its own. On iOS that is Apple's pipeline: every build lands in TestFlight processing first, and review is a separate promotion. On Play it is this project's choice of default track. Internal TestFlight testing needs no Apple review; external testers need Beta App Review, which is a human gate at Apple and lighter than full App Store review.
+
+## Update the first iOS listing
+
+The scripts in [[scripts/ios]] prepare the iOS 1.0.0 listing through the App Store Connect API using credentials from the local shell.
+
+1. Export `APP_STORE_CONNECT_API_KEY_ID` and `APP_STORE_CONNECT_ISSUER_ID` and put the matching `.p8` key in the location described in [[submit-the-mobile-app#Build and upload]].
+2. Run `scripts/ios/asc-status` to check the editable version and preview the listing. Use `--dry-run` to preview the local text without making API requests.
+3. Run `scripts/ios/asc-sync-listing` to save `sway.vote` as the US English name and sync the listing text from `mobile/store/app-store/listing.md`.
+4. Run `scripts/ios/asc-upload-screenshots SCREENSHOTS_DIR --dry-run` to check final captures, then repeat without `--dry-run` once to append the set. The App Store icon comes from the uploaded build.

@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative "../../mobile/scripts/asc"
+
+dry_run = ARGV.delete("--dry-run")
+unless ARGV.length == 1 && !ARGV.first.start_with?("-")
+  abort "Usage: scripts/ios/asc-upload-screenshots SCREENSHOTS_DIR [--dry-run]"
+end
+
+AscClient.run_upload_screenshots("vote.sway.app", ARGV.first, replace: false, dry_run: !dry_run.nil?)

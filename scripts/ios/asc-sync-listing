@@ -1,0 +1,42 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative "../../mobile/scripts/asc"
+
+abort "Usage: scripts/ios/asc-sync-listing" unless ARGV.empty?
+
+bundle_id = "vote.sway.app"
+listing_path = File.expand_path("../../mobile/store/app-store/listing.md", __dir__)
+abort "Listing draft not found at #{listing_path}" unless File.file?(listing_path)
+
+name = AscClient.extract_bullet_value(File.read(listing_path), "App Name")
+abort "Expected sway.vote as the App Name in #{listing_path}" unless name == "sway.vote"
+
+app_id = AscClient.resolve_app_id(bundle_id)
+version = AscClient.find_ios_version(app_id)
+unless version.dig("attributes", "versionString") == "1.0.0" &&
+    version.dig("attributes", "appStoreState") == "PREPARE_FOR_SUBMISSION"
+  abort "Expected iOS 1.0.0 in Prepare for Submission"
+end
+
+info = AscClient.get("/v1/apps/#{app_id}/appInfos?limit=10").fetch("data").first
+unless info&.dig("attributes", "appStoreState") == "PREPARE_FOR_SUBMISSION"
+  abort "Expected editable App Information"
+end
+
+localizations_path = "/v1/appInfos/#{info.fetch("id")}/appInfoLocalizations"
+localizations = AscClient.get(localizations_path).fetch("data")
+locale = localizations.find { |entry| entry.dig("attributes", "locale") == "en-US" }
+abort "No en-US App Information localization" unless locale
+
+id = locale.fetch("id")
+path = "/v1/appInfoLocalizations/#{id}"
+AscClient.patch(path, {
+  data: {type: "appInfoLocalizations", id: id, attributes: {name: name}}
+})
+saved_name = AscClient.get(path).dig("data", "attributes", "name")
+abort "App Store Connect returned a different name: #{saved_name.inspect}" unless saved_name == name
+puts "Saved name: #{saved_name}"
+
+AscClient.run_sync_listing(bundle_id, listing_path, dry_run: false)
+AscClient.run_status(bundle_id)
