@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "../../mobile/scripts/asc"
+require_relative "asc-credentials"
 
 abort "Usage: scripts/ios/asc-sync-listing" unless ARGV.empty?
 
@@ -12,6 +13,7 @@ abort "Listing draft not found at #{listing_path}" unless File.file?(listing_pat
 name = AscClient.extract_bullet_value(File.read(listing_path), "App Name")
 abort "Expected sway.vote as the App Name in #{listing_path}" unless name == "sway.vote"
 
+AscCredentials.load_from_bitwarden!
 app_id = AscClient.resolve_app_id(bundle_id)
 version = AscClient.find_ios_version(app_id)
 unless version.dig("attributes", "versionString") == "1.0.0" &&

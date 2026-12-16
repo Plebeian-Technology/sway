@@ -2,11 +2,15 @@
 # frozen_string_literal: true
 
 require_relative "../../mobile/scripts/asc"
+require_relative "asc-credentials"
 
 abort "Usage: scripts/ios/asc-status [--dry-run]" unless [[], ["--dry-run"]].include?(ARGV)
 
 bundle_id = "vote.sway.app"
 listing = File.expand_path("../../mobile/store/app-store/listing.md", __dir__)
 
-AscClient.run_status(bundle_id) if ARGV.empty?
+if ARGV.empty?
+  AscCredentials.load_from_bitwarden!
+  AscClient.run_status(bundle_id)
+end
 AscClient.run_sync_listing(bundle_id, listing, dry_run: true)
