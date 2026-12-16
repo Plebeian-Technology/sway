@@ -58,6 +58,19 @@ RSpec.describe "PipelineRunsForceFail", type: :request do
     context "for a bearer client" do
       let(:bearer_headers) { authenticate_as(admin).merge("Accept" => "application/json") }
 
+      it "answers a busy bearer-key timestamp write with a retryable 503" do
+        headers = bearer_headers
+        allow_any_instance_of(ApiKey).to receive(:update).with(last_used_on_utc: anything) do
+          raise ActiveRecord::StatementTimeout.new("database is locked"), cause: SQLite3::BusyException.new
+        end
+
+        post "/pipeline_runs/#{run.id}/force_fail", params: {confirm_phrase: "force fail"}, headers: headers
+
+        expect(response).to have_http_status(:service_unavailable)
+        expect(response.parsed_body.dig("error", "code")).to eq("pipeline_stop_busy")
+        expect(run.reload.status).to eq("running")
+      end
+
       # @lat: [[mobile-bill-creator#Sections#The pipeline cleanup section]]
       it "force fails the run and answers 200 with the failed run's summary" do
         post "/pipeline_runs/#{run.id}/force_fail", params: {confirm_phrase: "force fail"}, headers: bearer_headers

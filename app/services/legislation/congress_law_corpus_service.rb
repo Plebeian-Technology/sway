@@ -49,8 +49,6 @@ module Legislation
           raise StageError, "fetch_law: US Code download contained no XML" unless corpus_present?(staged_root)
 
           yield staged_root
-          FileUtils.rm_r(raw_root) if raw_root.directory?
-          File.rename(staged_root, raw_root)
         end
       end
     rescue Faraday::Error, Zip::Error, Zlib::Error, URI::InvalidURIError => e

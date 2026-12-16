@@ -97,20 +97,27 @@ module Legislation
             end
             raise StageError, "fetch_law: US Code corpus contains no statutory sections" if section_index.empty?
 
-            persist_congress_sections(sway_locale, staged_root, section_index)
-            section_index.each_value do |section|
-              relative_path = section.fetch("path")
-              target = law_root.join(relative_path)
-              target.dirname.mkpath
-              File.rename(staged_root.join(relative_path), target)
+            index_file = Legislation::Paths.law_section_index_file(sway_locale: sway_locale)
+            staged_index = staged_root.join("section_index.json")
+            staged_index.write(JSON.pretty_generate(section_index))
+            staged_code = staged_root.join("code")
+            code = law_root.join("code")
+            if code.directory?
+              code.find do |prior|
+                destination = staged_code.join(prior.relative_path_from(code))
+                next if destination.exist?
+
+                prior.directory? ? destination.mkpath : File.link(prior, destination)
+              end
+            end
+            assets = {staged_code => code}
+            assets[raw_root] = law_root.join("raw") unless raw_root == law_root.join("raw")
+            assets[staged_index] = index_file
+            batches = stage_congress_batches(sway_locale, staged_root, section_index)
+            publish_congress_sections(assets) do
+              persist_congress_sections(sway_locale, batches)
             end
           end
-        end
-
-        index_file = Legislation::Paths.law_section_index_file(sway_locale: sway_locale)
-        index_file.dirname.mkpath
-        Legislation::AtomicWrite.write(index_file) do |temporary_index|
-          File.write(temporary_index, JSON.pretty_generate(section_index))
         end
 
         {
@@ -122,27 +129,62 @@ module Legislation
         raise StageError, "fetch_law: malformed US Code corpus: #{e.message.to_s[0, 300]}"
       end
 
-      def persist_congress_sections(sway_locale, staged_root, section_index)
-        LawSection.transaction do
-          section_index.each_slice(250) do |batch|
-            existing_paths = LawSection.where(sway_locale: sway_locale, key: batch.map(&:first)).pluck(:key, :source_path).to_h
-            rows = batch.map do |key, section|
-              source_path = section.fetch("path")
-              FetchLawService::LawSectionUpsert.ensure_same_corpus!(
-                sway_locale: sway_locale, key: key, existing_path: existing_paths[key], source_path: source_path
-              )
-              {
-                sway_locale_id: sway_locale.id,
-                key: key,
-                article: section.fetch("article"),
-                section: File.basename(source_path, ".md"),
-                title: section.fetch("title"),
-                body: staged_root.join(source_path).read,
-                source_path: source_path
-              }
+      def publish_congress_sections(assets)
+        backups = {} #: Hash[Pathname, Pathname]
+        published = {} #: Hash[Pathname, Pathname]
+        begin
+          LawSection.transaction(requires_new: true) do
+            yield
+            assets.each do |source, target|
+              if target.exist?
+                backup = target.dirname.join(".previous-#{target.basename}-#{SecureRandom.hex(6)}")
+                File.rename(target, backup)
+                backups[target] = backup
+              end
+              File.rename(source, target)
+              published[target] = source
             end
-            LawSection.upsert_all(rows, unique_by: :idx_law_sections_on_locale_key, returning: false)
           end
+        rescue
+          published.each { |target, source| File.rename(target, source) }
+          backups.each { |target, backup| File.rename(backup, target) }
+          raise
+        else
+          backups.each_value { |backup| FileUtils.rm_rf(backup) }
+        end
+      end
+
+      def stage_congress_batches(sway_locale, staged_root, section_index)
+        section_index.each_slice(250).with_index.map do |batch, index|
+          rows = batch.map do |key, section|
+            source_path = section.fetch("path")
+            {
+              sway_locale_id: sway_locale.id,
+              key: key,
+              article: section.fetch("article"),
+              section: File.basename(source_path, ".md"),
+              title: section.fetch("title"),
+              body: staged_root.join(source_path).read,
+              source_path: source_path
+            }
+          end
+          path = staged_root.join("batch-#{index}.json")
+          path.write(JSON.generate(rows))
+          path
+        end
+      end
+
+      def persist_congress_sections(sway_locale, batches)
+        batches.each do |path|
+          rows = JSON.parse(path.read)
+          existing_paths = LawSection.where(sway_locale: sway_locale, key: rows.pluck("key")).pluck(:key, :source_path).to_h
+          rows.each do |row|
+            key = row.fetch("key")
+            FetchLawService::LawSectionUpsert.ensure_same_corpus!(
+              sway_locale: sway_locale, key: key, existing_path: existing_paths[key], source_path: row.fetch("source_path")
+            )
+          end
+          LawSection.upsert_all(rows, unique_by: :idx_law_sections_on_locale_key, returning: false)
         end
       end
 

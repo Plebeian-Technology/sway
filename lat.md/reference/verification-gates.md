@@ -173,7 +173,7 @@ Two environments produce misleading reds, one lane self-skips, and one lane repo
 
 - A worktree carries tracked files only, so `scripts/dip/secrets-root.sh` runs first; Rails credentials read as absent there, and [[run-the-stack#Git inside a worktree's container|git needs the mount that script writes]]
 - `verify` can starve its own lanes under contention, so a red lane deserves a solo rerun before being believed
-- [[.rubocop.yml]] excludes nested checkouts under `.worktrees/**/*` as well as `.claude/**/*`; directory exclusions ending in `/**/*` prune their dependency trees before target enumeration.
+- [[.rubocop.yml]] excludes nested checkouts under `worktrees/**/*`, `.worktrees/**/*` and `.claude/**/*`. These directory exclusions keep the nested copies out of RuboCop's project index, including during staged-file linting.
 - System specs self-skip with a logged message when no Chrome or Chromium binary is found
 - The rbs collection installs into `tmp/rbs-cache` through `XDG_CACHE_HOME` rather than `~/.cache/rbs`, which is not writable from every context this gate runs in
 - From a linked worktree under `.claude/worktrees`, rubocop reads the main checkout's `.rubocop.yml` as an ancestor config as well as this checkout's, and that one's `AllCops.Exclude` holds `.claude/**/*` relative to the main root — so `--force-exclusion` drops every file named on the command line and the run reports `target_file_count: 0`, which reads exactly like a clean tree. `--ignore-parent-exclusion` and an explicit `--config` each fix it; `bin/rubocop` pins the config already, a bare `bundle exec rubocop` does not

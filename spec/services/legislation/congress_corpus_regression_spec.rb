@@ -90,14 +90,44 @@ RSpec.describe "Congress corpus acquisition regressions" do
 
   # @lat: [[legislation-pipeline#Congress law corpus acquisition#The SQLite writer is reserved for persistence]]
   it "downloads and prepares every section before opening the write transaction" do
-    expect(LawSection).to receive(:transaction).and_wrap_original do |transaction, &write|
+    expect(LawSection).to receive(:transaction).and_wrap_original do |transaction, **options, &write|
       expect(http).to have_received(:get).with(archive_url)
       staged_sections = Dir.glob(law_root.join(".congress-sections-*/code/42/*.md").to_s)
       expect(staged_sections.map { |path| File.basename(path) }).to match_array(%w[1983.md 1984.md])
-      transaction.call(&write)
+      batches = Dir.glob(law_root.join(".congress-sections-*/batch-*.json").to_s)
+      expect(batches.length).to eq(1)
+      rows = JSON.parse(File.read(batches.fetch(0)))
+      expect(rows.to_h { |row| [row.fetch("source_path"), row.fetch("body")] }).to eq(
+        staged_sections.to_h { |path| ["code/42/#{File.basename(path)}", File.read(path)] }
+      )
+      transaction.call(**options, &write)
     end
 
     FetchLawService.new(run: run).call
+  end
+
+  it "restores the previous rows and files if the readiness index cannot be installed" do
+    FetchLawService.new(run: run).call
+    rows = LawSection.where(sway_locale: congress_locale).order(:id)
+    prior_rows = rows.pluck(:id, :title, :body)
+    index = law_root.join("section_index.json")
+    prior_index = index.read
+    section = law_root.join("code/42/1983.md")
+    prior_body = section.read
+    raw = law_root.join("raw")
+    raw.join("usc42.xml").rename(raw.join("previous.xml.bak"))
+    archive = CongressCorpusRegressionSpecHelpers.zip_bytes({"usc42.xml" => xml.gsub("Every person", "Any person")})
+    allow(http).to receive(:get).with(archive_url, &CongressCorpusRegressionSpecHelpers.stream(archive))
+    allow(File).to receive(:rename).and_call_original
+    allow(File).to receive(:rename).with(satisfy { |source| File.basename(source) == "section_index.json" }, index)
+      .and_raise(Errno::ENOSPC)
+
+    expect { FetchLawService.new(run: run).call }.to raise_error(Errno::ENOSPC)
+    expect(rows.pluck(:id, :title, :body)).to eq(prior_rows)
+    expect(index.read).to eq(prior_index)
+    expect(section.read).to eq(prior_body)
+    expect(raw.children).to eq([raw.join("previous.xml.bak")])
+    expect(raw.join("previous.xml.bak").read).to eq(xml)
   end
 
   it "preserves a section from another corpus when the bulk import encounters a citation collision" do
@@ -120,6 +150,17 @@ RSpec.describe "Congress corpus acquisition regressions" do
 
     expect(Legislation::Traffic).to receive(:cache_hit).with("uscode.house.gov")
     expect { FetchLawService.new(run: run).call }.not_to change { LawSection.where(sway_locale: congress_locale).count }
+  end
+
+  it "keeps the row and source file for a section omitted from a subsequent import" do
+    FetchLawService.new(run: run).call
+    prior = LawSection.find_by!(sway_locale: congress_locale, key: "art_42__sec_1984")
+    law_root.join("raw/usc42.xml").write(xml.sub(/<section identifier="[^"]+s1984".*?<\/section>/m, ""))
+
+    FetchLawService.new(run: run).call
+
+    expect(law_root.join(prior.reload.source_path).read).to eq(prior.body)
+    expect(JSON.parse(law_root.join("section_index.json").read)).not_to have_key(prior.key)
   end
 
   it "does not publish the first title when the next download fails and retries cleanly" do

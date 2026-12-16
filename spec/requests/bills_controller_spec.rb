@@ -2455,6 +2455,21 @@ RSpec.describe "BillsController", type: :request do
     end
 
     # @lat: [[mobile-bill-creator#Sections#The pipeline run controls section]]
+    it "answers a busy bearer-key timestamp write with a retryable 503" do
+      _sway_locale, user = setup
+      run = create(:legislation_pipeline_run, :running)
+      headers = authenticate_as(user)
+      allow_any_instance_of(ApiKey).to receive(:update).with(last_used_on_utc: anything) do
+        raise ActiveRecord::StatementTimeout.new("database is locked"), cause: SQLite3::BusyException.new
+      end
+
+      delete cancel_pipeline_run_bill_path(run.id), headers: headers
+
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.parsed_body.dig("error", "code")).to eq("pipeline_stop_busy")
+      expect(run.reload.status).to eq("running")
+    end
+
     it "returns a retryable 503 when SQLite cannot acquire the write lock" do
       _sway_locale, user = setup
       run = create(:legislation_pipeline_run, :running)

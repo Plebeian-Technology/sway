@@ -2,10 +2,11 @@
 
 class BillsController < ApplicationController
   include PipelineStopResponses
-
   include SwayGoogleCloudStorage
   include LegislationPipelineRunSourcing
   include RecordsBillViews
+
+  prepend_around_action :handle_pipeline_stop_contention, only: :cancel_pipeline_run_bill
 
   skip_before_action :authenticate_sway_user!, only: %i[index show past_of_the_month]
 
@@ -652,6 +653,7 @@ class BillsController < ApplicationController
   def cancel_pipeline_run_bill
     run = LegislationPipelineRun.find(params[:id])
     back_path = pipeline_back_path(run.bill_id)
+    @pipeline_stop_back_path = back_path
     cancelled = run.with_lock do
       next false unless run.can_mark_cancelled?
 
@@ -664,10 +666,6 @@ class BillsController < ApplicationController
     else
       respond_after_write(back_path, status: :see_other, alert: "Cannot cancel run in status=#{run.status}")
     end
-  rescue ActiveRecord::StatementTimeout => e
-    raise unless e.cause.is_a?(SQLite3::BusyException)
-
-    respond_to_pipeline_stop_contention(back_path || pipeline_runs_path)
   end
 
   # @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart]]

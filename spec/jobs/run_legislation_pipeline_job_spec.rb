@@ -1198,6 +1198,24 @@ RSpec.describe RunLegislationPipelineJob do
       allow(ParseSectionsService).to receive(:new).and_raise(BillProcessingError, "always fails")
     end
 
+    it "preserves an operator stop during the fifth failing service call" do
+      calls = 0
+      allow(ParseSectionsService).to receive(:new) do
+        calls += 1
+        if calls == described_class::CONSECUTIVE_FAILURE_BUDGET
+          operator_run = LegislationPipelineRun.find(run.id)
+          operator_run.error_message = "Force-failed by admin"
+          operator_run.force_fail!
+        end
+        raise BillProcessingError, "always fails"
+      end
+
+      described_class.new.perform(run.id)
+
+      expect(run.reload).to have_attributes(status: "failed", error_message: "Force-failed by admin")
+      expect(PipelineActivityLogEntry.where(event_type: "stage_budget_tripped")).not_to exist
+    end
+
     it "aborts the stage after 5 consecutive bill failures and emits stage_budget_tripped" do
       expect {
         described_class.new.perform(run.id)
@@ -2015,9 +2033,11 @@ RSpec.describe RunLegislationPipelineJob do
       end
     end
 
-    it "leaves a run that is already terminal-failed alone (idempotent)" do
-      run = create(:legislation_pipeline_run, status: "queued")
-      run.update_columns(status: "failed", error_message: "preexisting")
+    it "preserves a force-fail committed after the finalizer loaded the running row" do
+      run = create(:legislation_pipeline_run, status: "running")
+      operator_run = LegislationPipelineRun.find(run.id)
+      operator_run.error_message = "preexisting"
+      operator_run.force_fail!
 
       expect(SwayLogging).not_to receive(:error).with(
         "run_legislation_pipeline.non_terminal_at_finalize", anything
@@ -2583,6 +2603,23 @@ RSpec.describe RunLegislationPipelineJob do
       expect(run.status).to eq("failed")
       expect(run.completed_at).to be_present
       expect(run.error_message.length).to eq(500)
+    end
+
+    %w[cancelled failed].each do |terminal_status|
+      it "preserves the operator's #{terminal_status} result after a stale worker fails" do
+        worker_run = create(:legislation_pipeline_run, status: "fetching_law")
+        operator_run = LegislationPipelineRun.find(worker_run.id)
+        if terminal_status == "failed"
+          operator_run.error_message = "Force-failed by admin"
+          operator_run.force_fail!
+        else
+          operator_run.mark_cancelled!
+        end
+
+        job.send(:handle_run_failure, worker_run, StageError.new("import failed"))
+
+        expect(worker_run.reload).to have_attributes(status: terminal_status, error_message: operator_run.error_message)
+      end
     end
 
     it "does not attempt transition when run is already terminal" do

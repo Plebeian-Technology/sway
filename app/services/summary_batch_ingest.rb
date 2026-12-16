@@ -472,11 +472,14 @@ class SummaryBatchIngest
 
   # @lat: [[llm-summaries#Batch summarisation#Why the waiting state loops back to summarizing]]
   def finish_run!
-    return if run.pipeline_run_summary_batches.pending_ingest.exists?
+    run.with_lock do
+      return if LegislationPipelineRun::TERMINAL_STATUSES.include?(run.status.to_sym)
+      return if run.pipeline_run_summary_batches.pending_ingest.exists?
 
-    run.resume_summary_batch! if run.can_resume_summary_batch?
-    run.complete_summarize! if run.can_complete_summarize?
-    PipelineRunFinalizer.call(run: run)
+      run.resume_summary_batch! if run.can_resume_summary_batch?
+      run.complete_summarize! if run.can_complete_summarize?
+      PipelineRunFinalizer.call(run: run)
+    end
     SwayLogging.info("summary_batch_ingest.run_finished", run_id: run.id, status: run.status)
   end
 

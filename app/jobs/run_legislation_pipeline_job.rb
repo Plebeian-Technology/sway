@@ -342,9 +342,12 @@ class RunLegislationPipelineJob < ApplicationJob
       )
     end
     SwayLogging.info("run_legislation_pipeline.start", run_id: run.id, origin: origin)
-    return false if origin == "resume" && normalize_for_resume(run)
+    run.with_lock do
+      return false unless LegislationPipelineRun::PHASE_52_NON_TERMINAL_STATES.include?(run.status.to_sym)
+      return false if origin == "resume" && normalize_for_resume(run)
 
-    run.start_running! if run.can_start_running?
+      run.start_running! if run.can_start_running?
+    end
 
     pre_seed_single_bill_pipeline_run_bill!(run)
     hydrate_pipeline_run_bills_from_disk!(run)
@@ -361,8 +364,6 @@ class RunLegislationPipelineJob < ApplicationJob
 
   # @lat: [[legislation-pipeline#Runs, resume and restart#Discrete stage execution encapsulates dispatch and failure boundaries]]
   def execute_stage!(run, stage, auto_included: false)
-    check_run_active!(run, stage: stage)
-
     # @lat: [[legislation-pipeline#Runs, resume and restart#Auto-include execution context is scoped and cleared in ensure]]
     if auto_included
       Pipeline::Current.current_auto_include_context = {
@@ -374,7 +375,10 @@ class RunLegislationPipelineJob < ApplicationJob
 
     awaiting_batch = false
     begin
-      run.public_send(:"start_#{stage}!") if run.respond_to?(:"can_start_#{stage}?") && run.public_send(:"can_start_#{stage}?")
+      run.with_lock do
+        check_run_active!(run, stage: stage)
+        run.public_send(:"start_#{stage}!") if run.respond_to?(:"can_start_#{stage}?") && run.public_send(:"can_start_#{stage}?")
+      end
 
       if RUN_LEVEL_STAGES.include?(stage)
         run_run_level_stage(run, stage, auto_included: auto_included)
@@ -384,13 +388,15 @@ class RunLegislationPipelineJob < ApplicationJob
         raise StageError, "stage #{stage} is not classified as RUN_LEVEL or BILL_LEVEL"
       end
 
-      check_run_active!(run, stage: stage)
+      run.with_lock do
+        check_run_active!(run, stage: stage)
 
-      # @lat: [[llm-summaries#Batch summarisation#Why no job waits on a batch]]
-      if awaiting_batch
-        run.await_summary_batch! if run.can_await_summary_batch?
-      elsif run.respond_to?(:"can_complete_#{stage}?") && run.public_send(:"can_complete_#{stage}?")
-        run.public_send(:"complete_#{stage}!")
+        # @lat: [[llm-summaries#Batch summarisation#Why no job waits on a batch]]
+        if awaiting_batch
+          run.await_summary_batch! if run.can_await_summary_batch?
+        elsif run.respond_to?(:"can_complete_#{stage}?") && run.public_send(:"can_complete_#{stage}?")
+          run.public_send(:"complete_#{stage}!")
+        end
       end
     rescue StateMachines::InvalidTransition => e
       SwayLogging.warn(
@@ -517,13 +523,16 @@ class RunLegislationPipelineJob < ApplicationJob
         consecutive_failures += 1
 
         if consecutive_failures >= CONSECUTIVE_FAILURE_BUDGET
-          run.update_columns(error_message: "aborted_after_#{CONSECUTIVE_FAILURE_BUDGET}_consecutive_#{stage}_failures")
-          PipelineActivityLogger.log_stage_budget_tripped!(
-            run: run,
-            stage: stage,
-            consecutive_failures: consecutive_failures,
-            last_failed_bill_run: bill_run
-          )
+          run.with_lock do
+            check_run_active!(run, stage: stage, processed_count: processed_count)
+            run.update_columns(error_message: "aborted_after_#{CONSECUTIVE_FAILURE_BUDGET}_consecutive_#{stage}_failures")
+            PipelineActivityLogger.log_stage_budget_tripped!(
+              run: run,
+              stage: stage,
+              consecutive_failures: consecutive_failures,
+              last_failed_bill_run: bill_run
+            )
+          end
           raise StageError, "stage #{stage} aborted after #{CONSECUTIVE_FAILURE_BUDGET} consecutive failures"
         end
       rescue => e
@@ -749,16 +758,21 @@ class RunLegislationPipelineJob < ApplicationJob
   def handle_run_failure(run, error)
     return if run.nil?
 
-    run.update_columns(error_message: error.message.to_s.truncate(500))
-    # @lat: [[pipeline-run-failure-handling#Why OperatorAbortError bypasses handle_run_failure entirely]]
-    if run.can_mark_failed?
-      run.mark_failed!
-    elsif run.can_force_fail?
-      run.force_fail!
-    else
-      SwayLogging.warn(
-        "[RunLegislationPipelineJob] handle_run_failure: run ##{run.id} already in terminal state #{run.status.inspect}; no transition applied"
-      )
+    # @lat: [[pipeline-run-failure-handling#Choosing mark_failed vs force_fail]]
+    run.with_lock do
+      unless run.can_mark_failed? || run.can_force_fail?
+        SwayLogging.warn(
+          "[RunLegislationPipelineJob] handle_run_failure: run ##{run.id} already in terminal state #{run.status.inspect}; no transition applied"
+        )
+        return
+      end
+
+      run.error_message = error.message.to_s.truncate(500)
+      if run.can_mark_failed?
+        run.mark_failed!
+      else
+        run.force_fail!
+      end
     end
 
     # @lat: [[pipeline-run-failure-handling#Why OperatorAbortError bypasses handle_run_failure entirely]]

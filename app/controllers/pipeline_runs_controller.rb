@@ -4,6 +4,8 @@
 class PipelineRunsController < ApplicationController
   include PipelineStopResponses
 
+  prepend_around_action :handle_pipeline_stop_contention, only: :force_fail
+
   before_action :verify_is_sway_admin
 
   def index
@@ -28,6 +30,7 @@ class PipelineRunsController < ApplicationController
       pipeline_runs_path
     end
 
+    @pipeline_stop_back_path = back_path
     if run.can_force_fail? && params[:confirm_phrase].to_s.strip != "force fail"
       return respond_after_write(back_path, errors: {pipeline: "Confirmation phrase mismatch"})
     end
@@ -50,10 +53,6 @@ class PipelineRunsController < ApplicationController
     end
 
     respond_after_write(back_path, notice: "Run ##{run.id} force-failed", json: force_failed_run_json(run))
-  rescue ActiveRecord::StatementTimeout => e
-    raise unless e.cause.is_a?(SQLite3::BusyException)
-
-    respond_to_pipeline_stop_contention(back_path || pipeline_runs_path)
   end
 
   # @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#The admin surface is index-only]]

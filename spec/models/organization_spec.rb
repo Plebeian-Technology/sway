@@ -6,6 +6,7 @@
 # Database name: primary
 #
 #  id             :integer          not null, primary key
+#  house          :boolean          default(FALSE), not null
 #  icon_url       :string
 #  name           :string           not null
 #  name_key       :string           not null
@@ -15,6 +16,7 @@
 #
 # Indexes
 #
+#  index_organizations_on_house                   (house) UNIQUE WHERE house = 1
 #  index_organizations_on_normalized_global_name  (name_key) UNIQUE WHERE sway_locale_id IS NULL
 #  index_organizations_on_normalized_local_name   (name_key,sway_locale_id) UNIQUE WHERE sway_locale_id IS NOT NULL
 #  index_organizations_on_sway_locale_id          (sway_locale_id)

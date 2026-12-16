@@ -42,7 +42,10 @@ module Legislation
       private
 
       def load_congress_corpus: (sway_locale: SwayLocale, law_root: Pathname) -> FetchLawService::stats_payload
-      def persist_congress_sections: (SwayLocale sway_locale, Pathname staged_root, Hash[String, Hash[String, String]] section_index) -> void
+      def publish_congress_sections: (Hash[Pathname, Pathname] assets) { () -> void } -> void
+
+      def stage_congress_batches: (SwayLocale sway_locale, Pathname staged_root, Hash[String, Hash[String, String]] section_index) -> Array[Pathname]
+      def persist_congress_sections: (SwayLocale sway_locale, Array[Pathname] batches) -> void
       def load_pdf_corpus: (sway_locale: SwayLocale, law_root: Pathname) -> FetchLawService::stats_payload
       def resolve_configured_local_dir: (Pathname law_root) -> Pathname
       def configured_raw_root: (Pathname law_root) -> Pathname

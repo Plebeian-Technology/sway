@@ -436,7 +436,7 @@ Force-failing a global run can return the operator to the Bill Creator Pipeline 
 
 The administrative failure reason is stored before the state-machine event so the failed run retains why an operator stopped it.
 
-[[app/controllers/pipeline_runs_controller.rb#PipelineRunsController#force_fail]] assigns the operator reason before firing the state-machine event. The reason, terminal transition and operator audit entry commit together. Both stop actions reload and check the run under the write lock. If SQLite exhausts its wait for the lock, the web shows a retry message and the bearer API returns a retryable 503.
+[[app/controllers/pipeline_runs_controller.rb#PipelineRunsController#force_fail]] assigns the operator reason before firing the state-machine event. The reason, terminal transition and operator audit entry commit together. Both stop actions reload and check the run under the write lock. If SQLite exhausts its wait during bearer authentication or the stop action, the web shows a retry message and the bearer API returns a retryable 503.
 
 #### The orphan lookup wrapper remains test-visible
 
@@ -746,9 +746,9 @@ Some US Code titles publish multiple enacted provisions with the same canonical 
 
 ### The SQLite writer is reserved for persistence
 
-The Congress importer bulk-upserts the staged sections in one transaction. Keeping downloads, ZIP extraction, XML parsing and file publication outside that transaction shortens the time other writes wait for SQLite's single writer.
+The Congress importer bulk-upserts the staged sections in one transaction. Keeping downloads, ZIP extraction, XML parsing and file generation outside that transaction shortens the time other writes wait for SQLite's single writer.
 
-The section bodies stay on disk during staging and are read in batches for persistence, which bounds memory use. The upsert keeps existing section IDs and rejects collisions with other corpora before committing. The index is published after the section files are in place.
+Before the transaction, the importer packs the prepared rows, including their bodies, into files of up to 250 rows. The transaction reads one file per batch, bounding memory and avoiding a file lookup per section while other writers wait. The upsert keeps existing section IDs and rejects collisions with other corpora before committing. Files backing existing rows omitted from a refresh are linked into the staged directory. Under the corpus lock, the transaction installs the prepared section directory, any new raw directory, and finally the index using same-filesystem renames. A failed rename or database commit restores the previous files and rows.
 
 ## Maryland PDF law corpus acquisition
 

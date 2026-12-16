@@ -13,7 +13,7 @@ lat:
 
 An earlier "prefer force_fail" version always took the `force_fail` branch, which made `mark_failed` dead code and mis-tagged routine queued/running failures as operator-initiated `force_fail` events in the audit log — and audit-log consumers tell events apart by which event fired.
 
-`handle_run_failure` therefore prefers the more-specific `mark_failed` when available (queued/running), and keeps `force_fail` for the mid-stage `*ing_*` cases it was designed for. When neither guard fires, it logs explicitly so an operator reading the log can tell "intentional no-op" from "state machine missed."
+`handle_run_failure` therefore prefers the more-specific `mark_failed` when available (queued/running), and keeps `force_fail` for the mid-stage `*ing_*` cases it was designed for. The worker checks both guards under the run lock, which reloads the operator’s latest status before writing the failure reason. The worker also reloads under the run lock before starting or completing stages, resuming a run, recording a failure-budget trip or finalizing. Batch ingest takes the same lock before completing its summary stage. Services and network calls execute outside these transitions. A terminal run keeps its existing reason. When neither guard fires, it logs explicitly so an operator reading the log can tell "intentional no-op" from "state machine missed."
 
 ## Activity log ordering
 
