@@ -10,7 +10,13 @@ class MirroredAssetUrl
       return external_fallback_url(fallback) if attachment.nil?
       return external_fallback_url(fallback) unless attachment.attached?
 
-      Rails.application.routes.url_helpers.rails_storage_proxy_url(attachment, **url_options)
+      routes = Rails.application.routes.url_helpers
+      request = Current.request
+      if Rails.env.development? && request
+        return "#{request.base_url}#{routes.rails_storage_proxy_path(attachment, host: request.host)}"
+      end
+
+      routes.rails_storage_proxy_url(attachment, **url_options)
     rescue => e
       SwayLogging.warn("MirroredAssetUrl.for failed error=#{e.class}: #{e.message}")
       external_fallback_url(fallback)

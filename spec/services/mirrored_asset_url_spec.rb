@@ -23,6 +23,20 @@ RSpec.describe MirroredAssetUrl do
       expect(result).to start_with("http")
     end
 
+    it "uses the origin of a development request for a mirrored photo" do
+      attach_photo(legislator)
+      allow(Rails.env).to receive(:development?).and_return(true)
+
+      %w[https://dev.example.test https://localhost:3333].each do |origin|
+        request = ActionDispatch::Request.new(Rack::MockRequest.env_for(origin))
+
+        Current.set(request: request) do
+          result = described_class.for(legislator.photo, fallback: legislator.photo_url)
+          expect(result).to start_with("#{origin}/rails/active_storage/blobs/proxy/")
+        end
+      end
+    end
+
     it "gives the original address when we hold no copy" do
       result = described_class.for(legislator.photo, fallback: legislator.photo_url)
 

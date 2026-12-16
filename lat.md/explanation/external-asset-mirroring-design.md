@@ -93,6 +93,6 @@ With no scheme and no single leading `/` (protocol-relative `//` is excluded) it
 
 ### Why route options win over mailer options
 
-`#url_options` merges the route settings on top of the mailer settings.
+Mirrored assets use the incoming origin during a development request. For other calls, `#url_options` merges the route settings on top of the mailer settings.
 
-The route settings win, because in development they are the only ones the browser can reach: the mail settings there name port 3000, which is the Rails container, while the browser talks to Caddy on port 3333 over https. An address on port 3000 is a different origin, and the browser refuses to load it. The mail settings still supply the host name under test, where the route settings carry a protocol and no host. In production the two are set from the same values, so the order does not matter there.
+Development clients can reach the same Rails process through Caddy on port 3333 or through the HTTPS tunnel. Adding the signed storage path to [[app/models/current.rb]]'s request origin keeps the image on the address that client reached. The mail settings still supply the host under test, where the route settings carry a protocol and no host. In production the two are set from the same values.
