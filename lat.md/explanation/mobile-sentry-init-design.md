@@ -10,13 +10,12 @@ lat:
 - No session replay, so a user's on-screen actions are never recorded.
 - Only 20% of traces are sampled in production, to keep bandwidth and cost
   down.
-- [[mobile/src/observability/sentry.ts#initSentry]] skips initialization on the iOS Simulator for both development and release-mode bundles.
+- [[mobile/src/observability/sentry.ts#initSentry]] skips initialization on the iOS Simulator and Android emulators in both development and release-mode bundles. The guard also keeps the local collector off on virtual devices.
 - Development never reaches Sentry. It reports to a collector on the
   machine running the dev server instead, so local noise stays out of the
   production data and no error leaves that machine (see
   [[docs/explanation/local-error-reporting-design.md|Local error reporting design]]).
-  The Android emulator can reach the collector. The collector listens on
-  loopback, so a phone on the network cannot reach it.
+  The collector listens on loopback.
 
 For how the push-token breadcrumb hook (`scrubPushTokenBreadcrumb`) keeps native push tokens out of Sentry events, see [[docs/explanation/sway-error-scrubber-design.md|SwayErrorScrubber design notes]].
 
@@ -24,7 +23,7 @@ Uploading source maps from real release builds is the build pipeline's job, via 
 
 ## Why debug: true only in the local-collector branch
 
-The SDK says nothing when a send fails, and this collector's whole failure mode is silence: the address was right, the emulator could reach the collector, the error was thrown, and nothing arrived.
+The SDK normally stays silent when a send fails, even when the collector address is valid.
 
 `debug: true` is only on in development, where the extra Metro output is the point.
 

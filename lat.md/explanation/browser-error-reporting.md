@@ -58,11 +58,10 @@ The collector's address is read in three places, and which place a value belongs
 to follows from which process needs it.
 
 The web and test containers get theirs from the dip scripts, because those
-processes run under dip. The mobile app does not: Expo runs on the host, so its
-address is read by the tool environment the host shell already loads, and the
-stored value names localhost while the app rewrites it for the Android emulator,
-which reaches its host under a different address. The editor's own integration
-reads a third value the same way.
+processes run under dip. Expo runs on the host, so the mobile app's address comes
+from the host shell's environment. The mobile SDK initializes only on
+[[mobile-sentry-init-design#Mobile Sentry init design|physical devices]]. The
+editor's own integration reads a third value from the host environment.
 
 Every one of them is a per-machine file that git ignores, so no tracked file
 holds a token or an address, and every one of them resolves to empty when the

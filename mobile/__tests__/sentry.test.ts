@@ -14,8 +14,13 @@ import { Platform } from "react-native";
 
 import { initSentry } from "../src/observability/sentry";
 
-test.each([true, false])("skips Sentry on iOS Simulator with __DEV__ set to %s", (dev) => {
-    const restorePlatform = jest.replaceProperty(Platform, "OS", "ios").restore;
+test.each([
+    ["ios", true],
+    ["ios", false],
+    ["android", true],
+    ["android", false],
+] as const)("skips Sentry on virtual %s devices with __DEV__ set to %s", (platform, dev) => {
+    const restorePlatform = jest.replaceProperty(Platform, "OS", platform).restore;
     const devGlobal = globalThis as { __DEV__?: boolean };
     const originalDev = devGlobal.__DEV__;
     const config = Constants.expoConfig as { extra: Record<string, unknown> };
