@@ -142,9 +142,11 @@ A development run needs only the bundle id, which is not secret, so unlocking a 
 
 ### The simulator build uses the dev tunnel when one is configured
 
-[[mobile/scripts/run-ios.sh]] points the app at `https://<tunnel>` when `DEV_TUNNEL_HOST` is set in `deploy/config/sway.env`, and at `https://localhost:3333` otherwise. An exported `EXPO_PUBLIC_DEV_TUNNEL_HOST` or `EXPO_PUBLIC_API_URL` wins.
+The iOS, Android, and Metro launchers use the configured tunnel for Rails requests and fall back to `https://localhost:3333`. [[mobile/scripts/dev-api-env.sh]] gives exported `EXPO_PUBLIC_DEV_TUNNEL_HOST` and `EXPO_PUBLIC_API_URL` precedence.
 
-The launcher runs Expo prebuild when the generated iOS entitlements lack either claim for the configured tunnel. Expo can reuse an existing native project, so its signed entitlements can lag behind the host used by the JavaScript app.
+[[mobile/scripts/run-ios.sh]] runs Expo prebuild when the generated iOS entitlements lack either claim for the configured tunnel. Expo can reuse an existing native project, so its signed entitlements can lag behind the host used by the JavaScript app. Android emulators can reach the tunnel directly, and its public certificate works with the emulator's trust store.
+
+When Metro serves a debug bundle, its API URL takes precedence over the value embedded at native build time. This lets an installed debug app follow the current tunnel after the Metro server restarts. Release bundles read the embedded configuration.
 
 iOS creates or uses a passkey only for a domain whose association file it can fetch from the public internet, so against `localhost` every passkey ceremony fails with "not associated with domain". The tunnel host is the one name that works. Reading it from the file `scripts/dip/dev.sh` already loads means a single entry sets the Rails host, the passkey domain and the app's associated domain together, and two copies cannot drift. The fallback prints a warning that names the missing value, because the localhost build otherwise looks healthy until sign-in.
 

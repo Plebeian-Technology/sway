@@ -16,9 +16,13 @@ describe("mobile/scripts/run-ios.sh", () => {
 
     beforeEach(() => {
         root = mkdtempSync(join(tmpdir(), "run-ios-"));
-        ["mobile/scripts/run-ios.sh", "mobile/scripts/with-vault-env.sh", "mobile/scripts/xcode-node-env.sh"].forEach(
-            copy,
-        );
+        [
+            "mobile/scripts/dev-api-env.sh",
+            "mobile/scripts/run-expo-dev.sh",
+            "mobile/scripts/run-ios.sh",
+            "mobile/scripts/with-vault-env.sh",
+            "mobile/scripts/xcode-node-env.sh",
+        ].forEach(copy);
         copy("deploy/config/load.sh");
         mkdirSync(join(root, "lib"));
         writeFileSync(join(root, "lib", "sway_deploy_config.rb"), "");
@@ -84,5 +88,20 @@ describe("mobile/scripts/run-ios.sh", () => {
         });
 
         expect(result.stdout).toBe("https://api.example.test|other.example.test|run:ios --device x");
+    });
+
+    it.each([
+        ["run:android", "--device"],
+        ["start", "--dev-client"],
+    ])("uses the Rails tunnel for Expo %s", (command, flag) => {
+        writeFileSync(join(root, "deploy", "config", "sway.env"), "DEV_TUNNEL_HOST=tunnel.example.test\n");
+
+        const result = spawnSync("bash", [join(root, "mobile", "scripts", "run-expo-dev.sh"), command, flag], {
+            env: { NODE_ENV: "test", PATH: `${binDir}:${process.env.PATH}`, HOME: process.env.HOME },
+            encoding: "utf8",
+        });
+
+        expect(result.status).toBe(0);
+        expect(result.stdout).toBe(`https://tunnel.example.test|tunnel.example.test|${command} ${flag}`);
     });
 });

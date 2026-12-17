@@ -7,7 +7,10 @@ interface ExtraConfig {
 
 const extra = (Constants.expoConfig?.extra ?? {}) as ExtraConfig;
 
-export const API_BASE_URL: string = extra.apiBaseUrl ?? "https://app.sway.vote";
+// @lat: [[mobile-expo-config#Deployment identifiers come from the environment#The simulator build uses the dev tunnel when one is configured]]
+const metroApiBaseUrl = __DEV__ ? process.env.EXPO_PUBLIC_API_URL : undefined;
+
+export const API_BASE_URL: string = metroApiBaseUrl || (extra.apiBaseUrl ?? "https://app.sway.vote");
 
 let apiBaseUrlOverride: string | null = null;
 

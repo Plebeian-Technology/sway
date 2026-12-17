@@ -7,10 +7,10 @@
   "author": "",
   "license": "AGPL-3.0-or-later",
   "scripts": {
-    "start": "EXPO_PUBLIC_API_URL=https://localhost:3333 scripts/with-vault-env.sh APPLE_BUNDLE_ID -- expo start --dev-client",
+    "start": "bash scripts/run-expo-dev.sh start --dev-client",
     "ios": "scripts/run-ios.sh",
     "ios:dev": "scripts/xcode-node-env.sh && scripts/with-vault-env.sh APPLE_BUNDLE_ID EXPO_PUBLIC_DEV_TUNNEL_HOST -- sh -c 'EXPO_PUBLIC_API_URL=https://$EXPO_PUBLIC_DEV_TUNNEL_HOST exec expo run:ios'",
-    "android": "EXPO_PUBLIC_API_URL=https://localhost:3333 scripts/with-vault-env.sh APPLE_BUNDLE_ID -- expo run:android",
+    "android": "bash scripts/run-expo-dev.sh run:android",
     "android:dev": "scripts/with-vault-env.sh APPLE_BUNDLE_ID EXPO_PUBLIC_DEV_TUNNEL_HOST -- sh -c 'EXPO_PUBLIC_API_URL=https://$EXPO_PUBLIC_DEV_TUNNEL_HOST exec expo run:android'",
     "android:dev:device": "scripts/with-vault-env.sh APPLE_BUNDLE_ID EXPO_PUBLIC_DEV_TUNNEL_HOST -- sh -c 'EXPO_PUBLIC_API_URL=https://$EXPO_PUBLIC_DEV_TUNNEL_HOST exec expo run:android --device'",
     "build:ios": "scripts/with-vault-env.sh APPLE_BUNDLE_ID APPLE_TEAM_ID EAS_PROJECT_ID EXPO_OWNER SENTRY_DSN_MOBILE SENTRY_AUTH_TOKEN SENTRY_ORG SENTRY_PROJECT -- eas build --local --profile production --platform ios",

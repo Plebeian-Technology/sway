@@ -5,21 +5,10 @@ set -euo pipefail
 
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 
-tunnel_host="${EXPO_PUBLIC_DEV_TUNNEL_HOST:-}"
-if [ -z "$tunnel_host" ]; then
-    tunnel_host="$(
-        . ../deploy/config/load.sh
-        sway_load_config
-        printf '%s' "${DEV_TUNNEL_HOST:-}"
-    )"
-fi
+. scripts/dev-api-env.sh
 
-if [ -n "$tunnel_host" ]; then
-    export EXPO_PUBLIC_DEV_TUNNEL_HOST="$tunnel_host"
-    export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://$tunnel_host}"
-else
+if [ -z "$tunnel_host" ] && [ "$EXPO_PUBLIC_API_URL" = https://localhost:3333 ]; then
     echo "run-ios: no DEV_TUNNEL_HOST in deploy/config/sway.env; using https://localhost:3333, where passkeys cannot work." >&2
-    export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://localhost:3333}"
 fi
 
 entitlements="ios/Sway/Sway.entitlements"

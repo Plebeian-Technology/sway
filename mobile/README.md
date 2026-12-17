@@ -12,7 +12,7 @@ This is a separate pnpm workspace. Run every command below from the repository r
 ## Running
 
 ```zsh
-pnpm --dir mobile start          # Metro + dev client, pointed at https://localhost:3333
+pnpm --dir mobile start          # Metro + dev client
 pnpm --dir mobile run ios        # build and launch on the iOS simulator, through the dev tunnel when DEV_TUNNEL_HOST is set
 pnpm --dir mobile run android    # build and launch on an Android emulator
 ```
@@ -23,7 +23,7 @@ Every script that resolves `app.config.ts` needs `APPLE_BUNDLE_ID` — see [Ship
 printf '\nAPPLE_BUNDLE_ID=%s\n' your.bundle.id >> mobile/.env.local
 ```
 
-The backend address comes from `EXPO_PUBLIC_API_URL`, which `app.config.ts` reads into `apiBaseUrl` (falling back to `https://app.sway.vote`). The `start` and `android` scripts set it to `https://localhost:3333`; `ios:dev`, `android:dev` and `android:dev:device` point at `https://$EXPO_PUBLIC_DEV_TUNNEL_HOST` instead. `ios` uses `https://$DEV_TUNNEL_HOST` when `deploy/config/sway.env` sets it, and localhost otherwise. Passkeys need the tunnel: iOS cannot associate the app with `localhost`. They also need the dev Rails container to serve the association file, so `.env.development` must set `APPLE_TEAM_ID` and `APPLE_BUNDLE_ID`; without them `https://$DEV_TUNNEL_HOST/.well-known/apple-app-site-association` answers 204 and every passkey ceremony fails with "not associated with domain". To reach a backend somewhere else, set it yourself:
+The `start`, `android`, and `ios` commands use the development tunnel from `deploy/config/sway.env` when configured, with `https://localhost:3333` as the fallback. The `*:dev` commands take the tunnel host from `EXPO_PUBLIC_DEV_TUNNEL_HOST`. The tunnel lets Android emulators reach Rails using a certificate the emulator already trusts. Passkey testing also needs the dev Rails container to serve the association file for the tunnel host. An explicit `EXPO_PUBLIC_API_URL` overrides the address used by the default commands:
 
 ```zsh
 EXPO_PUBLIC_API_URL=https://your-host pnpm --dir mobile start
