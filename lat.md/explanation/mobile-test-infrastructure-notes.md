@@ -23,7 +23,7 @@ The shared `expo-constants` mock exposes `expoConfig` as a read-only getter.
 
 The shared `expo-constants` mock exposes `expoConfig` as a read-only getter, so assigning to it silently does nothing and every example would read as "no address set." The test replaces the module with a plain object it can write to instead.
 
-`jest-expo` runs with `__DEV__` true, so every example in this file exercises the development path; production keeps its own DSN and is untouched. `initSentry` is imported once, not re-required per example: `jest.resetModules()` would give a fresh module a fresh mock, so calls would land on an object the file never asserts on.
+[[mobile/__tests__/sentry.test.ts]] varies the platform, device flag and `__DEV__` to check that simulator and emulator errors stay local even when a production address is available. `initSentry` is imported once, not re-required per example: `jest.resetModules()` would give a fresh module a fresh mock, so calls would land on an object the file never asserts on.
 
 ## App.test.tsx: why useSession and useUserProfile are mocked
 

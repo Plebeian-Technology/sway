@@ -10,12 +10,8 @@ lat:
 - No session replay, so a user's on-screen actions are never recorded.
 - Only 20% of traces are sampled in production, to keep bandwidth and cost
   down.
-- [[mobile/src/observability/sentry.ts#initSentry]] skips initialization on the iOS Simulator and Android emulators in both development and release-mode bundles. The guard also keeps the local collector off on virtual devices.
-- Development never reaches Sentry. It reports to a collector on the
-  machine running the dev server instead, so local noise stays out of the
-  production data and no error leaves that machine (see
-  [[docs/explanation/local-error-reporting-design.md|Local error reporting design]]).
-  The collector listens on loopback.
+- [[mobile/src/observability/sentry.ts#initSentry]] uses the Sentry SDK to send errors to local Rustrak in development and on virtual devices, including release-mode simulator bundles. Only physical devices running a release bundle can use hosted Sentry.
+- [[mobile/src/observability/local_error_dsn.ts#dsnForThisPlatform]] keeps the iOS Simulator on loopback and maps localhost to the Android emulator’s host address. A missing or nonlocal collector address leaves reporting off. A failed local send never switches destinations.
 
 For how the push-token breadcrumb hook (`scrubPushTokenBreadcrumb`) keeps native push tokens out of Sentry events, see [[docs/explanation/sway-error-scrubber-design.md|SwayErrorScrubber design notes]].
 

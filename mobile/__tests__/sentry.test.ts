@@ -19,7 +19,7 @@ test.each([
     ["ios", false],
     ["android", true],
     ["android", false],
-] as const)("skips Sentry on virtual %s devices with __DEV__ set to %s", (platform, dev) => {
+] as const)("uses only local Rustrak on virtual %s devices with __DEV__ set to %s", (platform, dev) => {
     const restorePlatform = jest.replaceProperty(Platform, "OS", platform).restore;
     const devGlobal = globalThis as { __DEV__?: boolean };
     const originalDev = devGlobal.__DEV__;
@@ -35,7 +35,16 @@ test.each([
     try {
         initSentry();
 
-        expect(Sentry.init).not.toHaveBeenCalled();
+        expect(Sentry.init).toHaveBeenCalledTimes(1);
+        expect(Sentry.init).toHaveBeenCalledWith(
+            expect.objectContaining({
+                dsn: platform === "android" ? "http://abc123@10.0.2.2:8482/1" : "http://abc123@localhost:8482/1",
+                environment: "development",
+                tracesSampleRate: 0,
+                sendDefaultPii: false,
+                beforeSend: expect.any(Function),
+            }),
+        );
     } finally {
         restorePlatform();
         mockIsDevice = true;
@@ -123,7 +132,20 @@ describe("initSentry in production", () => {
 
     afterEach(() => {
         devGlobal.__DEV__ = originalDev;
+        mockIsDevice = true;
     });
+
+    it.each([undefined, "http://abc123@errors.example.com/1"])(
+        "never falls back to hosted Sentry on a virtual device with collector %s",
+        (rustrakDsn) => {
+            mockIsDevice = false;
+            setExtra({ rustrakDsn, sentryDsn: "https://key@o1.ingest.sentry.io/1" });
+
+            initSentry();
+
+            expect(Sentry.init).not.toHaveBeenCalled();
+        },
+    );
 
     it("passes sendDefaultPii: false and a beforeSend callback that scrubs sensitive fields via scrubErrorEvent", () => {
         setExtra({ sentryDsn: "https://key@o1.ingest.sentry.io/1" });

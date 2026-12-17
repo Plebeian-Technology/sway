@@ -70,9 +70,7 @@ function initLocalErrorCollector(): void {
 }
 
 export function initSentry(): void {
-    if (!isDevice) return;
-
-    if (__DEV__) {
+    if (__DEV__ || !isDevice) {
         initLocalErrorCollector();
         return;
     }
