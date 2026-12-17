@@ -59,7 +59,8 @@ describe("PipelineProgressSection", () => {
         const { refresh, rerender } = renderSection(tabData(run()));
 
         expect(screen.getByTestId("admin-pipeline-status")).toHaveTextContent("Extracting text");
-        expect(screen.getByTestId("admin-pipeline-progress-bar")).toBeTruthy();
+        expect(screen.getByLabelText("Pipeline in progress")).toBeTruthy();
+        expect(screen.queryByTestId("admin-pipeline-progress-bar-fill")).toBeNull();
         jest.advanceTimersByTime(5000);
         expect(refresh).toHaveBeenCalledTimes(1);
 
@@ -93,7 +94,7 @@ describe("PipelineProgressSection", () => {
         const { refresh } = renderSection(tabData(null));
 
         expect(screen.getByTestId("admin-pipeline-progress")).toHaveTextContent(
-            "No pipeline run yet. Select stages and click Run pipeline to start ingestion.",
+            "No pipeline run yet. Select stages and tap Run pipeline to start ingestion.",
         );
         jest.advanceTimersByTime(20000);
         expect(refresh).not.toHaveBeenCalled();
@@ -220,7 +221,7 @@ describe("PipelineProgressSection", () => {
 
         rerender(<PipelineProgressSection billId={null} data={tabData(failed)} refresh={refresh} />);
         expect(screen.getByTestId("admin-pipeline-error-alert")).toHaveTextContent(
-            "Unknown error — pick the stages above and click Run pipeline, which starts a run over every bill.",
+            "Unknown error — pick the stages above and tap Run pipeline, which starts a run over every bill.",
             { exact: false },
         );
     });

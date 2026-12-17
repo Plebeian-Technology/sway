@@ -143,7 +143,7 @@ describe("PipelineStagesSection", () => {
     it("locks Download missing assets on while both fetch stages are selected", async () => {
         renderSection(42, pipelineData({ download_missing_assets: false }));
 
-        expect(isChecked("admin-pipeline-download-missing-assets")).toBe(true);
+        expect(screen.getByRole("switch", { name: "Download missing assets" })).toBeChecked();
         expect(screen.getByTestId("admin-pipeline-download-missing-assets").props.accessibilityState?.disabled).toBe(
             true,
         );

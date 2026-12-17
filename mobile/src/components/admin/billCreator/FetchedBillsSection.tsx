@@ -43,7 +43,7 @@ const FILTER_CHIPS: { key: FreshnessFilter; label: string }[] = [
 
 const TONE_CLASSES: Record<FreshnessTone, string> = {
     success: "text-success-light dark:text-success-dark",
-    warning: "text-warning-foreground-light dark:text-warning-foreground-dark",
+    warning: "text-warning",
     danger: "text-destructive-light dark:text-destructive-dark",
 };
 

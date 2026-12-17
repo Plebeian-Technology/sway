@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { ApiRequestError } from "../../../src/api/errors";
 
@@ -69,31 +69,41 @@ describe("PipelineRunsScreen", () => {
         jest.restoreAllMocks();
     });
 
-    it("shows each run with its status, kind, bill, times, bill counts and failing stage", async () => {
+    it("shows a summary and opens and closes the exact run details inline", async () => {
         mockApiGet.mockResolvedValue({ runs: [failedRun, queuedRun] });
         render(<PipelineRunsScreen />);
 
         expect(await screen.findByText("Run #41")).toBeTruthy();
-        expect(screen.getByText("failed")).toBeTruthy();
-        expect(screen.getByText("single")).toBeTruthy();
-        expect(screen.getByText("26-0001")).toBeTruthy();
-        expect(screen.getByText("1h ago (2026-11-18T11:00:00Z)")).toBeTruthy();
+        expect(screen.getByText("Failed")).toBeTruthy();
+        expect(screen.getByText("Bill 26-0001 · Completed 30m ago")).toBeTruthy();
+        expect(screen.getByText("1 of 3 bills succeeded · 2 failed")).toBeTruthy();
+        expect(screen.getByText("Queued")).toBeTruthy();
+        expect(screen.getByText("All bills")).toBeTruthy();
+        expect(screen.queryByText("parsing_sections")).toBeNull();
+
+        fireEvent.press(screen.getByRole("button", { name: /^Run #41/, expanded: false }));
+
+        expect(screen.getByRole("button", { name: /^Run #41/, expanded: true })).toBeTruthy();
+        expect(screen.getByRole("button", { name: /^Run #42/, expanded: false })).toBeTruthy();
+        expect(screen.getByText("26-0001")).toHaveProp("selectable", true);
+        expect(screen.getByText("1h ago (2026-11-18T11:00:00Z)")).toHaveProp("selectable", true);
         expect(screen.getByText("30m ago (2026-11-18T11:30:00Z)")).toBeTruthy();
         expect(screen.getByText("1 / 2 / 3")).toBeTruthy();
         expect(screen.getByText("parsing_sections")).toBeTruthy();
 
-        expect(screen.getByText("Run #42")).toBeTruthy();
-        expect(screen.getByText("queued")).toBeTruthy();
-        expect(screen.getByText("all bills")).toBeTruthy();
-        expect(screen.getByText("0 / 0 / 0")).toBeTruthy();
+        fireEvent.press(screen.getByRole("button", { name: /^Run #41/, expanded: true }));
+
+        expect(screen.queryByText("parsing_sections")).toBeNull();
         expect(mockApiGet).toHaveBeenCalledWith("/pipeline_runs", expect.anything());
     });
 
-    it("shows a dash for a bill, times and failing stage a run does not have", async () => {
+    it("shows zero counts and dashes for missing fields in a queued run's details", async () => {
         mockApiGet.mockResolvedValue({ runs: [queuedRun] });
         render(<PipelineRunsScreen />);
 
-        await screen.findByText("Run #42");
+        fireEvent.press(await screen.findByRole("button", { name: /^Run #42/, expanded: false }));
+
+        expect(screen.getByText("0 / 0 / 0")).toBeTruthy();
         expect(screen.getAllByText("—")).toHaveLength(4);
     });
 
@@ -139,12 +149,33 @@ describe("PipelineRunsScreen", () => {
         expect(mockApiGet).toHaveBeenCalledTimes(2);
     });
 
-    it("shows the server's message when the request fails", async () => {
-        mockApiGet.mockRejectedValue(
+    it("shows the server's message and can retry the initial request", async () => {
+        mockApiGet.mockRejectedValueOnce(
             new ApiRequestError("forbidden", "You are not allowed to do that.", undefined, 403),
         );
         render(<PipelineRunsScreen />);
+        expect(screen.getByTestId("admin-pipeline-runs-loading")).toBeTruthy();
+        expect(screen.queryByText("No pipeline runs yet.")).toBeNull();
+        expect(await screen.findByText("You are not allowed to do that.")).toBeTruthy();
 
-        await waitFor(() => expect(screen.getByText("You are not allowed to do that.")).toBeTruthy());
+        mockApiGet.mockResolvedValue({ runs: [queuedRun] });
+        fireEvent.press(screen.getByRole("button", { name: "Retry" }));
+
+        expect(await screen.findByText("Run #42")).toBeTruthy();
+        expect(screen.queryByTestId("admin-pipeline-runs-error")).toBeNull();
+    });
+
+    it("shows the error when refreshing a previously loaded history fails", async () => {
+        mockApiGet.mockResolvedValue({ runs: [failedRun] });
+        render(<PipelineRunsScreen />);
+        await screen.findByText("Run #41");
+
+        mockApiGet.mockRejectedValueOnce(new Error("Connection unavailable"));
+        await act(async () => {
+            screen.getByTestId("admin-pipeline-runs-screen").props.refreshControl.props.onRefresh();
+        });
+        expect(screen.getByText("Connection unavailable")).toBeTruthy();
+        expect(screen.queryByText("Run #41")).toBeNull();
+        expect(screen.queryByRole("button", { name: "New pipeline" })).toBeNull();
     });
 });

@@ -15,13 +15,13 @@ The web bill creator under [[app/frontend/components/admin/creator]] is the beha
 
 The hub tool id `bill_creator` maps to the `AdminBillPicker` route ([[mobile-admin-area#The tool map]]). [[mobile/src/hooks/admin/useBillPicker.ts#useBillPicker]] fetches `GET /admin/bill_creator/new` and reads its `bills` prop, the list the web picker shows. [[app/controllers/bills_controller.rb#BillsController#new]] answers that page through `render_inertia_or_json`, so a mobile request gets JSON and the web still gets the Inertia page. A mobile request that names no tab gets only `bills` ([[mobile-bill-creator#Each tab gets only its own props]]).
 
-The search field keeps a bill when its external id or its title contains the typed text, ignoring case. The web picker also matches the sponsor, status, chamber and category, and offers four sort orders; the phone keeps the server's Newest order. Each row shows the external id with the title below it. A New bill row sits above the list and stays visible while a search matches nothing.
+The search field keeps a bill when its external id or its title contains the typed text, ignoring case. The web picker also matches the sponsor, status, chamber and category, and offers four sort orders; the phone keeps the server's Newest order. Each row shows the external id with the title below it. The list renders rows near the viewport so a large locale can open without mounting every bill. The New bill button stays available when a search matches nothing or the locale has no bills.
 
 Pressing a bill pushes `AdminBillCreator` with that bill's id. Pressing New bill pushes it with `billId: null`.
 
 ## The bill creator screen
 
-[[mobile/src/screens/admin/billCreator/BillCreatorScreen.tsx#BillCreatorScreen]] shows one bill, or a new one, with a `SegmentedControl` for the tabs Creator, Schedule, Pipeline, Summary and Positions.
+[[mobile/src/screens/admin/billCreator/BillCreatorScreen.tsx#BillCreatorScreen]] shows one bill, or a new one, with tabs for Creator, Schedule, Pipeline, Summary and Positions. The tabs wrap on narrow screens and at larger text sizes so all five labels stay visible.
 
 The bill picker opens the Creator tab. A launch from [[mobile-admin-area#The pipeline runs screen]] opens the Pipeline tab directly and labels it "New pipeline". The route records where the admin came from so the back button points to pipeline runs even after switching tabs.
 
@@ -77,7 +77,7 @@ Porting a section adds its component to the tab file and a short section to this
 
 ### The bill fields section
 
-[[mobile/src/components/admin/billCreator/BillFieldsSection.tsx#BillFieldsSection]] ports the bill fields of the web Creator form, plus the shell's locale selector. The Creator tab renders it.
+[[mobile/src/components/admin/billCreator/BillFieldsSection.tsx#BillFieldsSection]] includes the web form’s bill fields and locale selector. The Creator tab groups bill details, sponsor and status, dates and roll calls, and the summary so admins can scan a long form. Expanded choices mark the current value with a check.
 
 It edits the locale, external id, external version, title, link, sponsor, chamber, status, the introduced and vote dates, both roll-call numbers and the summary. The audio fields belong to their own section. The web form also shows a Withdrawn On date, but the bills table has no such column and the controller does not permit it, so the phone leaves it out.
 
@@ -231,8 +231,8 @@ The Pipeline tab's stage section lets an admin choose which pipeline stages to r
 
 The web rules that carry over:
 
-- Each stage is a checkbox row with its help line. A count reads "N of 8 selected"; Select all is disabled when every stage is ticked, and Clear all when none is.
-- Download missing assets reads as ticked and is disabled while both fetch stages are ticked, with the web's "nothing to backfill" line, because the server forces it on then.
+- Each stage has a help line and a trailing checkmark when selected. A count reads "N of 8 selected"; Select all is disabled when every stage is ticked, and Clear all when none is.
+- The Download missing assets switch stays on and disabled while both fetch stages are ticked, with the web's "nothing to backfill" line, because the server forces it on then.
 - The Run button stays disabled, with "Pick at least one stage to run.", until a stage is ticked. Its label names the bill, or all bills for a new bill, and the resolved locale's city.
 - The body matches the web's: the stages in the order they were ticked, the bill id (null for a new bill, which runs every bill of the locale), the locale id and the asset choice. Single-bill runs resolve the locale id from the bill's own `sway_locale_id` so an active locale picker selection cannot send a conflicting jurisdiction, while all-bills / new-bill runs use the selected or bootstrap locale id.
 - The "Also required" note, its reduced-work line and the prerequisite warning come from the server's `pipeline_preview`, as on the web.
@@ -257,13 +257,13 @@ The web states that carry over:
 
 - No run shows "No pipeline run yet." with the web's hint.
 - The header names the status as the web's global badge does: a stage status such as "Extracting text", Queued, Running, Done, Succeeded, Partial, Failed (or "Failed — no output" for an `empty_artifact:` error) and Cancelled. A running run with bill errors adds the error count, and a run with a phase adds its label.
-- An abandoned run shows the web's notice and no progress bar. Any other in-flight run shows the bar, filled to the share of bills processed.
+- An abandoned run shows the web's notice and no progress bar. Other in-flight runs show a spinner until the total is known, then a bar and the percentage of bills processed.
 - A running run shows its current bill, the time left, the bill count and a collapsed queue. Bill errors list under a toggle that starts open for a failed run.
 - Terminal runs show the web's alerts: complete with the bills updated, succeeded, partial, cancelled with its time and count, and failed with the phase, the reason, the remedy and the failure's age and time. A failed single-bill run also lists its stages, marking each succeeded or failed stage.
 
 The remedy text follows the web's three cases. A failed single-bill run names Resume and Restart, which [[mobile/src/components/admin/billCreator/PipelineRunActionsSection.tsx#PipelineRunActionsSection]] offers. A run over every bill names Run pipeline, for the picked bill or, on a new bill, for every bill.
 
-The run JSON carries no `processed`, `total`, `phase`, `eta_seconds`, `errors` or `queued` today, on the web or the phone ([[pipeline-run-optional-progress-fields]]). The section reads them with the web's defaults, so a running run shows "—", "0 / ? bills" and an empty bar until the server sends them.
+The run JSON carries no `processed`, `total`, `phase`, `eta_seconds`, `errors` or `queued` today, on the web or the phone ([[pipeline-run-optional-progress-fields]]). The phone hides the bill identifier and counts until it has data to show.
 
 The phone leaves out these web pieces:
 
@@ -337,7 +337,7 @@ The web rules that carry over:
 
 The web keeps the pin in the address as `?run_id=`. The phone keeps it in the tab's state and fetches `/admin/bill_creator/:id/pipeline?run_id=N` through [[mobile/src/hooks/admin/usePinnedPipelineRun.ts#usePinnedPipelineRun]]. That response replaces the tab's `legislation_pipeline_run` and `recent_pipeline_runs`, and the progress section polls it while the pinned run is in flight. Switching bills drops the pin, as the server's redirects refuse to carry a pin across bills ([[bill-creator-run-pin-redirect-interceptor#Why it refuses to cross bills]]).
 
-The phone shows the options in a list under a toggle, in place of the web's select element.
+The phone expands the list under the current run and marks the selected option with a checkmark.
 
 ### The pipeline read-only panels
 
@@ -345,7 +345,7 @@ The Pipeline tab ends with four collapsible panels that only read: the bills of 
 
 Each panel is a component in `mobile/src/components/admin/billCreator/`: [[mobile/src/components/admin/billCreator/PerBillGridSection.tsx#PerBillGridSection]], [[mobile/src/components/admin/billCreator/ResourceCacheSection.tsx#ResourceCacheSection]], [[mobile/src/components/admin/billCreator/FetchedBillsSection.tsx#FetchedBillsSection]] and [[mobile/src/components/admin/billCreator/ActivityLogSection.tsx#ActivityLogSection]]. They port [[app/frontend/components/admin/creator/PerBillGrid.tsx#PerBillGrid]], [[app/frontend/components/admin/creator/ResourceCachePanel.tsx#ResourceCachePanel]], [[app/frontend/components/admin/creator/FetchedBillsPanel.tsx#FetchedBillsPanel]] and [[app/frontend/components/admin/creator/ActivityLogPanel.tsx#ActivityLogPanel]]. The web files import Radix, Inertia and the page's type namespace, so each section copies the labels, tier order and freshness thresholds it needs.
 
-[[mobile/src/components/admin/billCreator/CollapsibleSection.tsx#CollapsibleSection]] gives every panel a toggle. The web remembers each panel's state in the browser and opens it by default. The phone starts every panel closed and renders nothing inside until it opens, so a long fetched-bills list or activity log never lengthens the tab or costs a render before the admin asks for it.
+[[mobile/src/components/admin/billCreator/CollapsibleSection.tsx#CollapsibleSection]] gives every panel a disclosure row with a chevron. The web remembers each panel's state in the browser and opens it by default. The phone starts every panel closed and renders nothing inside until it opens, so a long fetched-bills list or activity log never lengthens the tab or costs a render before the admin asks for it.
 
 The panels read props the tab already serves: `legislation_pipeline_run` (its `pipeline_run_bills` and `pipeline_run_stages`), `bill_artifact_mirrors`, `fetched_bills`, `activity_log_entries`, `activity_log_next_cursor` and `activity_log_has_more`. The bills panel follows the run the tab shows, a pinned run included. The other three read the tab's own response, because a pinned-run response carries none of them.
 

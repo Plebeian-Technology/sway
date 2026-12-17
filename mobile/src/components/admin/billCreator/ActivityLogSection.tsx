@@ -40,7 +40,7 @@ interface OlderPage {
 
 const SEVERITY_TONES: Record<ActivityLogEntry["severity"], string> = {
     error: "text-destructive-light dark:text-destructive-dark",
-    warning: "text-warning-foreground-light dark:text-warning-foreground-dark",
+    warning: "text-warning",
     info: "text-accent-light dark:text-accent-dark",
 };
 

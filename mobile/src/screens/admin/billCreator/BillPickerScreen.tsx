@@ -1,17 +1,20 @@
 // @lat: [[mobile-bill-creator#The bill picker]]
 import React, { useMemo, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, TextInput, View } from "react-native";
 import { Text } from "../../../components/ui/Text";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { EmptyState } from "../../../components/ui/EmptyState";
-import { FormField } from "../../../components/ui/FormField";
+import { Plus, Search } from "lucide-react-native";
+import { Pressable } from "../../../components/ui/Pressable";
+import { useThemeStyles } from "../../../theme/useThemeStyles";
 import { ListRow } from "../../../components/ui/ListRow";
 import { useBillPicker } from "../../../hooks/admin/useBillPicker";
 import type { AdminStackParamList } from "../../../navigation/types";
 
 export default function BillPickerScreen() {
+    const { colors, fonts } = useThemeStyles();
     const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
     const { bills, loading, error, refresh } = useBillPicker();
     const [query, setQuery] = useState("");
@@ -24,11 +27,15 @@ export default function BillPickerScreen() {
         );
     }, [bills, query]);
 
+    const rows = error || !matches ? [] : matches;
     return (
-        <ScrollView
+        <FlatList
             testID="admin-bill-picker-screen"
             className="flex-1 bg-dominant-light dark:bg-dominant-dark"
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+            contentInsetAdjustmentBehavior="automatic"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             refreshControl={
                 <RefreshControl
@@ -39,49 +46,89 @@ export default function BillPickerScreen() {
                     accessibilityLabel="Pull to refresh the bills"
                 />
             }
-        >
-            <View className="px-4 pt-6 pb-4">
-                <Text
-                    accessibilityRole="header"
-                    className="text-xl font-heading text-foreground-light dark:text-foreground-dark"
-                >
-                    Bill Creator
-                </Text>
-            </View>
-            {error ? (
-                <EmptyState title={error.message} testID="admin-bill-picker-error" />
-            ) : matches === null ? (
-                <ActivityIndicator testID="admin-bill-picker-loading" className="py-12" />
-            ) : (
-                <>
-                    <View className="px-4">
-                        <FormField
+            data={rows}
+            keyExtractor={(item) => String(item.id)}
+            ListHeaderComponent={
+                matches && !error ? (
+                    <View style={{ gap: 16, paddingBottom: 12 }}>
+                        <Pressable
+                            testID="admin-bill-picker-new"
+                            size="lg"
+                            accessibilityLabel="New bill"
+                            onPress={() => navigation.navigate("AdminBillCreator", { billId: null })}
+                        >
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                                <Plus accessible={false} color={colors.accentForeground} size={20} />
+                                <Text
+                                    style={{ fontFamily: fonts.emphasis, fontSize: 17, color: colors.accentForeground }}
+                                >
+                                    New bill
+                                </Text>
+                            </View>
+                        </Pressable>
+                        <View
                             testID="admin-bill-picker-search"
-                            label="Search by bill number or title"
-                            value={query}
-                            onChangeText={setQuery}
-                        />
-                    </View>
-                    <ListRow
-                        testID="admin-bill-picker-new"
-                        label="New bill"
-                        onPress={() => navigation.navigate("AdminBillCreator", { billId: null })}
-                    />
-                    {matches.length === 0 ? (
-                        <EmptyState title="No bills match your search." compact />
-                    ) : (
-                        matches.map((bill) => (
-                            <ListRow
-                                key={bill.id}
-                                testID={`admin-bill-picker-bill-${bill.id}`}
-                                label={bill.external_id}
-                                description={bill.title}
-                                onPress={() => navigation.navigate("AdminBillCreator", { billId: bill.id })}
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: 8,
+                                paddingHorizontal: 12,
+                                borderRadius: 12,
+                                backgroundColor: colors.surface2,
+                            }}
+                        >
+                            <Search accessible={false} color={colors.mutedForeground} size={19} />
+                            <TextInput
+                                testID="admin-bill-picker-search-input"
+                                accessibilityLabel="Search by bill number or title"
+                                placeholder="Bill number or title"
+                                placeholderTextColor={colors.mutedForeground}
+                                clearButtonMode="while-editing"
+                                returnKeyType="search"
+                                autoCorrect={false}
+                                autoCapitalize="none"
+                                style={{
+                                    flex: 1,
+                                    minHeight: 48,
+                                    fontSize: 16,
+                                    fontFamily: fonts.regular,
+                                    color: colors.foreground,
+                                }}
+                                value={query}
+                                onChangeText={setQuery}
                             />
-                        ))
-                    )}
-                </>
+                        </View>
+                    </View>
+                ) : undefined
+            }
+            ListEmptyComponent={
+                error ? (
+                    <EmptyState title={error.message} testID="admin-bill-picker-error" />
+                ) : matches === null ? (
+                    <ActivityIndicator testID="admin-bill-picker-loading" className="py-12" />
+                ) : (
+                    <EmptyState title={query.trim() ? "No bills match your search." : "No bills yet."} compact />
+                )
+            }
+            renderItem={({ item, index }) => (
+                <View
+                    style={{
+                        overflow: "hidden",
+                        borderTopLeftRadius: index === 0 ? 12 : 0,
+                        borderTopRightRadius: index === 0 ? 12 : 0,
+                        borderBottomLeftRadius: index === rows.length - 1 ? 12 : 0,
+                        borderBottomRightRadius: index === rows.length - 1 ? 12 : 0,
+                    }}
+                >
+                    <ListRow
+                        testID={`admin-bill-picker-bill-${item.id}`}
+                        label={item.external_id}
+                        description={item.title}
+                        accessibilityLabel={`${item.external_id}, ${item.title}`}
+                        onPress={() => navigation.navigate("AdminBillCreator", { billId: item.id })}
+                    />
+                </View>
             )}
-        </ScrollView>
+        />
     );
 }

@@ -49,15 +49,28 @@ export default function AdminStack() {
                 options={pushedScreenOptions(colorScheme, "Partners", colors)}
             />
             <Stack.Screen name="AdminRegistrationFunnel" component={RegistrationFunnelScreen} options={fromHub} />
-            <Stack.Screen name="AdminPipelineRuns" component={PipelineRunsScreen} options={fromHub} />
+            <Stack.Screen
+                name="AdminPipelineRuns"
+                component={PipelineRunsScreen}
+                options={{ ...fromHub, headerTitle: "Pipeline runs" }}
+            />
             <Stack.Screen name="AdminLegislationProxy" component={LegislationProxyScreen} options={fromHub} />
-            <Stack.Screen name="AdminBillPicker" component={BillPickerScreen} options={fromHub} />
+            <Stack.Screen
+                name="AdminBillPicker"
+                component={BillPickerScreen}
+                options={{ ...fromHub, headerTitle: "Bill Creator" }}
+            />
             <Stack.Screen
                 name="AdminBillCreator"
                 component={BillCreatorScreen}
-                options={({ route }) =>
-                    pushedScreenOptions(colorScheme, route.params.fromPipelineRuns ? "Pipeline runs" : "Bills", colors)
-                }
+                options={({ route }) => ({
+                    ...pushedScreenOptions(
+                        colorScheme,
+                        route.params.fromPipelineRuns ? "Pipeline runs" : "Bills",
+                        colors,
+                    ),
+                    headerTitle: "Bill Creator",
+                })}
             />
         </Stack.Navigator>
     );

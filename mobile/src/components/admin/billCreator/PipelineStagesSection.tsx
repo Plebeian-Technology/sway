@@ -1,6 +1,8 @@
 // @lat: [[mobile-bill-creator#Sections#The pipeline stages section]]
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Check } from "lucide-react-native";
+import { useThemeStyles } from "../../../theme/useThemeStyles";
+import { Switch, View } from "react-native";
 import { Text } from "../../ui/Text";
 
 import { Routes } from "../../../api/routes";
@@ -8,6 +10,7 @@ import type { BillCreatorTabProps } from "../../../hooks/admin/useBillCreator";
 import { useAdminMutation } from "../../../hooks/admin/useAdminMutation";
 import { usePipelinePreview, type PipelinePreview } from "../../../hooks/admin/usePipelinePreview";
 import { useBootstrap } from "../../../state/BootstrapContext";
+import { NativePressable } from "../../ui/NativePressable";
 import { Pressable } from "../../ui/Pressable";
 
 const STAGES = [
@@ -67,39 +70,12 @@ const titleize = (text: string) =>
 
 const stageName = (key: string) => STAGES.find((s) => s.key === key)?.label ?? key;
 
-const mutedText = "text-xs font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark";
-const labelText = "text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark";
+const mutedText = "text-sm font-open-sans text-muted-foreground-light dark:text-muted-foreground-dark";
+const labelText = "text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark";
 const errorText = "text-sm font-open-sans-semibold text-destructive-light dark:text-destructive-dark";
 
-interface CheckRowProps {
-    testID: string;
-    label: string;
-    subtext: string;
-    checked: boolean;
-    disabled?: boolean;
-    onPress: () => void;
-}
-
-const CheckRow: React.FC<CheckRowProps> = ({ testID, label, subtext, checked, disabled = false, onPress }) => (
-    <Pressable
-        testID={testID}
-        variant="ghost"
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked }}
-        accessibilityLabel={label}
-        disabled={disabled}
-        onPress={onPress}
-        className="flex-row items-start justify-start gap-3 px-0"
-    >
-        <Text className={`w-5 ${labelText}`}>{checked ? "✓" : "○"}</Text>
-        <View className="flex-1">
-            <Text className={labelText}>{label}</Text>
-            <Text className={mutedText}>{subtext}</Text>
-        </View>
-    </Pressable>
-);
-
 export default function PipelineStagesSection({ billId, data, refresh }: BillCreatorTabProps) {
+    const { colors } = useThemeStyles();
     const { bootstrap, selectedSwayLocaleId } = useBootstrap();
     const rawBillLocaleId = (data.bill as { sway_locale_id?: unknown } | undefined)?.sway_locale_id;
     const billLocaleId = billId != null && typeof rawBillLocaleId === "number" ? rawBillLocaleId : undefined;
@@ -155,40 +131,62 @@ export default function PipelineStagesSection({ billId, data, refresh }: BillCre
     return (
         <View testID="admin-pipeline-stages" className="px-4 mt-6">
             <View className="flex-row flex-wrap items-center justify-between gap-2">
-                <Text className={`uppercase ${labelText}`}>Stages to run</Text>
+                <Text accessibilityRole="header" className="text-lg font-heading text-foreground-light">
+                    Stages to run
+                </Text>
                 <Text className={mutedText}>
                     {selectedCount} of {STAGES.length} selected
                 </Text>
             </View>
-            <View className="flex-row gap-2 mt-2">
-                <Pressable
-                    testID="admin-pipeline-select-all"
-                    variant="outline"
-                    disabled={selectedCount === STAGES.length}
-                    onPress={() => changeSelection(ALL_STAGE_KEYS, downloadMissingAssets)}
-                >
-                    <Text className={labelText}>Select all</Text>
-                </Pressable>
-                <Pressable
-                    testID="admin-pipeline-clear-all"
-                    variant="outline"
-                    disabled={selectedCount === 0}
-                    onPress={() => changeSelection([], downloadMissingAssets)}
-                >
-                    <Text className={labelText}>Clear all</Text>
-                </Pressable>
-            </View>
-            <View className="mt-2">
-                {STAGES.map((stage) => (
-                    <CheckRow
-                        key={stage.key}
-                        testID={`admin-pipeline-stage-${stage.key}`}
-                        label={stage.label}
-                        subtext={stage.subtext}
-                        checked={selectedStages.includes(stage.key)}
-                        onPress={() => toggleStage(stage.key)}
-                    />
-                ))}
+            <View className="mt-3 rounded-[12px] bg-card-light overflow-hidden">
+                <View className="flex-row flex-wrap justify-between">
+                    <Pressable
+                        testID="admin-pipeline-select-all"
+                        variant="ghost"
+                        className="min-h-[48px]"
+                        disabled={selectedCount === STAGES.length}
+                        onPress={() => changeSelection(ALL_STAGE_KEYS, downloadMissingAssets)}
+                    >
+                        <Text className="text-base font-open-sans-semibold text-accent-light">Select all</Text>
+                    </Pressable>
+                    <Pressable
+                        testID="admin-pipeline-clear-all"
+                        variant="ghost"
+                        className="min-h-[48px]"
+                        disabled={selectedCount === 0}
+                        onPress={() => changeSelection([], downloadMissingAssets)}
+                    >
+                        <Text className="text-base font-open-sans-semibold text-accent-light">Clear all</Text>
+                    </Pressable>
+                </View>
+                {STAGES.map((stage) => {
+                    const checked = selectedStages.includes(stage.key);
+                    return (
+                        <View key={stage.key} className="mx-4 border-t border-border-light">
+                            <NativePressable
+                                testID={`admin-pipeline-stage-${stage.key}`}
+                                accessibilityRole="checkbox"
+                                accessibilityState={{ checked }}
+                                accessibilityLabel={stage.label}
+                                accessibilityHint={stage.subtext}
+                                onPress={() => toggleStage(stage.key)}
+                                className="flex-row gap-3 items-start min-h-[48px] py-3 active:opacity-60"
+                            >
+                                <View className="flex-1 gap-1">
+                                    <Text className={labelText}>{stage.label}</Text>
+                                    <Text className={mutedText}>{stage.subtext}</Text>
+                                </View>
+                                <View
+                                    className={`h-6 w-6 rounded-full items-center justify-center ${checked ? "bg-accent-light" : "border border-accent-light"}`}
+                                >
+                                    {checked ? (
+                                        <Check size={16} strokeWidth={3} color={colors.primaryForeground} />
+                                    ) : null}
+                                </View>
+                            </NativePressable>
+                        </View>
+                    );
+                })}
             </View>
             {preview?.confirmation_required ? (
                 <View testID="admin-pipeline-auto-include" className="mt-3">
@@ -222,20 +220,34 @@ export default function PipelineStagesSection({ billId, data, refresh }: BillCre
                     ))}
                 </View>
             ) : null}
-            <View className="mt-3">
-                <CheckRow
-                    testID="admin-pipeline-download-missing-assets"
-                    label="Download missing assets"
-                    subtext={
-                        bothFetchesSelected
+            <NativePressable
+                testID="admin-pipeline-download-missing-assets"
+                accessibilityRole="switch"
+                accessibilityLabel="Download missing assets"
+                accessibilityState={{
+                    disabled: bothFetchesSelected,
+                    checked: bothFetchesSelected || downloadMissingAssets,
+                }}
+                disabled={bothFetchesSelected}
+                onPress={() => changeSelection(selectedStages, !downloadMissingAssets)}
+                className="mt-3 flex-row gap-3 items-center bg-card-light rounded-[12px] px-4 py-3 active:opacity-60"
+            >
+                <View className="flex-1 gap-1">
+                    <Text className={labelText}>Download missing assets</Text>
+                    <Text className={mutedText}>
+                        {bothFetchesSelected
                             ? "Both fetch stages are checked — there is nothing to backfill."
-                            : "Auto-runs upstream stages for any bills missing required data. Off = run only the checked stages; bills missing prerequisites will fail."
-                    }
-                    checked={bothFetchesSelected || downloadMissingAssets}
+                            : "Run earlier stages if required data is missing. With this off, bills missing prerequisites will fail."}
+                    </Text>
+                </View>
+                <Switch
+                    accessible={false}
+                    onValueChange={(value) => changeSelection(selectedStages, value)}
                     disabled={bothFetchesSelected}
-                    onPress={() => changeSelection(selectedStages, !downloadMissingAssets)}
+                    value={bothFetchesSelected || downloadMissingAssets}
+                    trackColor={{ true: colors.primary }}
                 />
-            </View>
+            </NativePressable>
             {pipelineError ? (
                 <Text testID="admin-pipeline-error" className={`mt-3 ${errorText}`}>
                     {pipelineError}
@@ -249,11 +261,13 @@ export default function PipelineStagesSection({ billId, data, refresh }: BillCre
             <Pressable
                 testID="admin-pipeline-run"
                 variant="default"
+                size="lg"
+                accessibilityState={{ busy: loading }}
                 className="mt-3"
                 disabled={!hasSelection || loading}
                 onPress={() => void startRun()}
             >
-                <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
+                <Text className="text-center text-base font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
                     Run pipeline for {billId === null ? "all bills" : `bill ${billExternalId ?? ""}`} in{" "}
                     {titleize(locale?.city ?? "")}
                 </Text>

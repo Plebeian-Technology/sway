@@ -155,11 +155,11 @@ Top Friction Points ranks the transitions by lost users or by drop-off rate, swi
 
 ## The pipeline runs screen
 
-[[mobile/src/screens/admin/PipelineRunsScreen.tsx#PipelineRunsScreen]] lists the latest 50 legislation pipeline runs, one card per run, with every column of the web table.
+[[mobile/src/screens/admin/PipelineRunsScreen.tsx#PipelineRunsScreen]] lists the latest 50 legislation pipeline runs in a grouped history. Each row summarizes the outcome and opens inline for details.
 
 The Data group in [[mobile-admin-area#The hub screen]] describes both starting a pipeline and reviewing past runs. The "New pipeline" button appears above the history even when the list is empty. It opens [[mobile-bill-creator#The bill creator screen]] without a bill so an admin can choose stages for the current locale. Only the Run button submits the selection ([[mobile-bill-creator#Sections#The pipeline stages section]]).
 
-[[mobile/src/hooks/admin/usePipelineRuns.ts#usePipelineRuns]] fetches `GET /pipeline_runs` whenever the screen gains focus so a newly queued run appears on return. Pull to refresh also reloads the list. [[app/controllers/pipeline_runs_controller.rb]] supplies the run summaries. Each card shows the run number, status, kind, bill identifier, start and completion times, bill counts and failing stage. Times show both relative age and the exact ISO value. A dash marks missing values. A failed request shows the server's message.
+[[mobile/src/hooks/admin/usePipelineRuns.ts#usePipelineRuns]] fetches `GET /pipeline_runs` whenever the screen gains focus so a newly queued run appears on return. Pull to refresh also reloads the list. [[app/controllers/pipeline_runs_controller.rb]] supplies the run summaries. The collapsed row shows the run number, status, bill scope, elapsed time, and available bill counts. Opening a row exposes the bill identifier, both timestamps with their exact ISO values, all counts, and the failing stage. A dash marks missing values. A failed request shows the server's message and offers a retry.
 
 ## The legislation proxy screen
 

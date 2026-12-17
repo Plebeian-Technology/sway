@@ -42,6 +42,14 @@ describe("BillPickerScreen", () => {
         expect(mockApiGet).toHaveBeenCalledWith("/admin/bill_creator/new", expect.anything());
     });
 
+    it("offers creation when the locale has no bills", async () => {
+        mockApiGet.mockResolvedValue({ bills: [] });
+        render(<BillPickerScreen />);
+
+        expect(await screen.findByText("No bills yet.")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "New bill" })).toBeTruthy();
+    });
+
     it("filters the bills by external id and by title as the admin types", async () => {
         mockApiGet.mockResolvedValue(page);
         render(<BillPickerScreen />);

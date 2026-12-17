@@ -1,6 +1,8 @@
 // @lat: [[mobile-bill-creator#Sections#The bill fields section]]
 import React, { useEffect, useRef, useState } from "react";
-import { Linking, TextInput, View } from "react-native";
+import { Linking, StyleSheet, TextInput, View } from "react-native";
+import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
+import { useThemeStyles } from "../../../theme/useThemeStyles";
 import { Text } from "../../ui/Text";
 
 import { Routes } from "../../../api/routes";
@@ -163,6 +165,7 @@ const SummaryField = ({ value, onChange, disabled, errors }: SummaryFieldProps) 
             testID="admin-bill-fields-summary-input"
             accessibilityLabel="Sway Bill Summary"
             multiline
+            textAlignVertical="top"
             value={value}
             onChangeText={onChange}
             editable={!disabled}
@@ -183,7 +186,7 @@ const SummaryField = ({ value, onChange, disabled, errors }: SummaryFieldProps) 
             accessibilityRole="link"
             onPress={() => void Linking.openURL(MARKDOWN_GUIDE_URL)}
         >
-            <Text className="text-xs font-open-sans-semibold uppercase text-accent-light dark:text-accent-dark underline">
+            <Text className="text-sm font-open-sans-semibold text-accent-light dark:text-accent-dark underline">
                 Markdown Syntax Guide
             </Text>
         </Pressable>
@@ -207,6 +210,7 @@ interface ChoiceFieldProps {
 }
 
 const ChoiceField = ({ name, label, options, value, onChange, disabled = false, error }: ChoiceFieldProps) => {
+    const { colors } = useThemeStyles();
     const [open, setOpen] = useState(false);
     const selected = options.find((option) => option.value === value);
     const testID = `admin-bill-fields-${name}`;
@@ -218,15 +222,29 @@ const ChoiceField = ({ name, label, options, value, onChange, disabled = false, 
             </Text>
             <Pressable
                 testID={`${testID}-toggle`}
-                variant="outline"
+                variant="ghost"
+                style={{
+                    backgroundColor: colors.input,
+                    borderRadius: 6,
+                    borderWidth: 1,
+                    borderColor: error ? colors.destructive : open ? colors.ring : colors.border,
+                    minHeight: 48,
+                }}
                 disabled={disabled}
                 accessibilityLabel={`${label}, ${selected?.label ?? "not selected"}`}
                 accessibilityState={{ expanded: open }}
                 onPress={() => setOpen((isOpen) => !isOpen)}
             >
-                <Text className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
-                    {selected?.label ?? "Select..."}
-                </Text>
+                <View style={styles.row}>
+                    <Text className="flex-1 text-base font-open-sans text-foreground-light dark:text-foreground-dark">
+                        {selected?.label ?? "Select…"}
+                    </Text>
+                    {disabled ? null : open ? (
+                        <ChevronUp accessible={false} size={18} color={colors.mutedForeground} />
+                    ) : (
+                        <ChevronDown accessible={false} size={18} color={colors.mutedForeground} />
+                    )}
+                </View>
             </Pressable>
             {open
                 ? options.map((option) => (
@@ -234,15 +252,26 @@ const ChoiceField = ({ name, label, options, value, onChange, disabled = false, 
                           key={option.value}
                           testID={`${testID}-option-${option.value}`}
                           variant="ghost"
+                          style={{
+                              minHeight: 48,
+                              borderBottomWidth: StyleSheet.hairlineWidth,
+                              borderBottomColor: colors.border,
+                              borderRadius: 0,
+                          }}
                           accessibilityState={{ selected: option.value === value }}
                           onPress={() => {
                               onChange(option.value);
                               setOpen(false);
                           }}
                       >
-                          <Text className="text-sm font-open-sans-light text-foreground-light dark:text-foreground-dark">
-                              {option.label}
-                          </Text>
+                          <View style={styles.row}>
+                              <Text className="flex-1 text-base font-open-sans text-foreground-light dark:text-foreground-dark">
+                                  {option.label}
+                              </Text>
+                              {option.value === value ? (
+                                  <Check accessible={false} color={colors.primary} size={19} />
+                              ) : null}
+                          </View>
                       </Pressable>
                   ))
                 : null}
@@ -257,6 +286,22 @@ const ChoiceField = ({ name, label, options, value, onChange, disabled = false, 
         </View>
     );
 };
+
+const styles = StyleSheet.create({
+    row: { flexDirection: "row", alignItems: "center", gap: 8, width: "100%" },
+});
+
+const FieldGroup = ({ title, children }: React.PropsWithChildren<{ title: string }>) => (
+    <View className="mb-5 gap-2">
+        <Text
+            accessibilityRole="header"
+            className="text-base font-heading text-foreground-light dark:text-foreground-dark"
+        >
+            {title}
+        </Text>
+        <View className="rounded-xl bg-card-light dark:bg-card-dark px-4 pt-4">{children}</View>
+    </View>
+);
 
 interface BillFieldsSectionProps {
     billId: number | null;
@@ -380,71 +425,80 @@ export default function BillFieldsSection({
             onChangeText={setField(name)}
             error={dateErrors[name as DateFieldName] ?? errorFor(name)}
             disabled={loading || disabled}
+            keyboardType={name === "link" ? "url" : name.endsWith("_roll_call_vote_number") ? "number-pad" : undefined}
             placeholder={DATE_FIELDS.includes(name as DateFieldName) ? "YYYY-MM-DD" : undefined}
         />
     );
 
     return (
         <View testID="admin-bill-fields" className="px-4">
-            <ChoiceField
-                name="sway_locale_id"
-                label="Locale"
-                options={localeOptions}
-                value={fields.sway_locale_id}
-                onChange={(value) => {
-                    const locale = locales.find((candidate) => String(candidate.id) === value);
-                    setFields((current) => ({
-                        ...current,
-                        sway_locale_id: value,
-                        chamber: asText(locale?.default_bill_chamber),
-                    }));
-                }}
-                error={errorFor("sway_locale_id")}
-            />
-            {textField("external_id", "Bill External Id")}
-            {textField("external_version", "Bill External Version Number")}
-            {textField("title", "Bill Title")}
-            {textField("link", "Bill Link")}
-            <ChoiceField
-                name="legislator_id"
-                label="Legislator Sponsor"
-                options={sponsorOptions}
-                value={fields.legislator_id}
-                onChange={setField("legislator_id")}
-                error={errorFor("legislator_id")}
-            />
-            <ChoiceField
-                name="chamber"
-                label="Chamber"
-                options={CHAMBER_OPTIONS}
-                value={fields.chamber}
-                onChange={setField("chamber")}
-                disabled={chambers.length === 1}
-                error={errorFor("chamber")}
-            />
-            <ChoiceField
-                name="status"
-                label="Bill Status"
-                options={STATUS_OPTIONS}
-                value={fields.status}
-                onChange={setField("status")}
-                error={errorFor("status")}
-            />
-            {textField("introduced_date_time_utc", "Introduced On")}
-            {textField("house_vote_date_time_utc", "House / Council Vote Date")}
-            {textField(
-                "senate_vote_date_time_utc",
-                "Senate Vote Date",
-                chambers.length > 0 && !chambers.includes("senate"),
-            )}
-            {textField("house_roll_call_vote_number", "House Vote Roll Call Number")}
-            {textField("senate_roll_call_vote_number", "Senate Vote Roll Call Number")}
-            <SummaryField
-                value={fields.summary}
-                onChange={setField("summary")}
-                disabled={loading}
-                errors={reasons.length > 0 ? reasons : [errorFor("summary")].filter((error) => error !== undefined)}
-            />
+            <FieldGroup title="Bill details">
+                <ChoiceField
+                    name="sway_locale_id"
+                    label="Locale"
+                    options={localeOptions}
+                    value={fields.sway_locale_id}
+                    onChange={(value) => {
+                        const locale = locales.find((candidate) => String(candidate.id) === value);
+                        setFields((current) => ({
+                            ...current,
+                            sway_locale_id: value,
+                            chamber: asText(locale?.default_bill_chamber),
+                        }));
+                    }}
+                    error={errorFor("sway_locale_id")}
+                />
+                {textField("external_id", "Bill External Id")}
+                {textField("external_version", "Bill External Version Number")}
+                {textField("title", "Bill Title")}
+                {textField("link", "Bill Link")}
+            </FieldGroup>
+            <FieldGroup title="Sponsor and status">
+                <ChoiceField
+                    name="legislator_id"
+                    label="Legislator Sponsor"
+                    options={sponsorOptions}
+                    value={fields.legislator_id}
+                    onChange={setField("legislator_id")}
+                    error={errorFor("legislator_id")}
+                />
+                <ChoiceField
+                    name="chamber"
+                    label="Chamber"
+                    options={CHAMBER_OPTIONS}
+                    value={fields.chamber}
+                    onChange={setField("chamber")}
+                    disabled={chambers.length === 1}
+                    error={errorFor("chamber")}
+                />
+                <ChoiceField
+                    name="status"
+                    label="Bill Status"
+                    options={STATUS_OPTIONS}
+                    value={fields.status}
+                    onChange={setField("status")}
+                    error={errorFor("status")}
+                />
+            </FieldGroup>
+            <FieldGroup title="Dates and roll calls">
+                {textField("introduced_date_time_utc", "Introduced On")}
+                {textField("house_vote_date_time_utc", "House / Council Vote Date")}
+                {textField(
+                    "senate_vote_date_time_utc",
+                    "Senate Vote Date",
+                    chambers.length > 0 && !chambers.includes("senate"),
+                )}
+                {textField("house_roll_call_vote_number", "House Vote Roll Call Number")}
+                {textField("senate_roll_call_vote_number", "Senate Vote Roll Call Number")}
+            </FieldGroup>
+            <View className="mb-4 rounded-xl bg-card-light dark:bg-card-dark px-4 pt-4">
+                <SummaryField
+                    value={fields.summary}
+                    onChange={setField("summary")}
+                    disabled={loading}
+                    errors={reasons.length > 0 ? reasons : [errorFor("summary")].filter((error) => error !== undefined)}
+                />
+            </View>
             <NewsEvidenceControls
                 summary={fields.summary}
                 newsUsage={newsUsage}
@@ -471,11 +525,13 @@ export default function BillFieldsSection({
             <Pressable
                 testID="admin-bill-fields-save"
                 variant="default"
+                size="lg"
+                accessibilityState={{ busy: loading }}
                 disabled={loading}
                 accessibilityLabel="Save the bill"
                 onPress={() => void save()}
             >
-                <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
+                <Text className="text-base font-open-sans-semibold text-accent-foreground-light dark:text-accent-foreground-dark">
                     {loading ? "Saving..." : "Save Bill"}
                 </Text>
             </Pressable>

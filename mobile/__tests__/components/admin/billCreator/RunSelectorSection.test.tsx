@@ -64,6 +64,8 @@ describe("RunSelectorSection", () => {
 
         expect(screen.queryByTestId("admin-run-selector-option-11")).toBeNull();
         fireEvent.press(screen.getByTestId("admin-run-selector-toggle"));
+        expect(screen.getByTestId("admin-run-selector-option-latest")).toBeChecked();
+        expect(screen.getByTestId("admin-run-selector-option-11")).not.toBeChecked();
         expect(screen.getByTestId("admin-run-selector-option-11")).toHaveTextContent(
             /^Run #11 · ✓ succeeded · all bills · /,
         );

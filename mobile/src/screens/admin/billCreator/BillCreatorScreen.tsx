@@ -1,11 +1,13 @@
 // @lat: [[mobile-bill-creator#The bill creator screen]]
 import React, { useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
 import { Text } from "../../../components/ui/Text";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { EmptyState } from "../../../components/ui/EmptyState";
-import { SegmentedControl } from "../../../components/ui/SegmentedControl";
+import { NativePressable } from "../../../components/ui/NativePressable";
+import { useThemeStyles } from "../../../theme/useThemeStyles";
+import * as Haptics from "expo-haptics";
 import {
     BILL_CREATOR_TABS,
     useBillCreator,
@@ -38,6 +40,9 @@ const TAB_COMPONENTS: Record<BillCreatorTab, React.ComponentType<BillCreatorTabP
 };
 
 export default function BillCreatorScreen({ route }: Props) {
+    const { colors, fonts } = useThemeStyles();
+    const { width, fontScale } = useWindowDimensions();
+    const tabWidth = (width - 56) / fontScale >= 5 * 88 ? "18%" : "30%";
     const { billId, fromPipelineRuns } = route.params;
     const [tab, setTab] = useState<BillCreatorTab>(fromPipelineRuns ? "pipeline" : "creator");
     const [draftRevisionId, setDraftRevisionId] = useState<number | null>(null);
@@ -60,7 +65,11 @@ export default function BillCreatorScreen({ route }: Props) {
         <ScrollView
             testID="admin-bill-creator-screen"
             className="flex-1 bg-dominant-light dark:bg-dominant-dark"
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={{ paddingBottom: 32 }}
+            contentInsetAdjustmentBehavior="automatic"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
             refreshControl={
                 <RefreshControl
                     refreshing={pulling}
@@ -71,7 +80,7 @@ export default function BillCreatorScreen({ route }: Props) {
                 />
             }
         >
-            <View className="px-4 pt-6 pb-4 gap-1">
+            <View className="px-4 pt-4 pb-4 gap-1">
                 <Text
                     accessibilityRole="header"
                     className="text-xl font-heading text-foreground-light dark:text-foreground-dark"
@@ -84,14 +93,60 @@ export default function BillCreatorScreen({ route }: Props) {
                     </Text>
                 ) : null}
             </View>
-            <View className="px-4 pb-4">
-                <SegmentedControl
-                    testID="admin-bill-creator-tabs"
-                    accessibilityLabel="Bill creator tabs"
-                    segments={BILL_CREATOR_TABS.map((key) => TAB_LABELS[key])}
-                    selectedIndex={BILL_CREATOR_TABS.indexOf(tab)}
-                    onChange={(index) => setTab(BILL_CREATOR_TABS[index])}
-                />
+            <View
+                testID="admin-bill-creator-tabs"
+                accessibilityRole="tablist"
+                accessibilityLabel="Bill creator tabs"
+                style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    backgroundColor: colors.surface2,
+                    marginHorizontal: 16,
+                    marginBottom: 20,
+                    padding: 4,
+                    gap: 4,
+                    borderRadius: 12,
+                }}
+            >
+                {BILL_CREATOR_TABS.map((key, index) => {
+                    const selected = tab === key;
+                    return (
+                        <NativePressable
+                            key={key}
+                            testID={`admin-bill-creator-tabs-segment-${index}`}
+                            accessibilityRole="tab"
+                            accessibilityLabel={TAB_LABELS[key]}
+                            accessibilityState={{ selected }}
+                            onPress={() => {
+                                void Haptics.selectionAsync().catch(() => undefined);
+                                setTab(key);
+                            }}
+                            className="active:opacity-70"
+                            style={{
+                                flexBasis: tabWidth,
+                                minWidth: Math.min(84 * fontScale, width - 40),
+                                flexGrow: 1,
+                                flexShrink: 1,
+                                minHeight: 48,
+                                padding: 6,
+                                justifyContent: "center",
+                                borderRadius: 9,
+                                backgroundColor: selected ? colors.primary : "transparent",
+                            }}
+                        >
+                            <Text
+                                style={{
+                                    textAlign: "center",
+                                    fontFamily: fonts.emphasis,
+                                    fontSize: 15,
+                                    color: selected ? colors.primaryForeground : colors.foreground,
+                                }}
+                            >
+                                {TAB_LABELS[key]}
+                            </Text>
+                        </NativePressable>
+                    );
+                })}
             </View>
             {error ? (
                 <EmptyState title={error.message} testID="admin-bill-creator-error" />

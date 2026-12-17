@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-creator#Sections#The pipeline progress section]]
-import React, { useState } from "react";
-import { View } from "react-native";
+import React from "react";
+import CollapsibleSection from "./CollapsibleSection";
+import { ActivityIndicator, View } from "react-native";
 import { Text } from "../../ui/Text";
 
 import { Routes } from "../../../api/routes";
@@ -88,14 +89,14 @@ const formatEta = (seconds: number) => {
     return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
 };
 
-const mutedText = "text-xs font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark";
-const labelText = "text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark";
-const bodyText = "text-sm font-open-sans-light text-foreground-light dark:text-foreground-dark";
-const errorText = "text-xs font-open-sans-light text-destructive-light dark:text-destructive-dark";
+const mutedText = "text-sm font-open-sans text-muted-foreground-light dark:text-muted-foreground-dark";
+const labelText = "text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark";
+const bodyText = "text-sm font-open-sans text-foreground-light dark:text-foreground-dark";
+const errorText = "text-sm font-open-sans text-destructive-light dark:text-destructive-dark";
 
 const TONE_CLASSES = {
     success: "text-success-light dark:text-success-dark",
-    warning: "text-warning-foreground-light dark:text-warning-foreground-dark",
+    warning: "text-warning",
     danger: "text-destructive-light dark:text-destructive-dark",
 };
 
@@ -108,35 +109,10 @@ interface AlertProps {
 
 const Alert: React.FC<AlertProps> = ({ testID, tone, title, children }) => (
     <View testID={testID} className="rounded-lg border border-border-soft-light dark:border-border-soft-dark p-3 gap-1">
-        <Text className={`text-sm font-open-sans-semibold ${TONE_CLASSES[tone]}`}>{title}</Text>
+        <Text className={`text-base font-open-sans-semibold ${TONE_CLASSES[tone]}`}>{title}</Text>
         {children}
     </View>
 );
-
-interface DisclosureProps {
-    testID: string;
-    title: string;
-    initiallyOpen: boolean;
-    children: React.ReactNode;
-}
-
-const Disclosure: React.FC<DisclosureProps> = ({ testID, title, initiallyOpen, children }) => {
-    const [open, setOpen] = useState(initiallyOpen);
-    return (
-        <View>
-            <Pressable
-                testID={`${testID}-toggle`}
-                variant="ghost"
-                accessibilityState={{ expanded: open }}
-                onPress={() => setOpen(!open)}
-                className="justify-start px-0"
-            >
-                <Text className={labelText}>{title}</Text>
-            </Pressable>
-            {open ? children : null}
-        </View>
-    );
-};
 
 interface CancelRunButtonProps {
     runId: number;
@@ -170,6 +146,7 @@ const CancelRunButton: React.FC<CancelRunButtonProps> = ({ runId, abandoned, ref
         <View className="gap-1">
             <Pressable
                 testID="admin-pipeline-cancel"
+                size="lg"
                 variant={confirming ? "destructive" : "outline"}
                 disabled={loading}
                 onPress={() => void press()}
@@ -191,7 +168,7 @@ const failureRemedy = (run: PipelineRun, billId: number | null) => {
     }
     return billId !== null && billId > 0
         ? "the bill picker above holds one bill, so Run pipeline starts a run for that bill alone."
-        : "pick the stages above and click Run pipeline, which starts a run over every bill.";
+        : "pick the stages above and tap Run pipeline, which starts a run over every bill.";
 };
 
 export default function PipelineProgressSection({ billId, data, refresh }: BillCreatorTabProps) {
@@ -203,16 +180,17 @@ export default function PipelineProgressSection({ billId, data, refresh }: BillC
 
     if (!run) {
         return (
-            <View testID="admin-pipeline-progress" className="px-4 mt-6">
+            <View testID="admin-pipeline-progress" className="mx-4 mt-4 p-4 rounded-[12px] bg-card-light">
                 <Text className={mutedText}>
-                    No pipeline run yet. Select stages and click Run pipeline to start ingestion.
+                    No pipeline run yet. Select stages and tap Run pipeline to start ingestion.
                 </Text>
             </View>
         );
     }
 
     const { processed = 0, total = null, phase = null, errors = [], queued = [] } = run;
-    const percent = total && total > 0 ? (processed / total) * 100 : 0;
+    const active = isInFlight(run.status) && !run.abandoned;
+    const percent = total && total > 0 ? Math.min(100, Math.max(0, (processed / total) * 100)) : null;
     const abandoned = run.abandoned === true;
     const failedSingle = run.status === "failed" && run.kind === "single";
     const stages = run.pipeline_run_stages ?? [];
@@ -220,9 +198,16 @@ export default function PipelineProgressSection({ billId, data, refresh }: BillC
     const cancelledAt = exactTime(run.completed_at);
 
     return (
-        <View testID="admin-pipeline-progress" className="px-4 mt-6 gap-3">
+        <View testID="admin-pipeline-progress" className="mx-4 mt-4 p-4 rounded-[12px] bg-card-light gap-3">
             <View className="flex-row flex-wrap items-center gap-2">
-                <Text testID="admin-pipeline-status" className={`uppercase ${labelText}`}>
+                {active && percent === null ? (
+                    <ActivityIndicator testID="admin-pipeline-progress-bar" accessibilityLabel="Pipeline in progress" />
+                ) : null}
+                <Text
+                    testID="admin-pipeline-status"
+                    accessibilityRole="header"
+                    className="text-lg font-heading text-foreground-light"
+                >
                     {statusLabel(run)}
                 </Text>
                 {run.status === "running" && errors.length > 0 ? (
@@ -230,8 +215,16 @@ export default function PipelineProgressSection({ billId, data, refresh }: BillC
                         {errors.length} bill error(s)
                     </Text>
                 ) : null}
+                {active && percent !== null ? (
+                    <Text
+                        className="text-base font-open-sans-semibold text-accent-light"
+                        style={{ fontVariant: ["tabular-nums"] }}
+                    >
+                        {Math.round(percent)}%
+                    </Text>
+                ) : null}
                 {phase ? (
-                    <Text testID="admin-pipeline-phase" className={`uppercase ${mutedText}`}>
+                    <Text testID="admin-pipeline-phase" className={mutedText}>
                         {PHASE_LABELS[phase] ?? phase}
                     </Text>
                 ) : null}
@@ -244,16 +237,17 @@ export default function PipelineProgressSection({ billId, data, refresh }: BillC
                 </Text>
             ) : null}
 
-            {isInFlight(run.status) && !abandoned ? (
+            {active && percent !== null ? (
                 <View
                     testID="admin-pipeline-progress-bar"
                     accessibilityRole="progressbar"
+                    accessibilityLabel="Bills processed"
                     accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}
-                    className="h-3 overflow-hidden rounded-full bg-muted-light dark:bg-muted-dark"
+                    className="h-2 overflow-hidden rounded-full bg-border-light"
                 >
                     <View
                         testID="admin-pipeline-progress-bar-fill"
-                        className="h-3 rounded-full bg-accent-light dark:bg-accent-dark"
+                        className="h-2 rounded-full bg-accent-light dark:bg-accent-dark"
                         style={{ width: `${percent}%` }}
                     />
                 </View>
@@ -261,19 +255,24 @@ export default function PipelineProgressSection({ billId, data, refresh }: BillC
 
             {run.status === "running" ? (
                 <View className="gap-1">
-                    <Text testID="admin-pipeline-current-bill" className={labelText}>
-                        {run.current_bill_external_id ?? "—"}
-                    </Text>
+                    {run.current_bill_external_id ? (
+                        <Text testID="admin-pipeline-current-bill" className={labelText}>
+                            {run.current_bill_external_id}
+                        </Text>
+                    ) : null}
                     {run.eta_seconds != null ? (
-                        <Text testID="admin-pipeline-eta" className={`uppercase ${mutedText}`}>
+                        <Text testID="admin-pipeline-eta" className={mutedText}>
                             ~{formatEta(run.eta_seconds)} remaining
                         </Text>
                     ) : null}
-                    <Text className={mutedText}>
-                        {processed} / {total ?? "?"} bills
-                    </Text>
+                    {total != null || processed > 0 ? (
+                        <Text className={mutedText}>
+                            {processed} / {total ?? "?"} bills
+                        </Text>
+                    ) : null}
                     {queued.length > 0 ? (
-                        <Disclosure
+                        <CollapsibleSection
+                            inline
                             testID="admin-pipeline-queue"
                             title={`Queue (${queued.length} remaining)`}
                             initiallyOpen={false}
@@ -285,13 +284,14 @@ export default function PipelineProgressSection({ billId, data, refresh }: BillC
                                     </Text>
                                 ))}
                             </View>
-                        </Disclosure>
+                        </CollapsibleSection>
                     ) : null}
                 </View>
             ) : null}
 
             {errors.length > 0 ? (
-                <Disclosure
+                <CollapsibleSection
+                    inline
                     testID="admin-pipeline-errors"
                     title={`Errors (${errors.length})`}
                     initiallyOpen={run.status === "failed"}
@@ -303,7 +303,7 @@ export default function PipelineProgressSection({ billId, data, refresh }: BillC
                             </Text>
                         ))}
                     </View>
-                </Disclosure>
+                </CollapsibleSection>
             ) : null}
 
             {run.status === "completed" ? (

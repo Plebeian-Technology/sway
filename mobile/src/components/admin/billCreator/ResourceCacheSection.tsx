@@ -30,7 +30,7 @@ const TIERS: { tier: ResourceCacheTier; label: string }[] = [
 
 const labelText = "text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark";
 const mutedText = "text-xs font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark";
-const staleText = "text-xs font-open-sans-semibold text-warning-foreground-light dark:text-warning-foreground-dark";
+const staleText = "text-xs font-open-sans-semibold text-warning";
 
 const generatedAgo = (iso: string) => {
     const date = parseTime(iso);

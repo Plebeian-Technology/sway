@@ -77,7 +77,10 @@ describe("BillCreatorScreen", () => {
         render(<BillCreatorScreen route={routeFor(42)} />);
         await screen.findByText("Bill fields");
 
+        expect(screen.getAllByRole("tab")).toHaveLength(5);
+        expect(screen.getByRole("tab", { name: "Creator", selected: true })).toBeTruthy();
         fireEvent.press(screen.getByTestId("admin-bill-creator-tabs-segment-4"));
+        expect(screen.getByRole("tab", { name: "Positions", selected: true })).toBeTruthy();
 
         expect(await screen.findByTestId("admin-draft-positions")).toBeTruthy();
         expect(mockApiGet).toHaveBeenLastCalledWith("/admin/bill_creator/42/positions", expect.anything());
