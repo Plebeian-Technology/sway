@@ -7,8 +7,9 @@ class SummaryRunPersistGuard
     Hash[Symbol, untyped] attrs,
     ?evidence_digest: String?,
     ?news_source_snapshot: (NewsArticleSourceSnapshot | Integer)?,
-    ?grounding_result: NewsClaimGroundingService::Result?
-  ) -> (:persisted | :superseded | :evidence_withdrawn | :vanished)
+    ?grounding_result: NewsClaimGroundingService::Result?,
+    ?only_if_missing: bool
+  ) -> (:persisted | :superseded | :summary_present | :evidence_withdrawn | :vanished)
 
   private
 

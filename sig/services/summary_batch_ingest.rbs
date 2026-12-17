@@ -91,6 +91,8 @@ class SummaryBatchIngest
 
   def outstanding?: (SummaryBatchIngest::Answer answer) -> bool
 
+  def summary_present?: (SummaryBatchIngest::Answer answer) -> bool
+
   def persist: (
     PipelineRunSummaryBatch batch,
     SummaryBatchIngest::Answer answer,
@@ -111,13 +113,14 @@ class SummaryBatchIngest
 
   # A bill whose failed item is being retried is left `generating` with its
   # stage result still awaiting_batch; the retry batch's ingest settles it.
-  def settle_bill: (SummaryBatchIngest::entry entry) -> void
+  def settle_bill: (SummaryBatchIngest::entry entry, batch_id: String) -> void
 
   def settle_bill_completed: (
     Bill bill,
     BillLlmProvisioning provisioning,
     Array[SummaryBatchIngest::Landed] landed,
     Array[SummaryBatchIngest::Failure] failed,
+    batch_id: String,
   ) -> void
 
   def settle_bill_failed: (

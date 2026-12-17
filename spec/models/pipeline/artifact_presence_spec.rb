@@ -10,7 +10,7 @@ RSpec.describe Pipeline::ArtifactPresence, type: :model do
 
   # @lat: [[legislation-path-root-resolution#Why artifact_presence_spec.rb points Rails.root at a temp directory explicitly#Why the spec forces several model classes to load before faking Rails.root]]
   before(:all) do
-    [Bill, Legislator, LawSection, BillSectionReference, BillLlmProvisioning, SwayLocale::JurisdictionRulesRegistry].each(&:name)
+    [Bill, Legislator, LawSection, BillSectionReference, BillLlmProvisioning, SwayLocale::JurisdictionRulesRegistry, SwayLocale::TermRulesRegistry].each(&:name)
   end
 
   # @lat: [[legislation-path-root-resolution#Why artifact_presence_spec.rb points Rails.root at a temp directory explicitly]]
@@ -327,21 +327,29 @@ RSpec.describe Pipeline::ArtifactPresence, type: :model do
   end
 
   context "for summarize-bill" do
-    it "returns true when bill_llm_provisioning&.llm_summary is present" do
-      bill = create(:bill)
+    it "recognizes a published summary without a draft in both lookups" do
+      bill = create(:bill, summary: "Published summary")
+      expect(described_class.present?("summarize-bill", bill: bill)).to eq(true)
+      expect(described_class.batch_for(bills: Bill.where(id: bill.id)).dig(bill.external_id, "summarize-bill")).to eq(true)
+    end
+
+    it "recognizes a saved draft while publication is pending" do
+      bill = create(:bill, summary: Bill::SUMMARY_PLACEHOLDER)
       create(:bill_llm_provisioning, bill: bill, llm_summary: "## summary")
       expect(described_class.present?("summarize-bill", bill: bill.reload)).to eq(true)
     end
 
-    it "returns false when no bill_llm_provisioning exists" do
-      bill = create(:bill)
+    it "returns false while publication is pending and no bill_llm_provisioning exists" do
+      bill = create(:bill, summary: Bill::SUMMARY_PLACEHOLDER)
       expect(described_class.present?("summarize-bill", bill: bill)).to eq(false)
     end
 
-    it "returns false when llm_summary is blank" do
-      bill = create(:bill)
-      create(:bill_llm_provisioning, bill: bill, llm_summary: nil)
+    it "treats whitespace and padded pending markers as missing in both lookups" do
+      bill = create(:bill, summary: Bill::SUMMARY_PLACEHOLDER)
+      bill.update_column(:summary, "  ")
+      create(:bill_llm_provisioning, bill: bill, llm_summary: "  #{Bill::SUMMARY_PLACEHOLDER}  ")
       expect(described_class.present?("summarize-bill", bill: bill.reload)).to eq(false)
+      expect(described_class.batch_for(bills: Bill.where(id: bill.id)).dig(bill.external_id, "summarize-bill")).to eq(false)
     end
 
     it "returns false when bill is nil" do

@@ -111,7 +111,7 @@ class GenerateBillSummaryJob < ApplicationJob
   STOOD_DOWN = :stood_down
 
   # @lat: [[bill-creator-summary-tab#Choosing the model for one regeneration]]
-  def perform(bill_id, summarization_model: nil, summary_instructions: nil, reasoning_effort: nil)
+  def perform(bill_id, summarization_model: nil, summary_instructions: nil, reasoning_effort: nil, only_if_missing: false)
     @summarization_model = summarization_model
     @summary_instructions = summary_instructions
     @reasoning_effort = reasoning_effort
@@ -333,13 +333,15 @@ class GenerateBillSummaryJob < ApplicationJob
           llm_generated_at: Time.current
         ),
         news_source_snapshot: ((parsed["news_usage"] == "cited") ? news_snapshot : nil),
-        grounding_result: grounding_result
+        grounding_result: grounding_result,
+        only_if_missing: only_if_missing
       )
       # @lat: [[explanation/llm-summaries#Runs are marked and reclaimable#The persist guard is extracted so a batch ingest can call it directly]]
       if persisted == :vanished
         bail_on_vanished_row(bill, provisioning)
         return NOT_RUN
       end
+      settle_present_summary(provisioning) if persisted == :summary_present
       stand_down_mid_run(bill, provisioning) if persisted == :superseded
       return SETTLED unless persisted == :persisted
 
@@ -807,6 +809,17 @@ class GenerateBillSummaryJob < ApplicationJob
     settle_completed(
       bill, provisioning, clear_generation_error: true, recompute_score: recompute_score
     )
+  end
+
+  # @lat: [[bill-summary-supersede-gate#Pipeline results arriving after another summary]]
+  def settle_present_summary(provisioning)
+    SummaryRunLock.settle_under_lock(provisioning) do
+      next if finish_deferred_paste!(provisioning)
+
+      if provisioning.generating? && SummaryRunMarker.run_claim?(provisioning.summary_run_id, job_id)
+        provisioning.mark_completed!
+      end
+    end
   end
 
   # @lat: [[bill-summary-settle-completed-guard#Why mark_completed! is guarded]]

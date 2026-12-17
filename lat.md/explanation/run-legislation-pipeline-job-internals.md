@@ -111,13 +111,13 @@ An operator's Force Fail POSTs `/pipeline_runs/:id/force_fail`, which fires the 
 
 This job used to keep churning through bills because it never re-read the run row inside this loop — the operator saw "Force Fail" succeed, then watched bills keep processing for several more minutes. Reloading every iteration costs one cheap SELECT per bill (typically 200 bills or fewer) and lets the operator's abort take effect within a single bill's processing window.
 
-### Why the artifact-aware skip gate only applies to auto-included stages
+### When saved output skips a stage
 
-The artifact-aware skip applies ONLY when the stage was AUTO-INCLUDED by the `download_missing_assets` closure.
+[[app/jobs/run_legislation_pipeline_job.rb#RunLegislationPipelineJob#run_bill_level_stage|The per-bill loop]] skips existing output for automatically included dependencies. Summarize also skips bills with [[pipeline-artifact-presence-overview#Two details that are easy to get wrong|an existing summary]] when an operator selects it explicitly.
 
-Operator-checked stages run unconditionally for every bill — if the operator ticked the box, honor it regardless of artifact state. (This gate is separate from `stage_already_succeeded?`, which handles resuming this run. Both must fire — neither replaces the other.)
+An operator can rerun the pipeline to fill gaps without replacing editorial work. The check precedes both synchronous generation and batch collection, so a skipped bill incurs no charge for a summary or positions. Bill Creator’s Regenerate action remains available for deliberate replacement. The [[app/services/pipeline_activity_logger.rb#PipelineActivityLogger#log_summary_stood_down_for_paste!|activity log]] keeps this guidance for bills with an operator paste marker.
 
-A skipped bill is still walked through `start_running!`/`mark_succeeded!` so the per-bill row lands in a finished state; otherwise the stage-local success accounting (the `json_extract` count) would need a third "skipped" branch on top of its existing "succeeded" + "skipped" ones.
+The loop records a skipped stage with reason `artifact_present` and finishes the bill row. [[app/jobs/run_legislation_pipeline_job.rb#RunLegislationPipelineJob#stage_already_succeeded?|An in-place retry]] treats that result as complete. A bill that cannot be resolved still follows [[pipeline-bill-stage-status-model#The summarize dispatch path|the per-bill failure path]].
 
 ### Why the two nested record_stage_result rescues exist
 

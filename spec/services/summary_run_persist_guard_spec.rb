@@ -53,6 +53,39 @@ RSpec.describe SummaryRunPersistGuard do
     end
   end
 
+  describe ".call — pipeline summary persistence" do
+    it "preserves a published summary saved after the bill was loaded" do
+      stale_bill = Bill.find(bill.id)
+      bill.update!(summary: "Saved while the pipeline was generating.")
+
+      expect {
+        expect(described_class.call(stale_bill, provisioning, summary_attrs, only_if_missing: true)).to eq(:summary_present)
+      }.not_to change { bill.bill_summary_revisions.count }
+      expect(bill.reload.summary).to eq("Saved while the pipeline was generating.")
+      expect(provisioning.reload.llm_summary).to be_nil
+    end
+
+    it "preserves a saved draft that has not been published" do
+      stale_provisioning = BillLlmProvisioning.find(provisioning.id)
+      provisioning.update!(llm_summary: "Saved draft")
+
+      expect(described_class.call(bill, stale_provisioning, summary_attrs, only_if_missing: true)).to eq(:summary_present)
+      expect(bill.reload.summary).to eq(Bill::SUMMARY_PLACEHOLDER)
+      expect(provisioning.reload.llm_summary).to eq("Saved draft")
+    end
+
+    it "allows the first summary to replace the ingestion placeholder" do
+      expect(described_class.call(bill, provisioning, summary_attrs, only_if_missing: true)).to eq(:persisted)
+      expect(bill.reload.summary).to eq(summary_attrs[:llm_summary])
+    end
+
+    it "gives the operator paste hand-off priority over summary presence" do
+      provisioning.update!(summary_run_id: SummaryRunMarker.operator_paste, llm_summary: "Operator paste")
+
+      expect(described_class.call(bill, provisioning, summary_attrs, only_if_missing: true)).to eq(:superseded)
+    end
+  end
+
   describe ".call — an operator's paste already owns the row" do
     before { provisioning.update_columns(summary_run_id: SummaryRunMarker.operator_paste) }
 

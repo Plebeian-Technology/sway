@@ -31,4 +31,4 @@ Resolution logic transforming requested stage identifiers into ordered executabl
 
 ## Where the artifact-aware skip lives
 
-The artifact-aware skip itself lives in `run_bill_level_stage` and only applies to auto-included stages. Operator-checked stages always run for every bill in the run — the artifact-aware gate is bypassed for them entirely.
+[[app/jobs/run_legislation_pipeline_job.rb#RunLegislationPipelineJob#run_bill_level_stage|The per-bill loop]] checks for [[run-legislation-pipeline-job-internals#Inside run_bill_level_stage#When saved output skips a stage|existing output]] on automatically included stages and on every Summarize stage. Other explicitly selected stages bypass this check.

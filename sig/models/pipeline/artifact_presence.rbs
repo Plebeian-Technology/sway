@@ -9,6 +9,7 @@
 module Pipeline
   module ArtifactPresence
     def self.present?: (String stage_key, ?bill: Bill?, ?sway_locale: (SwayLocale | String)?) -> bool
+    def self.summary_present?: (String? summary, String? llm_summary) -> bool
     def self.batch_for: (bills: ActiveRecord::Relation) -> Hash[String, Hash[String, bool]]
 
     # Phase 55 UAT-2 (CR-04 Fix B) — secondary not-applicable signal for

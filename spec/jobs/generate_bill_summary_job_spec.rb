@@ -3887,6 +3887,49 @@ RSpec.describe GenerateBillSummaryJob do
     end
   end
 
+  describe "pipeline summary persistence" do
+    let(:adapter) { instance_double(Llm::ClaudeAdapter, provider_label: "claude") }
+
+    before do
+      stub_app_config(:llm, llm_provider: "claude")
+      bill.update!(summary: Bill::SUMMARY_PLACEHOLDER)
+      allow(Llm::Client).to receive(:build).with(provider: "claude").and_return(adapter)
+    end
+
+    it "settles its claim when a published summary arrives during generation" do
+      allow(adapter).to receive(:generate_bill_summary) do
+        Bill.find(bill.id).update!(summary: "New published summary")
+        valid_payload
+      end
+
+      result = described_class.new.perform(bill.id, only_if_missing: true)
+
+      expect(result).to eq(described_class::SETTLED)
+      expect(bill.reload.summary).to eq("New published summary")
+      expect(provisioning.reload.generation_status).to eq("completed")
+      expect(provisioning.llm_summary).to be_nil
+    end
+
+    it "preserves a newer generating claim and its saved draft" do
+      newer_claim = SummaryRunMarker.run_claim("newer-job-id")
+      allow(adapter).to receive(:generate_bill_summary) do
+        BillLlmProvisioning.find(provisioning.id).update!(
+          summary_run_id: newer_claim,
+          llm_summary: "Newer draft",
+          generation_error: "Newer run status"
+        )
+        valid_payload
+      end
+
+      described_class.new.perform(bill.id, only_if_missing: true)
+
+      expect(provisioning.reload.generation_status).to eq("generating")
+      expect(provisioning.summary_run_id).to eq(newer_claim)
+      expect(provisioning.llm_summary).to eq("Newer draft")
+      expect(provisioning.generation_error).to eq("Newer run status")
+    end
+  end
+
   describe "pre-summarization news article fetching" do
     let(:sway_locale) { SwayLocale.find_by(city: "baltimore") || create(:sway_locale, :baltimore) }
     let(:bill) { create(:bill, sway_locale: sway_locale, extracted_text: "Section 1. City Council Bill.") }

@@ -136,7 +136,8 @@ class SummaryBatchIngest
       if outstanding?(answer)
         failures << Failure.new(answer: answer, error: error)
       else
-        landed << Landed.new(answer: answer, outcome: :superseded)
+        outcome = (answer.answer_type == SummaryBatchItem::SUMMARY) ? :summary_present : :superseded #: SummaryBatchResultPersister::outcome
+        landed << Landed.new(answer: answer, outcome: outcome)
       end
     end
     settle(batch, landed: landed, failures: failures, counts: expired_counts(batch, failures))
@@ -147,8 +148,17 @@ class SummaryBatchIngest
     if answer.answer_type == SummaryBatchItem::POSITIONS
       answer.provisioning.positions_owed?
     else
-      answer.provisioning.llm_summary.blank?
+      !summary_present?(answer)
     end
+  end
+
+  def summary_present?(answer)
+    return false unless answer.answer_type == SummaryBatchItem::SUMMARY
+
+    summary, draft = BillLlmProvisioning.uncached do
+      BillLlmProvisioning.joins(:bill).where(id: answer.provisioning.id).pick("bills.summary", :llm_summary)
+    end
+    Pipeline::ArtifactPresence.summary_present?(summary, draft)
   end
 
   # @lat: [[llm-summaries#Batch summarisation#A retry asks eligibility again before it buys]]
@@ -159,7 +169,7 @@ class SummaryBatchIngest
     if answer.answer_type == SummaryBatchItem::POSITIONS
       answer.provisioning.positions_owed?
     else
-      answer.provisioning.llm_summary.blank? && eligibility.summary?
+      !summary_present?(answer) && eligibility.summary?
     end
   end
 
@@ -180,12 +190,19 @@ class SummaryBatchIngest
     state = {} #: Hash[Integer, SummaryBatchIngest::entry]
     landed.each { |entry| entry_for(state, entry.answer)[:landed] << entry }
     failures.each do |failure|
-      entry = entry_for(state, failure.answer)
-      retried.include?(failure.answer.custom_id) ? (entry[:retried] = true) : (entry[:failed] << failure)
+      answer = failure.answer
+      entry = entry_for(state, answer)
+      if retried.include?(answer.custom_id)
+        entry[:retried] = true
+      elsif summary_present?(answer)
+        entry[:landed] << Landed.new(answer: answer, outcome: :summary_present)
+      else
+        entry[:failed] << failure
+      end
     end
 
     state.each_value do |entry|
-      settle_bill(entry)
+      settle_bill(entry, batch_id: batch.batch_id)
     rescue => e
       SwayLogging.log_exception(
         "summary_batch_ingest.bill_not_settled",
@@ -204,7 +221,7 @@ class SummaryBatchIngest
   end
 
   # @lat: [[llm-summaries#Batch summarisation#What settles a bill once its items are accounted for]]
-  def settle_bill(entry)
+  def settle_bill(entry, batch_id:)
     return if entry[:retried]
 
     landed = entry[:landed]
@@ -221,13 +238,26 @@ class SummaryBatchIngest
     report_failures(bill, failed)
 
     if landed.any?
-      settle_bill_completed(bill, provisioning, landed, failed)
+      settle_bill_completed(bill, provisioning, landed, failed, batch_id: batch_id)
     else
       settle_bill_failed(bill, provisioning, failed)
     end
   end
 
-  def settle_bill_completed(bill, provisioning, landed, failed)
+  def settle_bill_completed(bill, provisioning, landed, failed, batch_id:)
+    skipped = failed.empty? && landed.any? { |item| item.outcome == :summary_present } &&
+      landed.all? { |item| [:summary_present, :superseded].include?(item.outcome) }
+    if skipped
+      receipt = SummaryRunMarker.batch_run_id(batch_id: batch_id, bill_id: bill.id)
+      SummaryRunLock.settle_under_lock(provisioning) do
+        marker = provisioning.summary_run_id
+        owns_row = SummaryRunMarker.run_claim?(marker, receipt) || SummaryRunMarker.purchase_receipt?(marker, receipt)
+        provisioning.mark_completed! if provisioning.generating? && owns_row
+      end
+      record_stage(bill, "skipped", reason: "artifact_present")
+      return
+    end
+
     write_partial_failure!(provisioning, failed) if failed.any?
     SummaryRunSettle.completed!(
       bill, provisioning,
@@ -277,7 +307,7 @@ class SummaryBatchIngest
       bill_run: bill_run, stage: :summarize, status: status, error: error, reason: reason
     )
     case status
-    when "succeeded" then bill_run.mark_succeeded! if bill_run.can_mark_succeeded?
+    when "succeeded", "skipped" then bill_run.mark_succeeded! if bill_run.can_mark_succeeded?
     when "failed" then bill_run.mark_failed! if bill_run.can_mark_failed?
     end
   end

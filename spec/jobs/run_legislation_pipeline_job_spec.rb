@@ -682,11 +682,11 @@ RSpec.describe RunLegislationPipelineJob do
     # The two release dates differ because the database forbids two bills in the
     # same locale from sharing a scheduled_release_date_utc.
     let(:bill_ok) do
-      create(:bill, external_id: "R18-OK", sway_locale: sway_locale,
+      create(:bill, external_id: "R18-OK", sway_locale: sway_locale, summary: Bill::SUMMARY_PLACEHOLDER,
         scheduled_release_date_utc: 80.days.ago)
     end
     let(:bill_fail) do
-      create(:bill, external_id: "R18-FAIL", sway_locale: sway_locale,
+      create(:bill, external_id: "R18-FAIL", sway_locale: sway_locale, summary: Bill::SUMMARY_PLACEHOLDER,
         scheduled_release_date_utc: 81.days.ago)
     end
 
@@ -1576,7 +1576,7 @@ RSpec.describe RunLegislationPipelineJob do
   end
 
   describe "per-bill artifact-aware skip gate" do
-    let(:bill) { create(:bill, external_id: "GATE-BILL-1", sway_locale: sway_locale) }
+    let(:bill) { create(:bill, external_id: "GATE-BILL-1", sway_locale: sway_locale, summary: Bill::SUMMARY_PLACEHOLDER) }
     let!(:bill_run) do
       create(:pipeline_run_bill,
         legislation_pipeline_run: run,
@@ -1636,25 +1636,54 @@ RSpec.describe RunLegislationPipelineJob do
       expect(bill_run.stage_results.dig("parse_sections", "status")).to eq("succeeded")
     end
 
-    # A stage the operator ticked runs for every bill no matter what, even when
-    # the output already exists.
-    context "regression: operator-override invariant" do
-      it "summarize-bill operator-checked still runs for a bill with bill_llm_provisioning.llm_summary present" do
-        # The operator ticked summarize-bill, so it runs even though a summary exists.
+    context "explicitly selected stages" do
+      it "skips a saved draft even when the operator selects summarize-bill alone" do
         create(:bill_llm_provisioning, bill: bill, llm_summary: "already done")
         run.update!(stages: %w[summarize-bill], download_missing_assets: false)
-        bill_run.update!(stage_results: {
-          "extract_text" => {"status" => "succeeded", "at" => Time.current.iso8601},
-          "parse_sections" => {"status" => "succeeded", "at" => Time.current.iso8601},
-          "generate_diffs" => {"status" => "succeeded", "at" => Time.current.iso8601},
-          "fetch_hearings" => {"status" => "succeeded", "at" => Time.current.iso8601}
-        })
-        invoked_for = [] # steep:ignore
-        allow(GenerateBillSummaryJob).to receive(:perform_now) { |bid| invoked_for << bid }
+        expect(PipelineActivityLogger).not_to receive(:log_summary_stood_down_for_paste!)
+        expect(GenerateBillSummaryJob).not_to receive(:perform_now)
 
         described_class.new.perform(run.id)
 
-        expect(invoked_for).to include(bill.id)
+        expect(bill_run.reload.stage_results.fetch("summarize")).to include(
+          "status" => "skipped", "reason" => "artifact_present"
+        )
+        expect(bill_run.status).to eq("succeeded")
+        expect(run.reload.status).to eq("succeeded")
+      end
+
+      it "keeps Regenerate guidance in the activity log for pasted summaries" do
+        create(:bill_llm_provisioning, bill: bill, llm_summary: "Pasted", summary_run_id: SummaryRunMarker.operator_paste)
+        run.update!(stages: %w[summarize-bill], download_missing_assets: false)
+        expect(GenerateBillSummaryJob).not_to receive(:perform_now)
+
+        described_class.new.perform(run.id)
+
+        entry = PipelineActivityLogEntry.find_by!(event_type: "summary_stood_down_for_paste", subject: bill)
+        expect(entry.message).to include("Regenerate")
+      end
+
+      it "skips a published summary on a single-bill run without creating a draft" do
+        bill.update!(summary: "Published summary")
+        run.update!(bill: bill, stages: %w[summarize-bill], download_missing_assets: false)
+        expect(GenerateBillSummaryJob).not_to receive(:perform_now)
+
+        described_class.new.perform(run.id)
+
+        expect(bill_run.reload.stage_results.dig("summarize", "status")).to eq("skipped")
+        expect(bill.reload.bill_llm_provisioning).to be_nil
+      end
+
+      it "runs summarize-bill for a pending summary with only whitespace in the draft" do
+        bill.update!(summary: "  #{Bill::SUMMARY_PLACEHOLDER}  ")
+        create(:bill_llm_provisioning, bill: bill, llm_summary: "  ")
+        run.update!(stages: %w[summarize-bill], download_missing_assets: false)
+        expect(GenerateBillSummaryJob).to receive(:perform_now).with(bill.id, only_if_missing: true)
+          .and_return(GenerateBillSummaryJob::SETTLED)
+
+        described_class.new.perform(run.id)
+
+        expect(bill_run.reload.stage_results.dig("summarize", "status")).to eq("succeeded")
       end
 
       it "generate-diffs AUTO-INCLUDED with artifact present SKIPS the bill (proves gate is auto_included && present?)" do
@@ -2076,7 +2105,7 @@ RSpec.describe RunLegislationPipelineJob do
 
     def batch_bill(external_id, days_ago, text: "Section 1. The Mayor shall report annually.")
       bill = create(:bill, external_id: external_id, sway_locale: sway_locale,
-        extracted_text: text, scheduled_release_date_utc: days_ago.days.ago)
+        summary: Bill::SUMMARY_PLACEHOLDER, extracted_text: text, scheduled_release_date_utc: days_ago.days.ago)
       create(:bill_llm_provisioning, :with_testimony, bill: bill)
       create(:pipeline_run_bill, legislation_pipeline_run: run,
         bill_external_id: bill.external_id, stage_results: seed_through_clean_testimony)
@@ -2099,6 +2128,34 @@ RSpec.describe RunLegislationPipelineJob do
       described_class.new.perform(run.id)
 
       expect(GenerateBillSummaryJob).not_to have_received(:perform_now)
+    end
+
+    it "buys only the missing bill's summary and positions, leaving the saved draft unclaimed" do
+      saved = batch_bill("PB-BATCH-SAVED", 611)
+      provisioning = BillLlmProvisioning.find_by!(bill_id: saved.id)
+      provisioning.update!(llm_summary: "Saved draft")
+      missing = batch_bill("PB-BATCH-MISSING", 612)
+
+      described_class.new.perform(run.id)
+
+      expect(Llm::ClaudeBatchService).to have_received(:submit).once do |items:|
+        expect(items.map(&:custom_id)).to contain_exactly(
+          SummaryBatchItem.custom_id(bill_id: missing.id, answer_type: "summary"),
+          SummaryBatchItem.custom_id(bill_id: missing.id, answer_type: "positions")
+        )
+      end
+      expect(provisioning.reload.summary_run_id).to be_nil
+      expect(run.pipeline_run_bills.find_by!(bill_external_id: saved.external_id)
+        .stage_results.dig("summarize", "status")).to eq("skipped")
+    end
+
+    it "finishes without a batch when all bills already have summaries" do
+      batch_bill("PB-BATCH-PUBLISHED", 613).update!(summary: "Published summary")
+
+      described_class.new.perform(run.id)
+
+      expect(Llm::ClaudeBatchService).not_to have_received(:submit)
+      expect(run.reload.status).to eq("succeeded")
     end
 
     it "returns with the run waiting on its batches rather than finalized" do
@@ -2134,7 +2191,7 @@ RSpec.describe RunLegislationPipelineJob do
     end
 
     it "records a bill that earned no item as skipped, and submits nothing for it" do
-      bill = create(:bill, external_id: "PB-BATCH-7", sway_locale: sway_locale,
+      bill = create(:bill, external_id: "PB-BATCH-7", sway_locale: sway_locale, summary: Bill::SUMMARY_PLACEHOLDER,
         extracted_text: nil, scheduled_release_date_utc: 607.days.ago)
       create(:bill_llm_provisioning, bill: bill)
       create(:pipeline_run_bill, legislation_pipeline_run: run,
@@ -2148,7 +2205,7 @@ RSpec.describe RunLegislationPipelineJob do
     end
 
     it "finalizes the run normally when no bill earned an item, since nothing is being waited on" do
-      bill = create(:bill, external_id: "PB-BATCH-8", sway_locale: sway_locale,
+      bill = create(:bill, external_id: "PB-BATCH-8", sway_locale: sway_locale, summary: Bill::SUMMARY_PLACEHOLDER,
         extracted_text: nil, scheduled_release_date_utc: 608.days.ago)
       create(:bill_llm_provisioning, bill: bill)
       create(:pipeline_run_bill, legislation_pipeline_run: run,
@@ -2175,7 +2232,7 @@ RSpec.describe RunLegislationPipelineJob do
 
       described_class.new.perform(single.id)
 
-      expect(GenerateBillSummaryJob).to have_received(:perform_now).with(bill.id)
+      expect(GenerateBillSummaryJob).to have_received(:perform_now).with(bill.id, only_if_missing: true)
     end
   end
 

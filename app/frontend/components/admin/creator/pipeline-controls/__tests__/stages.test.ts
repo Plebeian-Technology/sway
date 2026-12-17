@@ -45,9 +45,11 @@ describe("STAGES", () => {
         expect(fetchLaw?.subtext).toBe("Downloads/refreshes statutory law corpus (network)");
     });
 
-    it("declares summarize-bill subtext verbatim per UI-SPEC Copywriting Contract", () => {
+    it("explains which bills the summarize stage runs for", () => {
         const summarize = STAGES.find((s) => s.key === "summarize-bill");
-        expect(summarize?.subtext).toBe("Generate LLM summary + reasoning per bill (calls llama.cpp)");
+        expect(summarize?.subtext).toBe(
+            "Generate a summary only for bills without a published summary or a saved draft.",
+        );
     });
 
     it("labels clean-testimony as 'Process testimony' and mentions Clean, Repair, Classify, and Extract steps", () => {

@@ -3,7 +3,7 @@
 # @lat: [[explanation/llm-summaries#Runs are marked and reclaimable#The persist guard is extracted so a batch ingest can call it directly]]
 # @lat: [[news-gate#Why ungrounded generations are quarantined as draft revisions]]
 class SummaryRunPersistGuard
-  def self.call(bill, provisioning, attrs, evidence_digest: nil, news_source_snapshot: nil, grounding_result: nil)
+  def self.call(bill, provisioning, attrs, evidence_digest: nil, news_source_snapshot: nil, grounding_result: nil, only_if_missing: false)
     snapshot = news_source_snapshot || attrs.delete(:news_source_snapshot)
     snapshot_id = snapshot.is_a?(NewsArticleSourceSnapshot) ? snapshot.id : (snapshot || attrs.delete(:news_source_snapshot_id))
     snapshot_record = if snapshot.is_a?(NewsArticleSourceSnapshot)
@@ -24,6 +24,8 @@ class SummaryRunPersistGuard
       SummaryRunLock.settle_under_lock(provisioning) do
         if SummaryRunMarker.operator_paste?(provisioning.summary_run_id)
           :superseded
+        elsif only_if_missing && Pipeline::ArtifactPresence.summary_present?(bill.summary, provisioning.llm_summary)
+          :summary_present
         elsif evidence_digest && provisioning.testimony_digest != evidence_digest
           :evidence_withdrawn
         else
@@ -73,6 +75,7 @@ class SummaryRunPersistGuard
     case outcome
     when :evidence_withdrawn then :evidence_withdrawn
     when :superseded then :superseded
+    when :summary_present then :summary_present
     when nil then :vanished
     else
       :persisted

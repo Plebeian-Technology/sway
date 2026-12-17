@@ -11,7 +11,7 @@ There are 7 such checks, used by the pipeline runner and by `PipelinePreviewServ
 
 ## Two details that are easy to get wrong
 
-Two subtle implementation details in pipeline artifact layout: flat jurisdiction directories and separate raw PDF storage paths.
+The hearing check depends on jurisdiction. The summary check covers both published and draft text.
 
 1. **fetch-hearings writes one file per bill**, sitting directly in that
    bill's jurisdiction directory:
@@ -21,8 +21,7 @@ Two subtle implementation details in pipeline artifact layout: flat jurisdiction
    `(external_id, sway_locale_id)` together, so two jurisdictions sharing an
    `external_id` used to share one file. See
    [[docs/explanation/legislation-path-segment-safety.md|legislation-path-segment-safety.md]].
-2. **summarize-bill reads `bill.bill_llm_provisioning&.llm_summary`.** There
-   is no `summary_markdown` column; the real column is `llm_summary`.
+2. [[app/models/pipeline/artifact_presence.rb#ArtifactPresence#summary_present?|The summary check]] recognizes either a published summary in `summary` or a saved draft in `llm_summary`. It ignores blank values and the [[app/models/bill.rb#Bill#SUMMARY_PLACEHOLDER|pending marker]] with or without surrounding whitespace.
 
 ## The batched lookup
 

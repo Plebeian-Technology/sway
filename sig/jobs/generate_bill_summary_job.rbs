@@ -124,7 +124,7 @@ class GenerateBillSummaryJob < ApplicationJob
   @summary_instructions: String?
   @reasoning_effort: String?
 
-  def perform: (Integer bill_id, ?summarization_model: String?, ?summary_instructions: String?, ?reasoning_effort: String?) -> Symbol
+  def perform: (Integer bill_id, ?summarization_model: String?, ?summary_instructions: String?, ?reasoning_effort: String?, ?only_if_missing: bool) -> Symbol
 
   private
 
@@ -161,6 +161,8 @@ class GenerateBillSummaryJob < ApplicationJob
 
   # Logs SummaryRunPersistGuard's :vanished outcome.
   def bail_on_vanished_row: (Bill bill, BillLlmProvisioning provisioning) -> void
+
+  def settle_present_summary: (BillLlmProvisioning provisioning) -> void
 
   # The completion tail, shared by the ordinary path and by B4-CR-03's re-entry
   # path so the two cannot drift. clear_generation_error is for the paths that

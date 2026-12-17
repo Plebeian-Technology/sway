@@ -8,7 +8,8 @@ RSpec.describe SummaryBatchResultPersister do
   let(:batch_id) { "msgbatch_persist" }
   let(:bill) do
     create(:bill, external_id: "SBRP-1", sway_locale: sway_locale,
-      extracted_text: "Section 1.", scheduled_release_date_utc: 720.days.ago)
+      extracted_text: "Section 1.", scheduled_release_date_utc: 720.days.ago,
+      summary: Bill::SUMMARY_PLACEHOLDER)
   end
   let(:provisioning) { create(:bill_llm_provisioning, :generating, :with_testimony, bill: bill) }
 
@@ -118,12 +119,23 @@ RSpec.describe SummaryBatchResultPersister do
       expect(bill.reload.summary).to eq("A short summary.")
     end
 
-    it "leaves a hand-written published summary alone" do
-      bill.update_columns(summary: "A person wrote this one.")
+    it "leaves an existing published summary and the saved model draft alone" do
+      bill.update_columns(summary: "A model wrote this before the batch was read.")
+      provisioning.update_columns(llm_summary: bill.summary)
 
-      persist_summary
+      expect(persist_summary).to eq(:summary_present)
 
-      expect(bill.reload.summary).to eq("A person wrote this one.")
+      expect(bill.reload.summary).to eq("A model wrote this before the batch was read.")
+      expect(provisioning.reload.llm_summary).to eq(bill.summary)
+      expect(bill.bill_summary_revisions).to be_empty
+    end
+
+    it "rechecks for a saved draft while holding the persistence lock" do
+      BillLlmProvisioning.find(provisioning.id).update_columns(llm_summary: "A draft saved after readback began.")
+
+      expect(persist_summary).to eq(:summary_present)
+      expect(bill.reload.summary).to eq(Bill::SUMMARY_PLACEHOLDER)
+      expect(provisioning.reload.llm_summary).to eq("A draft saved after readback began.")
     end
 
     describe "news-bearing batch result ingestion" do
@@ -140,7 +152,7 @@ RSpec.describe SummaryBatchResultPersister do
         )
       end
 
-      it "ingests news-bearing batch result, attaches pending source uses to snapshot, and isolates revision as draft" do
+      it "publishes a supported news-bearing batch result and records its source uses" do
         grounding_adapter = instance_double(Llm::ClaudeAdapter)
         allow(Llm::Client).to receive(:build).and_return(grounding_adapter)
         allow(grounding_adapter).to receive(:generate_news_claim_grounding)
@@ -175,16 +187,14 @@ RSpec.describe SummaryBatchResultPersister do
         expect(use.grounding_status).to eq("supported")
 
         revision = bill.bill_summary_revisions.order(created_at: :desc).first!
-        expect(revision.publication_role).to eq("draft")
+        expect(revision.publication_role).to eq("published")
         expect(revision.news_source_snapshot_id).to eq(snapshot.id)
         expect(revision.summary_markdown).to eq(payload["summary_markdown"])
 
-        expect(bill.reload.summary).not_to eq(payload["summary_markdown"])
+        expect(bill.reload.summary).to eq(payload["summary_markdown"])
       end
 
       it "rejects the batch summary as a whole and persists zero source uses when one source use is valid and another has an invalid excerpt on the same URL" do
-        bill.update_columns(summary: "Historical approved public summary.")
-        provisioning.update_columns(llm_summary: "Historical approved public summary.")
         payload_with_mixed_claims = {
           "summary_markdown" => "The council approved the housing mandate and 999 parks [The Baltimore Banner](https://example.com/banner-batch).",
           "full_breakdown_markdown" => "## Section 1\nHousing mandate details.",
@@ -211,7 +221,7 @@ RSpec.describe SummaryBatchResultPersister do
 
         persist_summary(result: result)
 
-        expect(bill.reload.summary).to eq("Historical approved public summary.")
+        expect(bill.reload.summary).to eq(Bill::SUMMARY_PLACEHOLDER)
         expect(snapshot.source_uses.count).to eq(0)
         expect(provisioning.reload.generation_error).to include("Evidence excerpt does not appear verbatim in article text version")
         expect(provisioning.reload.llm_summary).to eq(payload_with_mixed_claims["summary_markdown"])
@@ -221,8 +231,6 @@ RSpec.describe SummaryBatchResultPersister do
       end
 
       it "rejects the batch summary when news_usage is 'none' but source_uses is non-empty" do
-        bill.update_columns(summary: "Historical approved public summary.")
-        provisioning.update_columns(llm_summary: "Historical approved public summary.")
         payload = {
           "summary_markdown" => "The council approved the housing mandate without news.",
           "full_breakdown_markdown" => "## Section 1\nHousing mandate details.",
@@ -241,14 +249,12 @@ RSpec.describe SummaryBatchResultPersister do
 
         persist_summary(result: result)
 
-        expect(bill.reload.summary).to eq("Historical approved public summary.")
+        expect(bill.reload.summary).to eq(Bill::SUMMARY_PLACEHOLDER)
         expect(provisioning.reload.generation_error).to include("Declared no-news usage but source-use manifest is not empty")
         expect(bill.bill_summary_revisions.order(created_at: :desc).first.publication_role).to eq("draft")
       end
 
       it "rejects the batch summary when news_usage is missing without inferring 'none'" do
-        bill.update_columns(summary: "Historical approved public summary.")
-        provisioning.update_columns(llm_summary: "Historical approved public summary.")
         payload = {
           "summary_markdown" => "The council approved the housing mandate without news.",
           "full_breakdown_markdown" => "## Section 1\nHousing mandate details.",
@@ -259,14 +265,12 @@ RSpec.describe SummaryBatchResultPersister do
 
         persist_summary(result: result)
 
-        expect(bill.reload.summary).to eq("Historical approved public summary.")
+        expect(bill.reload.summary).to eq(Bill::SUMMARY_PLACEHOLDER)
         expect(provisioning.reload.generation_error).to include("Missing or invalid news_usage declaration")
         expect(bill.bill_summary_revisions.order(created_at: :desc).first.publication_role).to eq("draft")
       end
 
       it "rejects the batch summary when news_usage is invalid without inferring 'none'" do
-        bill.update_columns(summary: "Historical approved public summary.")
-        provisioning.update_columns(llm_summary: "Historical approved public summary.")
         payload = {
           "summary_markdown" => "The council approved the housing mandate without news.",
           "full_breakdown_markdown" => "## Section 1\nHousing mandate details.",
@@ -277,7 +281,7 @@ RSpec.describe SummaryBatchResultPersister do
 
         persist_summary(result: result)
 
-        expect(bill.reload.summary).to eq("Historical approved public summary.")
+        expect(bill.reload.summary).to eq(Bill::SUMMARY_PLACEHOLDER)
         expect(provisioning.reload.generation_error).to include("Missing or invalid news_usage declaration")
         expect(bill.bill_summary_revisions.order(created_at: :desc).first.publication_role).to eq("draft")
       end
@@ -525,6 +529,8 @@ RSpec.describe SummaryBatchResultPersister do
         expect(snapshot_a.source_uses.count).to eq(1)
         original_use_id = snapshot_a.source_uses.first.id
 
+        bill.update_columns(summary: Bill::SUMMARY_PLACEHOLDER)
+        provisioning.update_columns(llm_summary: nil)
         run_b = create(:legislation_pipeline_run, bill: nil)
         batch_b = create(:pipeline_run_summary_batch, legislation_pipeline_run: run_b, batch_id: "msgbatch_run_b_iso")
         receipt_b = SummaryRunMarker.batch_pending_id(run_id: run_b.id, bill_id: bill.id)
@@ -574,7 +580,7 @@ RSpec.describe SummaryBatchResultPersister do
         expect(snapshot_a.source_uses.first.claim_text).to eq("Council approved housing mandate")
       end
 
-      it "resolves Run A's exact evidence snapshot when returning late after Run B captured replacement text and rejects Run A as stale" do
+      it "keeps the published summary when an older batch answers later" do
         bill.update_columns(summary: "")
         run_a = create(:legislation_pipeline_run, bill: nil)
         batch_a = create(:pipeline_run_summary_batch, legislation_pipeline_run: run_a, batch_id: "msgbatch_run_a_stale")
@@ -661,28 +667,18 @@ RSpec.describe SummaryBatchResultPersister do
           result: result_a, batch_id: batch_a.batch_id
         )
 
-        expect(outcome).to eq(:persisted)
-        revision_a = bill.bill_summary_revisions.order(created_at: :desc).first!
-        expect(revision_a.news_source_snapshot_id).to eq(snapshot_a.id)
-        expect(revision_a.news_source_snapshot_id).not_to eq(snapshot_b.id)
-        expect(revision_a.publication_role).to eq("draft")
+        expect(outcome).to eq(:summary_present)
+        revision = bill.bill_summary_revisions.order(created_at: :desc).first!
+        expect(revision.news_source_snapshot_id).to eq(snapshot_b.id)
+        expect(revision.publication_role).to eq("published")
+        expect(snapshot_a.source_uses).to be_empty
         expect(bill.reload.summary).to eq(payload_b["summary_markdown"])
-        expect(provisioning.reload.generation_error).to match(/text version changed/i)
+        expect(provisioning.reload.llm_summary).to eq(payload_b["summary_markdown"])
       end
 
-      it "quarantines draft and preserves published summary when article stance changes after snapshot capture" do
+      it "quarantines a draft when article stance changes after snapshot capture" do
         admin = create(:user, :sway_admin)
         bna.set_stance!("support", by: admin)
-        bill.update_columns(summary: "Published summary before stance shift.")
-        create(
-          :bill_summary_revision,
-          bill: bill,
-          summary_markdown: "Published summary before stance shift.",
-          origin: "model_generation",
-          publication_role: "published",
-          review_state: "unreviewed"
-        )
-        provisioning.update!(llm_summary: "Published summary before stance shift.")
 
         run_stance = create(:legislation_pipeline_run, bill: nil)
         batch_stance = create(:pipeline_run_summary_batch, legislation_pipeline_run: run_stance, batch_id: "msgbatch_stance_mod")
@@ -731,7 +727,7 @@ RSpec.describe SummaryBatchResultPersister do
         )
 
         expect(outcome).to eq(:persisted)
-        expect(bill.reload.summary).to eq("Published summary before stance shift.")
+        expect(bill.reload.summary).to eq(Bill::SUMMARY_PLACEHOLDER)
         revision = bill.bill_summary_revisions.order(created_at: :desc, id: :desc).first!
         expect(revision.publication_role).to eq("draft")
         expect(revision.news_source_snapshot_id).to eq(snapshot_stance.id)

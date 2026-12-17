@@ -57,10 +57,15 @@ module Pipeline
       when "summarize-bill"
         return false if bill.nil?
 
-        bill.bill_llm_provisioning&.llm_summary.present? || false
+        summary_present?(bill.summary, bill.bill_llm_provisioning&.llm_summary)
       else
         raise ArgumentError, "Pipeline::ArtifactPresence: unknown stage_key #{stage_key.inspect}"
       end
+    end
+
+    # @lat: [[pipeline-artifact-presence-overview#Two details that are easy to get wrong]]
+    def self.summary_present?(summary, llm_summary)
+      [summary, llm_summary].any? { |text| text.present? && text.to_s.strip != ::Bill::SUMMARY_PLACEHOLDER }
     end
 
     # @lat: [[pipeline-artifact-presence-overview#The batched lookup]]
@@ -156,7 +161,7 @@ module Pipeline
           "generate-diffs" => llm&.diff_content.present? || false,
           "fetch-hearings" => hearings_unavailable || (!key.nil? && hearings_present_keys.include?(key)),
           "clean-testimony" => clean_testimony_present?(llm),
-          "summarize-bill" => llm&.llm_summary.present? || false
+          "summarize-bill" => summary_present?(bill.summary, llm&.llm_summary)
         }
       end
     end

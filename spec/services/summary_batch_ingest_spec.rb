@@ -22,7 +22,8 @@ RSpec.describe SummaryBatchIngest do
 
   def batched_bill(external_id, days_ago, on: batch, text: "Section 1.", testimony: true)
     bill = create(:bill, external_id: external_id, sway_locale: sway_locale,
-      extracted_text: text, scheduled_release_date_utc: days_ago.days.ago)
+      extracted_text: text, scheduled_release_date_utc: days_ago.days.ago,
+      summary: Bill::SUMMARY_PLACEHOLDER)
     traits = testimony ? [:with_testimony] : []
     provisioning = create(:bill_llm_provisioning, :generating, *traits, bill: bill)
     provisioning.update_columns(
@@ -37,6 +38,18 @@ RSpec.describe SummaryBatchIngest do
       bill_external_id: external_id,
       stage_results: {"summarize" => {"status" => "awaiting_batch", "at" => Time.current.iso8601}})
     bill.reload
+  end
+
+  it "keeps a newly published summary and persists the positions already in flight" do
+    bill = batched_bill("SBI-PUBLISHED-WHILE-WAITING", 810)
+    bill.update_columns(summary: "A person wrote this while the batch was running.")
+
+    ingest!([ok_summary(bill), ok_positions(bill)])
+
+    expect(bill.reload.summary).to eq("A person wrote this while the batch was running.")
+    expect(provisioning_for(bill).llm_summary).to be_nil
+    expect(provisioning_for(bill).draft_org_positions.first["org_name"]).to eq("Test Org")
+    expect(bill_run_for(bill).stage_results.dig("summarize", "status")).to eq("succeeded")
   end
 
   def provisioning_for(bill) = BillLlmProvisioning.find_by!(bill_id: bill.id)
@@ -893,6 +906,36 @@ RSpec.describe SummaryBatchIngest do
       ingest!([failed_item(bill, SummaryBatchItem::SUMMARY)], ended_status(errored: 1))
 
       expect(Llm::ClaudeBatchService).not_to have_received(:submit)
+    end
+
+    it "skips a failed summary item when a published summary now exists" do
+      bill = batched_bill("SBI-NO-REBUY-PUBLISHED", 911)
+      bill.update_columns(summary: "A summary appeared while the batch was running.")
+
+      ingest!([failed_item(bill, SummaryBatchItem::SUMMARY)], ended_status(errored: 1))
+
+      expect(Llm::ClaudeBatchService).not_to have_received(:submit)
+      expect(provisioning_for(bill).generation_status).to eq("completed")
+      expect(bill_run_for(bill).stage_results.fetch("summarize"))
+        .to include("status" => "skipped", "reason" => "artifact_present")
+    end
+
+    it "rechecks a failed summary after reading from the provider and leaves another claim active" do
+      bill = batched_bill("SBI-NO-REBUY-MOVED", 911)
+      new_owner = SummaryRunMarker.run_claim("new-summary-job")
+      result = failed_item(bill, SummaryBatchItem::SUMMARY)
+      allow(Llm::ClaudeBatchService).to receive(:status).and_return(ended_status(errored: 1))
+      allow(Llm::ClaudeBatchService).to receive(:results) do
+        bill.update_columns(summary: "Published while readback was in progress.")
+        provisioning_for(bill).update_columns(summary_run_id: new_owner)
+        {result.custom_id => result}
+      end
+
+      described_class.call(run: run.reload)
+
+      expect(Llm::ClaudeBatchService).not_to have_received(:submit)
+      expect(provisioning_for(bill)).to have_attributes(generation_status: "generating", summary_run_id: new_owner)
+      expect(bill_run_for(bill).stage_results.dig("summarize", "status")).to eq("skipped")
     end
 
     it "buys no positions for a row that already holds drafts" do

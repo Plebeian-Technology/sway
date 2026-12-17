@@ -42,7 +42,7 @@ const STAGES = [
     {
         key: "summarize-bill",
         label: "Summarize bill",
-        subtext: "Generate LLM summary + reasoning per bill (calls llama.cpp)",
+        subtext: "Generate a summary only for bills without a published summary or a saved draft.",
     },
 ] as const;
 

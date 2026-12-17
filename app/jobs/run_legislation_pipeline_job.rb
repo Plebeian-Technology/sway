@@ -469,10 +469,13 @@ class RunLegislationPipelineJob < ApplicationJob
         next
       end
 
-      # @lat: [[run-legislation-pipeline-job-internals#Inside run_bill_level_stage#Why the artifact-aware skip gate only applies to auto-included stages]]
-      if auto_included
+      # @lat: [[run-legislation-pipeline-job-internals#Inside run_bill_level_stage#When saved output skips a stage]]
+      if auto_included || stage == :summarize
         bill = resolve_bill(bill_run)
         if bill && Pipeline::ArtifactPresence.present?(stage_key, bill: bill)
+          if stage == :summarize && SummaryRunMarker.operator_paste?(bill.bill_llm_provisioning&.summary_run_id)
+            PipelineActivityLogger.log_summary_stood_down_for_paste!(bill: bill)
+          end
           record_stage_result(bill_run, stage, "skipped", reason: "artifact_present")
           bill_run.start_running! if bill_run.can_start_running?
           bill_run.mark_succeeded! if bill_run.can_mark_succeeded?
@@ -601,7 +604,7 @@ class RunLegislationPipelineJob < ApplicationJob
       execute_extract_text(bill_run)
     when :summarize
       # @lat: [[pipeline-bill-stage-status-model#Counting stage success]]
-      GenerateBillSummaryJob.perform_now(resolve_bill!(bill_run).id)
+      GenerateBillSummaryJob.perform_now(resolve_bill!(bill_run).id, only_if_missing: true)
     else
       klass = STAGE_SERVICES[stage]
       raise StageError, "unknown bill-level stage #{stage}" unless klass

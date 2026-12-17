@@ -66,13 +66,19 @@ The gate at the top of `#perform` reads the paste marker ONCE, immediately after
 
 The window it cannot see is the whole paid region — two adapter calls at 120s apiece with 2 SDK retries each — which is precisely when an operator who has given up waiting pastes. For a row already `generating`, `PasteSummaryService` declines to settle and hands the status to this job; without a second check the job would overwrite the pasted body AND the marker in one `update!`, while that service's log told the operator the marker had stopped exactly that.
 
-`#persist_unless_superseded!` is that second check — the compare-and-swap that decides whether a purchase may LAND, as opposed to the gate above, which is the cheap pre-check that spends nothing. `#settle_under_lock` reloads the row under `BEGIN IMMEDIATE` (`config/database.yml`), so no other connection can commit between the re-read and the write — a genuine compare-and-swap, not a suggestion. Same two-tier shape as `ApproveOrgPositionService`'s three guards.
+[[app/services/summary_run_persist_guard.rb#SummaryRunPersistGuard|SummaryRunPersistGuard]] checks the marker again before writing the result. The bill and provisioning locks use SQLite's `BEGIN IMMEDIATE` transaction, which prevents another writer from committing between the check and the write.
 
 STANDING DOWN AFTER PAYING is deliberate, and it is not a budget decision: the money is spent either way by the time this check runs. The only question left is whether a background run may overwrite work a human did in the meantime, and that is already settled — it may not, and Regenerate is the operator's override, which clears the marker and pays again. The discard is logged and the row is settled onto the pasted body, so nothing is lost silently.
 
-A row DELETED mid-flight yields nil from `#settle_under_lock` (which logs and swallows `RecordNotFound`) and is reported as `:persisted`: there is no paste to protect and no row to settle, so claiming a supersede would name something that never happened. Only `:superseded` can reach the summary persist's caller — that call passes no `evidence_digest`, so `:evidence_withdrawn` cannot happen there — and `:superseded` means the row was already settled onto the operator's paste.
+If the provisioning row is deleted mid-flight, the lock returns nil and the guard reports `:vanished`. When the paste marker wins, the guard reports `:superseded` and the caller settles the deferred paste.
 
 `evidence_digest` adds a SECOND compare-and-swap, for the positions persist only (the summary persist passes none, since a summary is not drawn from testimony and so has no evidence to withdraw) — see [[docs/explanation/bill-summary-positions-evidence-digest.md|bill-summary-positions-evidence-digest.md]] for what it guards.
+
+## Pipeline results arriving after another summary
+
+The pipeline protects summaries saved while its provider call is in flight.
+
+When the pipeline requests missing-summary-only persistence, [[app/services/summary_run_persist_guard.rb#SummaryRunPersistGuard]] checks the published summary and saved draft under the same locks as the write. The operator paste marker takes priority so its deferred hand-off still applies. If either body already exists, the incoming summary and its revision are discarded. The synchronous job completes its own generating claim and preserves a newer writer's claim.
 
 ## The Bill Creator's paste fallback on a skipped row
 

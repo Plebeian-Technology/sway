@@ -51,4 +51,4 @@ It also points `legislation_root` at the same temp directory rather than relying
 
 Some model classes read the real `config/storage.yml` the first time they load: `Legislator` declares `has_one_attached :photo`, which loads `ActiveStorage::Blob`, which reads `Rails.root.join("config/storage.yml")`.
 
-If that first load happened after the fake root was in place, `ActiveStorage` would not find its config. The spec's `before(:all)` hook names `Bill`, `Legislator`, `LawSection`, `BillSectionReference`, and `BillLlmProvisioning` explicitly (`.each(&:name)`) so they finish loading while `Rails.root` is still the real one.
+If that first load happened after the fake root was in place, `ActiveStorage` would not find its config. The [[spec/models/pipeline/artifact_presence_spec.rb|artifact spec]] loads these models and the jurisdiction and term registries before changing the root. Otherwise the bill factory can lose the locale calendars when it runs in isolation.

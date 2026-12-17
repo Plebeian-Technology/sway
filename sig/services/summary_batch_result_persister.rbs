@@ -5,10 +5,8 @@ class SummaryBatchResultPersister
   PROVIDER_LABEL: String
 
   # The guard's own answers.
-  type outcome = :persisted | :superseded | :evidence_withdrawn | :vanished | :grounding_refused
+  type outcome = :persisted | :superseded | :summary_present | :evidence_withdrawn | :vanished | :grounding_refused
 
-  # :persisted, :superseded, :evidence_withdrawn or :vanished — the guard's
-  # own four answers, passed through unchanged.
   def self.call: (
     bill: Bill,
     provisioning: BillLlmProvisioning,

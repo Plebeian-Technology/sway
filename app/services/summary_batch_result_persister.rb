@@ -74,6 +74,9 @@ class SummaryBatchResultPersister
   end
 
   def persist_summary
+    return :superseded if SummaryRunMarker.operator_paste?(provisioning.summary_run_id)
+    return :summary_present if Pipeline::ArtifactPresence.summary_present?(bill.summary, provisioning.llm_summary)
+
     snapshot = resolve_snapshot(SummaryBatchItem::SUMMARY)
 
     manifest_result = NewsSummaryManifestValidator.call(
@@ -132,7 +135,8 @@ class SummaryBatchResultPersister
     outcome = SummaryRunPersistGuard.call(
       bill, provisioning, attrs,
       news_source_snapshot: ((value["news_usage"] == "cited") ? snapshot : nil),
-      grounding_result: grounding_result
+      grounding_result: grounding_result,
+      only_if_missing: true
     )
     if outcome == :grounding_refused
       grounding_failure_reason = grounding_result&.errors&.presence&.join("; ") || provisioning.generation_error.presence
@@ -224,6 +228,11 @@ class SummaryBatchResultPersister
         "summary_batch_ingest.persisted",
         bill_id: bill.id, provisioning_id: provisioning.id,
         batch_id: batch_id, answer_type: answer_type
+      )
+    when :summary_present
+      SwayLogging.info(
+        "summary_batch_ingest.summary_already_present",
+        bill_id: bill.id, provisioning_id: provisioning.id, batch_id: batch_id
       )
     when :superseded then report_superseded
     when :evidence_withdrawn then report_evidence_withdrawn

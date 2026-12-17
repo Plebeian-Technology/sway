@@ -1626,6 +1626,11 @@ to prevent at submit time and had no equivalent on the retry.
 A row a paste has taken over is never rebought, and never restamped onto the
 retry batch, so the paste is what the guard still sees when the answers land.
 
+A newly published summary or saved draft also satisfies the summary item. The
+ingester reads current storage after the provider responds, so an errored or
+unreadable summary item does not buy a replacement after another writer has
+saved one. A positions item can still settle or retry on its own evidence.
+
 ### A bought batch is logged before it is recorded
 
 The id of a retry batch is logged as soon as the submit returns, before the row that records it is written.
@@ -1786,6 +1791,11 @@ A row a paste has taken over is not failed either. The write that would fail it
 declines, and the stage is recorded succeeded, which is what a stand-down for a
 paste records everywhere else. A row that moved to some other state entirely is
 recorded `not_run`, so the run's own report counts it.
+
+If a summary arrives while a batch is in flight, the persistence guard leaves
+the saved summary and draft in place. When the existing summary satisfies the
+only outstanding work, ingest records the stage as skipped and only completes
+the provisioning row if the batch still owns its claim.
 
 A row that vanished while its answer was in flight is the one case with nothing
 to settle. Its stage is recorded `not_run` rather than left where it was, so
