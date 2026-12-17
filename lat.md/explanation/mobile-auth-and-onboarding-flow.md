@@ -55,7 +55,7 @@ An expired session and the app starting signed out do not clear it. An invite li
 
 Signing in used to be a march through six screens. It is one now.
 
-`RootNavigator` shows this stack whenever nobody is signed in. Sign-in moves the reader out of the stack through the session event. The stack guards all four `SafeAreaView` edges (`top`, `bottom`, `left`, `right`) while the app drawer is unmounted.
+`RootNavigator` shows this stack whenever nobody is signed in. Sign-in moves the reader out of the stack through the session event. The stack guards the sides and bottom. The headerless screens also guard the top, while the native Preview Sway header handles its own top inset.
 
 ### types.ts's AuthStackParamList
 
