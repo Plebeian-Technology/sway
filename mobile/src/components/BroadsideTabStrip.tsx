@@ -1,6 +1,6 @@
 // @lat: [[mobile-shared-primitives-design#BroadsideTabStrip]]
-import React from "react";
-import { Platform, View } from "react-native";
+import React, { useState } from "react";
+import { Platform, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
 
 import { useThemeStyles } from "../theme/useThemeStyles";
@@ -31,25 +31,29 @@ const tapHaptic = (): void => {
 export function BroadsideTabStrip({ tabs, activeKey, onChange, variant = "default", testID }: BroadsideTabStripProps) {
     const { protocol, radii, colors: t, fonts, colorScheme } = useThemeStyles();
     const prominent = variant === "prominent";
-    const trackBackground = prominent || colorScheme === "light" ? t.surface2 : t.input;
-    const activeBackground = prominent ? t.foreground : colorScheme === "dark" ? t.surface2 : t.card;
-    const activeColor = prominent ? t.background : t.primary;
+    const [pressedKey, setPressedKey] = useState<string | null>(null);
+    const activeBackground = colorScheme === "dark" ? t.surface2 : t.card;
+    const activeColor = prominent ? t.foreground : t.primary;
     const inactiveColor = prominent ? t.foreground : t.mutedForeground;
 
     return (
         <View
             testID={testID ?? "broadside-tab-strip"}
             accessibilityRole="tablist"
-            style={{
-                flexDirection: "row",
-                backgroundColor: trackBackground,
-                borderRadius: prominent ? 14 : radii.tabs,
-                borderCurve: "continuous",
-                borderWidth: 1,
-                borderColor: t.border,
-                padding: 4,
-                gap: 4,
-            }}
+            style={
+                prominent
+                    ? [styles.billStrip, { borderBottomColor: t.borderStrong }]
+                    : {
+                          flexDirection: "row",
+                          backgroundColor: colorScheme === "dark" ? t.input : t.surface2,
+                          borderRadius: radii.tabs,
+                          borderCurve: "continuous",
+                          borderWidth: 1,
+                          borderColor: t.border,
+                          padding: 4,
+                          gap: 4,
+                      }
+            }
         >
             {tabs.map((tab) => {
                 const isActive = tab.key === activeKey;
@@ -64,33 +68,42 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, variant = "defaul
                         accessibilityRole="tab"
                         accessibilityState={{ selected: isActive }}
                         accessibilityLabel={tab.label}
-                        style={({ pressed }) => [
-                            {
-                                flex: 1,
-                                minHeight: prominent && Platform.OS === "android" ? 48 : 44,
-                                alignItems: "center",
-                                justifyContent: "center",
-                                borderRadius: prominent ? 10 : radii.chip,
-                                borderCurve: "continuous",
-                                paddingHorizontal: prominent ? 4 : 8,
-                                backgroundColor: isActive
-                                    ? activeBackground
-                                    : prominent && pressed
-                                      ? t.border
-                                      : "transparent",
-                                opacity: pressed && !prominent && !isActive ? 0.7 : 1,
-                            },
-                            prominent ? { minWidth: 0, paddingVertical: 8 } : null,
-                            isActive && !prominent && !protocol
-                                ? {
-                                      shadowColor: "#000000",
-                                      shadowOffset: { width: 0, height: 1 },
-                                      shadowOpacity: colorScheme === "dark" ? 0.35 : 0.1,
-                                      shadowRadius: 2,
-                                      elevation: 1,
-                                  }
-                                : null,
-                        ]}
+                        onPressIn={prominent ? () => setPressedKey(tab.key) : undefined}
+                        onPressOut={prominent ? () => setPressedKey(null) : undefined}
+                        style={
+                            prominent
+                                ? [
+                                      styles.billTab,
+                                      {
+                                          backgroundColor:
+                                              pressedKey === tab.key ? t.border : isActive ? t.card : t.surface2,
+                                          borderColor: isActive ? t.primary : t.border,
+                                          borderBottomColor: isActive ? t.card : t.borderStrong,
+                                      },
+                                  ]
+                                : ({ pressed }) => [
+                                      {
+                                          flex: 1,
+                                          minHeight: 44,
+                                          alignItems: "center",
+                                          justifyContent: "center",
+                                          borderRadius: radii.chip,
+                                          borderCurve: "continuous",
+                                          paddingHorizontal: 8,
+                                          backgroundColor: isActive ? activeBackground : "transparent",
+                                          opacity: pressed && !isActive ? 0.7 : 1,
+                                      },
+                                      isActive && !protocol
+                                          ? {
+                                                shadowColor: "#000000",
+                                                shadowOffset: { width: 0, height: 1 },
+                                                shadowOpacity: colorScheme === "dark" ? 0.35 : 0.1,
+                                                shadowRadius: 2,
+                                                elevation: 1,
+                                            }
+                                          : null,
+                                  ]
+                        }
                     >
                         {/* @lat: [[mobile-shared-primitives-design#BroadsideTabStrip#No animation]] */}
                         <Text
@@ -114,5 +127,28 @@ export function BroadsideTabStrip({ tabs, activeKey, onChange, variant = "defaul
         </View>
     );
 }
+
+const styles = StyleSheet.create({
+    billStrip: {
+        flexDirection: "row",
+        alignSelf: "stretch",
+        columnGap: 4,
+        borderBottomWidth: 1,
+    },
+    billTab: {
+        flex: 1,
+        minWidth: 0,
+        minHeight: Platform.OS === "android" ? 48 : 44,
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 1,
+        borderTopWidth: 3,
+        borderTopLeftRadius: 9,
+        borderTopRightRadius: 9,
+        paddingHorizontal: 4,
+        paddingVertical: 8,
+        marginBottom: -1,
+    },
+});
 
 export default BroadsideTabStrip;

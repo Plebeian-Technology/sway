@@ -25,11 +25,13 @@ The menu button is a 44pt square, and the shared Pressable base padding of `px-4
 
 ## BroadsideTabStrip
 
-A segmented row of tabs on a recessed track with styling for the active and inactive controls.
+A row of tabs with a recessed track for membership details and an outlined tab strip for bills.
 
 The default variant pairs a `surface2` track with a `card` active tab in light mode and an `input` track with a `surface2` active tab in dark mode.
 
-The prominent bill variant groups equal-width segments in a single recessed track. The active segment uses the theme foreground as its fill and the page background as its text color. This gives the selection a distinct silhouette and strong contrast in both Sway and Protocol. Inactive segments use the track at rest and take on a tinted background while pressed. System labels can grow and wrap with accessibility text size. The minimum target height is 44pt on iOS and 48dp on Android.
+The bill variant shows three equal-width tabs above a shared baseline. Each tab has its own outline, and the active tab has a thicker accent along the top and meets the content edge. Both states use the theme foreground for readable labels. System labels can grow and wrap, and the minimum target height is 44pt on iOS and 48dp on Android.
+
+The bill tabs pass static style objects to the native press target. NativeWind's interop consumes function-valued inline styles before the press target can invoke them, which dropped the tab widths, heights, and fills. Press-in and press-out update the transient tint while layout stays in the static style.
 
 Accessibility:
 
@@ -44,7 +46,7 @@ Tabs use continuous corner rounding and trigger a light fire-and-forget haptic w
 
 Selection changes take effect on the tap.
 
-The active tab switches directly between the active surface and the resting track. This keeps the control responsive without movement and uses React Native built-ins.
+The active tab switches directly between selected and resting styles. This keeps the control responsive without movement.
 
 ## StampedBadge
 
