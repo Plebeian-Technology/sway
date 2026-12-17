@@ -25,13 +25,9 @@ The menu button is a 44pt square, and the shared Pressable base padding of `px-4
 
 ## BroadsideTabStrip
 
-A row of tabs with a recessed track for membership details and an outlined tab strip for bills.
+A row of tabs with a recessed track for membership details.
 
-The default variant pairs a `surface2` track with a `card` active tab in light mode and an `input` track with a `surface2` active tab in dark mode.
-
-The bill variant shows three equal-width tabs above a shared baseline. Each tab has its own outline, and the active tab has a thicker accent along the top and meets the content edge. Both states use the theme foreground for readable labels. System labels can grow and wrap, and the minimum target height is 44pt on iOS and 48dp on Android.
-
-The bill tabs pass static style objects to the native press target. NativeWind's interop consumes function-valued inline styles before the press target can invoke them, which dropped the tab widths, heights, and fills. Press-in and press-out update the transient tint while layout stays in the static style.
+Light mode pairs a `surface2` track with a `card` active tab. Dark mode pairs an `input` track with a `surface2` active tab.
 
 Accessibility:
 
@@ -40,7 +36,7 @@ Accessibility:
 - the active tab carries accessibilityState={{ selected: true }}
 - the others carry accessibilityState={{ selected: false }}
 
-Tabs use continuous corner rounding and trigger a light fire-and-forget haptic when switching to an inactive tab. The default variant keeps its single-line labels and capped scaling.
+Tabs use continuous corner rounding, single-line labels with capped scaling, and a light fire-and-forget haptic when switching to an inactive tab.
 
 ### No animation
 
@@ -179,3 +175,7 @@ The row of joined buttons iOS and Android use to switch between a few views.
   library does this automatically; here we say it by hand.
 
 Built from plain React Native Pressable and View. No new npm or Expo package, because the project sticks to what the free tier gives us.
+
+The joined variant used by [[mobile-bill-surface-components-design#BillSectionTabs]] has one continuous outer border and hairline dividers between adjacent buttons. The active button uses the theme primary fill and its paired foreground. The equal-width buttons keep 44pt iOS and 48dp Android touch targets. Their system labels support text scaling and wrapping.
+
+The joined buttons pass static styles to the native press target. NativeWind handles inline styles before the target receives them, which previously dropped layout and fills supplied by a Pressable style callback. Press-in and press-out update the transient tint separately from the layout.

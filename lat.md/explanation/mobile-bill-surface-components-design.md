@@ -134,7 +134,7 @@ The detail hook needs a bill id, so it can run only after the screen's loading a
 
 Splits a long bill screen into Bill, Votes and Summaries tabs, so an iPhone SE reader moves between three short pages instead of one long scroll.
 
-[[mobile-bill-surface-components-design#BillScreenTabs]] is its only caller, so the two bill screens split the same way. The prominent [[mobile-shared-primitives-design#BroadsideTabStrip]] makes all three tabs visible as press targets. Only the active tab's content renders. The bill id is the React key, so a different bill opens on Bill while a refetch keeps the current tab.
+[[mobile-bill-surface-components-design#BillScreenTabs]] is its only caller, so the two bill screens split the same way. The joined [[mobile-shared-primitives-design#ui/SegmentedControl]] presents three buttons with a shared border and announces the active pane as a selected tab. Only the active pane renders. The bill id is the React key, so a different bill opens on Bill while a refetch keeps the current selection.
 
 ## BillSummarySection
 

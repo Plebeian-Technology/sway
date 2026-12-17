@@ -1,5 +1,5 @@
 import React from "react";
-import { Platform, Text } from "react-native";
+import { Platform, StyleSheet, Text } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { fireEvent, render, screen, setupAllComponents } from "react-native-css-interop/test";
 import BillSectionTabs from "../../src/components/BillSectionTabs";
@@ -32,7 +32,7 @@ describe("BillSectionTabs", () => {
         ["sway", "dark"],
         ["protocol", "light"],
         ["protocol", "dark"],
-    ] as const)("keeps the full-width tab layout and selection through NativeWind in %s %s mode", (theme, mode) => {
+    ] as const)("keeps the joined button layout and selection through NativeWind in %s %s mode", (theme, mode) => {
         jest.mocked(SecureStore.getItem).mockReturnValueOnce(theme);
         renderTabs(mode);
         const colors = designs[theme].palette[mode];
@@ -40,27 +40,28 @@ describe("BillSectionTabs", () => {
 
         expect(screen.getByTestId("broadside-tab-strip")).toHaveStyle({
             alignSelf: "stretch",
-            borderBottomWidth: 1,
-            borderBottomColor: colors.borderStrong,
+            borderWidth: 1,
+            borderColor: colors.borderStrong,
+            backgroundColor: colors.surface2,
         });
+        expect(screen.getByTestId("broadside-tab-strip").props.accessibilityLabel).toBe("Bill sections");
         expect(screen.getByRole("tab", { name: "Bill", selected: true })).toHaveStyle({
             minHeight: touchHeight,
             flex: 1,
-            backgroundColor: colors.card,
-            borderTopWidth: 3,
-            borderColor: colors.primary,
-            borderBottomColor: colors.card,
+            backgroundColor: colors.primary,
+            borderStartWidth: 0,
         });
-        expect(screen.getByText("Bill")).toHaveStyle({ color: colors.foreground, fontWeight: "700" });
+        expect(screen.getByText("Bill")).toHaveStyle({ color: colors.primaryForeground, fontWeight: "600" });
         expect(screen.getByRole("tab", { name: "Summaries", selected: false })).toHaveStyle({
             minHeight: touchHeight,
             flex: 1,
-            backgroundColor: colors.surface2,
-            borderBottomColor: colors.borderStrong,
+            backgroundColor: "transparent",
+            borderStartWidth: StyleSheet.hairlineWidth,
+            borderStartColor: colors.borderStrong,
         });
         expect(screen.getByText("Summaries")).toHaveStyle({
             color: colors.foreground,
-            fontWeight: "500",
+            fontWeight: "600",
         });
         const label = screen.getByText("Summaries");
         expect(label.props.selectable).toBe(true);
