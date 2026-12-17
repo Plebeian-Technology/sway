@@ -55,7 +55,9 @@ export default function AdminStack() {
             <Stack.Screen
                 name="AdminBillCreator"
                 component={BillCreatorScreen}
-                options={pushedScreenOptions(colorScheme, "Bills", colors)}
+                options={({ route }) =>
+                    pushedScreenOptions(colorScheme, route.params.fromPipelineRuns ? "Pipeline runs" : "Bills", colors)
+                }
             />
         </Stack.Navigator>
     );

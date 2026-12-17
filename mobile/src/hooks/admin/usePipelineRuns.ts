@@ -1,5 +1,6 @@
 // @lat: [[mobile-admin-area#The pipeline runs screen]]
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 
 import { apiClient } from "../../api/client";
 import { Routes } from "../../api/routes";
@@ -58,12 +59,14 @@ export function usePipelineRuns(): UsePipelineRunsResult {
         }
     }, []);
 
-    useEffect(() => {
-        void refresh();
-        return () => {
-            abortRef.current?.abort();
-        };
-    }, [refresh]);
+    useFocusEffect(
+        useCallback(() => {
+            void refresh();
+            return () => {
+                abortRef.current?.abort();
+            };
+        }, [refresh]),
+    );
 
     return { runs, loading, error, refresh };
 }

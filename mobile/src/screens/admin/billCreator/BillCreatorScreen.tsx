@@ -38,8 +38,8 @@ const TAB_COMPONENTS: Record<BillCreatorTab, React.ComponentType<BillCreatorTabP
 };
 
 export default function BillCreatorScreen({ route }: Props) {
-    const { billId } = route.params;
-    const [tab, setTab] = useState<BillCreatorTab>("creator");
+    const { billId, fromPipelineRuns } = route.params;
+    const [tab, setTab] = useState<BillCreatorTab>(fromPipelineRuns ? "pipeline" : "creator");
     const [draftRevisionId, setDraftRevisionId] = useState<number | null>(null);
     const { data, error, loading, refresh } = useBillCreator(
         billId,
@@ -48,6 +48,7 @@ export default function BillCreatorScreen({ route }: Props) {
     );
     const [pulling, setPulling] = useState(false);
     const TabComponent = TAB_COMPONENTS[tab];
+    const newTitle = fromPipelineRuns && tab === "pipeline" ? "New pipeline" : "New bill";
 
     const pullToRefresh = async () => {
         setPulling(true);
@@ -75,7 +76,7 @@ export default function BillCreatorScreen({ route }: Props) {
                     accessibilityRole="header"
                     className="text-xl font-heading text-foreground-light dark:text-foreground-dark"
                 >
-                    {billId === null ? "New bill" : (data?.bill?.external_id ?? "Bill Creator")}
+                    {billId === null ? newTitle : (data?.bill?.external_id ?? "Bill Creator")}
                 </Text>
                 {billId !== null && data?.bill?.title ? (
                     <Text className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">

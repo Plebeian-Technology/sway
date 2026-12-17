@@ -1,11 +1,15 @@
 // @lat: [[mobile-admin-area#The pipeline runs screen]]
 import React from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
-import { Text } from "../../components/ui/Text";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { Pressable } from "../../components/ui/Pressable";
+import { Text } from "../../components/ui/Text";
 import { usePipelineRuns, type PipelineRunRow } from "../../hooks/admin/usePipelineRuns";
+import type { AdminStackParamList } from "../../navigation/types";
 
 const NO_VALUE = "—";
 
@@ -83,6 +87,7 @@ const RunCard = ({ run }: { run: PipelineRunRow }) => (
 );
 
 export default function PipelineRunsScreen() {
+    const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
     const { runs, loading, error, refresh } = usePipelineRuns();
 
     return (
@@ -100,13 +105,25 @@ export default function PipelineRunsScreen() {
                 />
             }
         >
-            <View className="px-4 pt-6 pb-4">
+            <View className="px-4 pt-6 pb-4 gap-4">
                 <Text
                     accessibilityRole="header"
                     className="text-xl font-heading text-foreground-light dark:text-foreground-dark"
                 >
                     Pipeline Run History
                 </Text>
+                {runs && !error ? (
+                    <Pressable
+                        accessibilityHint="Choose stages to run for all bills in the current locale."
+                        onPress={() =>
+                            navigation.navigate("AdminBillCreator", { billId: null, fromPipelineRuns: true })
+                        }
+                    >
+                        <Text className="text-sm font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
+                            New pipeline
+                        </Text>
+                    </Pressable>
+                ) : null}
             </View>
             {error ? (
                 <EmptyState title={error.message} testID="admin-pipeline-runs-error" />

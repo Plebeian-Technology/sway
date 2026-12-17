@@ -1,9 +1,18 @@
 import React from "react";
-import { act, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiRequestError } from "../../../src/api/errors";
 
 const mockApiGet = jest.fn();
+const mockNavigate = jest.fn();
+let mockFocused = true;
+jest.mock("@react-navigation/native", () => ({
+    useNavigation: () => ({ navigate: mockNavigate }),
+    useFocusEffect: (effect: React.EffectCallback) => {
+        jest.requireActual("react").useEffect(() => (mockFocused ? effect() : undefined), [effect, mockFocused]);
+    },
+}));
+
 jest.mock("../../../src/api/client", () => ({
     apiClient: { get: (...args: unknown[]) => mockApiGet(...args) },
 }));
@@ -52,6 +61,7 @@ const queuedRun = {
 describe("PipelineRunsScreen", () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockFocused = true;
         jest.spyOn(Date, "now").mockReturnValue(NOW);
     });
 
@@ -87,11 +97,32 @@ describe("PipelineRunsScreen", () => {
         expect(screen.getAllByText("—")).toHaveLength(4);
     });
 
-    it("shows an empty state when there are no runs", async () => {
-        mockApiGet.mockResolvedValue({ runs: [] });
+    it.each([
+        { runs: [], expected: "No pipeline runs yet." },
+        { runs: [failedRun], expected: "Run #41" },
+    ])("offers a new pipeline alongside $expected", async ({ runs, expected }) => {
+        mockApiGet.mockResolvedValue({ runs });
         render(<PipelineRunsScreen />);
+        expect(await screen.findByText(expected)).toBeTruthy();
 
-        expect(await screen.findByText("No pipeline runs yet.")).toBeTruthy();
+        fireEvent.press(screen.getByRole("button", { name: "New pipeline" }));
+
+        expect(mockNavigate).toHaveBeenCalledWith("AdminBillCreator", { billId: null, fromPipelineRuns: true });
+    });
+
+    it("loads the newly queued run when returning to history", async () => {
+        mockApiGet.mockResolvedValueOnce({ runs: [] }).mockResolvedValue({ runs: [queuedRun] });
+        const { rerender } = render(<PipelineRunsScreen />);
+        await screen.findByText("No pipeline runs yet.");
+        mockFocused = false;
+        rerender(<PipelineRunsScreen />);
+        expect(mockApiGet).toHaveBeenCalledTimes(1);
+
+        mockFocused = true;
+        rerender(<PipelineRunsScreen />);
+
+        expect(await screen.findByText("Run #42")).toBeTruthy();
+        expect(mockApiGet).toHaveBeenCalledTimes(2);
     });
 
     it("refetches on pull to refresh", async () => {

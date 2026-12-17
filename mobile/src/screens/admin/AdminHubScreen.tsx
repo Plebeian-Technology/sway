@@ -86,12 +86,15 @@ export default function AdminHubScreen({ navigation }: Props) {
     const renderTool = (tool: AdminTool) => {
         const routeName = adminToolScreens[tool.id];
         const opensOnMobile = routeName !== undefined && !tool.external;
+        const hint =
+            opensOnMobile && tool.id === "pipeline_runs" ? "Start a new pipeline or review previous runs." : undefined;
         return (
             <ListRow
                 key={tool.id}
                 testID={`admin-tool-${tool.id}`}
                 label={tool.label}
-                description={opensOnMobile ? tool.description : NOT_ON_MOBILE_YET}
+                description={opensOnMobile ? (hint ?? tool.description) : NOT_ON_MOBILE_YET}
+                accessibilityHint={hint}
                 onPress={opensOnMobile ? () => navigation.navigate(routeName) : undefined}
             />
         );

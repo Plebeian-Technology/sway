@@ -47,7 +47,7 @@ export default function PipelineTab({ billId, data, refresh }: BillCreatorTabPro
 
     return (
         <>
-            <PipelineStagesSection key={billId} billId={billId} data={data} refresh={refresh} />
+            <PipelineStagesSection key={billId} billId={billId} data={data} refresh={startedNewRun} />
             <RunSelectorSection
                 runs={(shownData.recent_pipeline_runs ?? []) as RecentPipelineRun[]}
                 currentRunId={(shownData.legislation_pipeline_run as { id?: number } | null)?.id ?? null}

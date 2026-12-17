@@ -83,6 +83,20 @@ describe("PipelineTab", () => {
         expect(screen.getByTestId("admin-run-selector-current")).toHaveTextContent("Latest run (auto)");
     });
 
+    it("returns to the latest run after starting a new pipeline with a previous run selected", async () => {
+        const refresh = jest.fn(async () => {});
+        render(<PipelineTab billId={null} data={tabData(run(12, "cancelled"))} refresh={refresh} />);
+        fireEvent.press(screen.getByTestId("admin-run-selector-toggle"));
+        fireEvent.press(screen.getByTestId("admin-run-selector-option-11"));
+        await waitFor(() => expect(screen.getByTestId("admin-pipeline-status")).toHaveTextContent("Failed"));
+
+        fireEvent.press(screen.getByLabelText("Fetch bills"));
+        fireEvent.press(screen.getByTestId("admin-pipeline-run"));
+
+        await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+        expect(screen.getByTestId("admin-run-selector-current")).toHaveTextContent("Latest run (auto)");
+    });
+
     it("returns to the latest run after resuming a picked run", async () => {
         const refresh = jest.fn(async () => {});
         render(<PipelineTab billId={42} data={tabData(run(12, "cancelled"))} refresh={refresh} />);

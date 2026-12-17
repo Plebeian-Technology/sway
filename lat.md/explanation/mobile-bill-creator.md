@@ -23,9 +23,11 @@ Pressing a bill pushes `AdminBillCreator` with that bill's id. Pressing New bill
 
 [[mobile/src/screens/admin/billCreator/BillCreatorScreen.tsx#BillCreatorScreen]] shows one bill, or a new one, with a `SegmentedControl` for the tabs Creator, Schedule, Pipeline, Summary and Positions.
 
-The screen opens on the Creator tab. [[mobile/src/hooks/admin/useBillCreator.ts#useBillCreator]] takes the bill id and the tab, and fetches the tab's own path: `GET /admin/bill_creator/:id/<tab>` for a saved bill, which [[app/controllers/bills_controller.rb#BillsController#edit]] answers as JSON, and `GET /admin/bill_creator/new?bill_creator_tab=<tab>` for a new one. Changing the tab fetches again. The hook follows `useBill`: state plus an abort guard, returning `data`, `loading`, `error` and `refresh`, and nothing enters the offline cache.
+The bill picker opens the Creator tab. A launch from [[mobile-admin-area#The pipeline runs screen]] opens the Pipeline tab directly and labels it "New pipeline". The route records where the admin came from so the back button points to pipeline runs even after switching tabs.
 
-The header shows the bill's external id and title from the loaded `bill` prop, or "New bill". A failed request shows the server's message in an `EmptyState`, and pull to refresh reloads the current tab.
+[[mobile/src/hooks/admin/useBillCreator.ts#useBillCreator]] takes the bill id and the tab, and fetches the tab's own path: `GET /admin/bill_creator/:id/<tab>` for a saved bill, which [[app/controllers/bills_controller.rb#BillsController#edit]] answers as JSON, and `GET /admin/bill_creator/new?bill_creator_tab=<tab>` for a new one. Changing the tab fetches again. The hook follows `useBill`: state plus an abort guard, returning `data`, `loading`, `error` and `refresh`, and nothing enters the offline cache.
+
+For a saved bill the header shows the external id and title. A new bill normally shows "New bill". A failed request shows the server's message in an `EmptyState`, and pull to refresh reloads the current tab.
 
 ### A tab never sees another tab's props
 
@@ -237,7 +239,7 @@ The web rules that carry over:
 
 The server builds `pipeline_preview` only for a request whose address names `selected_stages`, and the tab's own request names none. The web refetches the preview with a partial reload each time the selection changes. [[mobile/src/hooks/admin/usePipelinePreview.ts#usePipelinePreview]] does the same: every change requests the tab path with the selection in its query and keeps only the preview, aborting the previous request. That request builds the whole pipeline tab, because mobile JSON has no partial reload; an admin changes the selection rarely enough for that cost. A failed preview request hides the notes, and the server still checks the run.
 
-A queued run shows "Pipeline run queued." and refreshes the tab. A refusal shows the server's reason: `details.pipeline` for a 422, and the message naming the active run for a 409. The web shows a toast, plus a fixed "already running" alert whenever its `pipeline` error is set.
+A queued run shows "Pipeline run queued." and refreshes the tab. [[mobile/src/screens/admin/billCreator/tabs/PipelineTab.tsx#PipelineTab]] clears any earlier selection in [[mobile-bill-creator#Sections#The run selector section]] so progress follows the latest run. A refusal shows the server's reason: `details.pipeline` for a 422, and the message naming the active run for a 409. The web shows a toast, plus a fixed "already running" alert whenever its `pipeline` error is set.
 
 The phone leaves out these web pieces, which need the current run's controls or the stale and orphan counts that the tab does not serve: the in-flight state that disables the controls, the failure header, Force fail, the origin hint, the live-update banner, and the stuck-run and orphan-run buttons. The server refuses a second run with 409 meanwhile. The info popovers and the selection kept in the address are left out too.
 

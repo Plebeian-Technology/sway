@@ -5,8 +5,16 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { ApiRequestError } from "../../../../src/api/errors";
 
 const mockApiGet = jest.fn();
+const mockApiPost = jest.fn();
 jest.mock("../../../../src/api/client", () => ({
-    apiClient: { get: (...args: unknown[]) => mockApiGet(...args) },
+    apiClient: {
+        get: (...args: unknown[]) => mockApiGet(...args),
+        post: (...args: unknown[]) => mockApiPost(...args),
+    },
+}));
+
+jest.mock("../../../../src/hooks/useReachability", () => ({
+    useReachability: () => ({ isOnline: true, isResolved: true }),
 }));
 
 jest.mock("../../../../src/theme/ThemeProvider", () => ({
@@ -31,10 +39,14 @@ jest.mock("../../../../src/screens/admin/billCreator/tabs/CreatorTab", () => {
     };
 });
 
-jest.mock("../../../../src/state/BootstrapContext", () => ({
-    useBootstrap: () => ({ bootstrap: { locale: null } }),
-    useOptionalBootstrap: () => ({ bootstrap: { locale: null } }),
-}));
+jest.mock("../../../../src/state/BootstrapContext", () => {
+    const bootstrap = {
+        locale: { id: 7, city: "baltimore" },
+        sway_locales: [{ id: 8, city: "maryland" }],
+    };
+    const useBootstrap = () => ({ bootstrap, selectedSwayLocaleId: 8 });
+    return { useBootstrap, useOptionalBootstrap: useBootstrap };
+});
 
 import BillCreatorScreen from "../../../../src/screens/admin/billCreator/BillCreatorScreen";
 
@@ -137,6 +149,36 @@ describe("BillCreatorScreen", () => {
         expect(await screen.findByText("Bill fields")).toBeTruthy();
         expect(screen.getByText("New bill")).toBeTruthy();
         expect(mockApiGet).toHaveBeenCalledWith("/admin/bill_creator/new?bill_creator_tab=creator", expect.anything());
+    });
+
+    it("opens from history and queues all bills in the selected locale only after Run", async () => {
+        mockApiGet.mockResolvedValue({ selected_stages: ["fetch-bills", "fetch-law"] });
+        mockApiPost.mockResolvedValue(null);
+        const route = { ...routeFor(null), params: { billId: null, fromPipelineRuns: true } };
+        render(<BillCreatorScreen route={route} />);
+
+        const run = await screen.findByText("Run pipeline for all bills in Maryland");
+        expect(screen.getByText("New pipeline")).toBeTruthy();
+        expect(mockApiGet).toHaveBeenNthCalledWith(
+            1,
+            "/admin/bill_creator/new?bill_creator_tab=pipeline",
+            expect.anything(),
+        );
+        fireEvent.press(screen.getByLabelText("Fetch law"));
+        expect(mockApiPost).not.toHaveBeenCalled();
+        fireEvent.press(run);
+
+        expect(await screen.findByText("Pipeline run queued.")).toBeTruthy();
+        expect(mockApiPost).toHaveBeenCalledTimes(1);
+        expect(mockApiPost).toHaveBeenCalledWith("/bills/run_pipeline", {
+            bill_id: null,
+            sway_locale_id: 8,
+            stages: ["fetch-bills"],
+            download_missing_assets: true,
+        });
+        fireEvent.press(screen.getByTestId("admin-bill-creator-tabs-segment-0"));
+        expect(await screen.findByText("Bill fields")).toBeTruthy();
+        expect(screen.getByText("New bill")).toBeTruthy();
     });
 
     it("shows the server's message when the request fails", async () => {

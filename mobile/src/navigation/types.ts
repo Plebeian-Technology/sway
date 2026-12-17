@@ -89,5 +89,5 @@ export type AdminStackParamList = {
     AdminPipelineRuns: undefined;
     AdminLegislationProxy: undefined;
     AdminBillPicker: undefined;
-    AdminBillCreator: { billId: number | null };
+    AdminBillCreator: { billId: number | null; fromPipelineRuns?: boolean };
 };

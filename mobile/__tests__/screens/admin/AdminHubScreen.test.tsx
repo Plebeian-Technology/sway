@@ -124,6 +124,26 @@ describe("AdminHubScreen", () => {
         expect(navigation.navigate).toHaveBeenCalledWith("AdminCategories");
     });
 
+    it("shows where to start a pipeline in the Data group", async () => {
+        mockToolScreens.pipeline_runs = "AdminPipelineRuns";
+        mockApiGet.mockResolvedValue({
+            tools: [
+                {
+                    id: "pipeline_runs",
+                    label: "Pipeline Run History",
+                    description: "View past runs.",
+                    group: "Data",
+                    external: false,
+                },
+            ],
+        });
+        const navigation = renderScreen();
+        const row = await screen.findByTestId("admin-tool-pipeline_runs");
+        expect(within(row).getByText("Start a new pipeline or review previous runs.")).toBeTruthy();
+        fireEvent.press(row);
+        expect(navigation.navigate).toHaveBeenCalledWith("AdminPipelineRuns");
+    });
+
     it("lists database sizes and job counts", async () => {
         renderScreen();
 
