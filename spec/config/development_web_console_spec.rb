@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "config/environments/development.rb web_console.permissions" do
+RSpec.describe "config/environments/development.rb" do
   before do
     @development_rb_path = Rails.root.join("config", "environments", "development.rb").to_s
     @fake_config = ActiveSupport::OrderedOptions.new
@@ -28,6 +28,27 @@ RSpec.describe "config/environments/development.rb web_console.permissions" do
 
     allow(Rails.application).to receive(:config).and_return(@fake_config)
     allow(Resolv).to receive(:getaddress).with("host.docker.internal").and_return("192.168.65.254")
+  end
+
+  describe "code reloading" do
+    around do |example|
+      original_program = $PROGRAM_NAME
+      example.run
+    ensure
+      $PROGRAM_NAME = original_program
+    end
+
+    it "disables reloading in the jobs service and explains how to pick up edits" do
+      $PROGRAM_NAME = "bin/jobs"
+      expect { load @development_rb_path }.to output(/dip compose restart jobs/).to_stderr
+      expect(@fake_config.enable_reloading).to be(false)
+    end
+
+    it "keeps web reloading enabled without a worker reminder" do
+      $PROGRAM_NAME = Rails.root.join("bin", "rails").to_s
+      expect { load @development_rb_path }.not_to output(/dip compose restart jobs/).to_stderr
+      expect(@fake_config.enable_reloading).to be(true)
+    end
   end
 
   it "uses a /32 mask for host.docker.internal and allows 127.0.0.1/8 when DEV_TUNNEL_HOST is unset" do

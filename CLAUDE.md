@@ -42,6 +42,11 @@ dip run rails db:migrate
 dip run bundle exec rake <task>        # focused rake tasks go through `bundle exec`
 ```
 
+The development web server reloads Ruby edits automatically. The `jobs`
+service loads code at startup. After changing a job or any code it calls,
+let active work finish, then run `dip compose restart jobs` before testing
+the change in the running stack.
+
 Bill seeding (`db:seed:bills` / `dip run rails seed`) calls llama.cpp on
 `host.docker.internal:8888` for summaries — start `llama-server` on the host
 first or that step fails with connection-refused. Plain `db:seed`/`db:reset`

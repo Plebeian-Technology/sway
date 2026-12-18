@@ -25,7 +25,13 @@ Rails.application.configure do
     end
   config.web_console.whiny_requests = false
 
-  config.enable_reloading = true
+  # @lat: [[development-container-settings#Why the development worker keeps its code loaded]]
+  jobs_process = File.identical?($PROGRAM_NAME, Rails.root.join("bin", "jobs"))
+  config.enable_reloading = !jobs_process
+  if jobs_process
+    warn "Development jobs do not reload Ruby code. After editing code used by jobs, run `dip compose restart jobs`."
+  end
+
   config.eager_load = false
   config.consider_all_requests_local = true
   config.server_timing = true

@@ -61,6 +61,14 @@ A stale host Rails process can hold `:3333`, which makes Caddyfile edits appear 
 1. Check for a host Rails process holding the port.
 2. Stop it, then restart `dip run dev`.
 
+## Pick up changes to background jobs
+
+The web server reloads Ruby edits automatically. The [[development-container-settings#Why the development worker keeps its code loaded|development worker]] picks them up on restart.
+
+1. After editing a job or code it calls, let any active work finish.
+2. Run `dip compose restart jobs` from the project root.
+3. Check the worker startup reminder in the `dip run dev` output, then trigger the job again.
+
 ## If edits stop reaching the browser
 
 The Vite container serves `/@vite/client`. When that one path returns 404 while every other endpoint works, pages still load and saved edits stop reaching the browser.

@@ -6,6 +6,19 @@ lat:
 
 The development stack runs entirely in containers, and three of its settings exist because a container does not see the checkout the way a process on the host does.
 
+## Why the development worker keeps its code loaded
+
+[[config/environments/development.rb]] disables code reloading for [[bin/jobs]] because a Rails reload can deadlock the Solid Cable writer. The web server still reloads edits.
+
+When a new job detects a change during a long pipeline, Rails waits for the
+pipeline to finish before unloading classes. A pending broadcast also waits
+because its writer needs the Rails executor. During unload, Action Cable
+waits for that writer to stop while Rails holds the lock the writer needs.
+The worker then stops claiming jobs and recording heartbeats even though
+its container stays up.
+
+The startup reminder points developers to the [[run-the-stack#Pick up changes to background jobs|worker restart procedure]].
+
 ## Why the geojson directory is mounted through the storage volume
 
 The storage directory is a named volume so that SQLite files stay off the host bind mount, and one directory inside it is bind-mounted back in from the checkout.

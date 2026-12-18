@@ -160,6 +160,10 @@ dip run dev          # rails + vite + caddy + jobs + cloudflared
 
 and open [https://localhost:3333](https://localhost:3333) (Caddy terminates TLS and proxies to Rails `:3000` / Vite `:3036`).
 
+The web server reloads Ruby edits automatically. The development worker keeps
+its code loaded. After editing a job or code it calls, let any active pipeline
+finish, then run `dip compose restart jobs` before testing the change.
+
 One-off commands also go through dip:
 
 ```zsh
