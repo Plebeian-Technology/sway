@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+inventory="$(cd "$(dirname "$0")" && pwd)/inventory"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+
+cat > first.env <<'EOF'
+# COMMENT=secret
+TOKEN=$(touch executed)
+export QUOTED = "secret=stuff" # comment
+TOKEN=other
+EOF
+printf "SECOND='private'\r\n" > second.env
+printf 'first.env\tQUOTED\nfirst.env\tTOKEN\nsecond.env\tSECOND\n' > expected
+"$inventory" first.env second.env > actual
+cmp -s expected actual
+test ! -e executed
+
+printf 'KEY="secret\nLEAK=secret\n"\n' > bad.env
+if "$inventory" first.env bad.env > actual 2> error; then exit 1; fi
+test ! -s actual
+grep -q '^bad.env line 1:' error
+if grep -Eq 'secret|LEAK' error; then exit 1; fi
+if "$inventory" missing.env > actual 2> error; then exit 1; fi
+test ! -s actual
+
+"$inventory" > actual
+for env in development test preview; do
+    grep -Fq ".env.$env.example" actual
+done
+echo "Inventory checks passed"

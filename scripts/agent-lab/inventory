@@ -1,0 +1,29 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+files = ARGV.empty? ? %w[development test preview].map { |env| File.expand_path("../../.env.#{env}.example", __dir__) } : ARGV
+
+assignment = /
+  \A[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[ \t]*
+  (?:
+    "(?:[^"\\]|\\.)*" [ \t]*(?:\#.*)?
+    | '(?:[^'\\]|\\.)*' [ \t]*(?:\#.*)?
+    | [^"'\x60]*?(?<!\\)
+  )\z
+/x
+
+rows = files.flat_map.with_index do |path, index|
+  source = File.basename(path).gsub(/[^A-Za-z0-9_.-]/, "_")
+  abort "Expected a regular file at argument #{index + 1}" unless File.file?(path)
+  names = File.binread(path).each_line.with_index(1).filter_map do |line, number|
+    next if line.match?(/\A\s*(?:#|\z)/)
+
+    match = assignment.match(line.chomp)
+    abort "#{source} line #{number}: expected a single-line dotenv assignment" unless match
+    match[1]
+  end
+  names.uniq.sort.map { |name| "#{source}\t#{name}" }
+rescue SystemCallError
+  abort "Could not read argument #{index + 1}"
+end
+puts rows
