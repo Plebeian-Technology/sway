@@ -145,26 +145,26 @@ class FetchBillsService
     ready = [] #: Array[[String, String?, Integer | String]]
     undiscovered = [] #: Array[[String, String?]]
 
-    run.each_pipeline_run_bill do |bill_run|
-      bill = Legislation::PipelineBillLookup.find(bill_run.bill_external_id, sway_locale_id: run_locale_id)
-      next if bill.nil?
+    stage = running_fetch_stage
+    total = run.pipeline_run_bills.count
+    processed = 0
+    advance = lambda do
+      processed += 1
+      record_fetch_progress(stage, processed, total)
+    end
 
-      pdf_present = Pipeline::ArtifactPresence.present?("fetch-bills", bill: bill)
-      if repair_hearing_metadata && Legislation::BillMetadata.matter_id(bill.external_id, sway_locale: bill.sway_locale&.name).nil? &&
-          (run.stages.include?("fetch-hearings") || !Pipeline::ArtifactPresence.present?("fetch-hearings", bill: bill))
-        if pdf_present
-          adapter_for(bill.sway_locale).repair_missing_metadata(bill.external_id, bill.sway_locale)
-        else
-          undiscovered << [bill.external_id, bill.sway_locale&.name]
-        end
-      elsif !pdf_present
-        adapter_for(bill.sway_locale).backfill_bill(bill, ready: ready, undiscovered: undiscovered, service: self)
-      end
+    run.each_pipeline_run_bill do |bill_run|
+      pending_repairs = undiscovered.size
+      bill = Legislation::PipelineBillLookup.find(bill_run.bill_external_id, sway_locale_id: run_locale_id)
+      check_backfill_bill(run, bill, repair_hearing_metadata, ready, undiscovered) if bill
+      advance.call if pending_repairs == undiscovered.size
     end
 
     unrepaired = undiscovered.reject do |external_id, locale_name|
       locale = resolve_target_locale(locale_name)
-      adapter_for(locale).repair_missing_metadata(external_id, locale)
+      repaired = adapter_for(locale).repair_missing_metadata(external_id, locale)
+      advance.call
+      repaired
     end
     refuse_when_nothing_was_produced(ready, undiscovered, unrepaired)
     nil
@@ -180,6 +180,20 @@ class FetchBillsService
       "fetch_bills (backfill) write failed: #{e.class.name.demodulize}: #{e.message.to_s[0, 300]}"
   rescue Legislation::Paths::UnsafeExternalIdError => e
     SwayLogging.warn("[FetchBillsService] backfill skipped unusable external_id: #{e.message}")
+  end
+
+  def check_backfill_bill(run, bill, repair_hearing_metadata, ready, undiscovered)
+    pdf_present = Pipeline::ArtifactPresence.present?("fetch-bills", bill: bill)
+    if repair_hearing_metadata && Legislation::BillMetadata.matter_id(bill.external_id, sway_locale: bill.sway_locale&.name).nil? &&
+        (run.stages.include?("fetch-hearings") || !Pipeline::ArtifactPresence.present?("fetch-hearings", bill: bill))
+      if pdf_present
+        adapter_for(bill.sway_locale).repair_missing_metadata(bill.external_id, bill.sway_locale)
+      else
+        undiscovered << [bill.external_id, bill.sway_locale&.name]
+      end
+    elsif !pdf_present
+      adapter_for(bill.sway_locale).backfill_bill(bill, ready: ready, undiscovered: undiscovered, service: self)
+    end
   end
 
   # @lat: [[legislation-fetch-time-budgets#Why repair_missing_metadata asks by name instead of re-running discovery]]
@@ -313,7 +327,7 @@ class FetchBillsService
     budget_spent = false
 
     # @lat: [[legislation-fetch-time-budgets#Fetch progress during persistence]]
-    stage = @run&.pipeline_run_stages&.find_by(stage_name: "fetch_bills", status: "running")
+    stage = running_fetch_stage
     download_order(metadatas).each_with_index do |(metadata, checked_at), index|
       if !budget_spent && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
         budget_spent = true
@@ -326,18 +340,23 @@ class FetchBillsService
 
       # @lat: [[legislation-fetch-time-budgets#Why the download loop keeps writing metadata.json after its budget is spent]]
       persist(metadata, download: !budget_spent, pdf_checked_at: checked_at)
-      processed = index + 1
-      if stage && (processed == 1 || processed % 5 == 0 || processed == metadatas.size)
-        record_fetch_progress(stage, processed, metadatas.size)
-      end
+      record_fetch_progress(stage, index + 1, metadatas.size)
     end
   end
 
+  def running_fetch_stage
+    @run&.pipeline_run_stages&.find_by(stage_name: "fetch_bills", status: "running")
+  end
+
   def record_fetch_progress(stage, processed, total)
+    return unless stage
+
     PipelineRunStage.where(id: stage.id, status: "running").update_all([
       "output_summary = json_set(coalesce(output_summary, '{}'), '$.fetch_progress', json_object('processed', ?, 'total', ?))",
       processed, total
     ])
+  rescue ActiveRecord::ActiveRecordError => e
+    SwayLogging.warn("pipeline.fetch_progress_write_failed", error: e.class.name)
   end
 
   # @lat: [[legislation-fetch-time-budgets#Maryland bill PDF download order]]

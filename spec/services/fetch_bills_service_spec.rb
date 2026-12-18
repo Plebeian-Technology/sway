@@ -99,6 +99,20 @@ RSpec.describe FetchBillsService do
       expect(a_request(:get, incremental_pdf_url)).to have_been_made.once
     end
 
+    it "finishes fetching the bill when its progress update fails" do
+      stage = create(:pipeline_run_stage, :running, legislation_pipeline_run: run, stage_name: "fetch_bills")
+      scope = {id: stage.id, status: "running"}
+      relation = PipelineRunStage.where(scope)
+      allow(PipelineRunStage).to receive(:where).and_call_original
+      allow(PipelineRunStage).to receive(:where).with(scope).and_return(relation)
+      allow(relation).to receive(:update_all).and_raise(ActiveRecord::StatementInvalid)
+      allow(SwayLogging).to receive(:warn).and_call_original
+
+      expect(described_class.new(run: run).call.pluck(:external_id)).to eq(["26-0901"])
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.4 first reader")
+      expect(SwayLogging).to have_received(:warn).with("pipeline.fetch_progress_write_failed", error: "ActiveRecord::StatementInvalid")
+    end
+
     it "reads a matching legacy Baltimore receipt without hashing the PDF" do
       described_class.new(run: run).call
       receipt = incremental_pdf_path.dirname.join(".bill-pdf.json")
@@ -756,17 +770,36 @@ RSpec.describe FetchBillsService do
       expect(stage.reload.output_summary).to eq("source" => "index", "fetch_progress" => {"processed" => 7, "total" => 7})
     end
 
+    it "checkpoints cached bills during automatic backfill" do
+      stage = create(:pipeline_run_stage, :running, legislation_pipeline_run: run, stage_name: "fetch_bills")
+      7.times do |index|
+        bill = create(:bill, sway_locale: baltimore_locale)
+        create(:pipeline_run_bill, legislation_pipeline_run: run, bill_external_id: bill.external_id, sort_order: index)
+      end
+      service = described_class.new(run: run, mode: :backfill_missing)
+      allow(service).to receive(:repair_hearing_metadata?).and_return(false)
+      observed = []
+      allow(Pipeline::ArtifactPresence).to receive(:present?) do
+        observed << stage.reload.output_summary&.dig("fetch_progress", "processed")
+        true
+      end
+
+      service.call
+      expect(observed).to eq([nil, 1, 2, 3, 4, 5, 6])
+      expect(stage.reload.output_summary.fetch("fetch_progress")).to eq("processed" => 7, "total" => 7)
+    end
+
     it "freezes the last recorded progress when the operator stops the stage" do
       stage = create(:pipeline_run_stage, legislation_pipeline_run: run, stage_name: "fetch_bills", status: "running")
       service = described_class.new(run: run)
-      bills = [{external_id: "1"}, {external_id: "2"}]
+      bills = (1..5).map { |id| {external_id: id.to_s} }
       allow(service).to receive(:download_order).and_return(bills.zip([]))
       allow(service).to receive(:persist) do |metadata, **|
-        stage.reload.mark_failed! if metadata[:external_id] == "2"
+        stage.reload.mark_failed! if metadata[:external_id] == "5"
       end
 
       service.send(:persist_within_budget, bills)
-      expect(stage.reload.output_summary.fetch("fetch_progress")).to eq("processed" => 1, "total" => 2)
+      expect(stage.reload.output_summary.fetch("fetch_progress")).to eq("processed" => 4, "total" => 5)
     end
   end
 

@@ -67,7 +67,9 @@ Asking by name casts a slightly wider net than discovery does: it can also retur
 
 [[app/services/fetch_bills_service.rb#FetchBillsService#persist_within_budget]] measures how many discovered bills have passed through persistence. A request count can include retries, while a cache hit needs no download.
 
-The running fetch stage saves the first bill, every fifth bill and the last bill in its output summary. This limits writes during fast cache hits. Each count includes metadata-only work after the budget expires. The status condition freezes progress when an operator stops the stage.
+The running fetch stage saves the count after each bill so a stop during the next bill preserves the completed work. Discovery counts metadata-only work after the budget expires. Automatic backfill counts cached bills after checking their artifacts and bills needing a second lookup after that lookup returns. The status condition freezes progress when an operator stops the stage.
+
+If the database rejects a progress update, the fetch logs the error class and continues processing bills. The next successful update includes all bills processed so far.
 
 ## Why the download loop keeps writing metadata.json after its budget is spent
 
