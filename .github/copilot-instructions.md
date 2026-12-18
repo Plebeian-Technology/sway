@@ -1,3 +1,9 @@
+# Development jobs
+
+The development worker keeps Ruby code loaded. After changing code
+used by background jobs, let active work finish and run `dip compose restart jobs`
+before testing in the running stack. See [Development commands](../CLAUDE.md#development-commands).
+
 %% lat:begin %%
 # Before starting work
 
