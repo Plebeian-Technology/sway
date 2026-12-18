@@ -13,13 +13,15 @@ Use one local Docker Sandbox to test both projects with disposable credentials. 
 2. Test the normal development workflow with synthetic data.
 3. Decide whether to adopt it before migrating any credentials.
 
+Run `scripts/agent-lab/checklist` to create or resume the Git-ignored `AGENT-PILOT.md` in the project root. Tick boxes there or run `scripts/agent-lab/checklist done A1` and `scripts/agent-lab/checklist undo A1`. Keep this tracked template blank. The local copy stays on this Mac and does not automatically pick up template changes.
+
 Use the checkboxes in order. The operator confirms the isolation and release gates. Record only pass/fail and commit IDs. Keep tokens, raw logs, database contents and decrypted configuration out of this file and chat.
 
 ## Prepare the Mac
 
 Start with the two Git checkouts as siblings. If necessary, set `OPEN_LEGISLATOR_DIR` to the other checkout's absolute path. Keep the vault locked during the pilot.
 
-- [ ] **A1 · Operator** Review [[scripts/agent-lab/pilot]] and [[scripts/agent-lab/inventory]] from a trusted revision. Install the [local Docker Sandboxes CLI](https://docs.docker.com/sandboxes/) on the Mac. Confirm `sbx create --help` supports `--skills` and `--static-mcp`.
+- [ ] **A1 · Operator** Review [[scripts/agent-lab/pilot]] and [[scripts/agent-lab/inventory]] from a trusted revision. Install the [local Docker Sandboxes CLI](https://docs.docker.com/sandboxes/) on the Mac. Run `sbx login` if needed from a trusted terminal. Confirm `sbx create --help` supports `--skills` and `--static-mcp`.
 - [ ] **A2 · Operator** Run the checks below. Confirm that the host Docker engine is local, the sandbox name `sway-lab` is unused and both printed commits are the ones you intend to share. Review tracked files in both commits for credentials, real data and untrusted startup hooks.
 - [ ] **A3 · Agent** Classify the variable names by consumer. Separate plain configuration, synthetic test data, Rails-only development secrets, pre-boot settings and production-only secrets. Check [[scripts/dip/secrets-root.sh]], [[.dockerdev/compose.yml]], preview, mobile and the Open Legislator launchers.
 

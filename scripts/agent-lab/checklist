@@ -1,0 +1,25 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+root = File.expand_path("../..", __dir__)
+path = File.join(root, "AGENT-PILOT.md")
+template = File.join(root, "lat.md/how-to/isolated-development-pilot.md")
+action, id = ARGV
+unless ARGV.empty? || (ARGV.size == 2 && %w[done undo].include?(action) && id.match?(/\A[A-F]\d+\z/))
+  abort "Usage: checklist [done|undo STEP]"
+end
+unless File.exist?(path)
+  File.open(path, File::WRONLY | File::CREAT | File::EXCL, 0o600) do |file|
+    file.write(File.read(template))
+  end
+end
+abort "Expected a local checklist" if File.symlink?(path) || !File.file?(path)
+text = File.read(path)
+if id
+  abort "Unknown step #{id}" unless text.sub!(/^- \[[ xX]\] \*\*#{id} ·/, "- [#{(action == "done") ? "x" : " "}] **#{id} ·")
+  File.write(path, text)
+end
+rows = text.lines.grep(/^- \[[ xX]\] \*\*[A-F]\d+ ·/)
+pending = rows.grep(/^- \[ \]/)
+puts "#{rows.size - pending.size}/#{rows.size} complete in #{path}"
+puts pending.first if pending.any?
