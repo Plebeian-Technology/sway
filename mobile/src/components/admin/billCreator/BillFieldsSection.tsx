@@ -5,6 +5,7 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
 import { useThemeStyles } from "../../../theme/useThemeStyles";
 import { Text } from "../../ui/Text";
 
+import { apiClient } from "../../../api/client";
 import { Routes } from "../../../api/routes";
 import { Markdown } from "../../Markdown";
 import { FormField } from "../../ui/FormField";
@@ -303,6 +304,39 @@ const FieldGroup = ({ title, children }: React.PropsWithChildren<{ title: string
     </View>
 );
 
+function useDestinationSponsors(swayLocaleId: number | null) {
+    const [attempt, setAttempt] = useState(0);
+    const [roster, setRoster] = useState<{ swayLocaleId: number; legislators: CreatorLegislator[] | null } | null>(
+        null,
+    );
+    useEffect(() => {
+        setRoster(null);
+        if (swayLocaleId === null) return;
+        const controller = new AbortController();
+        const path = Routes.adminBillCreatorTab(null, "creator", { sway_locale_id: swayLocaleId });
+        const load = async () => {
+            try {
+                const data = await apiClient.get<{ legislators: CreatorLegislator[] }>(path, {
+                    signal: controller.signal,
+                });
+                if (!controller.signal.aborted) setRoster({ swayLocaleId, legislators: data.legislators ?? [] });
+            } catch {
+                if (!controller.signal.aborted) setRoster({ swayLocaleId, legislators: null });
+            }
+        };
+        void load();
+        return () => controller.abort();
+    }, [swayLocaleId, attempt]);
+
+    const current = roster?.swayLocaleId === swayLocaleId ? roster : null;
+    return {
+        sponsors: current?.legislators ?? [],
+        loadingSponsors: swayLocaleId !== null && !current,
+        sponsorError: current && !current.legislators ? "Could not load sponsors." : undefined,
+        retry: () => setAttempt((value) => value + 1),
+    };
+}
+
 interface BillFieldsSectionProps {
     billId: number | null;
     bill: CreatorBill | undefined;
@@ -348,9 +382,16 @@ export default function BillFieldsSection({
     const [dateErrors, setDateErrors] = useState<Partial<Record<DateFieldName, string>>>({});
     const [saved, setSaved] = useState(false);
     const [newsUsage, setNewsUsage] = useState<NewsUsage>("none");
+    const billSwayLocaleId = Number(fields.sway_locale_id);
+    const movingBill = billId !== null && bill?.sway_locale_id != null && billSwayLocaleId !== bill.sway_locale_id;
+    const { sponsors, loadingSponsors, sponsorError, retry } = useDestinationSponsors(
+        movingBill ? billSwayLocaleId : null,
+    );
+    const override =
+        selectedSwayLocaleId != null && selectedSwayLocaleId !== billSwayLocaleId ? billSwayLocaleId : undefined;
     const { run, loading, errorMessage, fieldErrors } = useAdminMutation<CreatorBill>(
         billId === null ? "post" : "patch",
-        billId === null ? Routes.bills() : Routes.bill(billId),
+        billId === null ? Routes.bills() : Routes.bill(billId, override),
     );
 
     const selectedLocale = locales.find((locale) => String(locale.id) === fields.sway_locale_id);
@@ -361,13 +402,14 @@ export default function BillFieldsSection({
         label: toFormattedLocaleName(locale.name),
         value: String(locale.id),
     }));
-    const sponsorOptions = legislators
+    const sponsorOptions = (movingBill ? sponsors : legislators)
         .map((legislator) => ({ label: sponsorLabel(legislator), value: String(legislator.id) }))
         .sort((a, b) => a.label.localeCompare(b.label));
 
     const reasons = publicationReasons(fieldErrors);
     const errorFor = (name: string) => (reasons.length > 0 ? undefined : firstMessage(fieldErrors, name));
 
+    const message = formMessage ?? (billId === null ? errorFor("sway_locale_id") : undefined) ?? errorMessage;
     const save = async () => {
         setSaved(false);
         if (!fields.sway_locale_id) {
@@ -377,9 +419,10 @@ export default function BillFieldsSection({
         const { legislator_id, ...otherFields } = fields;
         const sponsorId = Number(legislator_id);
         // @lat: [[legislation-ingestion#Declared fallback associations]]
-        const sponsorOptional = billId !== null && bill?.id === billId && !bill.legislator_id;
+        const sponsorOptional = !movingBill && billId !== null && bill?.id === billId && !bill.legislator_id;
+        const validSponsor = sponsorId && (!movingBill || sponsors.some((sponsor) => sponsor.id === sponsorId));
         const requiredMessage = REQUIRED_FIELDS.find(([name]) =>
-            name === "legislator_id" ? !sponsorOptional && !sponsorId : !fields[name],
+            name === "legislator_id" ? !sponsorOptional && !validSponsor : !fields[name],
         )?.[1];
         if (requiredMessage) {
             setFormMessage(requiredMessage);
@@ -404,13 +447,14 @@ export default function BillFieldsSection({
         const response = await run({
             ...otherFields,
             ...dates,
-            sway_locale_id: Number(fields.sway_locale_id),
+            sway_locale_id: billSwayLocaleId,
             ...(sponsorId ? { legislator_id: sponsorId } : {}),
             active: bill?.active ?? true,
             news_usage: newsUsage,
             source_uses: [],
         });
         if (response) {
+            if (billId === null && prevActiveLocaleRef.current?.id !== billSwayLocaleId) return;
             setFields(fieldsFromBill(response, selectedLocale));
             setSaved(true);
             onSaved(response);
@@ -433,21 +477,27 @@ export default function BillFieldsSection({
     return (
         <View testID="admin-bill-fields" className="px-4">
             <FieldGroup title="Bill details">
-                <ChoiceField
-                    name="sway_locale_id"
-                    label="Locale"
-                    options={localeOptions}
-                    value={fields.sway_locale_id}
-                    onChange={(value) => {
-                        const locale = locales.find((candidate) => String(candidate.id) === value);
-                        setFields((current) => ({
-                            ...current,
-                            sway_locale_id: value,
-                            chamber: asText(locale?.default_bill_chamber),
-                        }));
-                    }}
-                    error={errorFor("sway_locale_id")}
-                />
+                {billId !== null ? (
+                    <ChoiceField
+                        name="sway_locale_id"
+                        label="Bill locale"
+                        options={localeOptions}
+                        value={fields.sway_locale_id}
+                        onChange={(value) => {
+                            if (value === fields.sway_locale_id) return;
+                            const locale = locales.find((candidate) => String(candidate.id) === value);
+                            setSaved(false);
+                            setFormMessage(null);
+                            setFields((current) => ({
+                                ...current,
+                                sway_locale_id: value,
+                                chamber: asText(locale?.default_bill_chamber),
+                                legislator_id: Number(value) === bill?.sway_locale_id ? asText(bill.legislator_id) : "",
+                            }));
+                        }}
+                        error={errorFor("sway_locale_id")}
+                    />
+                ) : null}
                 {textField("external_id", "Bill External Id")}
                 {textField("external_version", "Bill External Version Number")}
                 {textField("title", "Bill Title")}
@@ -455,13 +505,26 @@ export default function BillFieldsSection({
             </FieldGroup>
             <FieldGroup title="Sponsor and status">
                 <ChoiceField
+                    key={fields.sway_locale_id}
                     name="legislator_id"
                     label="Legislator Sponsor"
                     options={sponsorOptions}
                     value={fields.legislator_id}
                     onChange={setField("legislator_id")}
-                    error={errorFor("legislator_id")}
+                    disabled={movingBill && !sponsors.length}
+                    error={sponsorError ?? errorFor("legislator_id")}
                 />
+                {sponsorError ? (
+                    <Pressable className="mb-4" variant="outline" onPress={retry}>
+                        <Text className="font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                            Retry loading sponsors
+                        </Text>
+                    </Pressable>
+                ) : movingBill && !sponsors.length ? (
+                    <Text className="mb-4 font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
+                        {loadingSponsors ? "Loading sponsors…" : "No active sponsors in this locale."}
+                    </Text>
+                ) : null}
                 <ChoiceField
                     name="chamber"
                     label="Chamber"
@@ -506,12 +569,12 @@ export default function BillFieldsSection({
                 articles={newsArticles}
                 disabled={loading}
             />
-            {formMessage || errorMessage ? (
+            {message ? (
                 <Text
                     testID="admin-bill-fields-error"
                     className="mb-3 text-sm font-open-sans-semibold text-destructive-light dark:text-destructive-dark"
                 >
-                    {formMessage ?? errorMessage}
+                    {message}
                 </Text>
             ) : null}
             {saved ? (

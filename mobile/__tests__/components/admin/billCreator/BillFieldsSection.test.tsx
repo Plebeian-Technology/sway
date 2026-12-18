@@ -1,12 +1,14 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiRequestError } from "../../../../src/api/errors";
 
+const mockApiGet = jest.fn();
 const mockApiPost = jest.fn();
 const mockApiPatch = jest.fn();
 jest.mock("../../../../src/api/client", () => ({
     apiClient: {
+        get: (...args: unknown[]) => mockApiGet(...args),
         post: (...args: unknown[]) => mockApiPost(...args),
         patch: (...args: unknown[]) => mockApiPatch(...args),
     },
@@ -79,6 +81,7 @@ const legislators = [
     { id: 3, first_name: "zeke", last_name: "cohen", district: { region_code: "MD", number: 1 } },
     { id: 4, first_name: "odette", last_name: "ramos", district: { region_code: "MD", number: 14 } },
 ];
+const destinationRoster = { legislators: [{ id: 9, first_name: "alex", last_name: "smith" }] };
 
 const typeInto = (name: string, text: string) =>
     fireEvent.changeText(screen.getByTestId(`admin-bill-fields-${name}-input`), text);
@@ -107,8 +110,8 @@ describe("BillFieldsSection", () => {
     });
 
     it("asks for the chamber before sending anything", () => {
+        mockSelectedSwayLocaleId = 8;
         render(<BillFieldsSection billId={null} bill={newBill} legislators={legislators} onSaved={jest.fn()} />);
-        choose("sway_locale_id", 8);
 
         fireEvent.press(screen.getByTestId("admin-bill-fields-save"));
 
@@ -203,6 +206,26 @@ describe("BillFieldsSection", () => {
         expect(await screen.findByText("Bill saved.")).toBeTruthy();
         expect(screen.getByTestId("admin-bill-fields-title-input").props.value).toBe("Rent Stabilization Act");
         expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }));
+    });
+
+    it("keeps the new locale's form when the previous locale's save finishes", async () => {
+        const request = Promise.withResolvers<CreatorBill>();
+        mockApiPost.mockReturnValueOnce(request.promise);
+        const onSaved = jest.fn();
+        const form = () => (
+            <BillFieldsSection billId={null} bill={newBill} legislators={legislators} onSaved={onSaved} />
+        );
+        const { rerender } = render(form());
+        choose("legislator_id", 3);
+        fireEvent.press(screen.getByTestId("admin-bill-fields-save"));
+        expect(mockApiPost).toHaveBeenCalledWith("/bills", expect.objectContaining({ sway_locale_id: 7 }));
+
+        mockSelectedSwayLocaleId = 8;
+        rerender(form());
+        await act(async () => request.resolve(savedBill));
+
+        expect(onSaved).not.toHaveBeenCalled();
+        expect(screen.getByTestId("admin-bill-fields-title-input").props.value).toBe("");
     });
 
     it("updates a saved bill with its current fields", async () => {
@@ -436,9 +459,7 @@ describe("BillFieldsSection", () => {
         mockApiPost.mockResolvedValue({ ...savedBill, id: 99, sway_locale_id: 8, chamber: "house" });
         render(<BillFieldsSection billId={null} bill={newBill} legislators={legislators} onSaved={jest.fn()} />);
 
-        expect(screen.getByTestId("admin-bill-fields-sway_locale_id-toggle").props.accessibilityLabel).toBe(
-            "Locale, Maryland, United States",
-        );
+        expect(screen.queryByTestId("admin-bill-fields-sway_locale_id-toggle")).toBeNull();
         expect(screen.getByTestId("admin-bill-fields-chamber-toggle").props.accessibilityState).not.toEqual(
             expect.objectContaining({ disabled: true }),
         );
@@ -457,9 +478,6 @@ describe("BillFieldsSection", () => {
         mockSelectedSwayLocaleId = 8;
         rerender(<BillFieldsSection billId={null} bill={newBill} legislators={legislators} onSaved={jest.fn()} />);
 
-        expect(screen.getByTestId("admin-bill-fields-sway_locale_id-toggle").props.accessibilityLabel).toBe(
-            "Locale, Maryland, United States",
-        );
         expect(screen.getByTestId("admin-bill-fields-chamber-toggle").props.accessibilityLabel).toBe(
             "Chamber, not selected",
         );
@@ -474,6 +492,91 @@ describe("BillFieldsSection", () => {
         expect(screen.getByTestId("admin-bill-fields-summary-input").props.value).toBe("Caps yearly rent increases.");
     });
 
+    it("submits a deliberate bill locale edit separately from the selected Sway locale", async () => {
+        mockSelectedSwayLocaleId = 7;
+        mockApiGet.mockResolvedValueOnce(destinationRoster);
+        mockApiPatch.mockResolvedValue({ ...savedBill, sway_locale_id: 8, chamber: "house", legislator_id: 9 });
+        render(<BillFieldsSection billId={42} bill={savedBill} legislators={legislators} onSaved={jest.fn()} />);
+
+        choose("sway_locale_id", 8);
+        expect(mockApiGet).toHaveBeenCalledWith(
+            "/admin/bill_creator/new?bill_creator_tab=creator&sway_locale_id=8",
+            expect.anything(),
+        );
+        choose("chamber", "house");
+        fireEvent.press(screen.getByTestId("admin-bill-fields-save"));
+        expect(screen.getByText("Please select the bill sponsor before saving.")).toBeTruthy();
+        expect(mockApiPatch).not.toHaveBeenCalled();
+        await waitFor(() => expect(screen.getByLabelText("Legislator Sponsor, not selected")).toBeEnabled());
+        fireEvent.press(screen.getByTestId("admin-bill-fields-legislator_id-toggle"));
+        expect(screen.queryByText("Cohen, Zeke (MD - 1)")).toBeNull();
+        fireEvent.press(screen.getByText("Smith, Alex"));
+        fireEvent.press(screen.getByTestId("admin-bill-fields-save"));
+
+        await waitFor(() =>
+            expect(mockApiPatch).toHaveBeenCalledWith(
+                "/bills/42?sway_locale_id=8",
+                expect.objectContaining({ sway_locale_id: 8, legislator_id: 9 }),
+            ),
+        );
+    });
+
+    it("requires a sponsor even on a provisional bill move and allows retry after a roster failure", async () => {
+        mockApiGet.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce(destinationRoster);
+        render(
+            <BillFieldsSection
+                billId={42}
+                bill={{ ...savedBill, legislator_id: null }}
+                legislators={legislators}
+                onSaved={jest.fn()}
+            />,
+        );
+
+        choose("sway_locale_id", 8);
+        choose("chamber", "house");
+        const retry = await screen.findByText("Retry loading sponsors");
+        expect(screen.getByTestId("admin-bill-fields-legislator_id-toggle")).toBeDisabled();
+        fireEvent.press(screen.getByTestId("admin-bill-fields-save"));
+        expect(mockApiPatch).not.toHaveBeenCalled();
+        fireEvent.press(retry);
+        await waitFor(() => expect(screen.getByLabelText("Legislator Sponsor, not selected")).toBeEnabled());
+        fireEvent.press(screen.getByTestId("admin-bill-fields-save"));
+        expect(mockApiPatch).not.toHaveBeenCalled();
+        choose("legislator_id", 9);
+        expect(screen.getByText("Smith, Alex")).toBeTruthy();
+    });
+
+    it("restores the original roster when switching back and ignores a late destination response", async () => {
+        const request = Promise.withResolvers<typeof destinationRoster>();
+        mockApiGet.mockReturnValueOnce(request.promise);
+        render(<BillFieldsSection billId={42} bill={savedBill} legislators={legislators} onSaved={jest.fn()} />);
+
+        choose("sway_locale_id", 8);
+        expect(screen.getByTestId("admin-bill-fields-legislator_id-toggle")).toBeDisabled();
+        choose("sway_locale_id", 7);
+        await act(async () => request.resolve(destinationRoster));
+
+        expect(screen.getByText("Cohen, Zeke (MD - 1)")).toBeTruthy();
+        fireEvent.press(screen.getByTestId("admin-bill-fields-legislator_id-toggle"));
+        expect(screen.getByText("Ramos, Odette (MD - 14)")).toBeTruthy();
+        expect(screen.queryByText("Smith, Alex")).toBeNull();
+        expect(mockApiGet).toHaveBeenCalledTimes(1);
+    });
+
+    it("preserves same-locale edits and explains when the destination has no active sponsors", async () => {
+        mockApiGet.mockResolvedValueOnce({ legislators: [] });
+        render(<BillFieldsSection billId={42} bill={savedBill} legislators={legislators} onSaved={jest.fn()} />);
+        choose("legislator_id", 4);
+        choose("sway_locale_id", 7);
+        expect(screen.getByText("Ramos, Odette (MD - 14)")).toBeTruthy();
+        expect(mockApiGet).not.toHaveBeenCalled();
+
+        choose("sway_locale_id", 8);
+        expect(await screen.findByText("No active sponsors in this locale.")).toBeTruthy();
+        expect(screen.getByTestId("admin-bill-fields-legislator_id-toggle")).toBeDisabled();
+        expect(screen.queryByText("Ramos, Odette (MD - 14)")).toBeNull();
+    });
+
     it("does not overwrite fields when selectedSwayLocaleId changes on a saved bill", () => {
         mockSelectedSwayLocaleId = 7;
         const { rerender } = render(
@@ -484,7 +587,7 @@ describe("BillFieldsSection", () => {
         rerender(<BillFieldsSection billId={42} bill={savedBill} legislators={legislators} onSaved={jest.fn()} />);
 
         expect(screen.getByTestId("admin-bill-fields-sway_locale_id-toggle").props.accessibilityLabel).toBe(
-            "Locale, Baltimore, Maryland, United States",
+            "Bill locale, Baltimore, Maryland, United States",
         );
         expect(screen.getByTestId("admin-bill-fields-chamber-toggle").props.accessibilityLabel).toBe(
             "Chamber, council",
