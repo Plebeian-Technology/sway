@@ -2,6 +2,8 @@
 set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+export HOME="$tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=0
+unset GIT_CONFIG_PARAMETERS GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_TEMPLATE_DIR
 mkdir -p "$tmp/sway/scripts/agent-lab" "$tmp/bin" "$tmp/guest"
 pilot="$tmp/sway/scripts/agent-lab/pilot"
 cp "$(dirname "$0")/pilot" "$pilot"

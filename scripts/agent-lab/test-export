@@ -3,6 +3,8 @@ set -euo pipefail
 guide="$(dirname "$0")/../../lat.md/how-to/isolated-development-pilot.md"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+export HOME="$tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=0
+unset GIT_CONFIG_PARAMETERS GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_TEMPLATE_DIR
 mkdir -p "$tmp/bin" "$tmp/workspace/sway" "$tmp/output"
 awk '/^# Mac, once per project/{capture=1; next} capture && /^```/{exit} capture' "$guide" > "$tmp/export"
 cat > "$tmp/bin/sbx" <<'STUB'
@@ -14,7 +16,7 @@ shift 2
 exec "$@"
 STUB
 chmod +x "$tmp/bin/sbx"
-export PATH="$tmp/bin:$PATH" HOME="$tmp" TMPDIR="$tmp/output" GIT_CONFIG_NOSYSTEM=1
+export PATH="$tmp/bin:$PATH" TMPDIR="$tmp/output"
 export GIT_AUTHOR_NAME=Fixture GIT_AUTHOR_EMAIL=fixture@example.invalid
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 cd "$tmp/workspace/sway"
