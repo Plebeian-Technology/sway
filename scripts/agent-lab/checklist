@@ -5,7 +5,8 @@ root = File.expand_path("../..", __dir__)
 path = File.join(root, "AGENT-PILOT.md")
 template = File.join(root, "lat.md/how-to/isolated-development-pilot.md")
 action, id = ARGV
-unless ARGV.empty? || (ARGV.size == 2 && %w[done undo].include?(action) && id.match?(/\A[A-F]\d+\z/))
+valid_step = ARGV.size == 2 && %w[done undo].include?(action) && id.match?(/\A[A-F]\d+\z/)
+if ARGV.any? && !valid_step
   abort "Usage: checklist [done|undo STEP]"
 end
 unless File.exist?(path)
