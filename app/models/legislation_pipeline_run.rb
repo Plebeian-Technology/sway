@@ -530,6 +530,12 @@ class LegislationPipelineRun < ApplicationRecord
       # @lat: [[legislation-pipeline-mark-cancelled-stage-sync#Why cancelling from the plain :running state must not create or touch any stage row]]
       stage = pipeline_run_stages.find_by(stage_name: from_dag)
       if stage
+        if RunLegislationPipelineJob::BILL_LEVEL_STAGES.include?(from_dag.to_sym)
+          processed, total = LegislationPipelineProgress.bill_counts_at(self, from_dag)
+          summary = stage.output_summary
+          summary = {} unless summary.is_a?(Hash)
+          stage.output_summary = summary.merge("stopped_bill_progress" => {"processed" => processed, "total" => total})
+        end
         stage.finished_at ||= Time.current
         stage.save! if stage.changed?
         stage.mark_failed! if stage.can_mark_failed?

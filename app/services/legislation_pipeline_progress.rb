@@ -33,27 +33,35 @@ class LegislationPipelineProgress
     end
     @stages_completed = completed.size
     unless completed.include?(current)
-      if current == "fetch_bills"
-        stage = stages.find { |row| self.class.stage_name(row.stage_name) == current }
-        fetch = stage&.output_summary
-        counts = fetch["fetch_progress"] if fetch.is_a?(Hash)
-        if counts.is_a?(Hash) && counts["processed"].is_a?(Integer) && counts["total"].is_a?(Integer)
-          count_progress(counts["processed"], counts["total"])
-        end
-      elsif RunLegislationPipelineJob::BILL_LEVEL_STAGES.include?(current.to_sym)
-        processed, total = bill_counts || results_for(run, current)
-        count_progress(processed, total)
-      end
+      stage = stages.find { |row| self.class.stage_name(row.stage_name) == current }
+      read_stage_progress(run, current, stage, bill_counts)
     end
 
     return if @stages_total.zero?
 
     units = @current_stage_total || 1
-    @percent = [100 * (@stages_completed * units + (@current_stage_processed || 0)) / (@stages_total * units), 99].min
+    limit = (run.status == "partial" && @stages_completed == @stages_total) ? 100 : 99
+    @percent = [100 * (@stages_completed * units + (@current_stage_processed || 0)) / (@stages_total * units), limit].min
+  end
+
+  def self.bill_counts_at(run, stage, cutoff = nil)
+    bills = run.pipeline_run_bills
+    bills = bills.where(created_at: ..cutoff) if cutoff
+    results = bills.where("json_extract(stage_results, ?) IN (?)", "$.#{stage}.status", PROCESSED)
+    if cutoff
+      results = results.where("coalesce(julianday(json_extract(stage_results, ?)), 0) <= julianday(?)",
+        "$.#{stage}.at", cutoff.utc.iso8601(6))
+    end
+    [results.count, bills.count]
   end
 
   def self.current_stage(run)
-    stage_name(LegislationPipelineRun::STAGE_STATUS_TO_DAG_NAME[run.status] || run.current_stage.to_s)
+    key = LegislationPipelineRun::STAGE_STATUS_TO_DAG_NAME[run.status] || run.current_stage
+    if key.blank? && %w[failed cancelled].include?(run.status)
+      last_stage = run.pipeline_run_stages.to_a.rfind { |row| row.started_at || row.failed? || row.succeeded? }
+      key = last_stage&.stage_name
+    end
+    stage_name(key.to_s)
   end
 
   def self.stage_name(key)
@@ -61,6 +69,23 @@ class LegislationPipelineProgress
   end
 
   private
+
+  def read_stage_progress(run, current, stage, bill_counts)
+    summary = stage&.output_summary
+    stopped = %w[failed cancelled].include?(run.status)
+    key = (current == "fetch_bills") ? "fetch_progress" : "stopped_bill_progress"
+    counts = summary[key] if summary.is_a?(Hash) && (current == "fetch_bills" || stopped)
+    if counts.is_a?(Hash) && counts["processed"].is_a?(Integer) && counts["total"].is_a?(Integer)
+      count_progress(counts["processed"], counts["total"])
+    elsif RunLegislationPipelineJob::BILL_LEVEL_STAGES.include?(current.to_sym)
+      processed, total = if stopped && run.completed_at
+        self.class.bill_counts_at(run, current, run.completed_at)
+      else
+        bill_counts || results_for(run, current)
+      end
+      count_progress(processed, total)
+    end
+  end
 
   def count_progress(processed, total)
     return unless total.positive?

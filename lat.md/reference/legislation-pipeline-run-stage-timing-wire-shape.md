@@ -23,8 +23,8 @@ The run's own `started_at` and `completed_at` are emitted as `&.utc&.iso8601` st
 
 - `stages_total` counts distinct selected stages, prerequisites when automatic downloads are enabled, and recorded stages. A resumed run receives credit for planned stages before the stage it reached in [[app/jobs/run_legislation_pipeline_job.rb#RunLegislationPipelineJob#DAG_ORDER|execution order]].
 - `stages_completed` counts succeeded and skipped stages. Successful runs receive credit for the whole plan, including historical runs with missing stage rows.
-- `current_stage_processed` and `current_stage_total` are null without a known positive total. Fetch bills uses its saved fetch counts. Bill-level stages count bills with a final result for that stage, including skips, deferrals and failures. A pending summary batch earns no credit until a result arrives.
-- `percent` weights stages equally and rounds down, including the processed fraction of the unfinished current stage. Queued runs show 0 and successful runs show 100. Other states stop at 99. Stage durations do not affect the percentage.
+- `current_stage_processed` and `current_stage_total` are null without a known positive total. Fetch bills uses its saved fetch counts. Bill-level stages count bills with a final result for that stage, including skips, deferrals and failures. A pending summary batch earns no credit until a result arrives. Cancellation and failure save bill counts in the active stage within the stop transaction. Older runs use the available bill and result timestamps to exclude later work. If a failed or cancelled run has no current stage, its last stage row with a start time or a failed or succeeded status supplies the stage for the count.
+- `percent` weights stages equally and rounds down, including the processed fraction of the unfinished current stage. Queued runs show 0 and successful runs show 100. A partial run reaches 100 when every planned stage finished. Active and interrupted runs stop at 99. Stage durations do not affect the percentage.
 
 ## pipeline-run-stage-timing
 

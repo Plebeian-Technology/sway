@@ -2,6 +2,10 @@
 # Covers state-machine helpers (D-21) and JSON column return types (D-22).
 # Regenerate rbs_rails sig with: bundle exec rbs_rails all
 class PipelineRunStage < ApplicationRecord
+  type json_value = nil | bool | Integer | Float | String | Array[json_value] | Hash[String, json_value]
+  def output_summary: () -> Hash[String, json_value]?
+  def output_summary=: (Hash[String, json_value]?) -> Hash[String, json_value]?
+
   # State predicates (state_machines-activerecord dynamic methods)
   def pending?: () -> bool
   def running?: () -> bool

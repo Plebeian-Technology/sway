@@ -6,11 +6,13 @@ class LegislationPipelineProgress
   attr_reader current_stage_processed: Integer?
   attr_reader current_stage_total: Integer?
   def initialize: (LegislationPipelineRun, ?bill_counts: [Integer, Integer]?) -> void
+  def self.bill_counts_at: (LegislationPipelineRun, String, ?ActiveSupport::TimeWithZone?) -> [Integer, Integer]
   def self.current_stage: (LegislationPipelineRun) -> String
   def self.stage_name: (String) -> String
 
   private
 
+  def read_stage_progress: (LegislationPipelineRun, String, PipelineRunStage?, [Integer, Integer]?) -> void
   def count_progress: (Integer, Integer) -> void
   def results_for: (LegislationPipelineRun, String) -> [Integer, Integer]
 end
