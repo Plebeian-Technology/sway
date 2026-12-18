@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+guide="$(dirname "$0")/../../lat.md/how-to/isolated-development-pilot.md"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/workspace/sway" "$tmp/output"
+awk '/^# Mac, once per project/{capture=1; next} capture && /^```/{exit} capture' "$guide" > "$tmp/export"
+cat > "$tmp/bin/sbx" <<'STUB'
+#!/bin/sh
+set -eu
+test "$1" = exec
+test "$2" = sway-lab
+shift 2
+exec "$@"
+STUB
+chmod +x "$tmp/bin/sbx"
+export PATH="$tmp/bin:$PATH" HOME="$tmp" TMPDIR="$tmp/output" GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=Fixture GIT_AUTHOR_EMAIL=fixture@example.invalid
+export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+cd "$tmp/workspace/sway"
+git init -qb pilot
+echo baseline > file
+git add file
+git commit -qm baseline
+base=$(git rev-parse HEAD)
+sed "s/FULL_B3_GUEST_COMMIT_ID/$base/" "$tmp/export" > "$tmp/run"
+git clone -q --no-local . "$tmp/review"
+echo edited >> file
+git commit -qam edit
+run_export() {
+    bash -e "$tmp/run" > "$tmp/result"
+    out=$(awk '{print $2}' "$tmp/result")
+    test "$(cat "$out/expected-tree")" = "$(git rev-parse 'HEAD^{tree}')"
+}
+check_diff() {
+    git -C "$tmp/review" reset --hard -q "$base"
+    git -C "$tmp/review" apply --index --binary "$out/changes.diff"
+    test "$(git -C "$tmp/review" write-tree)" = "$(cat "$out/expected-tree")"
+}
+run_export
+git -C "$tmp/review" am -q --empty=keep "$out/series.mbox"
+test "$(git -C "$tmp/review" write-tree)" = "$(cat "$out/expected-tree")"
+check_diff
+git checkout -qb side "$base"
+echo side > side
+git add side
+git commit -qm side
+git checkout -q pilot
+git merge -q --no-ff --no-commit side
+printf '\0merge-only' > binary
+git add binary
+git commit -qm merge
+run_export
+test ! -e "$out/series.mbox"
+check_diff
+git checkout -q --detach "$base"
+echo amended >> file
+git commit -qa --amend -m amended
+if bash -e "$tmp/run"; then exit 1; fi
+echo "Export fixture tests passed"

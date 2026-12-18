@@ -27,7 +27,9 @@ Start with the two Git checkouts as siblings. If necessary, set `OPEN_LEGISLATOR
 
 ```bash
 scripts/agent-lab/test-inventory
+scripts/agent-lab/test-checklist
 scripts/agent-lab/test-pilot
+scripts/agent-lab/test-export
 scripts/agent-lab/inventory
 scripts/agent-lab/pilot check
 ```
@@ -46,12 +48,22 @@ The inventory reads tracked example files by default. The operator can run `scri
 
 - [ ] **B1 · Operator** After A1 passes, run `scripts/agent-lab/pilot create` once. Before seeding or attaching any agent, repeat the A1 checks and run `sbx secret ls --sandbox sway-lab --quiet`. Require a successful listing and review every name against the pilot’s minimum authority. Repeat before each later attachment. Review `sbx policy ls sway-lab` and [network defaults](https://docs.docker.com/sandboxes/security/defaults/). Limit destinations to required development services. Keep production, private LAN, tailnet, host administration and vault services inaccessible. Leave shared skills and MCP disabled for the first trial.
 - [ ] **B2 · Operator** Run `scripts/agent-lab/pilot verify`. Check the sandbox mounts and Docker context independently. The helper compares daemon IDs, checks Compose, Git and tar, and rejects selected inherited variables. It cannot prove containment. Use disposable canaries for denied file and network access, never production endpoints.
-- [ ] **B3 · Operator** Substitute the two reviewed full commit IDs from A2 below. Confirm both guest repositories have one baseline commit and no remotes. Keep the trust settings on the Mac outside the guest.
+- [ ] **B3 · Operator** Substitute the two reviewed full commit IDs from A2 below. Before attaching an agent, record each project name, full guest baseline commit ID and tree ID in the Mac checklist using the command below. Require one commit and no remotes for each project. Keep the trust settings on the Mac outside the guest.
 - [ ] **B4 · Agent** From the guest, confirm both project directories are usable and that no host checkout, production key, database snapshots or host Docker socket are shared. Report missing tools without requesting secrets.
 
 ```bash
 scripts/agent-lab/pilot seed SWAY_COMMIT OPEN_LEGISLATOR_COMMIT
-sbx exec sway-lab sh -c 'cd "$HOME/workspace" && git -C sway log -1 --oneline && git -C open-legislator log -1 --oneline'
+sbx exec sway-lab sh -ec '
+  cd "$HOME/workspace"
+  for project in sway open-legislator; do
+    cd "$project"
+    test "$(git rev-list --count HEAD)" = 1
+    test -z "$(git remote)"
+    printf "%s (commit, tree)\n" "$project"
+    git rev-parse HEAD "HEAD^{tree}"
+    cd ..
+  done
+'
 sbx run --name sway-lab
 ```
 
@@ -126,16 +138,32 @@ The pilot can finish without any production change. Treat the following as a sep
 The guest repositories start from independent baseline commits. Keep the sandbox until all wanted changes have been reviewed and exported.
 
 - [ ] **F1 · Agent** In each guest repository, check `git status --short` and commit each finished change separately. Identify the commits after the baseline. Do not include keys or local data.
-- [ ] **F2 · Operator** Export and inspect patches as untrusted data. Repeat for Open Legislator by changing the guest path. Check each patch against the corresponding original revision in a clean review checkout before applying it. Keep the trusted deployment checkout separate.
+- [ ] **F2 · Operator** Pause guest edits. For each project, use its saved B3 commit in the Mac export below. Keep the sandbox if the saved baseline is missing or no longer an ancestor (including an amended root). Recover against the recorded B3 tree in isolation before cleanup. Inspect all exports as untrusted data.
 - [ ] **F3 · Operator** Stop with `sbx stop sway-lab`. Confirm the original stack still works. Remove the sandbox only after verifying exports and backups. If abandoning the pilot, revoke its temporary credentials and remove only the pilot hostname mapping, leaf certificate and key, disposable passkey and dedicated browser profile. If isolation failed, keep the guest stopped and skip any agent or export steps that would require restarting it until the operator has reviewed the exposure.
 
 After removing the sandbox, restore SSH forwarding only if A1 changed it and the operator and affected daemon users agree to the rollback and restart. Restore the recorded override with `sbx settings set ssh.agentForwardingEnabled VALUE` (substitute its prior value), or run `sbx settings unset ssh.agentForwardingEnabled` if A1 introduced the override. Run `sbx daemon restart` and verify the effective value and source against the A1 record. [Docker settings commands](https://docs.docker.com/reference/cli/sbx/settings/)
 
 ```bash
-# Mac, one project at a time
-umask 077
-out=$(mktemp -d) && sbx exec sway-lab sh -ec '
-  cd "$HOME/workspace/sway"
-  git format-patch --stdout --binary "$(git rev-list --max-parents=0 HEAD)..HEAD"
-' > "$out/changes.mbox" && printf 'Review %s/changes.mbox\n' "$out"
+# Mac, once per project. Substitute its full B3 guest commit ID.
+(
+  set -eu
+  umask 077
+  project=sway
+  base=FULL_B3_GUEST_COMMIT_ID
+  out=$(mktemp -d)
+  guest_git() { sbx exec sway-lab sh -ec 'cd "$HOME/workspace/$1"; shift; exec git --no-replace-objects "$@"' sh "$project" "$@"; }
+  tip=$(guest_git rev-parse HEAD)
+  guest_git merge-base --is-ancestor "$base" "$tip"
+  guest_git rev-parse "$tip^{tree}" > "$out/expected-tree"
+  guest_git diff --binary --full-index --no-ext-diff --no-textconv "$base" "$tip" -- > "$out/changes.diff"
+  merges=$(guest_git rev-list --count --merges "$base..$tip")
+  if [ "$merges" = 0 ] && [ "$tip" != "$base" ]; then
+    guest_git format-patch --stdout --binary --full-index "$base..$tip" > "$out/series.mbox"
+  fi
+  printf 'Review %s for %s at %s\n' "$out" "$project" "$tip"
+)
 ```
+
+1. In a fresh disposable review environment with no credentials or host mounts, recreate the filtered snapshot from the reviewed A2 revision using B3’s export filters. Require its clean index and `git write-tree` to match the B3 tree ID recorded on the Mac.
+2. Transfer the export there as data. Inspect the changes and any commit messages before replaying. For a linear series, apply `git am --empty=keep series.mbox` in that checkout. For a merge, apply `git apply --index --binary changes.diff` to the clean filtered baseline. An empty cumulative diff needs no application.
+3. Run `git write-tree` and compare its full output with `expected-tree`. If replay fails or differs, retry the cumulative diff on a fresh copy of the same verified baseline. Keep the sandbox until both projects match and all wanted work has been reviewed and preserved outside it. Integrate approved edits through normal code review.
