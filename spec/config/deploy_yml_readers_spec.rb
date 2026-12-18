@@ -75,7 +75,7 @@ RSpec.describe "readers of config/deploy.yml" do
       expect(File.read(key)).to eq(credential)
       File.delete(grant)
       expect(Sway::Subprocess.capture3(*command, script, "--reader", "standby.invalid").last.exitstatus).to eq(0)
-      expect(File).not_to exist(grant)
+      expect(File.exist?(grant)).to be(false)
       expect(File.stat(key).mode & 0o777).to eq(0o600)
     end
   end
