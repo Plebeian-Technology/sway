@@ -15,7 +15,11 @@ vi.mock("app/frontend/components/admin/creator/BillCreatorPipelineControls", () 
 }));
 vi.mock("app/frontend/components/admin/creator/PipelineProgress", () => ({
     __esModule: true,
-    default: () => <div data-testid="section-PipelineProgress">PipelineProgress</div>,
+    default: ({ run, activeRun }: { run: { id: number } | null; activeRun: { id: number } | null }) => (
+        <div data-testid="section-PipelineProgress">
+            Viewing {run?.id}, active {activeRun?.id}
+        </div>
+    ),
 }));
 vi.mock("app/frontend/components/admin/creator/ResourceCachePanel", () => ({
     __esModule: true,
@@ -157,9 +161,9 @@ describe("BillCreatorPipelineLlm — locked section order", () => {
         // The summary and organizations sections now live on the Summary &
         // Positions tab.
         const expectedOrder = [
-            "section-PerBillGrid",
-            "section-BillCreatorPipelineControls",
             "section-PipelineProgress",
+            "section-BillCreatorPipelineControls",
+            "section-PerBillGrid",
             "section-ResourceCachePanel",
             "section-FetchedBillsPanel",
             "section-ActivityLogPanel",
@@ -182,8 +186,8 @@ describe("BillCreatorPipelineLlm — locked section order", () => {
             (el) => el.getAttribute("data-testid")!,
         );
         expect(all).toEqual([
-            "section-BillCreatorPipelineControls",
             "section-PipelineProgress",
+            "section-BillCreatorPipelineControls",
             "section-ResourceCachePanel",
             "section-FetchedBillsPanel",
             "section-ActivityLogPanel",
@@ -201,6 +205,15 @@ describe("BillCreatorPipelineLlm — locked section order", () => {
         // And in the source itself: neither import is left in the file.
         expect(billCreatorPipelineLlmSource).not.toMatch(/from\s+["']\.\/BillCreatorLlmSummary["']/);
         expect(billCreatorPipelineLlmSource).not.toMatch(/from\s+["']\.\/BillCreatorOrganizations["']/);
+    });
+
+    it("passes both the pinned and active run to the progress panel", () => {
+        setupPage({
+            legislation_pipeline_run: { ...baseRunAllBills, id: 7 },
+            active_legislation_pipeline_run: baseRunAllBills,
+        });
+        render(<BillCreatorPipelineLlm onCancelRun={vi.fn<(runId: number) => void>()} />);
+        expect(screen.getByTestId("section-PipelineProgress")).toHaveTextContent("Viewing 7, active 100");
     });
 
     it("omits PerBillGrid when legislation_pipeline_run is null", () => {

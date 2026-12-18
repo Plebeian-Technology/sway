@@ -151,17 +151,14 @@ const BillCreatorPipelineLlm: React.FC<IProps> = ({ onCancelRun }) => {
             {/* @lat: [[bill-creator-pipeline-llm-tab#Section notes (JSX)]] */}
             <RunSelector runs={props.recent_pipeline_runs ?? []} currentRunId={run?.id ?? null} />
 
-            {run?.kind === "all_bills" && (
-                <PerBillGrid
-                    rows={pipelineRunBills}
-                    currentBillExternalId={bill?.external_id ?? ""}
-                    currentStage={run.current_stage}
-                    runStatus={run.status}
-                    stagesSucceeded={stagesSucceeded}
-                    stagesTotal={stagesTotal}
-                    billIdByExternalId={billIdByExternalId}
-                />
-            )}
+            <PipelineProgress
+                key={run?.id}
+                run={run}
+                activeRun={activeRun}
+                pickedBillId={pickedBillId}
+                subscription={subscription}
+                onCancelRun={onCancelRun}
+            />
 
             <PipelineOperatorPasteNotice pasteOwnsSummaryRun={bill?.bill_llm_provisioning?.paste_owns_summary_run} />
 
@@ -170,12 +167,18 @@ const BillCreatorPipelineLlm: React.FC<IProps> = ({ onCancelRun }) => {
             {/* @lat: [[bill-creator-pipeline-llm-tab#Section notes (JSX)]] */}
             <BillCreatorPipelineControls subscriptionState={subscription} />
 
-            <PipelineProgress
-                run={run}
-                pickedBillId={pickedBillId}
-                subscription={subscription}
-                onCancelRun={onCancelRun}
-            />
+            {run?.kind === "all_bills" && (
+                <PerBillGrid
+                    runId={run.id}
+                    rows={pipelineRunBills}
+                    currentBillExternalId={bill?.external_id ?? ""}
+                    currentStage={run.abandoned ? null : run.current_stage}
+                    runStatus={run.abandoned ? null : run.status}
+                    stagesSucceeded={run.progress?.stages_completed ?? stagesSucceeded}
+                    stagesTotal={run.progress?.stages_total ?? stagesTotal}
+                    billIdByExternalId={billIdByExternalId}
+                />
+            )}
 
             <TestimonyReport
                 coverage={props.testimony_coverage}

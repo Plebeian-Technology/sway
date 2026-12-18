@@ -15,21 +15,13 @@ This component needs a real list, and its caller supplies one by defaulting the 
 
 ## Why the failed alert no longer says "check the Solid Queue job logs"
 
-IT SAID "check the Solid Queue job logs".
-
-No jobs dashboard is mounted — `config/routes.rb` has no `mission_control` — so that meant an SSH session on the Pi. `BillCreatorPipelineControls` draws Resume and Restart directly above this alert on the same screen, so the remedy names those instead. Second site of the shape already found on the summary branch, found by that finding's sweep.
-
-`PipelineTerminalAlerts.test.tsx`'s "renders the failed alert with the error message and a phase label" is A GUARD: it passes against the wording as it stands. That was corrected with nothing pinning it, so restoring it left every gate green. The sibling summary branch already asserts this.
+The operator can act on controls in the Pipeline tab. Inspecting worker logs would require server access.
 
 ## Why the remedy names Resume/Restart only on a failed single-bill run
 
-AND THEN NAMED THEM ON RUNS THAT HAVE NEITHER.
+[[app/frontend/components/admin/creator/BillCreatorPipelineControls.tsx#BillCreatorPipelineControls]] offers Resume and Restart below the progress panel only for failed single-bill runs.
 
-This alert draws on the status alone, while `BillCreatorPipelineControls` mounts `PipelineResumeActions` behind `failed && kind === "single"` — so a failed all-bills run, or a partial payload with a null kind, was sent to look above for two buttons that are not there. Same harm as the wording it replaced. The other arm names what those runs really have: the stage picker and the Run pipeline button, both of which `BillCreatorPipelineControls` renders for every run above this panel, and `failed` is terminal so the button is not disabled. It is the same instruction `PipelineProgress` gives on an empty panel. The test is the same one the chips already use.
-
-THE REMEDY HAS TO NAME CONTROLS THAT ARE ON THE PAGE. Resume and Restart are drawn by `PipelineResumeActions`, which `BillCreatorPipelineControls` mounts behind `run.status === "failed" && run.kind === "single"`. This alert draws on the status alone, so a failed all-bills run — the state the run summary card exists for, and the state the second example renders — was sent to look above for two buttons that are not there. Same harm as the "check the Solid Queue job logs" wording this copy replaced: a remedy that cannot be followed.
-
-The stage picker and the Run pipeline button are the controls an all-bills run really has: `BillCreatorPipelineControls` renders `PipelineStageSelector` and `PipelineActionButtons` for every run, above `PipelineProgress`, and `failed` is terminal so the button is not disabled by `isInFlightRunStatus`.
+An all-bills failure or an unknown run scope points to the stage picker and Run pipeline instead. The actual scope of that new run depends on the bill picker.
 
 ## Why the remedy no longer says the button retries the whole run
 

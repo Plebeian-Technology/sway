@@ -5,10 +5,6 @@ lat:
 
 # BillCreatorPipelineLlm test notes
 
-The panel's seven sections have a fixed top-to-bottom order. If that order ever changes by accident, this test MUST fail.
+[[app/frontend/components/admin/creator/__tests__/BillCreatorPipelineLlm.test.tsx]] checks the [[bill-creator-pipeline-llm-tab#Section notes (JSX)|section order]] with and without the bill grid.
 
-Every child section is replaced with a bare div carrying `data-testid="section-<Name>"`, so the test reads marker order in the page — a change inside any child can't break the ordering check.
-
-Each stand-in draws a single div with a section-* testid, so the panel's children have a known order to check.
-
-(`app/frontend/components/admin/creator/__tests__/BillCreatorPipelineLlm.test.tsx`)
+Child components render simple markers so changes inside them leave the ordering check unaffected.

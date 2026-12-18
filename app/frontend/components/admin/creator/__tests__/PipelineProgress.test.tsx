@@ -166,11 +166,11 @@ describe("PipelineProgress — an unrecognised status reads as not running", () 
     // unrecognized status used to fall through `!isTerminal` and still draw the progress UI.
     const unknownStatus = "some_future_status" as unknown as ILegislationPipelineRun["status"];
 
-    it("does not draw the progress bar for an unrecognised status", () => {
+    it("keeps the active bar empty for an unrecognised status", () => {
         render(
             <PipelineProgress run={{ ...baseRun, status: unknownStatus }} pickedBillId="" onCancelRun={onCancelRun} />,
         );
-        expect(screen.queryByTestId("pipeline-progress-bar")).not.toBeInTheDocument();
+        expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
     });
 
     it("does not claim live updates are paused-but-polling for an unrecognised status", () => {
@@ -209,5 +209,144 @@ describe("PipelineProgress — cancelling goes through the shell, not straight t
         fireEvent.click(cancelButton());
 
         expect(onCancelRun).not.toHaveBeenCalled();
+    });
+});
+
+describe("Pipeline progress and run selection", () => {
+    const progress = {
+        percent: 38,
+        stages_completed: 1,
+        stages_total: 4,
+        current_stage_processed: 6,
+        current_stage_total: 12,
+    };
+    const active: ILegislationPipelineRun = {
+        ...baseRun,
+        current_stage: "extract_text",
+        status: "extracting_text",
+        progress,
+    };
+    const historical: ILegislationPipelineRun = {
+        ...baseRun,
+        id: 7,
+        current_stage: "clean-testimony",
+        status: "cancelled",
+        progress: { ...progress, percent: 65 },
+    };
+    const bar = () => screen.getByRole("progressbar", { name: "Active pipeline progress" });
+    const panel = () => screen.getByTestId("pipeline-progress");
+
+    it("keeps the bar empty before the first run and after a finished run", () => {
+        const { rerender } = render(<PipelineProgress run={null} pickedBillId="" onCancelRun={onCancelRun} />);
+        expect(bar()).toHaveAttribute("aria-valuenow", "0");
+        expect(panel()).toHaveTextContent("No active run");
+        rerender(<PipelineProgress run={historical} pickedBillId="" onCancelRun={onCancelRun} />);
+        expect(bar()).toHaveAttribute("aria-valuenow", "0");
+        expect(panel()).toHaveTextContent("Selected run #7");
+        expect(panel()).toHaveTextContent("Ended at 65%");
+        expect(panel()).toHaveTextContent("Last stage: Process testimony");
+        expect(panel()).not.toHaveTextContent("0 of ? bills");
+    });
+
+    it("shows the server percentage once and identifies stage and bill counts", () => {
+        render(<PipelineProgress run={active} activeRun={active} pickedBillId="" onCancelRun={onCancelRun} />);
+        expect(bar()).toHaveAttribute("aria-valuenow", "38");
+        expect(panel()).toHaveTextContent("38%");
+        expect(panel()).toHaveTextContent("Extract text");
+        expect(panel()).toHaveTextContent("1 of 4 stages complete");
+        expect(panel()).toHaveTextContent("6 of 12 bills");
+        expect(panel()).not.toHaveTextContent("Selected run");
+    });
+
+    it("keeps the active bar independent of a pinned past run", () => {
+        render(<PipelineProgress run={historical} activeRun={active} pickedBillId="" onCancelRun={onCancelRun} />);
+        expect(bar()).toHaveAttribute("aria-valuenow", "38");
+        expect(panel()).toHaveTextContent("Active run #1");
+        expect(panel()).toHaveTextContent("Selected run #7");
+        expect(panel()).toHaveTextContent("Ended at 65%");
+        expect(panel()).toHaveTextContent("Last stage: Process testimony");
+        expect(screen.queryByTestId("btn-cancel-pipeline")).toBeNull();
+    });
+
+    it("keeps abandoned progress separate from the empty bar and offers Clear", () => {
+        render(<PipelineProgress run={{ ...active, abandoned: true }} pickedBillId="" onCancelRun={onCancelRun} />);
+        expect(bar()).toHaveAttribute("aria-valuenow", "0");
+        expect(panel()).toHaveTextContent("Stopped at 38%");
+        expect(panel()).not.toHaveTextContent(/resum/i);
+        expect(screen.getByTestId("btn-cancel-pipeline")).toHaveTextContent("Clear this run");
+    });
+
+    it("keeps live progress visible when the selected locale has no run", () => {
+        render(<PipelineProgress run={null} activeRun={active} pickedBillId="" onCancelRun={onCancelRun} />);
+        expect(bar()).toHaveAttribute("aria-valuenow", "38");
+        expect(panel()).toHaveTextContent("Active run #1");
+        expect(panel()).not.toHaveTextContent("No active run");
+    });
+
+    it("returns to an empty bar when the same run succeeds and keeps the endpoint", () => {
+        const { rerender } = render(<PipelineProgress run={active} pickedBillId="" onCancelRun={onCancelRun} />);
+        const finished = {
+            ...active,
+            status: "succeeded" as const,
+            progress: { ...progress, percent: 100, stages_completed: 4 },
+        };
+        rerender(<PipelineProgress run={finished} pickedBillId="" onCancelRun={onCancelRun} />);
+        expect(bar()).toHaveAttribute("aria-valuenow", "0");
+        expect(panel()).toHaveTextContent("Ended at 100%");
+        expect(panel()).toHaveTextContent("Last stage: Extract text");
+        expect(panel()).not.toHaveTextContent("All bills processed successfully");
+    });
+
+    it("does not invent counts or a percentage from legacy fields while progress is unavailable", () => {
+        render(
+            <PipelineProgress
+                run={{ ...baseRun, processed: 5, total: 5, eta_seconds: 60 }}
+                pickedBillId=""
+                onCancelRun={onCancelRun}
+            />,
+        );
+        expect(bar()).not.toHaveAttribute("aria-valuenow");
+        expect(panel()).not.toHaveTextContent(/100%|remaining/);
+    });
+
+    it("counts only current-stage requests without treating them as bill progress", () => {
+        const row = {
+            provider: "legistar",
+            stage: "fetch-bills",
+            requests: 898,
+            cache_hits: 0,
+            deferred_downloads: 0,
+            health: "healthy" as const,
+            retry_at: null,
+        };
+        const run: ILegislationPipelineRun = {
+            ...active,
+            status: "fetching_bills",
+            current_stage: "fetch_bills",
+            progress: {
+                ...progress,
+                percent: 0,
+                stages_completed: 0,
+                current_stage_processed: null,
+                current_stage_total: null,
+            },
+            request_traffic: [row, { ...row, stage: "fetch-law", requests: 50 }],
+            pipeline_run_bills: [
+                {
+                    bill_external_id: "AB1",
+                    title: null,
+                    status: "pending",
+                    started_at: null,
+                    finished_at: null,
+                    error_message: null,
+                    sort_order: 1,
+                },
+            ],
+        };
+        render(<PipelineProgress run={run} pickedBillId="" onCancelRun={onCancelRun} />);
+        expect(bar()).toHaveAttribute("aria-valuenow", "0");
+        expect(panel()).toHaveTextContent("898 source requests");
+        expect(panel()).toHaveTextContent("1 bill in this run");
+        expect(panel()).not.toHaveTextContent("remaining");
     });
 });

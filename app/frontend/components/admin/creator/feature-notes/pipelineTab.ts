@@ -43,7 +43,7 @@ export const PIPELINE_TAB_NOTES = {
     },
     "pipeline.abandonedNotice": {
         feature: "the notice that nothing is working on this run",
-        note: "The progress bar is hidden here because a bar that cannot move reads as work still happening.",
+        note: "The stopped run keeps its last recorded percentage while the active bar stays empty.",
     },
     "pipeline.runningDetail": {
         feature: "the current bill line",

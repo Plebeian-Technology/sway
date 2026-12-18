@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "app/frontend/component
 import { TooltipProvider } from "app/frontend/components/ui/tooltip";
 import { cn } from "app/frontend/lib/utils";
 import type { PipelineRunBill } from "app/frontend/types/bill_creator";
+import { isInFlightRunStatus } from "app/frontend/components/admin/creator/pipeline-controls/stages";
 import FeatureInfo from "app/frontend/components/admin/creator/FeatureInfo";
 import { COLUMN_TEMPLATE, PINNED_ROW_CLASSES } from "app/frontend/components/admin/creator/per-bill-grid/constants";
 import { GridHeaderRow } from "app/frontend/components/admin/creator/per-bill-grid/GridHeaderRow";
@@ -13,6 +14,7 @@ import { RowCells } from "app/frontend/components/admin/creator/per-bill-grid/Ro
 import type { BillExternalIdLookup } from "app/frontend/components/admin/creator/per-bill-grid/types";
 
 interface IProps {
+    runId?: number;
     rows: PipelineRunBill[];
     currentBillExternalId: string;
     // @lat: [[per-bill-grid-virtualization#Why currentStage/stagesSucceeded/stagesTotal are props, not computed per row]]
@@ -26,6 +28,7 @@ interface IProps {
 }
 
 const PerBillGridComponent: React.FC<IProps> = ({
+    runId,
     rows,
     currentBillExternalId,
     currentStage,
@@ -60,18 +63,27 @@ const PerBillGridComponent: React.FC<IProps> = ({
                 : undefined,
     });
 
+    const title = (
+        <CardTitle>
+            Bills in this run
+            {runId && <span className="ml-2 text-sm font-normal text-muted-foreground">Run #{runId}</span>}
+        </CardTitle>
+    );
+
     if (rows.length === 0) {
         return (
             <Card data-testid="per-bill-grid">
-                <CardHeader>
-                    <CardTitle>Bills in this run</CardTitle>
-                </CardHeader>
+                <CardHeader>{title}</CardHeader>
                 <CardContent>
-                    <div className="text-center py-8">
-                        <div className="text-sm text-muted-foreground">No bills processed yet</div>
-                        <div className="text-xs text-muted-foreground mt-1">
-                            Bill status will appear as the run progresses.
-                        </div>
+                    <div className="text-center py-8 text-sm text-muted-foreground">
+                        {isInFlightRunStatus(runStatus) ? (
+                            <>
+                                <div>No bills processed yet</div>
+                                <div className="text-xs mt-1">Bill status will appear as the run progresses.</div>
+                            </>
+                        ) : (
+                            "No bills recorded for this run."
+                        )}
                     </div>
                 </CardContent>
             </Card>
@@ -82,7 +94,7 @@ const PerBillGridComponent: React.FC<IProps> = ({
         <Card data-testid="per-bill-grid" className="max-w-full overflow-hidden">
             <CardHeader>
                 <div className="flex items-center gap-1.5">
-                    <CardTitle>Bills in this run</CardTitle>
+                    {title}
                     <FeatureInfo note="pipeline.perBillGrid" />
                 </div>
             </CardHeader>

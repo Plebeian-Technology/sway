@@ -124,7 +124,8 @@ describe("RunConflictBanner", () => {
             render(<RunConflictBanner onCancelRun={onCancelRun} />);
 
             expect(screen.getByText(/holding the Run button off/)).toBeInTheDocument();
-            expect(screen.getByText(/leaves the run resumable/)).toBeInTheDocument();
+            expect(screen.getByText(/start a new run/)).toBeInTheDocument();
+            expect(screen.queryByText(/resum/i)).toBeNull();
         });
 
         it("offers to clear it rather than to cancel it", async () => {

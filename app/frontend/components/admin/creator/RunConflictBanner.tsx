@@ -66,7 +66,7 @@ const RunConflictBanner: React.FC<IProps> = ({ onCancelRun }) => {
     let description: string;
     if (isAbandoned) {
         // @lat: [[run-conflict-banner#Why billLabel/description avoid promising a wait time]]
-        description = `${runLabel} stopped${wallClock ? `, started ${wallClock},` : ""} and nothing is working on it now. It is holding the Run button off. Clearing it frees that button and leaves the run resumable.`;
+        description = `${runLabel} stopped${wallClock ? `, started ${wallClock},` : ""} and nothing is working on it now. It is holding the Run button off. Clear it to start a new run.`;
     } else if (isQueued) {
         description = `Pipeline run ${run.id} is queued. It starts when a worker picks it up.`;
     } else {

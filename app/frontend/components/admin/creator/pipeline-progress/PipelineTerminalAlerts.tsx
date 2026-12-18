@@ -7,7 +7,7 @@ import { exactTime, failureTiming } from "app/frontend/sway_utils/failureTiming"
 
 interface IProps {
     run: ILegislationPipelineRun;
-    processed: number;
+    processed: number | null;
     total: number | null;
     phase: ILegislationPipelineRun["phase"];
     // @lat: [[pipeline-terminal-alert-remedy-wording#Why the remedy no longer says the button retries the whole run]]
@@ -28,16 +28,18 @@ const PipelineTerminalAlerts: React.FC<IProps> = ({ run, processed, total, phase
             {status === "completed" && (
                 <Alert data-testid="pipeline-success-alert" variant="success">
                     <AlertTitle>Pipeline complete</AlertTitle>
-                    <AlertDescription>
-                        <span className="tabular-nums lining-nums">{run.bills_updated ?? 0}</span> bill(s) updated.
-                    </AlertDescription>
+                    {typeof run.bills_updated === "number" && (
+                        <AlertDescription>
+                            <span className="tabular-nums lining-nums">{run.bills_updated}</span> bill(s) updated.
+                        </AlertDescription>
+                    )}
                 </Alert>
             )}
 
             {status === "succeeded" && (
                 <Alert data-testid="pipeline-succeeded-alert" variant="success">
                     <AlertTitle>Run succeeded</AlertTitle>
-                    <AlertDescription>All bills processed successfully.</AlertDescription>
+                    <AlertDescription>The pipeline finished the requested stages.</AlertDescription>
                 </Alert>
             )}
 
@@ -46,9 +48,7 @@ const PipelineTerminalAlerts: React.FC<IProps> = ({ run, processed, total, phase
                     <AlertTitle>
                         {run.error_message ? "Run partially completed" : "Run completed with failures"}
                     </AlertTitle>
-                    <AlertDescription>
-                        {run.error_message || "Some bills failed. See the summary above for details."}
-                    </AlertDescription>
+                    <AlertDescription>{run.error_message || "Some work could not be completed."}</AlertDescription>
                 </Alert>
             )}
 
@@ -99,10 +99,10 @@ const PipelineTerminalAlerts: React.FC<IProps> = ({ run, processed, total, phase
                         {phase ? `During ${PHASE_LABELS[phase] ?? phase}: ` : ""}
                         {run.error_message ?? "Unknown error"} —{" "}
                         {showCachedChips
-                            ? "use Resume above to try the failed stage again, or Restart to run it from the beginning."
+                            ? "use Resume below to try the failed stage again, or Restart to run it from the beginning."
                             : pickedBillId
                               ? "the bill picker above holds one bill, so Run pipeline starts a run for that bill alone."
-                              : "pick the stages above and click Run pipeline, which starts a run over every bill."}
+                              : "pick the stages below and click Run pipeline, which starts a run over every bill."}
                         {failureTimingText && (
                             <p data-testid="pipeline-failure-timing" className="text-sm tabular-nums lining-nums">
                                 {failureTimingText}
@@ -121,8 +121,11 @@ const PipelineTerminalAlerts: React.FC<IProps> = ({ run, processed, total, phase
                                 Cancelled at <span className="tabular-nums lining-nums">{cancelledAt}</span>.{" "}
                             </>
                         )}
-                        <span className="tabular-nums lining-nums">{processed}</span> of{" "}
-                        <span className="tabular-nums lining-nums">{total ?? "?"}</span> bills processed before cancel.
+                        {processed !== null && total !== null && (
+                            <span className="tabular-nums lining-nums">
+                                {processed} of {total} bills processed before cancel.
+                            </span>
+                        )}
                     </AlertDescription>
                 </Alert>
             )}

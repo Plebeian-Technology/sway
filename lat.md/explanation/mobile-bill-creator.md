@@ -271,13 +271,13 @@ The tab's `legislation_pipeline_run` prop is the same run the web surfaces ([[le
 
 [[mobile/src/components/admin/billCreator/PipelineProgressSection.tsx#PipelineProgressSection]] ports the web's [[app/frontend/components/admin/creator/PipelineProgress.tsx#PipelineProgress]] panel and its header, running detail, error list and terminal alerts. The Pipeline tab renders it below the stage section. The web files import Radix and the page's type namespace, so the section copies their status labels, phase labels and time formats.
 
-The web states that carry over:
+The phone presents the following states. The [[pipeline-progress-panel#Why the active bar and the selected result are separate|web progress bar]] uses separate active and historical results.
 
-- No run shows "No pipeline run yet." with the web's hint.
+- No run shows "No pipeline run yet." with a hint to choose stages.
 - The header names the status as the web's global badge does: a stage status such as "Extracting text", Queued, Running, Done, Succeeded, Partial, Failed (or "Failed — no output" for an `empty_artifact:` error) and Cancelled. A running run with bill errors adds the error count, and a run with a phase adds its label.
-- An abandoned run shows the web's notice and no progress bar. Other in-flight runs show a spinner until the total is known, then a bar and the percentage of bills processed.
+- An abandoned run shows a notice and no progress bar. Other in-flight runs show a spinner until the total is known, then a bar and the percentage of bills processed.
 - A running run shows its current bill, the time left, the bill count and a collapsed queue. Bill errors list under a toggle that starts open for a failed run.
-- Terminal runs show the web's alerts: complete with the bills updated, succeeded, partial, cancelled with its time and count, and failed with the phase, the reason, the remedy and the failure's age and time. A failed single-bill run also lists its stages, marking each succeeded or failed stage.
+- Terminal runs show their outcome. The cancellation alert includes the time and count when available. The failure alert includes the phase, reason, remedy, age and time. A failed single-bill run also lists its stages, marking each succeeded or failed stage.
 
 The remedy text follows the web's three cases. A failed single-bill run names Resume and Restart, which [[mobile/src/components/admin/billCreator/PipelineRunActionsSection.tsx#PipelineRunActionsSection]] offers. A run over every bill names Run pipeline, for the picked bill or, on a new bill, for every bill.
 

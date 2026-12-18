@@ -13,7 +13,7 @@ What the Run pipeline button will send as `bill_id`, passed through to PipelineT
 
 ## Why subscription is optional, with a fallback connection
 
-One connection per run: the parent (BillCreatorPipelineControls) owns the usePipelineRunSubscription call and passes it down here.
+[[app/frontend/components/admin/creator/BillCreatorPipelineLlm.tsx#BillCreatorPipelineLlm]] shares one subscription with the progress panel and controls.
 
 If nothing is passed — used standalone, or from an older screen — this component opens its own connection instead.
 
@@ -27,7 +27,7 @@ REQUIRED, not optional: an optional prop with a router.delete fallback would let
 
 ## Why the panel updates via PipelineRunChannel, and how cancel works
 
-Panel showing pipeline run progress, updating live via PipelineRunChannel (through usePipelineRunSubscription). Each channel nudge triggers a `router.reload` for just the run prop.
+Channel events refresh both run props through [[app/frontend/components/admin/creator/pipelineLlmOnlyProps.ts#PIPELINE_LLM_ONLY_PROPS]]. The same props refresh on the backup poll.
 
 Cancelling takes two taps: the first arms a 3-second window, a second tap inside it sends the DELETE.
 
@@ -39,9 +39,7 @@ The rows arrive in `legislation_pipeline_run.request_traffic` through [[app/cont
 
 ## Why the destructured run fields all have defaults
 
-The server sends only DB columns (status, stages, started_at, etc.); processed/total/phase/eta_seconds/errors/queued arrive later over PipelineRunChannel.
-
-Defaults here matter: the first render right after a redirect has none of the channel-only fields yet and must not crash on a missing value. See [[docs/explanation/pipeline-run-optional-progress-fields.md|pipeline-run-optional-progress-fields.md]] for the live crash this guards against.
+The first render can omit legacy detail fields. [[pipeline-run-optional-progress-fields#The crash this prevents]] explains why the panel supplies empty lists and hides missing bill counts.
 
 ## Why isInFlight uses an allow-list
 
@@ -55,10 +53,14 @@ Checks PHASE_52_NON_TERMINAL_STATUSES, not just "queued"/"running" — a stage-n
 
 Kept in step with RunConflictBanner above it: without this the same screen shows a moving bar over the run the banner calls unfinished.
 
-## Why the progress bar only shows while in flight and not abandoned
+## Why the active bar and the selected result are separate
 
-A bar that cannot move is worse than no bar: it is the thing that reads as work happening.
+[[app/frontend/components/admin/creator/pipeline-progress/PipelineProgressHeader.tsx#PipelineProgressHeader]] keeps a single bar for active work. It stays empty when idle, including when an abandoned run still blocks a new one.
+
+The percentage and stage counts come from [[app/services/legislation_pipeline_progress.rb#LegislationPipelineProgress]]. If a stage has no measured bill count, its source request count and the size of the run show activity. Requests cannot measure the fraction of bills processed, and none of these counts predicts a finish time.
+
+A selected past run keeps its own ID, status, last stage and recorded percentage beside the active result. The run selector controls the table, alerts and bill grid. A live run can belong to another locale, so its progress stays separate from those details.
 
 ## Why the Cancel button reuses the same endpoint for a live run and an abandoned one
 
-Same endpoint either way. "Cancel" reads as stopping work in flight; for an abandoned run there is none.
+Clearing an abandoned run cancels it and frees the Run button. Only a failed single-bill run offers [[pipeline-terminal-alert-remedy-wording#Why the remedy names Resume/Restart only on a failed single-bill run|Resume and Restart]].

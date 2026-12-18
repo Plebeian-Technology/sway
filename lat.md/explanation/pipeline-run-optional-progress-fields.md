@@ -5,9 +5,9 @@ lat:
 
 # Why the run progress fields are optional
 
-`ILegislationPipelineRun`'s `processed`.
+[[app/frontend/components/admin/creator/pipeline-controls/types.ts#ILegislationPipelineRun]] allows missing progress details during partial page updates.
 
-`ILegislationPipelineRun`'s `processed`, `total`, `current_bill_external_id`, `phase`, `eta_seconds`, `errors`, and `queued` fields are typed optional because the server's own builder (`LegislationPipelineRun#to_builder`) does not send them. They arrive later over `PipelineRunChannel`, so the first render after a redirect sees a run object without them.
+[[app/models/legislation_pipeline_run.rb#LegislationPipelineRun#to_builder]] sends a progress object. The legacy top-level bill counts, phase, time estimate, errors and queue can be absent. Channel messages trigger a reload of the server props.
 
 ## The crash this prevents
 

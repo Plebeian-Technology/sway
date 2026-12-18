@@ -5,14 +5,9 @@ import {
     type PipelineRunSubscriptionState,
 } from "app/frontend/hooks/usePipelineRunSubscription";
 import { Button } from "app/frontend/components/ui/button";
-import { Progress } from "app/frontend/components/ui/progress";
 import FeatureInfo from "app/frontend/components/admin/creator/FeatureInfo";
 import type { ILegislationPipelineRun } from "app/frontend/components/admin/creator/pipeline-controls/types";
-import {
-    isInFlightRunStatus,
-    PHASE_52_NON_TERMINAL_STATUSES,
-} from "app/frontend/components/admin/creator/pipeline-controls/stages";
-import { PHASE_LABELS } from "app/frontend/components/admin/creator/pipeline-progress/constants";
+import { isInFlightRunStatus } from "app/frontend/components/admin/creator/pipeline-controls/stages";
 import PipelineProgressHeader from "app/frontend/components/admin/creator/pipeline-progress/PipelineProgressHeader";
 import PipelineRunningDetail from "app/frontend/components/admin/creator/pipeline-progress/PipelineRunningDetail";
 import PipelineErrorsAccordion from "app/frontend/components/admin/creator/pipeline-progress/PipelineErrorsAccordion";
@@ -21,6 +16,7 @@ import PipelineRequestTraffic from "app/frontend/components/admin/creator/pipeli
 
 interface IProps {
     run: ILegislationPipelineRun | null;
+    activeRun?: ILegislationPipelineRun | null;
     // @lat: [[pipeline-progress-panel#Why pickedBillId is threaded through to PipelineTerminalAlerts]]
     pickedBillId: string;
     // @lat: [[pipeline-progress-panel#Why subscription is optional, with a fallback connection]]
@@ -30,11 +26,17 @@ interface IProps {
 }
 
 // @lat: [[pipeline-progress-panel#Why the panel updates via PipelineRunChannel, and how cancel works]]
-const PipelineProgress: React.FC<IProps> = ({ run, pickedBillId, subscription, onCancelRun }) => {
+const PipelineProgress: React.FC<IProps> = ({ run, activeRun, pickedBillId, subscription, onCancelRun }) => {
+    // @lat: [[pipeline-progress-panel#Why isInFlight uses an allow-list]]
+    const isInFlight = isInFlightRunStatus(run?.status);
+    const candidate = isInFlight ? run : activeRun;
+    const liveRun = candidate && !candidate.abandoned && isInFlightRunStatus(candidate.status) ? candidate : null;
+
     // @lat: [[pipeline-progress-panel#Why subscription is optional, with a fallback connection]]
-    const fallback = usePipelineRunSubscription(subscription === undefined ? (run?.remote_run_id ?? null) : null, [
-        "legislation_pipeline_run",
-    ]);
+    const fallback = usePipelineRunSubscription(
+        subscription === undefined ? (liveRun?.remote_run_id ?? run?.remote_run_id ?? null) : null,
+        ["legislation_pipeline_run", "active_legislation_pipeline_run"],
+    );
     const { connected: isSubscribed } = subscription ?? fallback;
     const { confirming, arm, disarm } = useTwoTapConfirm();
 
@@ -48,14 +50,19 @@ const PipelineProgress: React.FC<IProps> = ({ run, pickedBillId, subscription, o
         arm();
     }, [confirming, run, arm, disarm, onCancelRun]);
 
+    const header = <PipelineProgressHeader run={run} liveRun={liveRun} />;
     if (!run) {
         return (
             <div
                 data-testid="pipeline-progress"
-                className="rounded-xl border-neo border-border-soft bg-card p-4 text-sm italic text-muted-foreground"
+                className="flex flex-col gap-3 rounded-xl border-neo border-border-strong bg-card p-4 shadow-neo"
             >
-                No pipeline run yet. Select stages and click <span className="font-semibold">Run pipeline</span> to
-                start ingestion.
+                {header}
+                {!liveRun && (
+                    <p className="text-sm text-muted-foreground">
+                        Select stages and click <span className="font-semibold">Run pipeline</span> to start.
+                    </p>
+                )}
             </div>
         );
     }
@@ -63,20 +70,15 @@ const PipelineProgress: React.FC<IProps> = ({ run, pickedBillId, subscription, o
     // @lat: [[pipeline-progress-panel#Why the destructured run fields all have defaults]]
     const {
         status,
-        processed = 0,
+        processed = null,
         total = null,
         phase = null,
         current_bill_external_id = null,
-        eta_seconds = null,
         errors = [],
         queued = [],
     } = run;
-    const pct = total && total > 0 ? (processed / total) * 100 : 0;
-    const phaseLabel = phase ? (PHASE_LABELS[phase] ?? phase) : null;
-    // @lat: [[pipeline-progress-panel#Why isInFlight uses an allow-list]]
-    const isInFlight = isInFlightRunStatus(status);
     // @lat: [[pipeline-progress-panel#Why cancellable checks the shared non-terminal list]]
-    const cancellable = status !== null && (PHASE_52_NON_TERMINAL_STATUSES as readonly string[]).includes(status);
+    const cancellable = isInFlight;
     // @lat: [[pipeline-progress-panel#Why isAbandoned is kept in step with RunConflictBanner]]
     const isAbandoned = run.abandoned === true;
 
@@ -85,29 +87,19 @@ const PipelineProgress: React.FC<IProps> = ({ run, pickedBillId, subscription, o
             data-testid="pipeline-progress"
             className="flex flex-col gap-4 rounded-xl border-neo border-border-strong bg-card p-4 shadow-neo"
         >
-            <PipelineProgressHeader status={status} errorCount={errors.length} phaseLabel={phaseLabel} />
+            {header}
 
             {isAbandoned && (
                 <div className="flex items-start gap-1.5">
                     <p data-testid="pipeline-abandoned-notice" className="text-sm text-muted-foreground">
-                        Nothing is working on this run — no worker is carrying it, and nothing has written to it for
-                        hours. Clearing it frees the Run button. Resume then starts again at the stage it stopped in.
+                        This run stopped without finishing. Clear it to start a new run.
                     </p>
                     <FeatureInfo note="pipeline.abandonedNotice" />
                 </div>
             )}
 
-            {/* @lat: [[pipeline-progress-panel#Why the progress bar only shows while in flight and not abandoned]] */}
-            {isInFlight && !isAbandoned && <Progress value={pct} data-testid="pipeline-progress-bar" />}
-
-            {status === "running" && (
-                <PipelineRunningDetail
-                    processed={processed}
-                    total={total}
-                    currentBillExternalId={current_bill_external_id}
-                    etaSeconds={eta_seconds}
-                    queued={queued}
-                />
+            {liveRun?.id === run.id && (current_bill_external_id || queued.length > 0) && (
+                <PipelineRunningDetail currentBillExternalId={current_bill_external_id} queued={queued} />
             )}
 
             {errors.length > 0 && <PipelineErrorsAccordion errors={errors} status={status} />}
@@ -145,7 +137,7 @@ const PipelineProgress: React.FC<IProps> = ({ run, pickedBillId, subscription, o
                         <FeatureInfo note="pipeline.cancelRunProgress" />
                     </span>
                 )}
-                {!isSubscribed && isInFlight && (
+                {!isSubscribed && liveRun && (
                     <span className="text-xs italic text-muted-foreground">
                         Live updates paused — refreshing on poll.
                     </span>

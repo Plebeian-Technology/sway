@@ -53,6 +53,13 @@ export interface ILegislationPipelineRun {
     // @lat: [[pipeline-busy-terminal-status-inversion#The status field on ILegislationPipelineRun]]
     status: TPipelineRunStatus | null;
     // @lat: [[pipeline-run-optional-progress-fields#The crash this prevents]]
+    progress?: {
+        percent: number;
+        stages_completed: number;
+        stages_total: number;
+        current_stage_processed: number | null;
+        current_stage_total: number | null;
+    };
     processed?: number;
     total?: number | null;
     current_bill_external_id?: string | null;

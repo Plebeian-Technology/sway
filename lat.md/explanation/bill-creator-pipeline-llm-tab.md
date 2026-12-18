@@ -79,7 +79,7 @@ A test pins the two tuples equal.
 
 ## Why stagesSucceeded/stagesTotal are memoized
 
-Remember the succeeded and total counts so we do not walk the stage list on every render. The list only changes when the server pushes an update.
+The bill grid uses the same completed and total stage counts as the progress panel. When a partial payload lacks progress, the memoized fallback counts the available stage rows once for the entire grid.
 
 ## Why billIdByExternalId is built from the picker's bill list
 
@@ -87,17 +87,11 @@ Build an external_id → id lookup from the picker's bill list, so PerBillGrid's
 
 ## Section notes (JSX)
 
-RunSelector: look at any saved run, not just the newest — "Latest run (auto)" follows the newest run as it changes.
+The run selector sits above [[pipeline-progress-panel#Why the active bar and the selected result are separate|pipeline progress]]. The stage selector follows progress, then the selected run's bill grid appears for all-bills runs.
 
-Section 2 (BillCreatorPipelineControls): passed the connection state so it doesn't open a second live connection for the same run.
+The grid can hold hundreds of bills. Keeping it below the controls leaves progress and stage selection in reach regardless of run size. The grid names the selected run so a pinned result stays distinct from a newer active run.
 
-Section 3 (PipelineProgress): shares the same connection state so its "live" dot reflects the real connection status.
-
-Section 4 (ResourceCachePanel): read-only cache view, five rows deep. Wrapped in CollapsiblePanel so operators can fold it away; the browser remembers open/closed state.
-
-Section 4.5 (FetchedBillsPanel): everything on disk across all bills, vs. ResourceCachePanel above (selected bill only) — includes leftovers with no bill record.
-
-Sections 5-6 (LLM summary, organization positions) moved to the separate "Summary & Positions" tab — editing work gets its own page.
+The controls and progress panel share the subscription. The resource cache, fetched files and activity log remain in collapsible panels below the run details.
 
 ## SendingServicesPanel design and untrusted-domain guards
 

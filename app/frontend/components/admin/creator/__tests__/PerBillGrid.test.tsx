@@ -75,6 +75,22 @@ describe("PerBillGrid", () => {
         expect(screen.getByText("Bill status will appear as the run progresses.")).toBeTruthy();
     });
 
+    it("identifies a past run with no bill rows without suggesting it is still running", () => {
+        render(
+            <PerBillGrid
+                runId={7}
+                rows={[]}
+                currentBillExternalId=""
+                currentStage={null}
+                runStatus="failed"
+                stagesSucceeded={0}
+                stagesTotal={1}
+            />,
+        );
+        expect(screen.getByText("Run #7")).toBeInTheDocument();
+        expect(screen.getByText("No bills recorded for this run.")).toBeInTheDocument();
+    });
+
     it("renders the current-URL bill as the first row regardless of sort_order", () => {
         const rows: PipelineRunBill[] = [
             ...Array.from({ length: 10 }, (_, i) => makeRow(i + 1)),
