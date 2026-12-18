@@ -97,8 +97,7 @@
                 justify-content: center;
                 flex-wrap: wrap;
             }
-            a.btn,
-            button.btn {
+            a.btn {
                 display: inline-block;
                 font-family: inherit;
                 font-weight: 600;
@@ -113,18 +112,15 @@
                 cursor: pointer;
                 transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
             }
-            a.btn.secondary,
-            button.btn.secondary {
+            a.btn.secondary {
                 background: var(--card);
                 color: var(--foreground);
             }
-            a.btn:hover,
-            button.btn:hover {
+            a.btn:hover {
                 transform: translate(-1px, -1px);
                 box-shadow: 4px 4px 0 0 var(--border);
             }
-            a.btn:active,
-            button.btn:active {
+            a.btn:active {
                 transform: translate(2px, 2px);
                 box-shadow: 1px 1px 0 0 var(--border);
             }
@@ -137,7 +133,7 @@
             <h1>Something broke on our end.</h1>
             <p>This isn't your fault. Our team has been notified — please try again in a moment.</p>
             <div class="actions">
-                <button class="btn" type="button" onclick="window.location.reload()">Try again</button>
+                <a class="btn" href="">Try again</a>
                 <a class="btn secondary" href="/">Back home</a>
             </div>
         </main>

@@ -7,6 +7,14 @@ require "rails_helper"
 # Each example sets itself up inline — no `let`, no helper `def` — so the type
 # checker stays happy.
 RSpec.describe "ContentSecurityPolicy", type: :request do
+  # @lat: [[content-security-policy#Why the server error page retries with a link]]
+  it "offers a script-free retry on the static server error page" do
+    page = Nokogiri::HTML5(Rails.public_path.join("500.html").read)
+    expect(page.css("script")).to be_empty
+    expect(page.xpath("//@*").map(&:name).grep(/\Aon/i)).to be_empty
+    expect(page.at_css('a[href=""]')&.text).to eq("Try again")
+  end
+
   # CSP_ENFORCE decides at boot which of the two header names carries the policy.
   describe "nonce generator" do
     it "does not derive the nonce from the client-supplied X-Request-Id" do

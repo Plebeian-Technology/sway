@@ -53,6 +53,12 @@ log line. No directive was widened for the enforced runs, which leaves the
 production page set, rather than the policy's shape against the pages specs
 exercise, as the remaining unknown before the flip.
 
+## Why the server error page retries with a link
+
+[[public/500.html]] can appear directly or be parsed by Inertia after a failed request. An inline click handler violates the script policy during parsing, even if nobody clicks the button.
+
+An empty link destination on the standalone page keeps the path and query string. The browser makes a GET request, so a failed write is never automatically resubmitted. Inertia controls navigation within its sandboxed error dialog.
+
 ## External API connect-src origins
 
 Address autocomplete endpoints and third-party geocoding origins are permitted in `connect-src` to support direct lookups and rapid provider rollbacks.
