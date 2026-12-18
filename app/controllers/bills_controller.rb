@@ -10,6 +10,10 @@ class BillsController < ApplicationController
 
   skip_before_action :authenticate_sway_user!, only: %i[index show past_of_the_month]
 
+  # @lat: [[request-locale-selection#The query locale wins over the cookie on reads]]
+  skip_before_action :set_sway_locale_id_in_session,
+    if: -> { bearer_authorization_header? && %w[new edit create update run_pipeline].include?(action_name) }
+
   before_action :verify_is_sway_admin,
     only: %i[
       new
@@ -206,9 +210,7 @@ class BillsController < ApplicationController
   def new
     render_inertia_or_json(page: Pages::BILL_CREATOR,
       props: mobile_bill_creator_tab_props({
-        bills: -> {
-          picker_bills(Bill.where(sway_locale: current_sway_locale).order(introduced_date_time_utc: :desc, external_id: :desc))
-        },
+        bills: -> { picker_bills(current_sway_locale) },
         activity_log_entries: -> { activity_log_entries_prop[:entries] },
         activity_log_next_cursor: -> { activity_log_entries_prop[:next_cursor] },
         activity_log_has_more: -> { activity_log_entries_prop[:has_more] },
@@ -1158,7 +1160,11 @@ class BillsController < ApplicationController
   # @lat: [[lazy-inertia-props#Why the props became callables]]
   def bill_creator_props
     {
-      bills: -> { picker_bills(Bill.where(sway_locale: current_sway_locale).order(introduced_date_time_utc: :desc, external_id: :desc)) },
+      # @lat: [[mobile-bill-creator#Sections#The schedule section]]
+      bills: -> {
+        locale = (mobile_api_request? && bill_creator_tab_param.to_s == "schedule") ? @bill.sway_locale : current_sway_locale
+        picker_bills(locale)
+      },
       bill: -> {
         @bill.to_sway_json.tap do |b|
           # @lat: [[query-plan-indexes#Index shapes the query planner can use#A query-cost guard measures growth, not a ceiling]]
@@ -1535,8 +1541,9 @@ class BillsController < ApplicationController
   end
 
   # @lat: [[bill-interesting-score#The bill interesting score#Picker reads]]
-  def picker_bills(scope)
-    BillCreator::PickerBillsSerializer.call(scope, locale: current_sway_locale)
+  def picker_bills(locale)
+    scope = Bill.where(sway_locale: locale).order(introduced_date_time_utc: :desc, external_id: :desc)
+    BillCreator::PickerBillsSerializer.call(scope, locale:)
   end
 
   def legislator_votes_refresh_toast

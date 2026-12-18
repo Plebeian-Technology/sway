@@ -227,7 +227,7 @@ class BillsController < ApplicationController
     # frontend contract (IBillPickerOption.title: string) is non-nullable —
     # concrete String, not String?.
     # WS5.7: thin adapter delegating to BillCreator::PickerBillsSerializer.
-    def picker_bills: (Bill::ActiveRecord_Relation scope) -> Array[BillCreator::PickerBillsSerializer::row]
+    def picker_bills: (SwayLocale? locale) -> Array[BillCreator::PickerBillsSerializer::row]
 
     def vote_entry_legislators: () -> untyped
 

@@ -1142,6 +1142,26 @@ RSpec.describe "BillsController", type: :request do
       expect(response.parsed_body.fetch("bills").pluck("id", "external_id")).to eq([[bill.id, bill.external_id]])
     end
 
+    it "previews a destination roster without changing the next mobile picker's locale" do
+      sway_locale, user = setup
+      bill = create(:bill, sway_locale:, scheduled_release_date_utc: nil)
+      destination = create(:sway_locale, :congress)
+      district = create(:district, sway_locale: destination, name: "D-1")
+      legislator = BillsControllerSpecHelpers.seat_legislator(district, "Alex", "Smith")
+      headers = authenticate_as(user).merge("Accept" => "application/json")
+      cookies[:sway_locale_id] = sway_locale.id.to_s
+
+      get "/admin/bill_creator/new", params: {bill_creator_tab: "creator", sway_locale_id: destination.id}, headers: headers
+
+      expect(response.parsed_body.fetch("legislators").pluck("id")).to eq([legislator.id])
+      expect(response.cookies).not_to have_key("sway_locale_id")
+      expect(cookies[:sway_locale_id]).to eq(sway_locale.id.to_s)
+
+      get "/admin/bill_creator/new", headers: headers
+
+      expect(response.parsed_body.fetch("bills").pluck("id")).to eq([bill.id])
+    end
+
     it "serves only the picker bills to a bearer request that names no tab" do
       _sway_locale, user = setup
 
@@ -1463,6 +1483,25 @@ RSpec.describe "BillsController", type: :request do
           "title" => bill.title,
           "scheduled_release_date_utc" => "2026-09-08"
         )
+      end
+
+      it "uses the saved bill's locale for the mobile schedule while the web uses the selected locale" do
+        sway_locale, user = setup
+        local_bill = create(:bill, sway_locale:, scheduled_release_date_utc: nil)
+        congress = create(:sway_locale, :congress)
+        bill = create(:bill, sway_locale: congress, external_id: "HR1", scheduled_release_date_utc: nil)
+        other_bill = create(:bill, sway_locale: congress, external_id: "HR2", scheduled_release_date_utc: nil)
+        path = "/admin/bill_creator/#{bill.id}/schedule"
+
+        get path, params: {sway_locale_id: sway_locale.id},
+          headers: authenticate_as(user).merge("Accept" => "application/json")
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body.fetch("bills").pluck("id")).to contain_exactly(bill.id, other_bill.id)
+
+        get path, params: {sway_locale_id: sway_locale.id}
+
+        expect(inertia.props[:bills].pluck("id")).to eq([local_bill.id])
       end
 
       it "serves the creator tab the vote-entry legislators" do

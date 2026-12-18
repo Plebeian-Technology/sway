@@ -29,6 +29,15 @@ RSpec.describe "PipelineRunsIndex", type: :request do
       expect(inertia).to render_component("admin/PipelineRuns/Index")
     end
 
+    it "shows every jurisdiction in the web history even with a locale parameter" do
+      sway_locale = create(:sway_locale, :baltimore)
+      scoped_run = create(:legislation_pipeline_run, :completed, sway_locale: sway_locale)
+
+      get "/pipeline_runs", params: {sway_locale_id: sway_locale.id}
+
+      expect(inertia.props[:runs].pluck(:id)).to match_array([run.id, scoped_run.id])
+    end
+
     it "ships the RunSummarySerializer row shape (not raw attributes)" do
       get "/pipeline_runs"
 
@@ -155,14 +164,55 @@ RSpec.describe "PipelineRunsIndex", type: :request do
     # @lat: [[mobile-admin-area#The pipeline runs screen]]
     it "serves the run summaries as JSON to a sway admin" do
       ApiKey.create!(bearer: create(:user, :sway_admin), token: api_token)
+      sway_locale = create(:sway_locale, :baltimore)
+      scoped_run = create(:legislation_pipeline_run, :completed, sway_locale: sway_locale)
       run = create(:legislation_pipeline_run, :completed)
 
       get "/pipeline_runs", headers: headers
 
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq("application/json")
-      row = response.parsed_body.fetch("runs").sole
-      expect(row).to include("id" => run.id, "status" => run.status, "kind" => "all_bills")
+      expect(response.parsed_body.fetch("runs")).to contain_exactly(
+        a_hash_including("id" => run.id, "status" => run.status, "kind" => "all_bills"),
+        a_hash_including("id" => scoped_run.id, "status" => scoped_run.status, "kind" => "all_bills")
+      )
+    end
+
+    it "lists the newest matching runs even when other jurisdictions fill the global limit" do
+      ApiKey.create!(bearer: create(:user, :sway_admin), token: api_token)
+      sway_locale = create(:sway_locale, :baltimore)
+      other_sway_locale = create(:sway_locale, :maryland)
+      older_run = create(:legislation_pipeline_run, :completed, sway_locale: sway_locale, created_at: 3.minutes.ago)
+      newer_run = create(:legislation_pipeline_run, :completed, sway_locale: sway_locale, created_at: 2.minutes.ago)
+      other_runs_created_at = 1.minute.ago
+      LegislationPipelineRun.insert_all!(Array.new(50) do
+        {
+          sway_locale_id: other_sway_locale.id,
+          status: "completed",
+          created_at: other_runs_created_at,
+          idempotency_key: SecureRandom.uuid
+        }
+      end)
+      create(:legislation_pipeline_run, :completed)
+
+      get "/pipeline_runs", params: {sway_locale_id: sway_locale.id}, headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.fetch("runs").pluck("id")).to eq([newer_run.id, older_run.id])
+    end
+
+    it "returns empty history for an invalid explicit locale ID" do
+      ApiKey.create!(bearer: create(:user, :sway_admin), token: api_token)
+      sway_locale = create(:sway_locale, :baltimore)
+      create(:legislation_pipeline_run, :completed, sway_locale: sway_locale)
+      create(:legislation_pipeline_run, :completed)
+
+      ["", "#{sway_locale.id}invalid", 999_999, [sway_locale.id], {id: sway_locale.id}].each do |invalid_id|
+        get "/pipeline_runs", params: {sway_locale_id: invalid_id}, headers: headers
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body.fetch("runs")).to be_empty
+      end
     end
 
     it "refuses a non-admin with a forbidden JSON error" do
@@ -171,7 +221,7 @@ RSpec.describe "PipelineRunsIndex", type: :request do
       user.complete!
       ApiKey.create!(bearer: user, token: api_token)
 
-      get "/pipeline_runs", headers: headers
+      get "/pipeline_runs", params: {sway_locale_id: create(:sway_locale, :baltimore).id}, headers: headers
 
       expect(response).to have_http_status(:forbidden)
       expect(response.parsed_body.dig("error", "code")).to eq("forbidden")

@@ -9,11 +9,13 @@ The request may name a locale, but only an existing locale can become the reader
 
 ## A query locale is validated before the cookie is written
 
-`sway_locale_id` in the query string is a write to the long-lived locale cookie. [[app/controllers/application_controller.rb#ApplicationController#set_sway_locale_id_in_session]] leaves the existing cookie untouched when the id has no row and tells the reader which locale remains active.
+A valid `sway_locale_id` in the query string normally updates the long-lived locale cookie. [[app/controllers/application_controller.rb#ApplicationController#set_sway_locale_id_in_session]] leaves the existing cookie untouched when the id has no row and tells the reader which locale remains active.
 
 ## The query locale wins over the cookie on reads
 
-[[app/controllers/application_controller.rb#ApplicationController#find_current_sway_locale]] checks the request parameter before the cookie. Mobile requests carry the id in the query string because bearer clients do not use the web locale cookie.
+[[app/controllers/application_controller.rb#ApplicationController#find_current_sway_locale]] checks the request parameter before the cookie. Mobile clients pass the selected locale explicitly, but the native HTTP client can also retain cookies.
+
+The [[mobile-bill-creator#The bill creator screen|mobile bill creator]] can preview a different locale's legislators before the admin saves a move. [[app/controllers/bills_controller.rb#BillsController]] skips the cookie write for bearer requests to open, save or run the pipeline for a bill. Otherwise backing out of a preview could leave the next [[mobile-bill-creator#The bill picker|bill picker]] showing the destination locale when its request omits the id.
 
 ## One request reuses its locale lookup
 

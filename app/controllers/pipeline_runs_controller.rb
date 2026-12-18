@@ -10,11 +10,20 @@ class PipelineRunsController < ApplicationController
 
   def index
     # @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#The admin surface is index-only]]
-    scope = LegislationPipelineRun.order(created_at: :desc).limit(50)
+    scope = LegislationPipelineRun.all
+    if mobile_api_request? && params.key?(:sway_locale_id)
+      sway_locale_id = params[:sway_locale_id]
+      scope = if sway_locale_id.is_a?(String) && /\A[0-9]+\z/.match?(sway_locale_id)
+        LegislationPipelineRun.for_sway_locale(sway_locale_id.to_i)
+      else
+        scope.none
+      end
+    end
+
     render_inertia_or_json(
       page: Pages::ADMIN_PIPELINE_RUNS,
       props: {
-        runs: ::PipelineRuns::RunSummarySerializer.call(scope)
+        runs: ::PipelineRuns::RunSummarySerializer.call(scope.order(created_at: :desc).limit(50))
       }
     )
   end

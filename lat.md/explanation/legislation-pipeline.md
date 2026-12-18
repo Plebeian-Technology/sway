@@ -424,7 +424,9 @@ of that delete is absent, since no surface called it. The run id in
 the index table is plain text rather than a link, because there is no detail
 page to link to.
 
-The index passes its newest fifty runs to [[app/controllers/pipeline_runs/run_summary_serializer.rb#RunSummarySerializer#call]]. That serializer preloads bills and per-run bill/stage rows and calculates the totals before rendering, so the page receives small display rows without loading those associations once per run.
+The index passes up to fifty of the newest runs to [[app/controllers/pipeline_runs/run_summary_serializer.rb#RunSummarySerializer#call]]. That serializer preloads bills and per-run bill/stage rows and calculates the totals before rendering, so the page receives small display rows without loading those associations once per run.
+
+For native history, [[app/controllers/pipeline_runs_controller.rb#PipelineRunsController#index]] applies the explicit `sway_locale_id` before the limit so activity in other jurisdictions cannot crowd out the selected one. An invalid ID gives an empty history. The web history and JSON requests that omit the ID draw from all runs.
 
 #### Force-fail returns to the working surface
 
