@@ -50,14 +50,14 @@ function initLocalErrorCollector(): void {
     const dsn = dsnForThisPlatform(stored);
 
     if (!isLocalErrorCollectorDsn(dsn)) {
-        console.warn(`RUSTRAK_DSN_MOBILE does not point at the dev machine (${dsn}), so error reporting is OFF.`);
+        console.warn("RUSTRAK_DSN_MOBILE must point at a local collector. Error reporting is off.");
         return;
     }
 
     Sentry.init({
         dsn,
         // @lat: [[mobile-sentry-init-design#Why debug: true only in the local-collector branch]]
-        debug: true,
+        debug: __DEV__,
         environment: "development",
         tracesSampleRate: 0,
         beforeBreadcrumb: (bc) => scrubPushTokenBreadcrumb(bc as Breadcrumb),

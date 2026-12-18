@@ -1,3 +1,10 @@
+let mockIsDevice = false;
+jest.mock("expo-device", () => ({
+    get isDevice() {
+        return mockIsDevice;
+    },
+}));
+
 import { Platform } from "react-native";
 
 import { dsnForThisPlatform, isLocalErrorCollectorDsn } from "../../src/observability/local_error_dsn";
@@ -8,7 +15,6 @@ describe("isLocalErrorCollectorDsn", () => {
     it.each([
         ["localhost", `http://${KEY}@localhost:8482/1`],
         ["127.0.0.1", `http://${KEY}@127.0.0.1:8482/1`],
-        ["the Android emulator's host", `http://${KEY}@10.0.2.2:8482/1`],
         ["no port", `http://${KEY}@localhost/1`],
     ])("accepts %s", (_name, dsn) => {
         expect(isLocalErrorCollectorDsn(dsn)).toBe(true);
@@ -36,19 +42,24 @@ describe("isLocalErrorCollectorDsn", () => {
 
 describe("dsnForThisPlatform", () => {
     afterEach(() => {
+        mockIsDevice = false;
         (Platform as { OS: string }).OS = "ios";
     });
 
-    it("leaves the address alone on iOS, where the simulator shares the host loopback", () => {
-        (Platform as { OS: string }).OS = "ios";
+    it.each([
+        ["ios", false, false],
+        ["ios", true, false],
+        ["android", false, true],
+        ["android", true, false],
+    ] as const)("handles the emulator host on %s with isDevice=%s", (platform, physicalDevice, usesEmulatorHost) => {
+        (Platform as { OS: string }).OS = platform;
+        mockIsDevice = physicalDevice;
+        const localhostDsn = `http://${KEY}@localhost:8482/1`;
+        const emulatorDsn = `http://${KEY}@10.0.2.2:8482/1`;
 
-        expect(dsnForThisPlatform(`http://${KEY}@localhost:8482/1`)).toBe(`http://${KEY}@localhost:8482/1`);
-    });
-
-    it("rewrites localhost for Android, which reaches its host as 10.0.2.2", () => {
-        (Platform as { OS: string }).OS = "android";
-
-        expect(dsnForThisPlatform(`http://${KEY}@localhost:8482/1`)).toBe(`http://${KEY}@10.0.2.2:8482/1`);
+        expect(dsnForThisPlatform(localhostDsn)).toBe(usesEmulatorHost ? emulatorDsn : localhostDsn);
+        expect(isLocalErrorCollectorDsn(localhostDsn)).toBe(true);
+        expect(isLocalErrorCollectorDsn(emulatorDsn)).toBe(usesEmulatorHost);
     });
 
     it("rewrites 127.0.0.1 for Android too", () => {

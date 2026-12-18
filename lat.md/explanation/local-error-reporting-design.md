@@ -21,7 +21,7 @@ A wrong DSN is the one way dev/test errors quietly leave the machine, with nothi
 
 `app/frontend/sway_utils/local_error_dsn.ts` asks the same question (`isLocalErrorCollectorDsn`) on the browser side. A wrong DSN is the one way dev/test errors quietly leave the machine, with nothing looking different, so it also refuses rather than warns, and it must agree with `SwayLocalErrorDsn` on the Ruby side. Unparseable is false: a DSN that cannot be read cannot be shown to be local.
 
-`mobile/src/observability/local_error_dsn.ts` asks the same question for the mobile app, and its own test file states the same rationale: a wrong address is the one way dev errors quietly leave the machine. It adds one thing the other two platforms do not need — `dsnForThisPlatform` rewrites `localhost`/`127.0.0.1` to `10.0.2.2` on Android, since that is how the Android emulator reaches its host machine. The rewrite only touches a host that is already loopback; otherwise it would invent a local address from a remote one and walk straight past the guard above.
+The mobile guard accepts the Android emulator’s host alias only on an Android emulator, where that address reaches the host machine. [[mobile-sentry-init-design#Mobile Sentry init design]] describes how the app uses that address.
 
 ## Why send_default_pii and include_local_variables are set explicitly
 

@@ -39,6 +39,7 @@ test.each([
         expect(Sentry.init).toHaveBeenCalledWith(
             expect.objectContaining({
                 dsn: platform === "android" ? "http://abc123@10.0.2.2:8482/1" : "http://abc123@localhost:8482/1",
+                debug: dev,
                 environment: "development",
                 tracesSampleRate: 0,
                 sendDefaultPii: false,
@@ -135,8 +136,8 @@ describe("initSentry in production", () => {
         mockIsDevice = true;
     });
 
-    it.each([undefined, "http://abc123@errors.example.com/1"])(
-        "never falls back to hosted Sentry on a virtual device with collector %s",
+    it.each([undefined, "http://abc123@errors.example.com/1", "http://abc123@10.0.2.2:8482/1"])(
+        "never falls back to hosted Sentry on an iOS simulator with collector %s",
         (rustrakDsn) => {
             mockIsDevice = false;
             setExtra({ rustrakDsn, sentryDsn: "https://key@o1.ingest.sentry.io/1" });
