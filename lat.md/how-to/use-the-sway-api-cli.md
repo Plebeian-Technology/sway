@@ -24,7 +24,7 @@ Read Sway's API from a shell with `sway-api`, which prints one JSON document per
    ruby -I sway-api-client/lib sway-api-client/exe/sway-api get /pipeline_runs.json
    ```
 
-   To diagnose a queued or stalled run, run [[sway-api-client/lib/sway_api_client/client.rb#SwayApiClient#Client#pipeline_status|pipeline-status]] to check active runs and worker heartbeats. If `queue.available` is false, the API could not read the queue.
+   To diagnose a queued or stalled run, run `pipeline-status` to check active runs and worker heartbeats. If `queue.available` is false, the API could not read the queue.
 
    ```bash
    ruby -I sway-api-client/lib sway-api-client/exe/sway-api --pretty pipeline-status
