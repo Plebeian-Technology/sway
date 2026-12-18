@@ -72,14 +72,20 @@ const PipelineProgressHeader: React.FC<IProps> = ({ run, liveRun }) => {
     const endpoint = historical ? run.progress?.percent : undefined;
     const status = run && (
         <>
-            <BillCreatorPipelineStatusBadge status={run.status} scope="global" />
+            {run.abandoned ? (
+                <Badge data-testid="pipeline-status-badge" variant="stamp" tone="warning">
+                    Abandoned
+                </Badge>
+            ) : (
+                <BillCreatorPipelineStatusBadge status={run.status} scope="global" />
+            )}
             <FeatureInfo note="pipeline.statusBadge" />
             {run.status === "running" && !!run.errors?.length && (
                 <Badge variant="stamp" tone="warning">
                     {run.errors.length} bill error(s)
                 </Badge>
             )}
-            {run.phase && (
+            {!run.abandoned && run.phase && (
                 <span
                     data-testid="pipeline-phase"
                     className="break-words text-xs font-semibold uppercase tracking-widest text-muted-foreground"

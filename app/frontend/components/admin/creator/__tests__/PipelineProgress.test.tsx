@@ -269,8 +269,17 @@ describe("Pipeline progress and run selection", () => {
     });
 
     it("keeps abandoned progress separate from the empty bar and offers Clear", () => {
-        render(<PipelineProgress run={{ ...active, abandoned: true }} pickedBillId="" onCancelRun={onCancelRun} />);
+        render(
+            <PipelineProgress
+                run={{ ...active, abandoned: true, status: "running", phase: "extracting" }}
+                pickedBillId=""
+                onCancelRun={onCancelRun}
+            />,
+        );
         expect(bar()).toHaveAttribute("aria-valuenow", "0");
+        expect(screen.getByTestId("pipeline-status-badge")).toHaveTextContent("Abandoned");
+        expect(screen.queryByTestId("pipeline-phase")).toBeNull();
+        expect(panel()).not.toHaveTextContent("Running");
         expect(panel()).toHaveTextContent("Stopped at 38%");
         expect(panel()).not.toHaveTextContent(/resum/i);
         expect(screen.getByTestId("btn-cancel-pipeline")).toHaveTextContent("Clear this run");

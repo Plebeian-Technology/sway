@@ -59,7 +59,7 @@ Kept in step with RunConflictBanner above it: without this the same screen shows
 
 The percentage and stage counts come from [[app/services/legislation_pipeline_progress.rb#LegislationPipelineProgress]]. If a stage has no measured bill count, its source request count and the size of the run show activity. Requests cannot measure the fraction of bills processed, and none of these counts predicts a finish time.
 
-A selected past run keeps its own ID, status, last stage and recorded percentage beside the active result. The run selector controls the table, alerts and bill grid. A live run can belong to another locale, so its progress stays separate from those details.
+A selected past run keeps its own ID, status, last stage and recorded percentage beside the active result. An abandoned run shows “Abandoned” and its stopping percentage because its saved phase describes work that has stopped. The run selector controls the table, alerts and bill grid. A live run can belong to another locale, so its progress stays separate from those details.
 
 ## Why the Cancel button reuses the same endpoint for a live run and an abandoned one
 
