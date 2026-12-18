@@ -28,6 +28,15 @@ jest.mock("../../../src/screens/admin/adminToolScreens", () => ({
 
 import AdminHubScreen from "../../../src/screens/admin/AdminHubScreen";
 
+const PIPELINE_TOOL = {
+    id: "pipeline_runs",
+    label: "Pipeline Run History",
+    description: "View past runs.",
+    path: "/pipeline_runs",
+    group: "Data",
+    external: false,
+};
+
 const HUB = {
     tools: [
         {
@@ -124,24 +133,47 @@ describe("AdminHubScreen", () => {
         expect(navigation.navigate).toHaveBeenCalledWith("AdminCategories");
     });
 
-    it("shows where to start a pipeline in the Data group", async () => {
+    it("shows one Pipeline row directly after Bill Creator in Content", async () => {
+        mockToolScreens.bill_creator = "AdminBillPicker";
+        mockToolScreens.categories = "AdminCategories";
         mockToolScreens.pipeline_runs = "AdminPipelineRuns";
         mockApiGet.mockResolvedValue({
-            tools: [
-                {
-                    id: "pipeline_runs",
-                    label: "Pipeline Run History",
-                    description: "View past runs.",
-                    group: "Data",
-                    external: false,
-                },
-            ],
+            ...HUB,
+            tools: [...HUB.tools, Object.freeze({ ...PIPELINE_TOOL })],
         });
         const navigation = renderScreen();
-        const row = await screen.findByTestId("admin-tool-pipeline_runs");
+        const row = await screen.findByRole("button", { name: "Pipeline" });
+        expect(
+            screen
+                .getAllByText(/^(Content|Bill Creator|Pipeline|Categories|Settings)$/)
+                .map((label) => label.props.children),
+        ).toEqual(["Content", "Bill Creator", "Pipeline", "Categories", "Settings"]);
+        expect(screen.getAllByTestId("admin-tool-pipeline_runs")).toHaveLength(1);
+        expect(screen.queryByText("Pipeline Run History")).toBeNull();
         expect(within(row).getByText("Start a new pipeline or review previous runs.")).toBeTruthy();
         fireEvent.press(row);
         expect(navigation.navigate).toHaveBeenCalledWith("AdminPipelineRuns");
+    });
+
+    it("does not add a Pipeline row when the server omits the tool", async () => {
+        mockToolScreens.pipeline_runs = "AdminPipelineRuns";
+        renderScreen();
+
+        await screen.findByText("Bill Creator");
+
+        expect(screen.queryByTestId("admin-tool-pipeline_runs")).toBeNull();
+    });
+
+    it("keeps a server-supplied external pipeline tool disabled", async () => {
+        mockToolScreens.pipeline_runs = "AdminPipelineRuns";
+        mockApiGet.mockResolvedValue({ tools: [{ ...PIPELINE_TOOL, external: true }] });
+        const navigation = renderScreen();
+
+        const row = await screen.findByTestId("admin-tool-pipeline_runs");
+        expect(within(row).getByText("Not on mobile yet")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Pipeline" })).toBeNull();
+        fireEvent.press(row);
+        expect(navigation.navigate).not.toHaveBeenCalled();
     });
 
     it("lists database sizes and job counts", async () => {

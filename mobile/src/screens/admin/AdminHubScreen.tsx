@@ -30,9 +30,17 @@ const formatBytes = (bytes: number): string => {
 };
 
 const groupTools = (tools: AdminTool[]): [string, AdminTool[]][] => {
+    const pipeline = tools.find((tool) => tool.id === "pipeline_runs" && !tool.external);
     const buckets = new Map<string, AdminTool[]>();
     for (const tool of tools) {
+        if (pipeline && tool.id === pipeline.id) continue;
         buckets.set(tool.group, [...(buckets.get(tool.group) ?? []), tool]);
+    }
+    if (pipeline) {
+        const content = buckets.get("Content") ?? [];
+        const billCreatorIndex = content.findIndex((tool) => tool.id === "bill_creator");
+        content.splice(billCreatorIndex + 1, 0, pipeline);
+        buckets.set("Content", content);
     }
     const known = GROUP_ORDER.filter((group) => buckets.has(group));
     const others = [...buckets.keys()].filter((group) => !GROUP_ORDER.includes(group));
@@ -86,13 +94,13 @@ export default function AdminHubScreen({ navigation }: Props) {
     const renderTool = (tool: AdminTool) => {
         const routeName = adminToolScreens[tool.id];
         const opensOnMobile = routeName !== undefined && !tool.external;
-        const hint =
-            opensOnMobile && tool.id === "pipeline_runs" ? "Start a new pipeline or review previous runs." : undefined;
+        const isPipeline = opensOnMobile && tool.id === "pipeline_runs";
+        const hint = isPipeline ? "Start a new pipeline or review previous runs." : undefined;
         return (
             <ListRow
                 key={tool.id}
                 testID={`admin-tool-${tool.id}`}
-                label={tool.label}
+                label={isPipeline ? "Pipeline" : tool.label}
                 description={opensOnMobile ? (hint ?? tool.description) : NOT_ON_MOBILE_YET}
                 accessibilityHint={hint}
                 onPress={opensOnMobile ? () => navigation.navigate(routeName) : undefined}
