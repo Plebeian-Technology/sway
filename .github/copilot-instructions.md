@@ -1,3 +1,7 @@
+# Commits
+
+Every agent and subagent follows the [shared commit rules](../CLAUDE.md#code-style). Commit each small, logical change as soon as it is ready without asking for permission.
+
 # Development jobs
 
 The development worker keeps Ruby code loaded. After changing code
