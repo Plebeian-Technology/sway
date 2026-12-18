@@ -1,0 +1,7 @@
+class PipelineRecoverySpecContext < Object
+  def inactive_pipeline: () -> LegislationPipelineRun
+end
+
+class Object
+  def fail_job_for: (LegislationPipelineRun run, at: Time | ActiveSupport::TimeWithZone) -> SolidQueue::FailedExecution
+end

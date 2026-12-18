@@ -35,7 +35,7 @@ RSpec.describe SwayApiClient::CLI do
 
     it "prints pipeline-status even when the queue is unavailable" do
       body = {"active_runs" => [], "queue" => {"available" => false}}
-      allow(fake_client).to receive(:pipeline_status).with(no_args).and_return(body)
+      allow(fake_client).to receive(:pipeline_status).and_return(body)
 
       expect(run_cli("pipeline-status")).to eq(0)
       expect(cli_stdout.string).to eq("#{body.to_json}\n")

@@ -151,7 +151,8 @@ RSpec.describe PipelineRunsController, "#solid_queue_job_exists_for?", type: :re
   describe "abandonment after a failed execution" do
     include ActiveSupport::Testing::TimeHelpers
 
-    let(:quiet_run) { create(:legislation_pipeline_run, status: "summarizing", updated_at: 6.hours.ago) }
+    # @type self: PipelineRecoverySpecContext
+    let(:inactive_pipeline) { create(:legislation_pipeline_run, status: "summarizing", updated_at: 6.hours.ago) }
 
     def fail_job_for(run, at:)
       job = insert_solid_queue_job(run_id: run.id)
@@ -160,12 +161,12 @@ RSpec.describe PipelineRunsController, "#solid_queue_job_exists_for?", type: :re
 
     it "closes the quiet run once the last failure is four hours old" do
       freeze_time do
-        fail_job_for(quiet_run, at: 5.hours.ago)
-        fail_job_for(quiet_run, at: 4.hours.ago + 1.second)
-        expect(quiet_run.abandoned?).to be(false)
+        fail_job_for(inactive_pipeline, at: 5.hours.ago)
+        fail_job_for(inactive_pipeline, at: 4.hours.ago + 1.second)
+        expect(inactive_pipeline.abandoned?).to be(false)
         travel 1.second
         expect(ReclaimAbandonedPipelineRunsJob.new.perform).to eq(1)
-        expect(quiet_run.reload.status).to eq("failed")
+        expect(inactive_pipeline.reload.status).to eq("failed")
       end
     end
 
@@ -175,13 +176,13 @@ RSpec.describe PipelineRunsController, "#solid_queue_job_exists_for?", type: :re
     end
 
     it "protects a live sibling and a retry of the failed job" do
-      failure = fail_job_for(quiet_run, at: 5.hours.ago)
-      sibling = insert_solid_queue_job(run_id: quiet_run.id)
-      expect(quiet_run.abandoned?).to be(false)
+      failure = fail_job_for(inactive_pipeline, at: 5.hours.ago)
+      sibling = insert_solid_queue_job(run_id: inactive_pipeline.id)
+      expect(inactive_pipeline.abandoned?).to be(false)
       sibling.update!(finished_at: Time.current)
-      expect(quiet_run.abandoned?).to be(true)
+      expect(inactive_pipeline.abandoned?).to be(true)
       failure.destroy!
-      expect(quiet_run.abandoned?).to be(false)
+      expect(inactive_pipeline.abandoned?).to be(false)
     end
 
     it "retains failed job evidence for permanent orphan deletion" do
@@ -192,9 +193,9 @@ RSpec.describe PipelineRunsController, "#solid_queue_job_exists_for?", type: :re
     end
 
     it "protects runs if failed executions cannot be queried" do
-      insert_solid_queue_job(run_id: quiet_run.id)
+      insert_solid_queue_job(run_id: inactive_pipeline.id)
       allow(SolidQueue::FailedExecution).to receive(:where).and_raise(ActiveRecord::StatementInvalid)
-      expect(quiet_run.abandoned?).to be(false)
+      expect(inactive_pipeline.abandoned?).to be(false)
     end
   end
 
