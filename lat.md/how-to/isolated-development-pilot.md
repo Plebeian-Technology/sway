@@ -7,7 +7,7 @@ lat:
 
 Use one local Docker Sandbox to test both projects with disposable credentials. Keep the current setup available until the checks pass. This is a proposed rollout, not a production deployment.
 
-**Operator** means the person controlling the Mac, vault and releases. **Agent** means the coding agent assigned to the step. Run host commands in a trusted Mac terminal from the Sway root. Run guest commands only inside the pilot. Stop at a failed check.
+**Operator** means the person controlling the Mac, vault and releases. **Agent** means the coding agent assigned to the step. Run host commands in a trusted Mac terminal from the Sway root. Run guest commands only inside the pilot. Leave a failed check unticked. Resume only after correcting and retesting it. If abandoning a running pilot, go to F. If isolation is in doubt, stop the sandbox immediately and review any recovery from a trusted environment.
 
 1. Review the Mac setup and prepare a sandbox.
 2. Test the normal development workflow with synthetic data.
@@ -21,7 +21,7 @@ Use the checkboxes in order. The operator confirms the isolation and release gat
 
 Start with the two Git checkouts as siblings. If necessary, set `OPEN_LEGISLATOR_DIR` to the other checkout's absolute path. Keep the vault locked during the pilot.
 
-- [ ] **A1 · Operator** Review [[scripts/agent-lab/pilot]] and [[scripts/agent-lab/inventory]] from a trusted revision. Install the [local Docker Sandboxes CLI](https://docs.docker.com/sandboxes/) on the Mac. Run `sbx login` if needed from a trusted terminal. Confirm `sbx create --help` supports `--skills` and `--static-mcp`.
+- [ ] **A1 · Operator** Review [[scripts/agent-lab/pilot]] and [[scripts/agent-lab/inventory]] from a trusted revision. Install the [local Docker Sandboxes CLI](https://docs.docker.com/sandboxes/) on the Mac. Run `sbx login` if needed from a trusted terminal. Confirm `sbx create --help` supports `--skills` and `--static-mcp`. Before creating anything, run the host credential checks below.
 - [ ] **A2 · Operator** Run the checks below. Confirm that the host Docker engine is local, the sandbox name `sway-lab` is unused and both printed commits are the ones you intend to share. Review tracked files in both commits for credentials, real data and untrusted startup hooks.
 - [ ] **A3 · Agent** Classify the variable names by consumer. Separate plain configuration, synthetic test data, Rails-only development secrets, pre-boot settings and production-only secrets. Check [[scripts/dip/secrets-root.sh]], [[.dockerdev/compose.yml]], preview, mobile and the Open Legislator launchers.
 
@@ -32,13 +32,19 @@ scripts/agent-lab/inventory
 scripts/agent-lab/pilot check
 ```
 
+Before creation, run these checks privately. A failed command or an unreviewed result blocks creation.
+
+1. Run `sbx secret ls --global --quiet`. The host proxy can authorize guest requests without putting a token in the guest environment. Require an empty list or only explicitly approved, disposable credentials needed for this pilot. Use a clean, independently configured sandbox daemon/account if existing grants are unrelated.
+2. Check `sbx settings get kit.shortcuts.codex` and review the effective kit, including requested credentials, mounts, startup hooks and SSH access during build and runtime. The helper requests the Codex kit by name. Proceed only with a trusted kit whose effective permissions match the pilot.
+3. Run `sbx settings get ssh.agentForwardingEnabled` and require `false`. Forwarding defaults to enabled and can authorize authentication and signing with host keys. Only the operator may change this daemon-wide setting with `sbx settings set ssh.agentForwardingEnabled false` and `sbx daemon restart`. Coordinate the restart and loss of forwarding with other sandbox users, then recheck the effective value. Use an isolated daemon if the shared one must keep forwarding. [Docker credential settings](https://docs.docker.com/ai/sandboxes/configuration/credentials/)
+
 The inventory reads tracked example files by default. The operator can run `scripts/agent-lab/inventory .env.development .env.test .env.preview` privately to compare names. It rejects unsupported multiline records. Never source an unfamiliar dotenv file.
 
 ## Seed the two repositories
 
 [[scripts/agent-lab/pilot]] creates a local [sandbox without a host workspace](https://docs.docker.com/reference/cli/sbx/create/). The guest has a separate Docker engine. The two exports share that guest and its development credentials.
 
-- [ ] **B1 · Operator** Run `scripts/agent-lab/pilot create` once. Review `sbx policy ls sway-lab` and [network defaults](https://docs.docker.com/sandboxes/security/defaults/). Limit destinations to required development services. Keep production, private LAN, tailnet, host administration and vault services inaccessible. Leave shared skills and MCP disabled for the first trial.
+- [ ] **B1 · Operator** After A1 passes, run `scripts/agent-lab/pilot create` once. Before seeding or attaching any agent, repeat the A1 checks and run `sbx secret ls --sandbox sway-lab --quiet`. Require a successful listing and review every name against the pilot’s minimum authority. Repeat before later attachments if settings or credentials changed. Review `sbx policy ls sway-lab` and [network defaults](https://docs.docker.com/sandboxes/security/defaults/). Limit destinations to required development services. Keep production, private LAN, tailnet, host administration and vault services inaccessible. Leave shared skills and MCP disabled for the first trial.
 - [ ] **B2 · Operator** Run `scripts/agent-lab/pilot verify`. Check the sandbox mounts and Docker context independently. The helper compares daemon IDs, checks Compose, Git and tar, and rejects selected inherited variables. It cannot prove containment. Use disposable canaries for denied file and network access, never production endpoints.
 - [ ] **B3 · Operator** Substitute the two reviewed full commit IDs from A2 below. Confirm both guest repositories have one baseline commit and no remotes. Keep the trust settings on the Mac outside the guest.
 - [ ] **B4 · Agent** From the guest, confirm both project directories are usable and that no host checkout, production key, database snapshots or host Docker socket are shared. Report missing tools without requesting secrets.
@@ -59,7 +65,7 @@ Keep the pilot disposable. The guest can run downloaded code and read any creden
 - [ ] **C2 · Agent** Confirm the Docker engine is the guest's. Run the guest commands below in Sway. Provisioning recreates databases. Verify web, jobs, Vite and Caddy. After changes to job code, let work finish and restart the guest jobs service before retesting.
 - [ ] **C3 · Operator** With the sandbox running, publish the guest HTTPS port on Mac loopback using `sbx port publish sway-lab 127.0.0.1:13333:3333`. Check the development certificate, redirects, passkeys and asset URLs at `https://localhost:13333`. Keep the existing host stack on its own ports. Never import an agent-generated root CA into the Mac trust store.
 - [ ] **C4 · Agent** Verify a real local Sway to Open Legislator request with synthetic data, then exercise a local background job. Check browser tests, hot reload, persistence after sandbox restart and access from a second agent. Test only the required host llama.cpp port with operator approval. Record gaps in mobile simulator access, Lat, CQ and issue tracking.
-- [ ] **C5 · Operator** Decide whether the two projects and required agent clients can share the stack with acceptable performance. If isolation or daily work fails, retain the existing workflow and trial a shared Lima VM under the same restrictions. Do not relax production access to make a test pass.
+- [ ] **C5 · Operator** Decide whether the two projects and required agent clients can share the stack with acceptable performance. If either fails, retain the existing workflow and go to F. Consider a separate Lima trial after cleanup. Do not relax production access to make a test pass.
 
 ```bash
 # Guest only, after C1
@@ -76,13 +82,13 @@ Give each application a distinct development key. A process with that key can re
 - [ ] **D1 · Agent** Build the development credential path behind the existing configuration interface. Pin the development file and key paths, prevent fallback to shared or production credentials, and keep tests independent of real keys. Use Rails 8.1 [credentials:fetch](https://guides.rubyonrails.org/v8.1/8_1_release_notes.html) only for a required individual setting. Check the host boot guard and avoid a Compose startup dependency cycle.
 - [ ] **D2 · Operator** Create low-privilege development accounts with quotas. In a separate trusted checkout with no production keys or exported master key, run `bin/rails credentials:edit --environment development` in an approved Rails environment. Back up the new development key separately. Deliver only that application's development key and encrypted development file to the guest. Never share an unlocked vault session.
 - [ ] **D3 · Agent** Check that a wrong key fails safely, test runs need no secrets, and guest shell output, build layers and browser assets contain no private test canaries. Re-run C2–C4. Commit only reviewed changes. Keep development keys out of Git.
-- [ ] **D4 · Operator** Inspect the changes outside the guest. Recover a clean pilot from the backed-up development key. Adopt the workflow only after this succeeds. Retire old development secrets and rotate any confirmed production exposures with a service-specific recovery plan.
+- [ ] **D4 · Operator** Inspect the changes outside the guest. Recover a clean pilot from the backed-up development key. On a failed review or recovery, keep the existing setup and go to F. Adopt the workflow only after both succeed. Retire old development secrets and rotate any confirmed production exposures with a service-specific recovery plan.
 
 ## Keep production changes separate
 
 The pilot can finish without any production change. Treat the following as a separate decision for a trusted release checkout. Existing production and backup keys must remain recoverable.
 
-- [ ] **E1 · Operator** Decide whether to retain current Bitwarden delivery or use an ignored production credential file. If retaining current delivery, stop here. If migrating, first back up the encrypted file and key separately and prove recovery with a matching release.
+- [ ] **E1 · Operator** Decide whether to retain current Bitwarden delivery or use an ignored production credential file. If retaining current delivery, skip E2–E4 and go to F. If migrating, first back up the encrypted file and key separately and prove recovery with a matching release.
 - [ ] **E2 · Agent** Using synthetic fixtures, test the release preflight for a missing, incorrect or stale encrypted file. Inspect [[config/deploy.yml]], [[docker/dockerfiles/production.alpine.dockerfile]] and its sibling ignore file. Verify the local build includes the intended ciphertext, excludes keys, and can compile assets without the production master key before removing the build secret.
 - [ ] **E3 · Operator** Keep [[active-record-encryption-keys#A lost key is a permanent loss|database encryption keys]], infrastructure and signing credentials independent. Preserve existing values during migration. Review the exact revision, dependencies, build hooks and deploy scripts in a trusted checkout. Rehearse a restore and rollback before authorizing a release.
 - [ ] **E4 · Operator** After a separately authorized release, check decryption, application health, jobs and backup freshness. On failure restore the previous image with its matching credential set. Re-encrypting the credentials file does not revoke any exposed provider token.
@@ -93,7 +99,7 @@ The guest repositories start from independent baseline commits. Keep the sandbox
 
 - [ ] **F1 · Agent** In each guest repository, check `git status --short` and commit each finished change separately. Identify the commits after the baseline. Do not include keys or local data.
 - [ ] **F2 · Operator** Export and inspect patches as untrusted data. Repeat for Open Legislator by changing the guest path. Check each patch against the corresponding original revision in a clean review checkout before applying it. Keep the trusted deployment checkout separate.
-- [ ] **F3 · Operator** Stop with `sbx stop sway-lab`. Confirm the original stack still works. Remove the sandbox only after verifying exports and backups. Revoke temporary credentials if abandoning the pilot.
+- [ ] **F3 · Operator** Stop with `sbx stop sway-lab`. Confirm the original stack still works. Remove the sandbox only after verifying exports and backups. Revoke temporary credentials if abandoning the pilot. If isolation failed, keep the guest stopped and skip any agent or export steps that would require restarting it until the operator has reviewed the exposure.
 
 ```bash
 # Mac, one project at a time
