@@ -240,6 +240,7 @@ class Jbuilder
     def status: (*top args) -> Jbuilder
     def summary: (*top args) -> Jbuilder
     def summary_ai_unreviewed: (*top args) -> Jbuilder
+    def progress: (*top args) -> Jbuilder
     def summary_batch: (*top args) -> Jbuilder
     def supplemental_testimony: (*top args) -> Jbuilder
     def support: (*top args) -> Jbuilder

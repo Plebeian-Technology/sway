@@ -11,7 +11,8 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
     admin = create(:user, :sway_admin)
     token = SecureRandom.hex(16)
     ApiKey.create!(bearer: admin, token: token)
-    run = create(:legislation_pipeline_run, :running)
+    run = create(:legislation_pipeline_run, status: "summarizing", current_stage: "summarize",
+      stages: ["summarize-bill"], download_missing_assets: false)
     create(:pipeline_run_bill, legislation_pipeline_run: run, stage_results: {"summarize" => {"status" => "succeeded"}})
     create(:pipeline_run_bill, legislation_pipeline_run: run)
     create(:legislation_pipeline_run, :completed)
@@ -27,7 +28,9 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
     expect(body["queue"].keys).to match_array(%w[available counts oldest_ready_at roles other_pipeline_jobs])
     expect(body.fetch("active_runs").length).to eq(1)
     row = body.fetch("active_runs").first
-    expect(row.keys).to match_array(%w[id status current_stage sway_locale_id updated_at started_at bills_total summary_counts jobs])
+    expect(row.keys).to match_array(%w[id status current_stage sway_locale_id updated_at started_at bills_total summary_counts jobs progress])
+    expect(row.fetch("progress")).to eq("percent" => 50, "stages_completed" => 0, "stages_total" => 1,
+      "current_stage_processed" => 1, "current_stage_total" => 2)
     expect(row).to include("id" => run.id, "bills_total" => 2, "summary_counts" => {"succeeded" => 1, "pending" => 1}, "jobs" => [])
   end
 
@@ -140,6 +143,8 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
       bill = create(:bill, sway_locale:)
       run = create(:legislation_pipeline_run, :completed, bill:)
       active_run = create(:legislation_pipeline_run, bill:, status: "running")
+      PipelineRequestCount.create!(legislation_pipeline_run: active_run, provider: "legistar", stage: "fetch-bills",
+        requests: 8, cache_hits: 4, deferred_downloads: 0)
       retry_at = "2026-12-12T12:10:00Z"
       PipelineRequestCount.create!(legislation_pipeline_run: run, provider: "legistar", stage: "fetch-bills",
         requests: 4, cache_hits: 2, deferred_downloads: 1)
@@ -162,7 +167,15 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
         ]
       )
       expect(props.fetch("active_legislation_pipeline_run")).to include("id" => active_run.id)
-      expect(props.fetch("active_legislation_pipeline_run")).not_to have_key("request_traffic")
+      expect(props.fetch("active_legislation_pipeline_run").fetch("request_traffic").first).to include("requests" => 8)
+      expect(props.fetch("legislation_pipeline_run").fetch("progress")).to eq(
+        "percent" => 100, "stages_completed" => 8, "stages_total" => 8,
+        "current_stage_processed" => nil, "current_stage_total" => nil
+      )
+      expect(props.fetch("active_legislation_pipeline_run").fetch("progress")).to eq(
+        "percent" => 0, "stages_completed" => 0, "stages_total" => 8,
+        "current_stage_processed" => nil, "current_stage_total" => nil
+      )
     end
   end
 

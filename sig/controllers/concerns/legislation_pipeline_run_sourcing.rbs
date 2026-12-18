@@ -17,6 +17,7 @@ module LegislationPipelineRunSourcing
 
   private
 
+  @pipeline_payloads: Hash[Integer, Hash[(String | Symbol), top]]?
   @pipeline_share_snapshot: pipeline_snapshot?
   @bill: Bill?
 

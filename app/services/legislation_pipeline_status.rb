@@ -8,22 +8,37 @@ class LegislationPipelineStatus
 
   def self.call
     now = Time.current
-    runs = LegislationPipelineRun.active_any.order(id: :desc).to_a
+    runs = LegislationPipelineRun.active_any.includes(:pipeline_run_stages).order(id: :desc).to_a
     ids = runs.map(&:id)
-    progress = summary_counts(ids)
+    summaries = summary_counts(ids)
+    processed = processed_counts(runs)
     queue, jobs = queue_snapshot(ids, now)
 
     active_runs = runs.map do |run|
-      counts = progress.fetch(run.id, {})
+      counts = summaries.fetch(run.id, {})
+      progress = LegislationPipelineProgress.new(run, bill_counts: [processed.fetch(run.id, 0), counts.values.sum])
       {
         id: run.id, status: run.status, current_stage: run.current_stage,
         sway_locale_id: run.sway_locale_id, started_at: run.started_at&.utc&.iso8601,
         updated_at: run.updated_at.utc.iso8601, bills_total: counts.values.sum,
+        progress: LegislationPipelineProgressResource.new(progress).serializable_hash,
         summary_counts: counts, jobs: jobs&.fetch(run.id, [])
       }
     end
 
     Snapshot.new(checked_at: now.utc.iso8601, active_runs: active_runs, queue: queue)
+  end
+
+  def self.processed_counts(runs)
+    scope = PipelineRunBill.none
+    runs.group_by { |run| LegislationPipelineProgress.current_stage(run) }.each do |stage, group|
+      next unless RunLegislationPipelineJob::BILL_LEVEL_STAGES.include?(stage.to_sym)
+
+      matches = PipelineRunBill.where(legislation_pipeline_run_id: group.map(&:id))
+        .where("json_extract(stage_results, ?) IN (?)", "$.#{stage}.status", LegislationPipelineProgress::PROCESSED)
+      scope = scope.or(matches)
+    end
+    scope.group(:legislation_pipeline_run_id).count
   end
 
   def self.summary_counts(ids)
@@ -121,5 +136,5 @@ class LegislationPipelineStatus
     end
   end
 
-  private_class_method :summary_counts, :queue_snapshot, :role_health, :jobs_by_run, :other_pipeline_jobs
+  private_class_method :processed_counts, :summary_counts, :queue_snapshot, :role_health, :jobs_by_run, :other_pipeline_jobs
 end

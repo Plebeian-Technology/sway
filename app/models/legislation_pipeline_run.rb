@@ -415,6 +415,7 @@ class LegislationPipelineRun < ApplicationRecord
       p.remote_run_id remote_run_id
       p.status status
       p.current_stage current_stage
+      p.progress LegislationPipelineProgressResource.new(LegislationPipelineProgress.new(self)).serializable_hash
       p.error_message error_message
       p.bill_id bill_id
       p.bill_external_id bill&.external_id

@@ -52,7 +52,7 @@ module LegislationPipelineRunSourcing
       stale_pipeline_run_count: abandoned_candidates.count(&:abandoned?),
       orphan_pipeline_run_count: candidates.count(&:orphan?),
       # @lat: [[pipeline-run-pin-vs-active-run#Why the pinned run and the active run are two different props]]
-      active_legislation_pipeline_run: active_runs.first&.to_builder&.attributes!
+      active_legislation_pipeline_run: surfaced_pipeline_run_payload(active_runs.first)
     }
   end
 
@@ -60,8 +60,11 @@ module LegislationPipelineRunSourcing
   def surfaced_pipeline_run_payload(run)
     return unless run
 
-    traffic = LegislationPipelineRequestTrafficResource.new(Legislation::Traffic.rows(run)).serializable_hash
-    run.to_builder.attributes!.merge("request_traffic" => traffic)
+    @pipeline_payloads ||= {}
+    @pipeline_payloads[run.id] ||= begin
+      traffic = LegislationPipelineRequestTrafficResource.new(Legislation::Traffic.rows(run)).serializable_hash
+      run.to_builder.attributes!.merge("request_traffic" => traffic)
+    end
   end
 
   # @lat: [[legislation-pipeline-run-sourcing-concern#Why surfaced_pipeline_run falls back to successful runs]]

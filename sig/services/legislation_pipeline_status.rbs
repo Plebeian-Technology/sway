@@ -15,6 +15,7 @@ class LegislationPipelineStatus
 
   private
 
+  def self.processed_counts: (Array[LegislationPipelineRun]) -> Hash[Integer, Integer]
   def self.summary_counts: (Array[Integer]) -> Hash[Integer, Hash[String, Integer]]
   def self.queue_snapshot: (Array[Integer], ActiveSupport::TimeWithZone | Time) -> [fields, jobs?]
   def self.role_health: (ActiveSupport::TimeWithZone | Time) -> Hash[String, fields]
