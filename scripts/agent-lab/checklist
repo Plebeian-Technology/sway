@@ -5,9 +5,10 @@ root = File.expand_path("../..", __dir__)
 path = File.join(root, "AGENT-PILOT.md")
 template = File.join(root, "lat.md/how-to/isolated-development-pilot.md")
 action, id = ARGV
-valid_step = ARGV.size == 2 && %w[done undo].include?(action) && id.match?(/\A[A-F]\d+\z/)
+marks = {"done" => "x", "skip" => "-", "undo" => " "}
+valid_step = ARGV.size == 2 && marks.key?(action) && id.match?(/\A[A-F]\d+\z/)
 if ARGV.any? && !valid_step
-  abort "Usage: checklist [done|undo STEP]"
+  abort "Usage: checklist [done|skip|undo STEP]"
 end
 unless File.exist?(path)
   File.open(path, File::WRONLY | File::CREAT | File::EXCL, 0o600) do |file|
@@ -17,10 +18,12 @@ end
 abort "Expected a local checklist" if File.symlink?(path) || !File.file?(path)
 text = File.read(path)
 if id
-  abort "Unknown step #{id}" unless text.sub!(/^- \[[ xX]\] \*\*#{id} ·/, "- [#{(action == "done") ? "x" : " "}] **#{id} ·")
+  abort "Unknown step #{id}" unless text.sub!(/^- \[[ xX-]\] \*\*#{id} ·/, "- [#{marks.fetch(action)}] **#{id} ·")
   File.write(path, text)
 end
-rows = text.lines.grep(/^- \[[ xX]\] \*\*[A-F]\d+ ·/)
+rows = text.lines.grep(/^- \[[ xX-]\] \*\*[A-F]\d+ ·/)
 pending = rows.grep(/^- \[ \]/)
-puts "#{rows.size - pending.size}/#{rows.size} complete in #{path}"
+complete = rows.grep(/^- \[[xX]\]/).size
+skipped = rows.grep(/^- \[-\]/).size
+puts "#{complete}/#{rows.size} complete, #{skipped} skipped, #{pending.size} pending in #{path}"
 puts pending.first if pending.any?

@@ -13,7 +13,7 @@ Use one local Docker Sandbox to test both projects with disposable credentials. 
 2. Test the normal development workflow with synthetic data.
 3. Decide whether to adopt it before migrating any credentials.
 
-Run `scripts/agent-lab/checklist` to create or resume the Git-ignored `AGENT-PILOT.md` in the project root. Tick boxes there or run `scripts/agent-lab/checklist done A1` and `scripts/agent-lab/checklist undo A1`. Keep this tracked template blank. The local copy stays on this Mac and does not automatically pick up template changes.
+Run `scripts/agent-lab/checklist` to create or resume the Git-ignored `AGENT-PILOT.md` in the project root. Run `scripts/agent-lab/checklist done A1` for a completed step, `scripts/agent-lab/checklist skip E2` for a step you omit, and `scripts/agent-lab/checklist undo A1` to reopen either. When leaving early, record the failed gate as failed beside its unticked box, mark only unattempted steps you bypass as skipped (`[-]`), and go directly to F even if the failed gate still appears first. Keep this tracked template blank. The local copy stays on this Mac and does not automatically pick up template changes.
 
 Use the checkboxes in order. The operator confirms the isolation and release gates. Record only pass/fail and commit IDs. Keep tokens, raw logs, database contents and decrypted configuration out of this file and chat.
 
@@ -116,7 +116,7 @@ Give each application a distinct development key. A process with that key can re
 
 The pilot can finish without any production change. Treat the following as a separate decision for a trusted release checkout. Existing production and backup keys must remain recoverable.
 
-- [ ] **E1 · Operator** Decide whether to retain current Bitwarden delivery or use an ignored production credential file. If retaining current delivery, skip E2–E4 and go to F. If migrating, first back up the encrypted file and key separately and prove recovery with a matching release.
+- [ ] **E1 · Operator** Decide whether to retain current Bitwarden delivery or use an ignored production credential file. If retaining current delivery, mark E2, E3 and E4 skipped and go to F. If migrating, first back up the encrypted file and key separately and prove recovery with a matching release.
 - [ ] **E2 · Agent** Using synthetic fixtures, test the release preflight for a missing, incorrect or stale encrypted file. Inspect [[config/deploy.yml]], [[docker/dockerfiles/production.alpine.dockerfile]] and its sibling ignore file. Verify the local build includes the intended ciphertext, excludes keys, and can compile assets without the production master key before removing the build secret.
 - [ ] **E3 · Operator** Keep [[active-record-encryption-keys#A lost key is a permanent loss|database encryption keys]], infrastructure and signing credentials independent. Preserve existing values during migration. Review the exact revision, dependencies, build hooks and deploy scripts in a trusted checkout. Rehearse a restore and rollback before authorizing a release.
 - [ ] **E4 · Operator** After a separately authorized release, check decryption, application health, jobs and backup freshness. On failure restore the previous image with its matching credential set. Re-encrypting the credentials file does not revoke any exposed provider token.

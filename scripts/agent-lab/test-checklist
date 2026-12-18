@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+tmp=$(mktemp -d)
+tmp=$(cd "$tmp" && pwd -P)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/scripts/agent-lab" "$tmp/lat.md/how-to"
+checklist="$tmp/scripts/agent-lab/checklist"
+cp "$(dirname "$0")/checklist" "$checklist"
+cat > "$tmp/lat.md/how-to/isolated-development-pilot.md" <<'ROWS'
+- [X] **A1 · Operator** Pass.
+- [ ] **E2 · Agent** Optional.
+- [ ] **F1 · Agent** Cleanup.
+ROWS
+check() {
+    local output
+    output=$("$checklist" "${@:3}")
+    [[ "$output" == "$1 in $tmp/AGENT-PILOT.md$2" ]]
+}
+check '1/3 complete, 0 skipped, 2 pending' $'\n- [ ] **E2 · Agent** Optional.'
+check '1/3 complete, 1 skipped, 1 pending' $'\n- [ ] **F1 · Agent** Cleanup.' skip E2
+check '2/3 complete, 1 skipped, 0 pending' '' done F1
+check '2/3 complete, 0 skipped, 1 pending' $'\n- [ ] **E2 · Agent** Optional.' undo E2
+check '1/3 complete, 0 skipped, 2 pending' $'\n- [ ] **E2 · Agent** Optional.' undo F1
+if "$checklist" skip E9; then exit 1; fi
+echo "Checklist fixture tests passed"
