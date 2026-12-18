@@ -4,6 +4,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, useWindowDimensions, Vie
 import { Text } from "../../../components/ui/Text";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import BillCreatorSwayLocalePicker from "../../../components/admin/billCreator/BillCreatorSwayLocalePicker";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { NativePressable } from "../../../components/ui/NativePressable";
 import { useThemeStyles } from "../../../theme/useThemeStyles";
@@ -51,6 +52,7 @@ export default function BillCreatorScreen({ route }: Props) {
         tab,
         tab === "summary" && draftRevisionId !== null ? { draft_revision_id: draftRevisionId } : undefined,
     );
+    const creatingBill = billId === null && tab === "creator";
     const [pulling, setPulling] = useState(false);
     const TabComponent = TAB_COMPONENTS[tab];
     const newTitle = fromPipelineRuns && tab === "pipeline" ? "New pipeline" : "New bill";
@@ -92,6 +94,12 @@ export default function BillCreatorScreen({ route }: Props) {
                         {data.bill.title}
                     </Text>
                 ) : null}
+            </View>
+            <View className="px-4 pb-4">
+                <BillCreatorSwayLocalePicker
+                    billId={billId}
+                    billSwayLocaleId={billId === null ? null : data?.bill?.sway_locale_id}
+                />
             </View>
             <View
                 testID="admin-bill-creator-tabs"
@@ -150,9 +158,10 @@ export default function BillCreatorScreen({ route }: Props) {
             </View>
             {error ? (
                 <EmptyState title={error.message} testID="admin-bill-creator-error" />
-            ) : data === null ? (
+            ) : data === null || (creatingBill && loading && !pulling) ? (
                 <ActivityIndicator testID="admin-bill-creator-loading" className="py-12" />
-            ) : (
+            ) : null}
+            {data && (creatingBill || !error) ? (
                 <TabComponent
                     billId={billId}
                     data={data}
@@ -160,7 +169,7 @@ export default function BillCreatorScreen({ route }: Props) {
                     refreshing={loading}
                     onReviewDraft={setDraftRevisionId}
                 />
-            )}
+            ) : null}
         </ScrollView>
     );
 }

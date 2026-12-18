@@ -1,10 +1,10 @@
 // @lat: [[mobile-bill-creator#The bill picker]]
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 
 import { apiClient } from "../../api/client";
 import { Routes } from "../../api/routes";
 import { ApiRequestError } from "../../api/errors";
-import { useOptionalBootstrap } from "../useBootstrap";
 
 export interface PickerBill {
     id: number;
@@ -24,9 +24,6 @@ export function useBillPicker(): UseBillPickerResult {
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<Error | null>(null);
     const abortRef = useRef<AbortController | null>(null);
-    const bootstrapCtx = useOptionalBootstrap();
-    const activeLocaleId = bootstrapCtx?.selectedSwayLocaleId ?? bootstrapCtx?.bootstrap?.locale?.id ?? null;
-
     const refresh = useCallback(async () => {
         abortRef.current?.abort();
         const ctrl = new AbortController();
@@ -51,20 +48,17 @@ export function useBillPicker(): UseBillPickerResult {
         }
     }, []);
 
-    useEffect(() => {
-        void refresh();
-        return () => {
-            abortRef.current?.abort();
-        };
-    }, [refresh]);
-
-    const prevLocaleIdRef = useRef<number | null>(activeLocaleId);
-    useEffect(() => {
-        if (prevLocaleIdRef.current !== activeLocaleId) {
-            prevLocaleIdRef.current = activeLocaleId;
+    useFocusEffect(
+        useCallback(() => {
+            setBills(null);
+            setError(null);
             void refresh();
-        }
-    }, [activeLocaleId, refresh]);
+            return () => {
+                abortRef.current?.abort();
+                abortRef.current = null;
+            };
+        }, [refresh]),
+    );
 
     return { bills, loading, error, refresh };
 }

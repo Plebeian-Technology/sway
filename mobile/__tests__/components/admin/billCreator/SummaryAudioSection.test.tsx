@@ -86,6 +86,19 @@ describe("SummaryAudioSection", () => {
         expect(mockDirectUpload).not.toHaveBeenCalled();
     });
 
+    it("keeps an audio-only edit in the saved bill's Sway locale", async () => {
+        render(<SummaryAudioSection billId={42} bill={{ sway_locale_id: 7 }} />);
+        typeInto("audio_by_line", "Sway Staff");
+        fireEvent.press(screen.getByTestId("admin-summary-audio-save"));
+
+        await waitFor(() =>
+            expect(mockApiPatch).toHaveBeenCalledWith("/bills/42?sway_locale_id=7", {
+                audio_bucket_path: "",
+                audio_by_line: "Sway Staff",
+            }),
+        );
+    });
+
     it("starts from the bill's saved audio and offers a new upload", () => {
         render(
             <SummaryAudioSection

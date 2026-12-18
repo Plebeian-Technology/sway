@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { ApiRequestError } from "../../../../src/api/errors";
 
@@ -13,9 +13,13 @@ jest.mock("../../../../src/theme/ThemeProvider", () => ({
 }));
 
 const mockNavigate = jest.fn();
+let mockFocused = true;
 jest.mock("@react-navigation/native", () => ({
     ...jest.requireActual("@react-navigation/native"),
     useNavigation: () => ({ navigate: mockNavigate }),
+    useFocusEffect: (effect: React.EffectCallback) => {
+        jest.requireActual("react").useEffect(() => (mockFocused ? effect() : undefined), [effect, mockFocused]);
+    },
 }));
 
 import BillPickerScreen from "../../../../src/screens/admin/billCreator/BillPickerScreen";
@@ -31,6 +35,8 @@ const page = {
 describe("BillPickerScreen", () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockApiGet.mockReset();
+        mockFocused = true;
     });
 
     it("lists the bills from the new bill creator page", async () => {
@@ -75,6 +81,52 @@ describe("BillPickerScreen", () => {
         fireEvent.press(await screen.findByTestId("admin-bill-picker-bill-2"));
 
         expect(mockNavigate).toHaveBeenCalledWith("AdminBillCreator", { billId: 2 });
+    });
+
+    it("refreshes after editing without showing stale rows or clearing the search", async () => {
+        const request = Promise.withResolvers<typeof page>();
+        mockApiGet.mockResolvedValueOnce(page).mockReturnValueOnce(request.promise);
+        const { rerender } = render(<BillPickerScreen />);
+        const row = await screen.findByTestId("admin-bill-picker-bill-1");
+        fireEvent.changeText(screen.getByTestId("admin-bill-picker-search-input"), "rent");
+        fireEvent.press(row);
+
+        mockFocused = false;
+        rerender(<BillPickerScreen />);
+        expect(mockApiGet).toHaveBeenCalledTimes(1);
+
+        mockFocused = true;
+        rerender(<BillPickerScreen />);
+
+        expect(mockApiGet).toHaveBeenCalledTimes(2);
+        expect(screen.queryByTestId("admin-bill-picker-bill-1")).toBeNull();
+        expect(screen.getByTestId("admin-bill-picker-loading")).toBeTruthy();
+
+        await act(async () => request.resolve({ ...page, bills: [page.bills[1]] }));
+
+        expect(screen.getByText("No bills match your search.")).toBeTruthy();
+        expect(screen.getByTestId("admin-bill-picker-search-input")).toHaveProp("value", "rent");
+        expect(screen.queryByTestId("admin-bill-picker-bill-1")).toBeNull();
+    });
+
+    it("aborts a pull-to-refresh request on blur", async () => {
+        const request = Promise.withResolvers<typeof page>();
+        mockApiGet.mockResolvedValueOnce(page).mockReturnValueOnce(request.promise);
+        const { rerender } = render(<BillPickerScreen />);
+        await screen.findByText("25-0042");
+
+        const refreshControl = () => screen.getByTestId("admin-bill-picker-screen").props.refreshControl.props;
+        act(() => refreshControl().onRefresh());
+
+        const { signal } = mockApiGet.mock.calls[1][1];
+        expect(refreshControl().refreshing).toBe(true);
+        expect(signal.aborted).toBe(false);
+
+        mockFocused = false;
+        rerender(<BillPickerScreen />);
+
+        expect(signal.aborted).toBe(true);
+        await act(async () => request.resolve({ ...page, bills: [] }));
     });
 
     it("opens the bill creator with no bill for New bill", async () => {

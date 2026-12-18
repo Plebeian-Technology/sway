@@ -29,7 +29,7 @@ export interface UsePipelineRunsResult {
     refresh: () => Promise<void>;
 }
 
-export function usePipelineRuns(): UsePipelineRunsResult {
+export function usePipelineRuns(swayLocaleId: number | null): UsePipelineRunsResult {
     const [runs, setRuns] = useState<PipelineRunRow[] | null>(null);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<Error | null>(null);
@@ -41,7 +41,7 @@ export function usePipelineRuns(): UsePipelineRunsResult {
         abortRef.current = ctrl;
         setLoading(true);
         try {
-            const res = await apiClient.get<{ runs: PipelineRunRow[] }>(Routes.adminPipelineRuns(), {
+            const res = await apiClient.get<{ runs: PipelineRunRow[] }>(Routes.adminPipelineRuns(swayLocaleId), {
                 signal: ctrl.signal,
             });
             if (ctrl.signal.aborted) return;
@@ -57,7 +57,7 @@ export function usePipelineRuns(): UsePipelineRunsResult {
                 setLoading(false);
             }
         }
-    }, []);
+    }, [swayLocaleId]);
 
     useFocusEffect(
         useCallback(() => {

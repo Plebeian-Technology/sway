@@ -77,20 +77,23 @@ const errorText = "text-sm font-open-sans-semibold text-destructive-light dark:t
 export default function PipelineStagesSection({ billId, data, refresh }: BillCreatorTabProps) {
     const { colors } = useThemeStyles();
     const { bootstrap, selectedSwayLocaleId } = useBootstrap();
-    const rawBillLocaleId = (data.bill as { sway_locale_id?: unknown } | undefined)?.sway_locale_id;
+    const rawBillLocaleId = data.bill?.sway_locale_id;
     const billLocaleId = billId != null && typeof rawBillLocaleId === "number" ? rawBillLocaleId : undefined;
-    const targetLocaleId = billLocaleId ?? selectedSwayLocaleId ?? undefined;
+    const targetLocaleId = billLocaleId ?? selectedSwayLocaleId ?? bootstrap?.locale?.id ?? null;
     const locale =
-        (targetLocaleId != null ? bootstrap?.sway_locales?.find((l) => l.id === targetLocaleId) : undefined) ??
-        bootstrap?.locale ??
-        null;
+        bootstrap?.sway_locales?.find((item) => item.id === targetLocaleId) ??
+        (bootstrap?.locale?.id === targetLocaleId ? bootstrap.locale : null);
+    const override = selectedSwayLocaleId != null && selectedSwayLocaleId !== billLocaleId ? billLocaleId : undefined;
     const [selectedStages, setSelectedStages] = useState<string[]>(
         () => (data.selected_stages as string[] | undefined) ?? DEFAULT_STAGE_KEYS,
     );
     const [downloadMissingAssets, setDownloadMissingAssets] = useState(data.download_missing_assets !== false);
     const [queued, setQueued] = useState(false);
     const { preview, load } = usePipelinePreview(billId, (data.pipeline_preview ?? null) as PipelinePreview | null);
-    const { run, loading, errorMessage, fieldErrors } = useAdminMutation<unknown>("post", Routes.adminRunPipeline());
+    const { run, loading, errorMessage, fieldErrors } = useAdminMutation<unknown>(
+        "post",
+        Routes.adminRunPipeline(override),
+    );
 
     const changeSelection = (stages: string[], dma: boolean) => {
         setSelectedStages(stages);
@@ -107,6 +110,9 @@ export default function PipelineStagesSection({ billId, data, refresh }: BillCre
 
     const selectedCount = STAGES.filter((s) => selectedStages.includes(s.key)).length;
     const bothFetchesSelected = selectedStages.includes("fetch-bills") && selectedStages.includes("fetch-hearings");
+    const downloadMissingAssetsHint = bothFetchesSelected
+        ? "Both fetch stages are checked — there is nothing to backfill."
+        : "Run earlier stages if required data is missing. With this off, bills missing prerequisites will fail.";
     const hasSelection = selectedStages.length > 0;
     const reducedAutoIncluded = (preview?.stages_auto_included ?? []).filter((stage) =>
         REDUCED_WHEN_AUTO_INCLUDED.includes(stage),
@@ -120,7 +126,7 @@ export default function PipelineStagesSection({ billId, data, refresh }: BillCre
         const response = await run({
             stages: selectedStages,
             bill_id: billId,
-            sway_locale_id: billLocaleId ?? locale?.id ?? null,
+            sway_locale_id: targetLocaleId,
             download_missing_assets: downloadMissingAssets,
         });
         if (response === undefined) return;
@@ -224,6 +230,7 @@ export default function PipelineStagesSection({ billId, data, refresh }: BillCre
                 testID="admin-pipeline-download-missing-assets"
                 accessibilityRole="switch"
                 accessibilityLabel="Download missing assets"
+                accessibilityHint={downloadMissingAssetsHint}
                 accessibilityState={{
                     disabled: bothFetchesSelected,
                     checked: bothFetchesSelected || downloadMissingAssets,
@@ -234,14 +241,13 @@ export default function PipelineStagesSection({ billId, data, refresh }: BillCre
             >
                 <View className="flex-1 gap-1">
                     <Text className={labelText}>Download missing assets</Text>
-                    <Text className={mutedText}>
-                        {bothFetchesSelected
-                            ? "Both fetch stages are checked — there is nothing to backfill."
-                            : "Run earlier stages if required data is missing. With this off, bills missing prerequisites will fail."}
-                    </Text>
+                    <Text className={mutedText}>{downloadMissingAssetsHint}</Text>
                 </View>
                 <Switch
+                    testID="admin-pipeline-download-missing-assets-switch"
                     accessible={false}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
                     onValueChange={(value) => changeSelection(selectedStages, value)}
                     disabled={bothFetchesSelected}
                     value={bothFetchesSelected || downloadMissingAssets}
@@ -264,12 +270,12 @@ export default function PipelineStagesSection({ billId, data, refresh }: BillCre
                 size="lg"
                 accessibilityState={{ busy: loading }}
                 className="mt-3"
-                disabled={!hasSelection || loading}
+                disabled={!hasSelection || loading || (billId === null && targetLocaleId === null)}
                 onPress={() => void startRun()}
             >
                 <Text className="text-center text-base font-open-sans-semibold text-primary-foreground-light dark:text-primary-foreground-dark">
-                    Run pipeline for {billId === null ? "all bills" : `bill ${billExternalId ?? ""}`} in{" "}
-                    {titleize(locale?.city ?? "")}
+                    Run pipeline for {billId === null ? "all bills" : `bill ${billExternalId ?? ""}`}
+                    {locale?.city ? ` in ${titleize(locale.city)}` : ""}
                 </Text>
             </Pressable>
             {hasSelection ? null : <Text className={`mt-1 ${mutedText}`}>Pick at least one stage to run.</Text>}

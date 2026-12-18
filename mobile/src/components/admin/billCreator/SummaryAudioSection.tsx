@@ -12,6 +12,7 @@ import { FormField } from "../../ui/FormField";
 import { Pressable } from "../../ui/Pressable";
 
 export interface CreatorBillAudio {
+    sway_locale_id?: number | null;
     audio_bucket_path?: string | null;
     audio_by_line?: string | null;
 }
@@ -37,7 +38,10 @@ export default function SummaryAudioSection({ billId, bill }: SummaryAudioSectio
     const [uploading, setUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
-    const { run, loading, errorMessage, fieldErrors } = useAdminMutation<unknown>("patch", Routes.bill(billId ?? 0));
+    const { run, loading, errorMessage, fieldErrors } = useAdminMutation<unknown>(
+        "patch",
+        Routes.bill(billId ?? 0, bill?.sway_locale_id ?? undefined),
+    );
     const busy = uploading || loading;
 
     if (billId === null) {

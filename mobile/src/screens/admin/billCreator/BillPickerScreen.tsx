@@ -5,15 +5,22 @@ import { Text } from "../../../components/ui/Text";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
+import BillCreatorSwayLocalePicker from "../../../components/admin/billCreator/BillCreatorSwayLocalePicker";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { Plus, Search } from "lucide-react-native";
 import { Pressable } from "../../../components/ui/Pressable";
 import { useThemeStyles } from "../../../theme/useThemeStyles";
 import { ListRow } from "../../../components/ui/ListRow";
+import { useBillCreatorSwayLocaleId } from "../../../hooks/admin/useBillCreatorSwayLocaleId";
 import { useBillPicker } from "../../../hooks/admin/useBillPicker";
 import type { AdminStackParamList } from "../../../navigation/types";
 
 export default function BillPickerScreen() {
+    const swayLocaleId = useBillCreatorSwayLocaleId();
+    return <BillList key={swayLocaleId} />;
+}
+
+function BillList() {
     const { colors, fonts } = useThemeStyles();
     const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
     const { bills, loading, error, refresh } = useBillPicker();
@@ -49,57 +56,64 @@ export default function BillPickerScreen() {
             data={rows}
             keyExtractor={(item) => String(item.id)}
             ListHeaderComponent={
-                matches && !error ? (
-                    <View style={{ gap: 16, paddingBottom: 12 }}>
-                        <Pressable
-                            testID="admin-bill-picker-new"
-                            size="lg"
-                            accessibilityLabel="New bill"
-                            onPress={() => navigation.navigate("AdminBillCreator", { billId: null })}
-                        >
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                                <Plus accessible={false} color={colors.accentForeground} size={20} />
-                                <Text
-                                    style={{ fontFamily: fonts.emphasis, fontSize: 17, color: colors.accentForeground }}
-                                >
-                                    New bill
-                                </Text>
-                            </View>
-                        </Pressable>
-                        <View
-                            testID="admin-bill-picker-search"
-                            style={{
-                                flexDirection: "row",
-                                alignItems: "center",
-                                gap: 8,
-                                paddingHorizontal: 12,
-                                borderRadius: 12,
-                                backgroundColor: colors.surface2,
-                            }}
-                        >
-                            <Search accessible={false} color={colors.mutedForeground} size={19} />
-                            <TextInput
-                                testID="admin-bill-picker-search-input"
-                                accessibilityLabel="Search by bill number or title"
-                                placeholder="Bill number or title"
-                                placeholderTextColor={colors.mutedForeground}
-                                clearButtonMode="while-editing"
-                                returnKeyType="search"
-                                autoCorrect={false}
-                                autoCapitalize="none"
+                <View style={{ gap: 16, paddingBottom: 12 }}>
+                    <BillCreatorSwayLocalePicker />
+                    {matches && !error ? (
+                        <>
+                            <Pressable
+                                testID="admin-bill-picker-new"
+                                size="lg"
+                                accessibilityLabel="New bill"
+                                onPress={() => navigation.navigate("AdminBillCreator", { billId: null })}
+                            >
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                                    <Plus accessible={false} color={colors.accentForeground} size={20} />
+                                    <Text
+                                        style={{
+                                            fontFamily: fonts.emphasis,
+                                            fontSize: 17,
+                                            color: colors.accentForeground,
+                                        }}
+                                    >
+                                        New bill
+                                    </Text>
+                                </View>
+                            </Pressable>
+                            <View
+                                testID="admin-bill-picker-search"
                                 style={{
-                                    flex: 1,
-                                    minHeight: 48,
-                                    fontSize: 16,
-                                    fontFamily: fonts.regular,
-                                    color: colors.foreground,
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    gap: 8,
+                                    paddingHorizontal: 12,
+                                    borderRadius: 12,
+                                    backgroundColor: colors.surface2,
                                 }}
-                                value={query}
-                                onChangeText={setQuery}
-                            />
-                        </View>
-                    </View>
-                ) : undefined
+                            >
+                                <Search accessible={false} color={colors.mutedForeground} size={19} />
+                                <TextInput
+                                    testID="admin-bill-picker-search-input"
+                                    accessibilityLabel="Search by bill number or title"
+                                    placeholder="Bill number or title"
+                                    placeholderTextColor={colors.mutedForeground}
+                                    clearButtonMode="while-editing"
+                                    returnKeyType="search"
+                                    autoCorrect={false}
+                                    autoCapitalize="none"
+                                    style={{
+                                        flex: 1,
+                                        minHeight: 48,
+                                        fontSize: 16,
+                                        fontFamily: fonts.regular,
+                                        color: colors.foreground,
+                                    }}
+                                    value={query}
+                                    onChangeText={setQuery}
+                                />
+                            </View>
+                        </>
+                    ) : null}
+                </View>
             }
             ListEmptyComponent={
                 error ? (

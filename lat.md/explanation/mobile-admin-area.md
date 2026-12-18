@@ -23,7 +23,7 @@ The seventh drawer item, labelled Admin with a `ShieldCheck` icon, exists only w
 
 While `useUserProfile()` reports `is_sway_admin === true` and bootstrap carries declared locales, the drawer renders [[mobile/src/components/SwayLocalePickerSheet.tsx#SwayLocalePickerSheet]] directly below the brand block.
 
-Admins need to switch jurisdictions from any screen, including the Feed and Admin stacks that carry no inline locale picker. Picking a locale calls `BootstrapContext.refetch(id)` to update the shared locale override and closes the drawer. [[mobile/src/hooks/admin/useBillPicker.ts#useBillPicker]] and [[mobile/src/hooks/admin/useBillCreator.ts#useBillCreator]] (for a new bill) observe the active locale through `useOptionalBootstrap` so open admin screens reload for the newly chosen jurisdiction.
+The drawer gives admins a way to switch jurisdictions even on screens without an inline picker. Choosing a locale updates the [[mobile-locale-override-design#The lifecycle of the override value|shared override]] and closes the drawer. [[mobile/src/screens/admin/billCreator/BillPickerScreen.tsx#BillPickerScreen]] watches the locale ID and remounts its bill list when it changes. [[mobile/src/hooks/admin/useBillCreator.ts#useBillCreator]] reloads a new bill for that locale. The [[mobile-bill-creator#Switching Sway locales|inline pickers]] share the same selection.
 
 ## The admin stack
 
@@ -38,6 +38,8 @@ Its first route is `AdminHub`, not `Admin`, because React Navigation warns when 
 It carries the brand header with the menu button, like every top level screen. [[mobile/src/hooks/admin/useAdminHub.ts#useAdminHub]] fetches `GET /admin`, which answers JSON to a mobile request ([[admin-hub-index#JSON shape for the mobile app]]). The hook follows `useBill`: state plus an abort guard, returning `data`, `loading`, `error` and `refresh`. Admin data never enters the offline cache. A failed request shows the server's message in an `EmptyState`.
 
 The screen groups tools by `group`, in the web hub's order (Content, Settings, Data) with unknown groups after. Each tool is a `ListRow`. A tool opens only when the map names its id and the tool is not external. Every other tool renders disabled with the description "Not on mobile yet", including the Beszel tool, whose `path` is an absolute URL for a browser.
+
+The server's internal `pipeline_runs` tool appears as Pipeline under Content, directly after Bill Creator. It opens [[mobile-admin-area#The pipeline runs screen]].
 
 Database sizes appear as one row per database (database and WAL bytes), followed by the ready and failed job counts.
 
@@ -155,11 +157,11 @@ Top Friction Points ranks the transitions by lost users or by drop-off rate, swi
 
 ## The pipeline runs screen
 
-[[mobile/src/screens/admin/PipelineRunsScreen.tsx#PipelineRunsScreen]] lists the latest 50 legislation pipeline runs in a grouped history. Each row summarizes the outcome and opens inline for details.
+[[mobile/src/screens/admin/PipelineRunsScreen.tsx#PipelineRunsScreen]] lists the latest 50 legislation pipeline runs for the selected Sway locale in a grouped history. Each row summarizes the outcome and opens inline for details.
 
-The Data group in [[mobile-admin-area#The hub screen]] describes both starting a pipeline and reviewing past runs. The "New pipeline" button appears above the history even when the list is empty. It opens [[mobile-bill-creator#The bill creator screen]] without a bill so an admin can choose stages for the current locale. Only the Run button submits the selection ([[mobile-bill-creator#Sections#The pipeline stages section]]).
+The Pipeline row in [[mobile-admin-area#The hub screen]] describes both starting a pipeline and reviewing past runs. The "New pipeline" button appears above the history even when the list is empty. It opens [[mobile-bill-creator#The bill creator screen]] without a bill so an admin can choose stages for the current locale. Only the Run button submits the selection ([[mobile-bill-creator#Sections#The pipeline stages section]]).
 
-[[mobile/src/hooks/admin/usePipelineRuns.ts#usePipelineRuns]] fetches `GET /pipeline_runs` whenever the screen gains focus so a newly queued run appears on return. Pull to refresh also reloads the list. [[app/controllers/pipeline_runs_controller.rb]] supplies the run summaries. The collapsed row shows the run number, status, bill scope, elapsed time, and available bill counts. Opening a row exposes the bill identifier, both timestamps with their exact ISO values, all counts, and the failing stage. A dash marks missing values. A failed request shows the server's message and offers a retry.
+[[mobile/src/hooks/admin/usePipelineRuns.ts#usePipelineRuns]] fetches `GET /pipeline_runs` on focus and on [[mobile-bill-creator#Switching Sway locales|Sway locale changes]]. The query includes `sway_locale_id` even when the app uses the bootstrap default. Without an ID the route retains its unfiltered history. Pull to refresh also reloads the list. [[app/controllers/pipeline_runs_controller.rb]] supplies the run summaries. The collapsed row shows the run number, status, bill scope, elapsed time, and available bill counts. Opening a row exposes the bill identifier, both timestamps with their exact ISO values, all counts, and the failing stage. A dash marks missing values. A failed request shows the server's message and offers a retry.
 
 ## The legislation proxy screen
 

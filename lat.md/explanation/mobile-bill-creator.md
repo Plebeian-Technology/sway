@@ -19,6 +19,18 @@ The search field keeps a bill when its external id or its title contains the typ
 
 Pressing a bill pushes `AdminBillCreator` with that bill's id. Pressing New bill pushes it with `billId: null`.
 
+The picker fetches on focus and cancels in-flight requests when it loses focus. When the admin returns from the editor, the old rows stay out of the list until the response reflects any edits, including a move to another Sway locale. The search text survives the return, and pull to refresh remains available.
+
+## Switching Sway locales
+
+[[mobile/src/components/admin/billCreator/BillCreatorSwayLocalePicker.tsx#BillCreatorSwayLocalePicker]] shares one Sway locale choice across [[mobile-admin-area#The pipeline runs screen]], [[mobile-bill-creator#The bill picker]] and every tab on [[mobile-bill-creator#The bill creator screen]].
+
+Clients built with Expo UI use the system picker. Older development clients use [[mobile/src/components/SwayLocalePickerSheet.tsx#SwayLocalePickerSheet]]. Both read the bootstrap choices and call the same [[mobile-locale-override-design#The lifecycle of the override value|bootstrap refetch]] as the rest of the app.
+
+A change clears the bill search, previous history and any pinned run before the next response arrives. A delayed save or queue response from the previous selection cannot replace the new screen. A new bill keeps its typed text while the Creator tab replaces its sponsor list.
+
+A saved bill belongs to its own Sway locale, so switching asks for confirmation before discarding unsaved changes and returning to the bill list or pipeline history. Cancel remounts just the picker because SwiftUI keeps the tentative selection locally. The bill’s locale reappears and the form keeps its edits. Moving the bill itself is a separate edit in [[mobile-bill-creator#Sections#The bill fields section]].
+
 ## The bill creator screen
 
 [[mobile/src/screens/admin/billCreator/BillCreatorScreen.tsx#BillCreatorScreen]] shows one bill, or a new one, with tabs for Creator, Schedule, Pipeline, Summary and Positions. The tabs wrap on narrow screens and at larger text sizes so all five labels stay visible.
@@ -44,7 +56,7 @@ The web tabs poll every five seconds, and a mobile tab polls its own path the sa
 Each list comes from the web components that tab renders. [[app/frontend/components/admin/creator/BillCreatorShell.tsx#BillCreatorShell]] picks one root component per tab, and the list holds the page props read anywhere below that root:
 
 - Every tab gets `bill` and `bill_id`.
-- Schedule adds `bills`, because its calendar and sidebar place every bill of the locale on their dates.
+- Schedule adds `bills` for the calendar and sidebar ([[mobile-bill-creator#Sections#The schedule section]]).
 - Creator and Positions both render the organizations panel, so both carry `organizations` and `tab_key`, which the panel sends back on save.
 - Creator also carries `news_articles`, which the web reads only on its Summary tab, because the phone's summary editor sits on the Creator tab and lists the citable articles ([[mobile-bill-creator#Sections#The bill fields section#Declaring news evidence]]).
 - Pipeline carries the keys that [[app/controllers/bills_controller.rb#BillsController#edit]] adds outside the shared prop builder: the activity log, the artifact mirrors and the fetched bills. The web pipeline poll list also names `testimony_claimed_affiliations`, but nothing on that tab reads it, so the mobile list leaves it out.
@@ -67,7 +79,7 @@ A mobile section that needs another prop adds the key to its tab's list.
 
 Each tab is one file in [[mobile/src/screens/admin/billCreator/tabs]], and the screen picks the file for the selected tab from a fixed map.
 
-The screen passes every tab the same props, [[mobile/src/hooks/admin/useBillCreator.ts#BillCreatorTabProps]]: the bill id (`null` for a new bill), the loaded data and `refresh`. A tab reads only the props it needs. Every tab file starts as an `EmptyState` saying the tab is not on mobile yet.
+The screen renders native sections in all five tabs. Each tab receives the same [[mobile/src/hooks/admin/useBillCreator.ts#BillCreatorTabProps|props]] and uses the data it needs. The props carry the bill id (`null` for a new bill), the loaded data and `refresh`.
 
 ## Sections
 
@@ -77,11 +89,15 @@ Porting a section adds its component to the tab file and a short section to this
 
 ### The bill fields section
 
-[[mobile/src/components/admin/billCreator/BillFieldsSection.tsx#BillFieldsSection]] includes the web form’s bill fields and locale selector. The Creator tab groups bill details, sponsor and status, dates and roll calls, and the summary so admins can scan a long form. Expanded choices mark the current value with a check.
+[[mobile/src/components/admin/billCreator/BillFieldsSection.tsx#BillFieldsSection]] includes the web form’s bill fields. The Creator tab groups bill details, sponsor and status, dates and roll calls, and the summary so admins can scan a long form. Expanded choices mark the current value with a check.
 
-It edits the locale, external id, external version, title, link, sponsor, chamber, status, the introduced and vote dates, both roll-call numbers and the summary. The audio fields belong to their own section. The web form also shows a Withdrawn On date, but the bills table has no such column and the controller does not permit it, so the phone leaves it out.
+It edits the external id, external version, title, link, sponsor, chamber, status, the introduced and vote dates, both roll-call numbers and the summary. The audio fields belong to their own section. The web form also shows a Withdrawn On date, but the bills table has no such column and the controller does not permit it, so the phone leaves it out.
 
-The locale list is the bootstrap's `sway_locales`, the same declared locales the web's admin selector offers. A saved bill starts in its own locale; a new one starts in the app's current locale and tracks global `selectedSwayLocaleId` changes (updating locale and chamber and clearing sponsor while preserving typed text). The chamber starts at the bill's chamber or the locale's default, stays fixed when the locale declares one chamber, and resets to the new default when the admin picks another locale. The Senate vote date is disabled for a locale with chambers but no Senate. The sponsor list is the one the tab loaded, so it follows the bill's locale (or the app's, for a new bill) rather than the locale picked on screen, as the web's does for a saved bill.
+A new bill follows [[mobile-bill-creator#Switching Sway locales]]. Changing the Sway locale clears the sponsor and resets an invalid or default chamber. A saved bill has a separate “Bill locale” field whose changes apply only on save. The chamber stays fixed for a single-chamber legislature. The Senate vote date is disabled for a legislature with chambers but no Senate.
+
+Changing “Bill locale” clears the saved sponsor. [[mobile/src/components/admin/billCreator/BillFieldsSection.tsx#useDestinationSponsors]] loads the destination’s active legislators from [[app/controllers/bills_controller.rb#BillsController#new|the new bill form]]. Even a bill with a provisional sponsor needs a sponsor from that list to move. A failed request offers a retry. Returning to the original locale restores its roster and saved sponsor, and late responses from other locales are ignored.
+
+When a saved bill edit or a single-bill run names a different Sway locale from the app selection, the URL carries the intended ID explicitly. Otherwise [[mobile/src/api/client.ts#withLocaleOverride]] would add the app selection as a query parameter, which takes precedence over the JSON body.
 
 Saving validates the locale, status, chamber and [[legislation-ingestion#Declared fallback associations|sponsor]] locally using the web's messages. A date typed in any shape but YYYY-MM-DD is also refused. The body carries the fields, `sway_locale_id`, `active` (the bill's value, or true), the declared `news_usage` with an empty `source_uses`, and each date as midnight UTC. A new bill goes to `POST /bills`. A saved one goes to `PATCH /bills/:id`, which reaches the same action as the web's `PUT`.
 
@@ -181,7 +197,7 @@ The phone leaves out five web pieces:
 
 [[mobile/src/components/admin/billCreator/SummaryAudioSection.tsx#SummaryAudioSection]] ports the audio controls of the web's [[app/frontend/components/admin/creator/BillCreatorSummaryAudio.tsx#BillCreatorSummaryAudio]]. The Creator tab renders it below the bill fields.
 
-The web draws these controls inside the summary field of the Creator form, not on the Summary tab, so the phone places them on the Creator tab too. The audio is two bill fields: `audio_bucket_path`, which holds either an uploaded file's signed id or a link ([[bill-creator-summary-audio#Why this is a rebuild, and why audio_bucket_path holds either an upload or a link]]), and `audio_by_line`. The fields start from the tab's `bill`.
+The web draws these controls inside the summary field of the Creator form, not on the Summary tab, so the phone places them on the Creator tab too. The audio is two bill fields: `audio_bucket_path`, which holds either an uploaded file's signed id or a link ([[bill-creator-summary-audio#Why this is a rebuild, and why audio_bucket_path holds either an upload or a link]]), and `audio_by_line`. The fields start from the tab's `bill`. An audio save carries the bill's Sway locale in the URL to protect the bill from an unrelated app selection ([[mobile-bill-creator#Sections#The bill fields section]]).
 
 Upload Audio Summary (New once the field has a value) opens the system file picker for audio. [[mobile/src/api/directUpload.ts#directUpload]] uploads the chosen file and the field then shows the returned signed id, as on the web. Pasting a link into the same field is the other way to set it. A closed picker changes nothing, and a failed upload shows its message and keeps the old value.
 
@@ -202,7 +218,9 @@ The web's info popover for the audio field becomes a line of help text above the
 
 [[mobile/src/components/admin/billCreator/BillScheduleSection.tsx#BillScheduleSection]] and [[mobile/src/components/admin/billCreator/ScheduledBillsSection.tsx#ScheduledBillsSection]] port the web Schedule tab, where an admin picks the release day of the bill of the month.
 
-The first section ports the web's selected-bill panel. It shows the bill and either a date field or, for a scheduled bill, its release day. The second ports the web sidebar: upcoming bills grouped under month headings, earliest first, then past bills and unscheduled bills. The tab needs no new props, because the picker's `bills` already carry each bill's id, external id, title and release day.
+The first section ports the web's selected-bill panel. It shows the bill and either a date field or, for a scheduled bill, its release day. The second ports the web sidebar: upcoming bills grouped under month headings, earliest first, then past bills and unscheduled bills. The `bills` prop carries each bill's id, external id, title and release day.
+
+[[app/controllers/bills_controller.rb#BillsController#bill_creator_props]] scopes the saved bill's mobile Schedule list to the bill's locale so date availability reflects the destination immediately after a move. The web Schedule still uses the locale selected for the request.
 
 The web rules that carry over:
 
@@ -232,7 +250,7 @@ The Pipeline tab's stage section lets an admin choose which pipeline stages to r
 The web rules that carry over:
 
 - Each stage has a help line and a trailing checkmark when selected. A count reads "N of 8 selected"; Select all is disabled when every stage is ticked, and Clear all when none is.
-- The Download missing assets switch stays on and disabled while both fetch stages are ticked, with the web's "nothing to backfill" line, because the server forces it on then.
+- The Download missing assets switch stays on and disabled while both fetch stages are ticked, with the web's "nothing to backfill" line, because the server forces it on then. Screen readers announce the row as a single switch with its current help text.
 - The Run button stays disabled, with "Pick at least one stage to run.", until a stage is ticked. Its label names the bill, or all bills for a new bill, and the resolved locale's city.
 - The body matches the web's: the stages in the order they were ticked, the bill id (null for a new bill, which runs every bill of the locale), the locale id and the asset choice. Single-bill runs resolve the locale id from the bill's own `sway_locale_id` so an active locale picker selection cannot send a conflicting jurisdiction, while all-bills / new-bill runs use the selected or bootstrap locale id.
 - The "Also required" note, its reduced-work line and the prerequisite warning come from the server's `pipeline_preview`, as on the web.
@@ -323,7 +341,7 @@ The web confirms the two bulk buttons in a dialog that names the count. The phon
 
 [[app/controllers/pipeline_runs_controller.rb#PipelineRunsController#force_fail]] and [[app/controllers/bills_controller.rb#BillsController#sweep_stale_pipeline_runs]] answer through `respond_after_write`. A force fail answers 200 with the failed run's summary. A wrong phrase or a run that is no longer in flight answers 422 with the `pipeline` error under `details`, as the cancel and resume refusals do. The sweep answers 200 with the number of runs it failed. The web redirects exactly as before.
 
-The phone leaves out the info popovers and tooltips, the `back_to` parameter of the web's redirects, and the web's rule that disables Force fail while a Resume, Restart or Run request posts: on the phone those controls never show for an in-flight run.
+The phone omits the web's info popovers, tooltips, `back_to` redirect parameter and rule that disables Force fail while a Resume, Restart or Run request posts. Resume and Restart appear only for a failed single-bill run. The Run button stays visible while a run is in flight, and the server refuses a duplicate request.
 
 ### The run selector section
 

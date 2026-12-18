@@ -1,3 +1,6 @@
+const withSwayLocale = (path: string, swayLocaleId?: number | null) =>
+    swayLocaleId == null ? path : `${path}?sway_locale_id=${swayLocaleId}`;
+
 export const Routes = {
     bootstrap: () => "/api/v1/bootstrap",
 
@@ -46,7 +49,7 @@ export const Routes = {
         `/admin/registration_funnel?time_range=${timeRange}` +
         (attributionKey === null ? "" : `&attribution_key=${encodeURIComponent(attributionKey)}`) +
         (traffic === "humans" ? "" : `&traffic=${traffic}`),
-    adminPipelineRuns: () => "/pipeline_runs",
+    adminPipelineRuns: (swayLocaleId?: number | null) => withSwayLocale("/pipeline_runs", swayLocaleId),
     adminLegislationProxy: () => "/admin/legislation_proxy",
     adminPartnerReports: () => "/admin/partner_reports",
     adminPartnerReport: (partnerSlug: string) => `/admin/partner_reports/${encodeURIComponent(partnerSlug)}`,
@@ -96,11 +99,11 @@ export const Routes = {
             ? "/admin/bill_creator/new?bill_creator_tab=pipeline&"
             : `/admin/bill_creator/${billId}/pipeline?`) +
         `selected_stages=${encodeURIComponent(stages.join(","))}&download_missing_assets=${downloadMissingAssets ? "1" : "0"}`,
-    adminRunPipeline: () => "/bills/run_pipeline",
+    adminRunPipeline: (swayLocaleId?: number) => withSwayLocale("/bills/run_pipeline", swayLocaleId),
 
     bills: () => "/bills",
     pastBillsOfTheMonth: () => "/past_bills_of_the_month",
-    bill: (id: number) => `/bills/${id}`,
+    bill: (id: number, swayLocaleId?: number) => withSwayLocale(`/bills/${id}`, swayLocaleId),
     billPublicTestimonyLetters: (billId: number) => `/bills/${billId}/public_testimony_letters`,
     billDiff: (billId: number) => `/bills/${billId}/diff`,
     billSummaryReports: (billId: number) => `/bills/${billId}/summary_reports`,

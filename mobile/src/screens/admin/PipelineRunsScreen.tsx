@@ -4,10 +4,12 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ChevronDown, ChevronUp, Plus } from "lucide-react-native";
 
+import BillCreatorSwayLocalePicker from "../../components/admin/billCreator/BillCreatorSwayLocalePicker";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { NativePressable } from "../../components/ui/NativePressable";
 import { Pressable } from "../../components/ui/Pressable";
 import { Text } from "../../components/ui/Text";
+import { useBillCreatorSwayLocaleId } from "../../hooks/admin/useBillCreatorSwayLocaleId";
 import { usePipelineRuns, type PipelineRunRow } from "../../hooks/admin/usePipelineRuns";
 import type { AdminStackParamList } from "../../navigation/types";
 import { useThemeStyles } from "../../theme/useThemeStyles";
@@ -148,9 +150,14 @@ const RunRow: React.FC<RunRowProps> = ({ run, separated }) => {
 
 // @lat: [[mobile-admin-area#The pipeline runs screen]]
 export default function PipelineRunsScreen() {
+    const swayLocaleId = useBillCreatorSwayLocaleId();
+    return <PipelineHistory key={swayLocaleId} swayLocaleId={swayLocaleId} />;
+}
+
+function PipelineHistory({ swayLocaleId }: { swayLocaleId: number | null }) {
     const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
     const { colors } = useThemeStyles();
-    const { runs, loading, error, refresh } = usePipelineRuns();
+    const { runs, loading, error, refresh } = usePipelineRuns(swayLocaleId);
     const visibleRuns = error ? null : runs;
     const reload = () => {
         void refresh();
@@ -170,6 +177,7 @@ export default function PipelineRunsScreen() {
                 />
             }
         >
+            <BillCreatorSwayLocalePicker />
             {visibleRuns ? (
                 <NativePressable
                     accessibilityRole="button"

@@ -143,7 +143,9 @@ describe("PipelineStagesSection", () => {
     it("locks Download missing assets on while both fetch stages are selected", async () => {
         renderSection(42, pipelineData({ download_missing_assets: false }));
 
-        expect(screen.getByRole("switch", { name: "Download missing assets" })).toBeChecked();
+        const row = screen.getByRole("switch", { name: "Download missing assets" });
+        expect(row).toBeChecked();
+        expect(row).toHaveProp("accessibilityHint", "Both fetch stages are checked — there is nothing to backfill.");
         expect(screen.getByTestId("admin-pipeline-download-missing-assets").props.accessibilityState?.disabled).toBe(
             true,
         );
@@ -154,6 +156,26 @@ describe("PipelineStagesSection", () => {
         expect(isChecked("admin-pipeline-download-missing-assets")).toBe(false);
         fireEvent.press(screen.getByTestId("admin-pipeline-download-missing-assets"));
         expect(isChecked("admin-pipeline-download-missing-assets")).toBe(true);
+        await settlePreview();
+    });
+
+    it("exposes Download missing assets as one switch with an explanatory hint", async () => {
+        renderSection(42, pipelineData({ selected_stages: ["generate-diffs"] }));
+
+        const row = screen.getByRole("switch", { name: "Download missing assets" });
+        expect(screen.getAllByRole("switch")).toHaveLength(1);
+        expect(row).toHaveProp(
+            "accessibilityHint",
+            "Run earlier stages if required data is missing. With this off, bills missing prerequisites will fail.",
+        );
+        const visualSwitch = screen.getByTestId("admin-pipeline-download-missing-assets-switch", {
+            includeHiddenElements: true,
+        });
+        expect(visualSwitch).toHaveProp("accessibilityElementsHidden", true);
+        expect(visualSwitch).toHaveProp("importantForAccessibility", "no-hide-descendants");
+
+        fireEvent.press(row);
+        expect(row).not.toBeChecked();
         await settlePreview();
     });
 
@@ -241,7 +263,10 @@ describe("PipelineStagesSection", () => {
         fireEvent.press(screen.getByTestId("admin-pipeline-run"));
 
         await waitFor(() => expect(mockApiPost).toHaveBeenCalledTimes(1));
-        expect(mockApiPost.mock.calls[0][1]).toMatchObject({ bill_id: 42, sway_locale_id: 7 });
+        expect(mockApiPost).toHaveBeenCalledWith(
+            "/bills/run_pipeline?sway_locale_id=7",
+            expect.objectContaining({ bill_id: 42, sway_locale_id: 7 }),
+        );
     });
 
     it("sends the bill's sway_locale_id instead of selectedSwayLocaleId even if absent from bootstrap.sway_locales", async () => {
