@@ -7,6 +7,7 @@ Recipes for tasks that recur, written as ordered steps. Each one assumes the rea
 - [Add an admin-gated endpoint](add-an-admin-endpoint.md) — Adding a controller that only a Sway admin may reach takes three edits, not one. The guard alone passes its own tests while leaking data, so the allowlist and the shared example exist to make the omission loud. Background: \[\[identity-and-access#The admin gate is a lint rule\]\].
 - [Archive bills after a session rollover](archive-previous-session-bills.md) — Archive a locale's older unfeatured bills after its new session starts. \[\[bill-session-archiving\]\] defines eligibility and the preserved history.
 - [[assess-security-baseline]] — Compare current evidence with the security baseline.
+- [[isolated-development-pilot]] — Trial Sway and Open Legislator in a local sandbox with separate development credentials.
 - [Consolidate reviewed house organizations](consolidate-house-organization.md) — Preview approved IDs, resolve conflicts and verify the merged records.
 - [Litestream — replication and restore runbook](litestream-restore.md) — **The addresses and account names are not in this file.** They describe one installation, and this repository is public.
 - [Measure OCR on testimony scans](measure-ocr-on-testimony-scans.md) — Measure production host OCR cost on scanned testimony PDFs that failed native text extraction because they carry no text layer.

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+lab=sway-lab
+sway=$(cd "$(dirname "$0")/../.." && pwd -P)
+legislator=${OPEN_LEGISLATOR_DIR:-"$(dirname "$sway")/open-legislator"}
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+
+head_of() {
+    local repo=$1
+    [[ -d "$repo" && -e "$repo/.git" ]] || fail "Expected a Git checkout at $repo"
+    git -C "$repo" rev-parse --verify 'HEAD^{commit}'
+}
+
+check_daemon() {
+    local host guest
+    host=$(docker info --format '{{.ID}}')
+    guest=$(sbx exec "$lab" docker info --format '{{.ID}}')
+    [[ -n "$host" && -n "$guest" && "$host" != "$guest" ]] || fail "Could not establish separate Docker engines."
+    sbx exec "$lab" docker compose version
+    sbx exec "$lab" sh -ec '
+        for tool in git tar; do command -v "$tool" >/dev/null; done
+        for name in BW_SESSION BW_PASSWORD BWS_ACCESS_TOKEN RAILS_MASTER_KEY SSH_AUTH_SOCK; do
+            if printenv "$name" >/dev/null; then echo "Unexpected guest variable: $name" >&2; exit 1; fi
+        done
+    '
+    echo "Distinct Docker IDs. Guest Compose is available."
+}
+
+# @lat: [[isolated-development-pilot#Seed the two repositories]]
+snapshot() {
+    local repo=$1 name=$2 revision=$3
+    git -C "$repo" archive --format=tar "$revision" -- . \
+        ':(exclude,glob)**/.env' ':(exclude,glob)**/.env.*' \
+        ':(exclude,glob)**/*.key' ':(exclude,glob)**/*.pem' \
+        ':(exclude,glob)**/*.sqlite3*' ':(exclude,glob)**/*.kdbx' \
+        ':(exclude,glob)**/*.enc' ':(exclude,glob)**/.netrc' \
+        ':(exclude,glob)**/.npmrc' ':(exclude)deploy/config/sway.env' |
+        sbx exec -i "$lab" sh -ec '
+            cd "$HOME/workspace"
+            mkdir "$1"
+            cd "$1"
+            tar -xf -
+            git init -q -b pilot
+            git add -f -- .
+            git -c user.name=Pilot -c user.email=pilot@example.invalid commit -qm "Pilot base $2"
+        ' sh "$name" "$revision"
+}
+
+case "${1:-}" in
+    check)
+        first=$(head_of "$sway")
+        second=$(head_of "$legislator")
+        printf 'Sway %s\nOpen Legislator %s\n' "$first" "$second"
+        command -v sbx || fail "Install the Docker Sandboxes CLI on the Mac first."
+        docker compose version
+        sbx ls
+        ;;
+    create)
+        sbx create --name "$lab" --skills off --static-mcp none codex
+        sbx policy ls "$lab"
+        ;;
+    verify) check_daemon ;;
+    seed)
+        [[ $# == 3 ]] || fail "Usage: pilot seed SWAY_COMMIT OPEN_LEGISLATOR_COMMIT"
+        [[ "$(head_of "$sway")" == "$2" && "$(head_of "$legislator")" == "$3" ]] || fail "Run check again and review both revisions."
+        check_daemon
+        sbx exec "$lab" sh -ec 'mkdir -p "$HOME/workspace"; cd "$HOME/workspace"; test ! -e sway && test ! -e open-legislator'
+        snapshot "$sway" sway "$2"
+        snapshot "$legislator" open-legislator "$3"
+        echo "Seeded both projects in the guest workspace."
+        ;;
+    *) fail "Usage: pilot check | create | verify | seed SWAY_COMMIT OPEN_LEGISLATOR_COMMIT" ;;
+esac

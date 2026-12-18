@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/sway/scripts/agent-lab" "$tmp/bin" "$tmp/guest"
+pilot="$tmp/sway/scripts/agent-lab/pilot"
+cp "$(dirname "$0")/pilot" "$pilot"
+export OPEN_LEGISLATOR_DIR="$tmp/open-legislator"
+export PATH="$tmp/bin:$PATH" GUEST="$tmp/guest"
+unset BW_SESSION BW_PASSWORD BWS_ACCESS_TOKEN RAILS_MASTER_KEY SSH_AUTH_SOCK
+cat > "$tmp/bin/docker" <<'DOCKER'
+#!/bin/sh
+case "$1" in
+    info) echo "${ENGINE:-host}" ;;
+    compose) exit 0 ;;
+    *) exit 1 ;;
+esac
+DOCKER
+cat > "$tmp/bin/sbx" <<'SBX'
+#!/bin/sh
+set -eu
+case "$1" in
+    ls) exit 0 ;;
+    create) test "$*" = "create --name sway-lab --skills off --static-mcp none codex" ;;
+    policy) test "$*" = "policy ls sway-lab" ;;
+    exec)
+        shift
+        if [ "$1" = "-i" ]; then shift; fi
+        test "$1" = sway-lab
+        shift
+        export HOME="$GUEST" ENGINE="${FAKE_ENGINE:-guest}"
+        exec "$@"
+        ;;
+    *) exit 1 ;;
+esac
+SBX
+chmod +x "$tmp/bin/docker" "$tmp/bin/sbx"
+cd "$tmp"
+for repo in sway open-legislator; do
+    git init -q "$repo"
+    mkdir "$repo/config"
+    for path in README .env .env.local config/master.key config/credentials.yml.enc copy.sqlite3-wal; do
+        echo fixture > "$repo/$path"
+    done
+    git -C "$repo" add -f .
+    git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm fixture
+    echo dirty > "$repo/README"
+    touch "$repo/untracked"
+done
+first=$(git -C sway rev-parse HEAD)
+second=$(git -C open-legislator rev-parse HEAD)
+"$pilot" check
+"$pilot" create
+if FAKE_ENGINE=host "$pilot" verify; then exit 1; fi
+if BW_SESSION=fixture "$pilot" verify; then exit 1; fi
+if "$pilot" seed wrong "$second"; then exit 1; fi
+"$pilot" seed "$first" "$second"
+if "$pilot" seed "$first" "$second"; then exit 1; fi
+for repo in sway open-legislator; do
+    dir="$GUEST/workspace/$repo"
+    test "$(cat "$dir/README")" = fixture
+    test "$(git -C "$dir" rev-list --count HEAD)" = 1
+    test -z "$(git -C "$dir" remote)"
+    for path in untracked .env .env.local config/master.key config/credentials.yml.enc copy.sqlite3-wal; do
+        test ! -e "$dir/$path"
+    done
+done
+echo "Pilot fixture tests passed"
