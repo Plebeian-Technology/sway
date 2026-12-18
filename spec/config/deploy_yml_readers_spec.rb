@@ -45,6 +45,41 @@ RSpec.describe "readers of config/deploy.yml" do
     expect(stdout.strip).to end_with("@#{override_host}:#{keyfile_path}")
   end
 
+  it "grants only the writer UID read access and preserves the old key when the grant fails" do
+    Dir.mktmpdir("litestream-key", Rails.root.join("tmp").tap(&:mkpath)) do |dir|
+      key = File.join(dir, "gcs-key.json")
+      grant = File.join(dir, "grant")
+      File.write(File.join(dir, "ssh"), <<~SH)
+        #!/bin/bash
+        exec sh -c "${!#}"
+      SH
+      File.write(File.join(dir, "setfacl"), <<~SH)
+        #!/bin/sh
+        echo "$1 $2" > "$GRANT"
+        test -s "$3" && test "$DENY" != 1
+      SH
+      File.chmod(0o700, File.join(dir, "ssh"), File.join(dir, "setfacl"))
+      credential = {type: "service_account", project_id: "test", private_key: "sample", client_email: "test@example.invalid"}.to_json
+      command = [
+        "/usr/bin/env", "PATH=#{dir}:#{ENV.fetch("PATH")}", "SWAY_SECRETS_ADAPTER=env", "GRANT=#{grant}",
+        "SWAY_HOST=test.invalid", "SWAY_KEYFILE_PATH=#{key}",
+        "LITESTREAM_GCS_SERVICE_ACCOUNT_JSON=#{credential}", "LITESTREAM_GCS_READER_JSON=#{credential}"
+      ]
+      script = Rails.root.join("scripts", "provision-litestream-key.sh").to_s
+      File.write(key, "previous")
+      expect(Sway::Subprocess.capture3(*command, "DENY=1", script).last.exitstatus).not_to eq(0)
+      expect(File.read(key)).to eq("previous")
+      _, error, status = Sway::Subprocess.capture3(*command, script)
+      expect(status.exitstatus).to eq(0), error
+      expect(File.read(grant).strip).to eq("-m u:100:r--")
+      expect(File.read(key)).to eq(credential)
+      File.delete(grant)
+      expect(Sway::Subprocess.capture3(*command, script, "--reader", "standby.invalid").last.exitstatus).to eq(0)
+      expect(File).not_to exist(grant)
+      expect(File.stat(key).mode & 0o777).to eq(0o600)
+    end
+  end
+
   # The examples above pin the ONE reader that exists today. This one notices a
   # second one being added, because the next person to read this file will copy
   # the shape that is already there — and the broken shape is the shorter one.

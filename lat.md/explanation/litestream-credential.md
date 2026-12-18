@@ -12,11 +12,7 @@ Getting that file onto the right machine, with the right permissions, has severa
 
 The native client reads the provider's standard credential chain: a service-account JSON file plus the variable naming it. It cannot take the JSON from an environment variable.
 
-The Litestream image is distroless, so nothing inside the container can turn one
-into the other either. The file therefore has to exist on the host before the
-accessory boots. The alternative replica type that would have needed no file is
-not usable against this provider, for reasons recorded beside the replication
-configuration itself.
+The accessory starts the replication binary directly. The file must exist on the host before the accessory boots. The replication configuration explains why the alternate replica type cannot be used with this provider.
 
 The credential never lands in the working tree: it goes from the password
 manager straight down the SSH pipe to the host. Pushing it is idempotent, so
@@ -62,14 +58,9 @@ place in cloud storage corrupt each other's history.
 
 The key lives under the deploy account's own home rather than under a system directory.
 
-The deploy account has no passwordless elevation, and a non-interactive SSH
-session has no terminal to prompt on, so requiring it would make the push
-unrunnable from a deploy. Nothing is lost: the file is `0600` inside a `0700`
-directory, and the Litestream container runs as root and reads it through the
-bind mount either way. Anyone who can become the deploy account can already
-deploy arbitrary containers to the host, so root-owning the file would not raise
-the bar — and it keeps every machine identical, with no per-host elevation rule
-and no second SSH identity.
+The deploy account owns the credential in a private directory. [[scripts/provision-litestream-key.sh]] prepares a new file before replacing the old one. For the writer, a POSIX access control list grants read access only to the additional UID configured in [[config/deploy.yml]]. The standby reader stays owner-only. A failed grant leaves the previous credential intact.
+
+Litestream uses the Rails UID and GID to write SQLite sidecars and replication state. With all capabilities dropped, even UID zero cannot bypass ordinary file permissions. The credential mount is read-only. Docker checks access to the key, directory and database. The [[replication-lag-check-job-design#ReplicationHeartbeat holds exactly one row|replication monitor]] separately checks cloud progress.
 
 ## Why the accessory is restarted after each deploy
 

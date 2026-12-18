@@ -333,13 +333,7 @@ accessories:
         # write access to the database's directory, not just the file.
         volumes:
             - <%= sway_storage_dir %>:/data
-            # Written by scripts/provision-litestream-key.sh (via deploy.sh),
-            # deliberately not a Kamal `files:` upload, so the credential
-            # never enters the working tree — that script reads this line to
-            # know where to write it. Lives under the deploy user's home, not
-            # /etc: that account has no passwordless sudo and no TTY to
-            # prompt on over SSH. 0600 in a 0700 dir; the container runs as
-            # root, so it still reads through this mount.
+            # @lat: [[litestream-credential#Why the key file needs no elevated privileges]]
             - <%= sway_keyfile_path %>:/etc/litestream/gcs-key.json:ro
         files:
             - config/litestream/litestream.yml.erb:/etc/litestream.yml
@@ -349,6 +343,8 @@ accessories:
                 # standard credential chain, which looks at this variable.
                 GOOGLE_APPLICATION_CREDENTIALS: /etc/litestream/gcs-key.json
         options:
+            user: "100:101"
+            health-cmd: "test -r /etc/litestream/gcs-key.json && test -w /data && test -w /data/production.sqlite3"
             cap-drop: ["ALL"]
             security-opt: ["no-new-privileges:true"]
 

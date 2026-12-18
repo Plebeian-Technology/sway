@@ -75,8 +75,9 @@ Recover from replication stall alerts without destroying local database state.
 Do not run the destructive "Full restore after data loss" procedure when responding to STALL_ALARM on a healthy host: `storage/production.sqlite3` on the host is live, intact, and ahead of the stalled GCS replica.
 
 1. Inspect the copier logs with `kamal accessory logs litestream -f` to see whether Litestream is failing authentication on `/etc/litestream/gcs-key.json`, encountering network or permission errors on `gs://$SWAY_GCS_BUCKET_DB`, or stopped.
-2. Re-push the GCS service-account keyfile from your secret store if needed via `scripts/provision-litestream-key.sh` and restart the accessory with `kamal accessory reboot litestream`.
-3. Verify a higher LTX segment number appears under `gs://$SWAY_GCS_BUCKET_DB/$SWAY_LITESTREAM_PATH/ltx/` via `gcloud storage ls -r gs://$SWAY_GCS_BUCKET_DB/$SWAY_LITESTREAM_PATH/ltx/` and confirm the next `ReplicationLagCheckJob` run emits the info-level recovery event.
+2. Check that the serving host has `setfacl` from the `acl` package. Run `scripts/provision-litestream-key.sh` to install the writer key and its [[litestream-credential#Why the key file needs no elevated privileges|read permission]]. Run `kamal accessory reboot litestream` to mount the new file.
+3. On the host, run `docker exec litestream sh -ec 'id; test -r /etc/litestream/gcs-key.json && test -w /data && test -w /data/production.sqlite3'`. Verify the UID and GID match the database owner.
+4. Verify a higher LTX segment number appears under `gs://$SWAY_GCS_BUCKET_DB/$SWAY_LITESTREAM_PATH/ltx/` via `gcloud storage ls -r gs://$SWAY_GCS_BUCKET_DB/$SWAY_LITESTREAM_PATH/ltx/` and confirm the next `ReplicationLagCheckJob` run emits the info-level recovery event.
 
 ### The cron monitor — the one piece of this that lives only in Sentry
 

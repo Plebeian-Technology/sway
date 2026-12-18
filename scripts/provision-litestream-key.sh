@@ -32,13 +32,16 @@ read_deploy_config() {
         puts(c.dig("ssh", "user") || "root")
         puts Array(c.dig("ssh", "keys")).first.to_s
         puts vol.split(":").first
+        puts a.fetch("options").fetch("user").split(":").first
     '
 }
 
-{ read -r DEPLOY_HOST; read -r SSH_USER; read -r SSH_KEY; read -r REMOTE_PATH; } < <(read_deploy_config)
+{ read -r DEPLOY_HOST; read -r SSH_USER; read -r SSH_KEY; read -r REMOTE_PATH; read -r REPLICA_UID; } < <(read_deploy_config)
 
 [[ -n "${SSH_USER:-}"    ]] || fail "could not resolve ssh.user from config/deploy.yml"
 [[ -n "${REMOTE_PATH:-}" ]] || fail "could not resolve the keyfile path from config/deploy.yml"
+
+[[ "$REPLICA_UID" =~ ^[1-9][0-9]*$ ]] || fail "Litestream requires a non-root numeric UID"
 
 PRINT_ONLY=0
 READER=0
@@ -117,14 +120,21 @@ REMOTE_DIR="$(dirname "$REMOTE_PATH")"
 for host in "${HOSTS[@]}"; do
     echo "  -> $SSH_USER@$host:$REMOTE_PATH"
 
-    # umask 077 first so the directory is 0700 and the file is created 0600 —
-    # there is never a window in which the credential is world-readable.
-    printf '%s' "$KEY_JSON" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$host" \
-        "umask 077 \
-         && mkdir -p '$REMOTE_DIR' \
-         && cat > '$REMOTE_PATH' \
-         && chmod 600 '$REMOTE_PATH'" \
-        || fail "failed to write $REMOTE_PATH on $host"
+    # @lat: [[litestream-credential#Why the key file needs no elevated privileges]]
+    grant_read=""
+    if [[ "$READER" == 0 ]]; then
+        grant_read="setfacl -m u:$REPLICA_UID:r-- \"\$tmp\""
+    fi
+    printf '%s' "$KEY_JSON" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$host" "
+        set -eu
+        umask 077
+        mkdir -p '$REMOTE_DIR'
+        tmp=\$(mktemp '$REMOTE_PATH.XXXXXX')
+        trap 'rm -f \"\$tmp\"' EXIT
+        cat > \"\$tmp\"
+        $grant_read
+        mv -f \"\$tmp\" '$REMOTE_PATH'
+    " || fail "failed to install $REMOTE_PATH on $host"
 
     # Read back mode/owner/size — never contents — so a silent partial write
     # cannot pass as success.

@@ -294,6 +294,14 @@ RSpec.describe "config/deploy.yml" do
       expect(options["security-opt"]).to eq(["no-new-privileges:true"])
     end
 
+    it "runs Litestream as the database owner with a read-only credential and checks both mounts" do
+      replica = deploy_config.dig("accessories", "litestream")
+      key = replica.dig("env", "clear", "GOOGLE_APPLICATION_CREDENTIALS")
+      expect(replica.dig("options", "user")).to eq("100:101")
+      expect(replica.fetch("volumes")).to include("#{SwayDeployConfig.fetch("SWAY_KEYFILE_PATH")}:#{key}:ro")
+      expect(replica.dig("options", "health-cmd")).to include("test -r #{key}", "test -w /data &&", "test -w /data/production.sqlite3")
+    end
+
     it "drops all capabilities and prevents privilege escalation on cloudflare_tunnel, litestream, and beszel" do
       %w[cloudflare_tunnel litestream beszel].each do |accessory_name|
         options = deploy_config.dig("accessories", accessory_name, "options")
