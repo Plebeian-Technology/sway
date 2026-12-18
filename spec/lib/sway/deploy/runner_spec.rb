@@ -104,6 +104,11 @@ RSpec.describe "Sway::Deploy::Runner" do
     helper.write_fake("ssh", <<~SH)
       last="${@: -1}"
       case "$last" in
+        "bash -se")
+          printf 'cmd:ssh:pipelines\\n' >> "$SWAY_TEST_EVENT_LOG"
+          printf 'SWAY_PIPELINES=%s\\n' "${SWAY_TEST_PIPELINES:-[]}"
+          exit 0
+          ;;
         *"bash -s"*)
           printf 'cmd:ssh:verify-pi\\n' >> "$SWAY_TEST_EVENT_LOG"
           exit 0
@@ -280,6 +285,7 @@ RSpec.describe "Sway::Deploy::Runner" do
       expected_sequence = [
         "cmd:bw unlock --raw kamal_env=from-kamal-env overwritten=new-value",
         "cmd:bw sync kamal_env=from-kamal-env overwritten=new-value",
+        "cmd:ssh:pipelines",
         "cmd:bundle install rails_env=production",
         "cmd:gcloud storage cp --recursive #{File.realpath(dir)}/storage/geojson gs://sway-test-assets/",
         "cmd:gcloud storage cp --recursive #{File.realpath(dir)}/db/seeds/data gs://sway-test-assets/seeds/",
@@ -359,6 +365,7 @@ RSpec.describe "Sway::Deploy::Runner" do
       expect(result.exit_status).to eq(0), "stdout:\n#{result.stdout}\nstderr:\n#{result.stderr}"
 
       events = File.readlines(event_log, chomp: true)
+      expect(events).not_to include("cmd:ssh:pipelines")
       expect(events).not_to include("cmd:ssh:verify-pi")
       expect(result.stdout).to include("  skip  scripts/verify-pi.sh: it runs only for a production redeploy\n")
 
@@ -379,6 +386,22 @@ RSpec.describe "Sway::Deploy::Runner" do
       ])
       expect(result.stdout).to include("took    0m ")
       expect(result.stdout).to include("(exit 0)")
+    end
+  end
+
+  it "refuses unattended production rollout before uploads even with --skip-preflight" do
+    Dir.mktmpdir("sway-active-run", deploy_tmp_dir) do |dir|
+      event_log = prepare_workspace.call(dir)
+      install_default_fakes.call(self)
+      result = run_deploy_entry_point(
+        "scripts/deploy/deploy.rb", "--skip-preflight",
+        settings: base_settings,
+        env: {"SWAY_TEST_EVENT_LOG" => event_log, "SWAY_TEST_PIPELINES" => '[[88,"fetching_bills"]]'},
+        chdir: dir
+      )
+      expect(result.exit_status).to eq(1)
+      expect(result.stderr).to include("#88 (fetching_bills)", "terminal")
+      expect(File.read(event_log)).not_to include("cmd:bundle", "cmd:gcloud", "cmd:kamal")
     end
   end
 

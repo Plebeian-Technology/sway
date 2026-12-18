@@ -1,0 +1,7 @@
+class PipelineGuardSpecContext < Object
+  def input: () -> StringIO
+  def guard: () -> Sway::Deploy::PipelineGuard
+  def probe_output: () -> String
+  def result: () -> Sway::Deploy::Command::Result
+  def array_including: (String) -> untyped
+end

@@ -12,6 +12,7 @@ require_relative "kamal_env"
 require_relative "legislation_proxy_image"
 require_relative "litestream_key"
 require_relative "pdf_extractor"
+require_relative "pipeline_guard"
 require_relative "practice_guard"
 require_relative "preflight"
 require_relative "release_metadata"
@@ -159,6 +160,12 @@ module Sway
         return preflight_rc if preflight_rc != 0
         return 0 if args.preflight_only?
 
+        approved = nil
+        if args.target.empty? && !args.initial_deploy?
+          approved = PipelineGuard.new(out: @err).confirm
+          return 1 unless approved
+        end
+
         bundle_rc = BundleInstall.run(out: @out)
         return bundle_rc if bundle_rc != 0
 
@@ -194,6 +201,7 @@ module Sway
         end
 
         kamal_result = KamalDeploy.run(
+          env: {"SWAY_APPROVED_PIPELINES" => approved},
           target: args.target,
           initial_deploy: args.initial_deploy?,
           no_build: args.no_build?,

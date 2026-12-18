@@ -19,6 +19,14 @@ if [ -z "${OPEN_STATES_API_KEY:-}" ]; then
   exit 1
 fi
 
+# @lat: [[deploy-preflight#Active pipelines during a production redeploy]]
+if [ -z "${KAMAL_DESTINATION:-}" ] && { [ -n "${SWAY_APPROVED_PIPELINES:-}" ] || [ "${KAMAL_COMMAND:-}" = redeploy ]; }; then
+  guard_dir=$(cd "$(dirname "$0")/../../lib/sway/deploy" && pwd)
+  ruby -r "$guard_dir/pipeline_guard" -e '
+    exit Sway::Deploy::PipelineGuard.new.recheck(ARGV.fetch(0))
+  ' "${SWAY_APPROVED_PIPELINES:-none}"
+fi
+
 warn_only=1
 
 # The image store's address is not written here — the repo is public. Read it

@@ -1,0 +1,16 @@
+module Sway
+  module Deploy
+    class PipelineGuard
+      PROBE: String
+      @input: IO
+      @out: Command::_EchoTarget
+      def initialize: (?input: IO, ?out: Command::_EchoTarget) -> void
+      def confirm: () -> String?
+      def recheck: (String approved) -> bool
+      private
+      def describe_runs: (Hash[Integer, String] runs) -> void
+      def active_runs: () -> Hash[Integer, String]?
+      def unavailable: () -> nil
+    end
+  end
+end

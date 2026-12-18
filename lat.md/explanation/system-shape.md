@@ -338,7 +338,7 @@ Once those checks pass, [[lib/sway/deploy/runner.rb#Runner#run|Runner#run]] reco
 6. [[lib/sway/deploy/kamal_env.rb#KamalEnv|Sway::Deploy::KamalEnv]] parses `.env.kamal` and writes each entry into `ENV`, overwriting existing values.
 7. [[lib/sway/deploy/secrets_unlock.rb#SecretsUnlock|Sway::Deploy::SecretsUnlock]] unlocks and syncs the configured secret store and exports `BW_SESSION` when present.
 8. [[lib/sway/deploy/preflight.rb#Preflight|Sway::Deploy::Preflight]] checks registry reachability, name resolution, serving-machine readiness, and release notes unless `--skip-preflight` is set without `--preflight-only`. A `--preflight-only` run returns 0 here.
-9. [[lib/sway/deploy/bundle_install.rb#BundleInstall|Sway::Deploy::BundleInstall]] runs `bundle install` with `RAILS_ENV=production`.
+9. Production redeploys check [[deploy-preflight#Active pipelines during a production redeploy|active pipelines]] before installation. [[lib/sway/deploy/bundle_install.rb#BundleInstall|Sway::Deploy::BundleInstall]] runs `bundle install` with `RAILS_ENV=production`.
 10. [[lib/sway/deploy/file_upload.rb#FileUpload|Sway::Deploy::FileUpload]] syncs GeoJSON and seed assets to Google Cloud Storage unless `--skip-file-upload` is set.
 11. [[lib/sway/deploy/release_metadata.rb#ReleaseMetadata|Sway::Deploy::ReleaseMetadata]] computes and exports `SWAY_RELEASE_VERSION`, `SWAY_RELEASE_SHA`, `SWAY_PREVIOUS_SHA`, `SWAY_DEPLOYED_AT`, and `SWAY_UNCOMMITTED_DIGEST` unless `--no-build` is set.
 12. [[lib/sway/deploy/litestream_key.rb#LitestreamKey|Sway::Deploy::LitestreamKey]] provisions the Litestream service-account keyfile on production.

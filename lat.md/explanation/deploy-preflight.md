@@ -52,3 +52,13 @@ machine still runs for both.
 `--skip-preflight` exists for a check that is wrong about a deploy that would
 work. `--preflight-only` runs the checks and stops, so a fix can be confirmed
 without starting a deploy.
+
+## Active pipelines during a production redeploy
+
+[[lib/sway/deploy/pipeline_guard.rb#PipelineGuard]] asks the running web container for active pipelines before uploads. Restarting the jobs container can interrupt work, so the deploy needs a decision while there is still time to stop.
+
+The probe uses the target's existing SSH connection and [[app/models/legislation_pipeline_run.rb#LegislationPipelineRun|the deployed run model]] to cover every locale and stage, including queued work. It works before the [[pipeline-status-api|status API]] is installed and requires no additional API credential. A failed or unreadable probe stops the rollout.
+
+Only an explicit `y` or `yes` in a terminal approves the listed run IDs. Empty input, EOF and unattended execution with active runs stop the deploy. The [[.kamal/hooks/pre-deploy|Kamal hook]] checks those IDs again after the build. A new run stops the rollout so the operator can review it on the next invocation. A run can still start between that check and the container switch.
+
+Practice targets, first installations and preflight-only checks skip the prompt. Skipping connectivity preflight leaves the pipeline guard in place. A direct Kamal redeploy has no prior approvals.
