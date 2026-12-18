@@ -726,7 +726,7 @@ RSpec.describe "Bill pipeline runs", type: :request do
       fresh = create(:legislation_pipeline_run, status: "queued")
       progressing = create(:legislation_pipeline_run, status: "fetching_law", created_at: 1.day.ago)
       owned = create(:legislation_pipeline_run, status: "running", updated_at: 5.hours.ago)
-      allow(LegislationPipelineRun).to receive(:solid_queue_job_exists_for?).with(owned).and_return(true)
+      allow(LegislationPipelineRun).to receive(:solid_queue_job_exists_for?).with(owned, ignore_failed_by: anything).and_return(true)
 
       post sweep_stale_pipeline_runs_bills_path
 

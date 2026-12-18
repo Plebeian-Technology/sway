@@ -21,7 +21,7 @@ Set, not saved: the transition's own UPDATE carries it, so no reader ever sees a
 
 ## Why the run is marked failed, not cancelled
 
-Failed, not cancelled — nobody decided anything, and failed is the status the Resume control reads.
+A stopped worker leaves a failed run. Cancellation records an operator decision.
 
 ## Why abandonment_message dashes the stage name
 
@@ -31,7 +31,7 @@ The stage name is converted from underscored (`fetch_law`) to dashed (`fetch-law
 
 It answers the question the screen raises: why does a run that was working now say failed.
 
-The message is built for the operator reading the failed status on the Run pipeline control, not for logs — hence the full sentence wording instead of a terse status string.
+The run timestamp records its last update. Work inside a stage can continue after that timestamp, so the message avoids claiming the worker stopped at that instant. Only a single-bill run offers [[pipeline-terminal-alert-remedy-wording#Why the remedy names Resume/Restart only on a failed single-bill run|Resume]]. An all-bills run needs a new run.
 
 ## Why per-stage status is ever written directly, bypassing the state machine
 

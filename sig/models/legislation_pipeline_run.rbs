@@ -23,7 +23,7 @@ class LegislationPipelineRun < ApplicationRecord
 
   def abandoned?: () -> bool
   def orphan?: () -> bool
-  def self.solid_queue_job_exists_for?: (LegislationPipelineRun) -> bool
+  def self.solid_queue_job_exists_for?: (LegislationPipelineRun, ?ignore_failed_by: ActiveSupport::TimeWithZone?) -> bool
   # @lat: [[llm-summaries#Batch summarisation#Why resume draws the same line as abandonment]]
   def summary_batch_awaited?: () -> bool
   # @lat: [[llm-summaries#Batch summarisation#Why chunking is a progress decision, not a cost one]]

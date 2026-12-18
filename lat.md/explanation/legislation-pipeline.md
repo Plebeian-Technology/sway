@@ -448,7 +448,9 @@ The controller's private Solid Queue lookup wrapper delegates to the model query
 
 ### Stuck runs require evidence of abandonment
 
-The Bill Creator's stuck-run count and cleanup action use the same abandonment rule as scheduled recovery: an unfinished run has had no update for four hours and has no unfinished pipeline job.
+The Bill Creator's stuck-run count, cleanup action and scheduled recovery share the [[legislation-pipeline-run-orphan-detection#Abandoned runs: a second, separate check|abandonment rule]].
+
+Solid Queue leaves the finish time empty when a worker dies and records a failed execution. Counting that row as active would keep a stopped run open until queue retention removed it. The failure starts a fresh grace period for a retry.
 
 An active run alone is not evidence of a stalled worker. Runs awaiting a live
 summary batch remain protected even after four hours, and a queue lookup error

@@ -32,11 +32,23 @@ RSpec.describe PipelineRunsController, "#solid_queue_job_exists_for?", type: :re
       end
     end
 
+    @created_failures_table = !conn.table_exists?(:solid_queue_failed_executions)
+    if @created_failures_table
+      conn.create_table(:solid_queue_failed_executions) do |t|
+        t.bigint :job_id, null: false, index: {unique: true}
+        t.datetime :created_at, null: false
+      end
+    end
+
     test_job_model = Class.new(ApplicationRecord) do
       # An anonymous ActiveRecord subclass; the type checker reads the Class.new body as Object.
       self.table_name = "solid_queue_jobs" # steep:ignore
     end
+    test_failure_model = Class.new(ApplicationRecord) do
+      self.table_name = "solid_queue_failed_executions" # steep:ignore
+    end
     stub_const("SolidQueue::Job", test_job_model)
+    stub_const("SolidQueue::FailedExecution", test_failure_model)
   end
 
   after do
@@ -45,6 +57,7 @@ RSpec.describe PipelineRunsController, "#solid_queue_job_exists_for?", type: :re
     # for Solid Queue — is left alone, so later specs do not find it suddenly
     # missing.
     conn = ActiveRecord::Base.connection
+    conn.drop_table(:solid_queue_failed_executions, if_exists: true) if @created_failures_table
     if @created_solid_queue_jobs_table && conn.table_exists?(:solid_queue_jobs)
       conn.drop_table(:solid_queue_jobs)
     end
@@ -132,6 +145,56 @@ RSpec.describe PipelineRunsController, "#solid_queue_job_exists_for?", type: :re
       insert_solid_queue_job(run_id: run.id, finished_at: nil)
       controller = PipelineRunsController.new
       expect(controller.send(:solid_queue_job_exists_for?, run)).to be(true)
+    end
+  end
+
+  describe "abandonment after a failed execution" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:quiet_run) { create(:legislation_pipeline_run, status: "summarizing", updated_at: 6.hours.ago) }
+
+    def fail_job_for(run, at:)
+      job = insert_solid_queue_job(run_id: run.id)
+      SolidQueue::FailedExecution.create!(job_id: job.id, created_at: at)
+    end
+
+    it "closes the quiet run once the last failure is four hours old" do
+      freeze_time do
+        fail_job_for(quiet_run, at: 5.hours.ago)
+        fail_job_for(quiet_run, at: 4.hours.ago + 1.second)
+        expect(quiet_run.abandoned?).to be(false)
+        travel 1.second
+        expect(ReclaimAbandonedPipelineRunsJob.new.perform).to eq(1)
+        expect(quiet_run.reload.status).to eq("failed")
+      end
+    end
+
+    it "protects the run after a more recent update" do
+      fail_job_for(run, at: 5.hours.ago)
+      expect(run.abandoned?).to be(false)
+    end
+
+    it "protects a live sibling and a retry of the failed job" do
+      failure = fail_job_for(quiet_run, at: 5.hours.ago)
+      sibling = insert_solid_queue_job(run_id: quiet_run.id)
+      expect(quiet_run.abandoned?).to be(false)
+      sibling.update!(finished_at: Time.current)
+      expect(quiet_run.abandoned?).to be(true)
+      failure.destroy!
+      expect(quiet_run.abandoned?).to be(false)
+    end
+
+    it "retains failed job evidence for permanent orphan deletion" do
+      old_run = create(:legislation_pipeline_run, status: "queued", created_at: 6.hours.ago, updated_at: 6.hours.ago)
+      fail_job_for(old_run, at: 5.hours.ago)
+      expect(old_run.abandoned?).to be(true)
+      expect(old_run.orphan?).to be(false)
+    end
+
+    it "protects runs if failed executions cannot be queried" do
+      insert_solid_queue_job(run_id: quiet_run.id)
+      allow(SolidQueue::FailedExecution).to receive(:where).and_raise(ActiveRecord::StatementInvalid)
+      expect(quiet_run.abandoned?).to be(false)
     end
   end
 

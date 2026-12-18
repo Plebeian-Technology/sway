@@ -51,7 +51,7 @@ class ReclaimAbandonedPipelineRunsJob < ApplicationJob
 
       next false unless run.can_force_fail?
 
-      run.error_message = abandonment_message(status_before, quiet_since)
+      run.error_message = abandonment_message(run)
       run.force_fail!
 
       SwayLogging.warn(
@@ -71,13 +71,13 @@ class ReclaimAbandonedPipelineRunsJob < ApplicationJob
   end
 
   # @lat: [[reclaim-abandoned-pipeline-runs-job-design#Why abandonment_message exists as its own method]]
-  def abandonment_message(status_before, quiet_since)
+  def abandonment_message(run)
     # @lat: [[reclaim-abandoned-pipeline-runs-job-design#Why abandonment_message dashes the stage name]]
-    stage = LegislationPipelineRun::STAGE_STATUS_TO_DAG_NAME[status_before]&.tr("_", "-")
-    where = stage ? "in the #{stage} stage" : "with status #{status_before}"
+    stage = LegislationPipelineRun::STAGE_STATUS_TO_DAG_NAME[run.status]&.tr("_", "-")
+    where = stage ? "in the #{stage} stage" : "with status #{run.status}"
 
-    "Closed automatically: this run stopped #{where} and nothing worked on it after " \
-      "#{quiet_since.utc.iso8601}. No worker was left carrying it, and while it stayed open no new " \
-      "run could start. Resume picks up from the stage it stopped in."
+    remedy = run.bill_id ? "Resume retries the unfinished stages." : "Start a new all-bills run."
+    "The pipeline stopped #{where}. The last run update was at #{run.updated_at.utc.iso8601}. " \
+      "Sway closed the run automatically because no worker was processing it. #{remedy}"
   end
 end

@@ -46,7 +46,7 @@ RSpec.describe ReclaimAbandonedPipelineRunsJob do
   # The operator has to be able to answer "why does a run that was working now
   # say failed" from the run itself, without reading a log.
   it "records why, naming the stage it stopped in and when it went quiet" do
-    run = abandoned_run(status: "fetching_hearings")
+    run = abandoned_run(status: "fetching_hearings", bill: create(:bill))
     quiet_since = run.updated_at
 
     described_class.new.perform
@@ -54,6 +54,15 @@ RSpec.describe ReclaimAbandonedPipelineRunsJob do
     # Dashed, as the Run pipeline control spells it — not the underscored name
     # the status column carries.
     expect(run.reload.error_message).to include("fetch-hearings", quiet_since.utc.iso8601, "Resume")
+  end
+
+  it "directs an all-bills operator to start a new run" do
+    run = abandoned_run(bill: nil)
+
+    described_class.new.perform
+
+    expect(run.reload.error_message).to include("Start a new all-bills run")
+    expect(run.error_message).not_to include("Resume")
   end
 
   # Stamped by the same transition, so the run stops reading as one that never

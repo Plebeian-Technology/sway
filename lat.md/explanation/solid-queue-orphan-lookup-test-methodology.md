@@ -11,7 +11,7 @@ lat:
 
 The test environment uses a single SQLite database (`config/database.yml`).
 
-In development and production, Solid Queue gets its own database, but the query under test talks to `SolidQueue::Job` directly. To run the real `json_extract` SQL without dragging in that second-database wiring, this spec swaps `SolidQueue::Job` — for this file only — for a small ActiveRecord model backed by a table it creates on the main connection. The SQL itself is what's being tested, not which database it goes to. Cleanup is kept narrow: the spec drops only the table it created.
+Development and production keep Solid Queue in a separate database. [[spec/requests/pipeline_runs_solid_queue_anchor_spec.rb]] substitutes small Active Record models for jobs and failed executions on the test connection so SQLite evaluates the JSON match and failure cutoff together. The spec drops only tables it created.
 
 ## The known gap this leaves
 
@@ -21,7 +21,7 @@ In production, `SolidQueue::Job` lives in a separate queue database. A future re
 
 ## Why the method-existence check runs first
 
-Every example calls `controller.send(:solid_queue_job_exists_for?, run)`, using `.send` to reach a private method, so renaming that method would produce a separate `NoMethodError` stack trace per example.
+Each controller lookup example calls `controller.send(:solid_queue_job_exists_for?, run)`, using `.send` to reach a private method, so renaming that method would produce a separate `NoMethodError` stack trace per example.
 
 A single `before(:all)` assertion that the method still exists replaces all of those with one clear failure message.
 

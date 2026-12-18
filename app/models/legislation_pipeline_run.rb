@@ -368,9 +368,10 @@ class LegislationPipelineRun < ApplicationRecord
   # @lat: [[legislation-pipeline-run-orphan-detection#Abandoned runs: a second, separate check]]
   def abandoned?
     return false unless PHASE_52_NON_TERMINAL_STATES.map(&:to_s).include?(status)
-    return false if updated_at > ABANDONED_AFTER.ago
+    cutoff = ABANDONED_AFTER.ago
+    return false if updated_at > cutoff
     return false if summary_batch_awaited?
-    !self.class.solid_queue_job_exists_for?(self)
+    !self.class.solid_queue_job_exists_for?(self, ignore_failed_by: cutoff)
   end
 
   # @lat: [[llm-summaries#Batch summarisation#Why resume draws the same line as abandonment]]
@@ -391,12 +392,16 @@ class LegislationPipelineRun < ApplicationRecord
   end
 
   # @lat: [[legislation-pipeline-run-orphan-detection#The Solid Queue job lookup]]
-  def self.solid_queue_job_exists_for?(run)
-    SolidQueue::Job
+  def self.solid_queue_job_exists_for?(run, ignore_failed_by: nil)
+    jobs = SolidQueue::Job
       .where(class_name: "RunLegislationPipelineJob")
       .where(finished_at: nil)
       .where("json_extract(arguments, '$.arguments[0]') = ?", run.id)
-      .exists?
+    if ignore_failed_by
+      failed_jobs = SolidQueue::FailedExecution.where(created_at: ..ignore_failed_by).select(:job_id)
+      jobs = jobs.where.not(id: failed_jobs)
+    end
+    jobs.exists?
   rescue => e
     SwayLogging.warn("orphan_lookup_failed: #{e.class}: #{e.message}")
     # @lat: [[legislation-pipeline-run-orphan-detection#The Solid Queue job lookup]]

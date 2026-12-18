@@ -223,7 +223,7 @@ RSpec.describe BillsController, type: :request do
     it "counts only abandoned runs across single-bill, all-bills and summary-batch states" do
       allow(LegislationPipelineRun).to receive(:solid_queue_job_exists_for?).and_return(false)
       owned = create(:legislation_pipeline_run, status: "running", updated_at: 5.hours.ago)
-      allow(LegislationPipelineRun).to receive(:solid_queue_job_exists_for?).with(owned).and_return(true)
+      allow(LegislationPipelineRun).to receive(:solid_queue_job_exists_for?).with(owned, ignore_failed_by: anything).and_return(true)
       create(:legislation_pipeline_run, bill: bill, status: "fetching_law", updated_at: 5.hours.ago)
       create(:legislation_pipeline_run, status: "queued", updated_at: 5.hours.ago)
       create(:legislation_pipeline_run, status: "running", created_at: 1.day.ago)
