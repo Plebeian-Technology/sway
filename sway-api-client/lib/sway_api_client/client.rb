@@ -64,6 +64,10 @@ module SwayApiClient
       get("/pipeline_runs.json")
     end
 
+    def pipeline_status
+      get("/pipeline_runs/status.json")
+    end
+
     private
 
     def allowed_base_uri?(uri)

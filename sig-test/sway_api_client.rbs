@@ -52,6 +52,7 @@ module SwayApiClient
     def pdf_extraction: (?time_range: String?, ?extractor: String?) -> untyped
 
     def pipeline_runs: () -> untyped
+    def pipeline_status: () -> untyped
 
     private
 

@@ -12,12 +12,13 @@ module SwayApiClient
       Commands:
         pdf-extraction [--time-range ID] [--extractor NAME]
         pipeline-runs
+        pipeline-status
         get PATH
 
       Run sway-api COMMAND --help for the options of one command.
       Reads SWAY_API_KEY and SWAY_API_BASE_URL from the environment.
     TEXT
-    COMMANDS = ["pdf-extraction", "pipeline-runs", "get"].freeze
+    COMMANDS = ["pdf-extraction", "pipeline-runs", "pipeline-status", "get"].freeze
     EXIT_CODES = {
       ConfigurationError => 3,
       UnauthorizedError => 3,
@@ -92,6 +93,7 @@ module SwayApiClient
       case command
       when "pdf-extraction" then api_client.pdf_extraction(time_range: options[:time_range], extractor: options[:extractor])
       when "pipeline-runs" then api_client.pipeline_runs
+      when "pipeline-status" then api_client.pipeline_status
       else api_client.get(path.to_s)
       end
     end

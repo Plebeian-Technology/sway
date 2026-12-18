@@ -33,6 +33,14 @@ RSpec.describe SwayApiClient::CLI do
       expect(cli_stdout.string).to eq("{\"runs\":[{\"id\":1}]}\n")
     end
 
+    it "prints pipeline-status even when the queue is unavailable" do
+      body = {"active_runs" => [], "queue" => {"available" => false}}
+      allow(fake_client).to receive(:pipeline_status).with(no_args).and_return(body)
+
+      expect(run_cli("pipeline-status")).to eq(0)
+      expect(cli_stdout.string).to eq("#{body.to_json}\n")
+    end
+
     it "calls get with the path" do
       allow(fake_client).to receive(:get).with("/api/v1/things").and_return([1, 2])
 
@@ -53,7 +61,7 @@ RSpec.describe SwayApiClient::CLI do
   describe "help" do
     it "prints usage to stdout and returns 0 for --help" do
       expect(run_cli("--help")).to eq(0)
-      expect(cli_stdout.string).to include("Usage: sway-api", "pdf-extraction", "pipeline-runs", "get PATH")
+      expect(cli_stdout.string).to include("Usage: sway-api", "pdf-extraction", "pipeline-runs", "pipeline-status", "get PATH")
     end
 
     it "prints the command's options for COMMAND --help" do
@@ -67,6 +75,8 @@ RSpec.describe SwayApiClient::CLI do
       ["an unknown command", ["frobnicate"]],
       ["a missing command", []],
       ["an unknown option", ["pipeline-runs", "--nope"]],
+      ["an extra pipeline-status argument", ["pipeline-status", "1"]],
+      ["an unsupported pipeline-status option", ["pipeline-status", "--time-range", "7d"]],
       ["a missing path", ["get"]],
       ["an extra argument", ["pipeline-runs", "extra"]]
     ].each do |name, argv|

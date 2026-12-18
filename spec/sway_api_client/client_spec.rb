@@ -137,6 +137,16 @@ RSpec.describe SwayApiClient::Client do
     end
   end
 
+  describe "#pipeline_status" do
+    it "gets active runs and queue state without query parameters" do
+      body = {"active_runs" => [{"id" => 1}], "queue" => {"available" => true}}
+      stub = stub_request(:get, "https://api.example.test/pipeline_runs/status.json").to_return(status: 200, body: body.to_json)
+
+      expect(api_client.pipeline_status).to eq(body)
+      expect(stub).to have_been_requested.once
+    end
+  end
+
   describe ".new" do
     it "refuses an http base URL on a remote host" do
       expect { described_class.new(base_url: "http://api.example.test", api_key: "test-key-sentinel") }
