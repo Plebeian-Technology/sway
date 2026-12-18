@@ -312,6 +312,8 @@ class FetchBillsService
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + DOWNLOAD_BUDGET_SECONDS
     budget_spent = false
 
+    # @lat: [[legislation-fetch-time-budgets#Fetch progress during persistence]]
+    stage = @run&.pipeline_run_stages&.find_by(stage_name: "fetch_bills", status: "running")
     download_order(metadatas).each_with_index do |(metadata, checked_at), index|
       if !budget_spent && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
         budget_spent = true
@@ -324,7 +326,18 @@ class FetchBillsService
 
       # @lat: [[legislation-fetch-time-budgets#Why the download loop keeps writing metadata.json after its budget is spent]]
       persist(metadata, download: !budget_spent, pdf_checked_at: checked_at)
+      processed = index + 1
+      if stage && (processed == 1 || processed % 5 == 0 || processed == metadatas.size)
+        record_fetch_progress(stage, processed, metadatas.size)
+      end
     end
+  end
+
+  def record_fetch_progress(stage, processed, total)
+    PipelineRunStage.where(id: stage.id, status: "running").update_all([
+      "output_summary = json_set(coalesce(output_summary, '{}'), '$.fetch_progress', json_object('processed', ?, 'total', ?))",
+      processed, total
+    ])
   end
 
   # @lat: [[legislation-fetch-time-budgets#Maryland bill PDF download order]]

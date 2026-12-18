@@ -739,6 +739,37 @@ RSpec.describe FetchBillsService do
   # The download half stops differently, on purpose. Backfill mode finds a
   # bill via matter_id in metadata.json, so a bill with none is invisible to
   # it.
+  describe "fetch progress" do
+    it "records processed bills before the stage finishes and preserves other output" do
+      stage = create(:pipeline_run_stage, legislation_pipeline_run: run, stage_name: "fetch_bills",
+        status: "running", output_summary: {"source" => "index"})
+      service = described_class.new(run: run)
+      bills = (1..7).map { |id| {external_id: id.to_s} }
+      allow(service).to receive(:download_order).and_return(bills.zip([]))
+      allow(service).to receive(:persist) do |metadata, **|
+        if metadata[:external_id] == "6"
+          expect(stage.reload.output_summary.fetch("fetch_progress")).to eq("processed" => 5, "total" => 7)
+        end
+      end
+
+      service.send(:persist_within_budget, bills)
+      expect(stage.reload.output_summary).to eq("source" => "index", "fetch_progress" => {"processed" => 7, "total" => 7})
+    end
+
+    it "freezes the last recorded progress when the operator stops the stage" do
+      stage = create(:pipeline_run_stage, legislation_pipeline_run: run, stage_name: "fetch_bills", status: "running")
+      service = described_class.new(run: run)
+      bills = [{external_id: "1"}, {external_id: "2"}]
+      allow(service).to receive(:download_order).and_return(bills.zip([]))
+      allow(service).to receive(:persist) do |metadata, **|
+        stage.reload.mark_failed! if metadata[:external_id] == "2"
+      end
+
+      service.send(:persist_within_budget, bills)
+      expect(stage.reload.output_summary.fetch("fetch_progress")).to eq("processed" => 1, "total" => 2)
+    end
+  end
+
   describe "#call — the download budget reaches the loop" do
     before do
       matters_body = [{

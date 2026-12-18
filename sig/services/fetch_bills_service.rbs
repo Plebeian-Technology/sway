@@ -76,6 +76,7 @@ class FetchBillsService
 
   def persist: (metadata metadata, ?download: bool, ?pdf_checked_at: Integer?) -> void
   def publish_fallback_metadata: (Pathname dir, metadata metadata) -> void
+  def record_fetch_progress: (PipelineRunStage stage, Integer processed, Integer total) -> void
   def persist_within_budget: (Array[metadata] metadatas) -> void
   def download_order: (Array[metadata] metadatas) -> Array[[metadata, Integer?]]
 

@@ -63,6 +63,12 @@ The named lookup is also careful about how it builds its filter: `Legislation::P
 
 Asking by name casts a slightly wider net than discovery does: it can also return a `Resolution`, or a bill introduced outside the year window the legislation adapter's Legistar query covers — both of which `#fetch_all_matters` filters out during ordinary discovery.
 
+## Fetch progress during persistence
+
+[[app/services/fetch_bills_service.rb#FetchBillsService#persist_within_budget]] measures how many discovered bills have passed through persistence. A request count can include retries, while a cache hit needs no download.
+
+The running fetch stage saves the first bill, every fifth bill and the last bill in its output summary. This limits writes during fast cache hits. Each count includes metadata-only work after the budget expires. The status condition freezes progress when an operator stops the stage.
+
 ## Why the download loop keeps writing metadata.json after its budget is spent
 
 Once `#persist_within_budget` detects its deadline has passed, the loop does NOT stop.
