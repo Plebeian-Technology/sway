@@ -82,6 +82,13 @@ case "$MOUNT_POINT" in
     /media/*) warn "$MOUNT_POINT lives under /media, where the desktop mounts removable disks. That only happens once somebody logs in." ;;
 esac
 
+step "Litestream key permissions"
+if command -v setfacl >/dev/null 2>&1; then
+    pass "setfacl is installed"
+else
+    bad "setfacl is missing (apt-get install acl)"
+fi
+
 step "the storage folder"
 if [[ -d "$STORAGE_DIR" ]]; then
     pass "$STORAGE_DIR exists"

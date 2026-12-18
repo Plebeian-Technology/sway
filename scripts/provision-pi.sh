@@ -249,6 +249,20 @@ ensure_storage_owner() {
     fi
 }
 
+# @lat: [[litestream-credential#Why the key file needs no elevated privileges]]
+ensure_litestream_acl() {
+    step "Litestream key permissions"
+    if command -v setfacl >/dev/null 2>&1; then
+        plan "setfacl already installed"
+    else
+        plan "install acl for setfacl"
+        if did; then
+            DEBIAN_FRONTEND=noninteractive apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends acl
+        fi
+    fi
+}
+
 ensure_pdf_extractor() {
     step "pdf extractor"
 
@@ -414,6 +428,7 @@ run_all() {
     ensure_deploy_user
     ensure_mount
     ensure_storage_owner
+    ensure_litestream_acl
     ensure_pdf_extractor
     ensure_docker
 

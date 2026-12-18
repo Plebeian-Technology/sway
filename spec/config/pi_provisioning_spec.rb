@@ -22,7 +22,7 @@ RSpec.describe "Raspberry Pi provisioning scripts" do
     end
   end
 
-  it "plans the pdf extractor packages and systemd units during provision-pi.sh check" do
+  it "plans Litestream key permissions and the PDF extractor during provision-pi.sh check" do
     script_path = Rails.root.join("scripts", "provision-pi.sh").to_s
     env = {
       "SWAY_PI_DISK_UUID" => "00000000-0000-0000-0000-000000000000",
@@ -34,6 +34,7 @@ RSpec.describe "Raspberry Pi provisioning scripts" do
     stdout, stderr, status = Open3.capture3(env, script_path, "check")
 
     expect(status.exitstatus).to eq(0), "expected check to exit 0, got #{status.exitstatus}: #{stderr}"
+    expect(stdout).to include("== Litestream key permissions ==", "setfacl")
     expect(stdout).to include("== pdf extractor ==")
     expect(stdout).to include("mupdf-tools")
     expect(stdout).to include("tesseract-ocr")

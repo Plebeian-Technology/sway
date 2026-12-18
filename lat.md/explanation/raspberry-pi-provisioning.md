@@ -57,6 +57,8 @@ next time. Restarting the runtime on a machine already serving Sway would bounce
 every container for nothing, so the restart happens only when nothing is
 running.
 
+[[scripts/provision-pi.sh]] installs the host ACL tools and [[scripts/verify-pi.sh]] checks for `setfacl`. The [[litestream-credential#Why the key file needs no elevated privileges|writer credential]] needs a separate read grant because the deploy user owns it.
+
 ## Why moving the image store keeps its name
 
 The name of the machine's own image store is written into five places, two of which use it as a key recording that plain HTTP is allowed to it.
