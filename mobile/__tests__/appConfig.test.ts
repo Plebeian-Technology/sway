@@ -2,9 +2,14 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 
-import { compileModsAsync } from "expo/config-plugins";
+import { compileModsAsync, XML } from "expo/config-plugins";
 
-import appConfig, { addPodDeploymentTargetFloor, APP_DISPLAY_NAME, withAndroidDisplayName } from "../app.config";
+import appConfig, {
+    addPodDeploymentTargetFloor,
+    APP_DISPLAY_NAME,
+    withAndroidDisplayName,
+    withAndroidEmulatorReleaseNetwork,
+} from "../app.config";
 import { DEEP_LINK_PATTERNS } from "../src/navigation/deepLinkPatterns.ts";
 
 const build = () => appConfig({ config: { name: "Sway", slug: "sway-mobile" } } as never);
@@ -13,6 +18,8 @@ const stubbedEnv = {
     APPLE_BUNDLE_ID: "app.example.test",
     EXPO_PUBLIC_DEV_TUNNEL_HOST: "tunnel.example.test",
     SENTRY_DSN_MOBILE: "https://key@o1.ingest.us.sentry.io/1\n",
+    SWAY_ANDROID_EMULATOR_RELEASE: "",
+    EAS_BUILD: "",
 };
 
 const originalEnv = Object.fromEntries(Object.keys(stubbedEnv).map((name) => [name, process.env[name]]));
@@ -153,6 +160,51 @@ describe("app.config.ts", () => {
             const strings = compiled._internal?.modResults?.android?.strings;
 
             expect(strings?.resources?.string).toContainEqual({ $: { name: "app_name" }, _: APP_DISPLAY_NAME });
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    // @lat: [[mobile-sentry-init-design#How Android emulator release builds reach the collector]]
+    it("limits Android release cleartext to the emulator host during opt-in local prebuilds", async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), "sway-android-emulator-release-"));
+        const releaseDir = path.join(root, "android", "app", "src", "release");
+        const manifestPath = path.join(releaseDir, "AndroidManifest.xml");
+        const policyPath = path.join(releaseDir, "res", "xml", "sway_emulator_network_security.xml");
+        const prebuild = () =>
+            compileModsAsync(withAndroidEmulatorReleaseNetwork({ name: "Sway", slug: "sway-mobile" }), {
+                projectRoot: root,
+                platforms: ["android"],
+            });
+
+        try {
+            process.env.SWAY_ANDROID_EMULATOR_RELEASE = "1";
+            await prebuild();
+            expect(fs.readFileSync(manifestPath, "utf8")).toContain(
+                'android:networkSecurityConfig="@xml/sway_emulator_network_security"',
+            );
+            expect(await XML.parseXMLAsync(fs.readFileSync(policyPath, "utf8"))).toEqual({
+                "network-security-config": {
+                    "base-config": [{ $: { cleartextTrafficPermitted: "false" } }],
+                    "domain-config": [
+                        {
+                            $: { cleartextTrafficPermitted: "true" },
+                            domain: [{ $: { includeSubdomains: "false" }, _: "10.0.2.2" }],
+                        },
+                    ],
+                },
+            });
+
+            delete process.env.SWAY_ANDROID_EMULATOR_RELEASE;
+            await prebuild();
+            expect(fs.existsSync(manifestPath)).toBe(false);
+            expect(fs.existsSync(policyPath)).toBe(false);
+
+            process.env.SWAY_ANDROID_EMULATOR_RELEASE = "1";
+            process.env.EAS_BUILD = "true";
+            await prebuild();
+            expect(fs.existsSync(manifestPath)).toBe(false);
+            expect(fs.existsSync(policyPath)).toBe(false);
         } finally {
             fs.rmSync(root, { recursive: true, force: true });
         }

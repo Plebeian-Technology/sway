@@ -2,7 +2,14 @@ import { ExpoConfig, ConfigContext } from "expo/config";
 import * as fs from "fs";
 import * as path from "path";
 
-import { ConfigPlugin, withGradleProperties, withPodfile, withStringsXml, AndroidConfig } from "expo/config-plugins";
+import {
+    AndroidConfig,
+    ConfigPlugin,
+    withDangerousMod,
+    withGradleProperties,
+    withPodfile,
+    withStringsXml,
+} from "expo/config-plugins";
 
 // @lat: [[mobile-app-config-ts-import-extension#Why the list is not simply copied into the config]]
 import { DEEP_LINK_PATTERNS, androidPathData } from "./src/navigation/deepLinkPatterns.ts";
@@ -33,6 +40,50 @@ export const withAndroidDisplayName: ConfigPlugin = (config) =>
         );
         return modConfig;
     });
+
+const EMULATOR_NETWORK_CONFIG = "sway_emulator_network_security";
+const EMULATOR_RELEASE_MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/${EMULATOR_NETWORK_CONFIG}" />
+</manifest>
+`;
+const EMULATOR_NETWORK_POLICY = `<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>
+`;
+
+// @lat: [[mobile-sentry-init-design#How Android emulator release builds reach the collector]]
+export const withAndroidEmulatorReleaseNetwork: ConfigPlugin = (config) => {
+    const enabled = process.env.SWAY_ANDROID_EMULATOR_RELEASE === "1" && !process.env.EAS_BUILD;
+    return withDangerousMod(config, [
+        "android",
+        (modConfig) => {
+            const releaseDir = path.join(modConfig.modRequest.platformProjectRoot, "app", "src", "release");
+            const manifestPath = path.join(releaseDir, "AndroidManifest.xml");
+            const policyPath = path.join(releaseDir, "res", "xml", `${EMULATOR_NETWORK_CONFIG}.xml`);
+            const existingManifest = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, "utf8") : undefined;
+            const existingPolicy = fs.existsSync(policyPath) ? fs.readFileSync(policyPath, "utf8") : undefined;
+
+            if (enabled) {
+                if (existingManifest !== undefined && existingManifest !== EMULATOR_RELEASE_MANIFEST) {
+                    throw new Error(`Android emulator release policy would overwrite ${manifestPath}`);
+                }
+                if (existingPolicy !== undefined && existingPolicy !== EMULATOR_NETWORK_POLICY) {
+                    throw new Error(`Android emulator release policy would overwrite ${policyPath}`);
+                }
+                fs.mkdirSync(path.dirname(policyPath), { recursive: true });
+                fs.writeFileSync(policyPath, EMULATOR_NETWORK_POLICY);
+                fs.writeFileSync(manifestPath, EMULATOR_RELEASE_MANIFEST);
+            } else {
+                if (existingManifest === EMULATOR_RELEASE_MANIFEST) fs.rmSync(manifestPath);
+                if (existingPolicy === EMULATOR_NETWORK_POLICY) fs.rmSync(policyPath);
+            }
+            return modConfig;
+        },
+    ]);
+};
 
 const POD_TARGET_FLOOR_MARKER = "# sway: pod deployment target floor";
 const POST_INSTALL_HOOK = "post_install do |installer|\n";
@@ -264,4 +315,6 @@ const resolveConfig = ({ config }: ConfigContext): ExpoConfig => {
 };
 
 export default (context: ConfigContext): ExpoConfig =>
-    withIosUITests(withAndroidDisplayName(withPodDeploymentTargetFloor(resolveConfig(context))));
+    withIosUITests(
+        withAndroidEmulatorReleaseNetwork(withAndroidDisplayName(withPodDeploymentTargetFloor(resolveConfig(context)))),
+    );

@@ -11,17 +11,25 @@ lat:
 - Only 20% of traces are sampled in production, to keep bandwidth and cost
   down.
 - [[mobile/src/observability/sentry.ts#initSentry]] uses the Sentry SDK to send errors to local Rustrak in development and on virtual devices, including release-mode simulator bundles. Only physical devices running a release bundle can use hosted Sentry.
-- [[mobile/src/observability/local_error_dsn.ts#dsnForThisPlatform]] keeps the iOS Simulator on loopback and maps localhost to the Android emulator’s host address. A missing or nonlocal collector address leaves reporting off. A failed local send never switches destinations.
+- [[mobile/src/observability/local_error_dsn.ts#dsnForThisPlatform]] maps `localhost` and `127.0.0.1` to `10.0.2.2` only on an Android emulator. The guard also accepts explicit `10.0.2.2` only on an Android emulator. Loopback addresses remain available on iOS and physical devices. A missing or nonlocal collector address leaves reporting off. A failed local send never switches destinations.
 
 For how the push-token breadcrumb hook (`scrubPushTokenBreadcrumb`) keeps native push tokens out of Sentry events, see [[docs/explanation/sway-error-scrubber-design.md|SwayErrorScrubber design notes]].
 
 Uploading source maps from real release builds is the build pipeline's job, via the Expo plugin, not this file's. The values that job and this file need reach the build as described in [[mobile-sentry-init-design#Why the store build requires the Sentry values]].
 
+## How Android emulator release builds reach the collector
+
+Android release builds block HTTP by default. The local emulator reaches the collector through `10.0.2.2`, Android's alias for the host machine's loopback interface.
+
+[[mobile/app.config.ts#withAndroidEmulatorReleaseNetwork]] adds a release manifest overlay during a local prebuild with `SWAY_ANDROID_EMULATOR_RELEASE=1`. The overlay permits HTTP only to `10.0.2.2`. Debug builds use Expo's Metro manifest, and EAS builds use Android's secure defaults. A prebuild with the flag unset removes the generated overlay.
+
+The opt-in prebuild from the repository root is `SWAY_ANDROID_EMULATOR_RELEASE=1 pnpm --dir mobile exec scripts/with-vault-env.sh APPLE_BUNDLE_ID -- expo prebuild --platform android --no-clean --no-install`. The subsequent `pnpm --dir mobile run android --variant release` builds the emulator app from that native project.
+
 ## Why debug: true only in the local-collector branch
 
 The SDK normally stays silent when a send fails, even when the collector address is valid.
 
-`debug: true` is only on in development, where the extra Metro output is the point.
+Development bundles enable SDK debug logging so failed sends are visible in Metro. Release bundles on virtual devices still send to the local collector with SDK debug logging off.
 
 `environment: "development"` is set explicitly for the same reason as the Ruby side: Sentry writes `"production"` when nothing sets this, so every stored development error was labelled production until someone read one.
 
