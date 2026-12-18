@@ -234,6 +234,7 @@ Rails.application.routes.draw do
       post :force_fail
     end
     collection do
+      get :status, action: :pipeline_status, defaults: {format: :json}
       delete :orphans, action: :destroy_orphans, as: :destroy_orphans
     end
   end

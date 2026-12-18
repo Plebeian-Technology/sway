@@ -28,6 +28,12 @@ class PipelineRunsController < ApplicationController
     )
   end
 
+  # @lat: [[pipeline-status-api#Pipeline status API]]
+  def pipeline_status
+    response.headers["Cache-Control"] = "no-store"
+    render json: LegislationPipelineStatusResource.new(LegislationPipelineStatus.call).serializable_hash
+  end
+
   def force_fail
     run = LegislationPipelineRun.find(params[:id])
     # @lat: [[legislation-pipeline#The legislation pipeline#Runs, resume and restart#The admin surface is index-only#Force-fail returns to the working surface]]

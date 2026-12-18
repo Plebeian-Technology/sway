@@ -1,0 +1,27 @@
+class LegislationPipelineStatus
+  type fields = Hash[Symbol, untyped]
+  type jobs = Hash[Integer, Array[fields]]
+
+  class Snapshot < Data
+    attr_reader checked_at: String
+    attr_reader active_runs: Array[fields]
+    attr_reader queue: fields
+    def self.new: (checked_at: String, active_runs: Array[fields], queue: fields) -> instance
+  end
+
+  SUMMARY_RESULTS: Array[String]
+  ROLES: Array[String]
+  def self.call: () -> Snapshot
+
+  private
+
+  def self.summary_counts: (Array[Integer]) -> Hash[Integer, Hash[String, Integer]]
+  def self.queue_snapshot: (Array[Integer], ActiveSupport::TimeWithZone | Time) -> [fields, jobs?]
+  def self.role_health: (ActiveSupport::TimeWithZone | Time) -> Hash[String, fields]
+  def self.other_pipeline_jobs: (jobs, Array[Integer]) -> Array[fields]
+  def self.jobs_by_run: (Array[Integer]) -> jobs
+end
+
+module SolidQueue
+  def self.process_alive_threshold: () -> ActiveSupport::Duration
+end

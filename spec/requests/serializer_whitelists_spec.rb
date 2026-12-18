@@ -7,6 +7,30 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
   include_context "SessionDouble"
   include_context "Setup"
 
+  it "exposes only operational pipeline and queue fields" do
+    admin = create(:user, :sway_admin)
+    token = SecureRandom.hex(16)
+    ApiKey.create!(bearer: admin, token: token)
+    run = create(:legislation_pipeline_run, :running)
+    create(:pipeline_run_bill, legislation_pipeline_run: run, stage_results: {"summarize" => {"status" => "succeeded"}})
+    create(:pipeline_run_bill, legislation_pipeline_run: run)
+    create(:legislation_pipeline_run, :completed)
+    allow(LegislationPipelineStatus).to receive(:queue_snapshot).and_return(
+      [{available: true, counts: {}, oldest_ready_at: nil, roles: {}, other_pipeline_jobs: []}, {run.id => []}]
+    )
+
+    get "/pipeline_runs/status.json", headers: {"Authorization" => "Bearer #{token}"}
+
+    expect(response).to have_http_status(:ok)
+    body = response.parsed_body
+    expect(body.keys).to match_array(%w[checked_at active_runs queue])
+    expect(body["queue"].keys).to match_array(%w[available counts oldest_ready_at roles other_pipeline_jobs])
+    expect(body.fetch("active_runs").length).to eq(1)
+    row = body.fetch("active_runs").first
+    expect(row.keys).to match_array(%w[id status current_stage sway_locale_id updated_at started_at bills_total summary_counts jobs])
+    expect(row).to include("id" => run.id, "bills_total" => 2, "summary_counts" => {"succeeded" => 1, "pending" => 1}, "jobs" => [])
+  end
+
   it "exposes only the proxy dashboard fields" do
     sign_in(create(:user, :sway_admin))
     allow(Sway::FaradayStack).to receive(:legislation_proxy).and_return(nil)

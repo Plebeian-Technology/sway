@@ -1,0 +1,9 @@
+module SolidQueue::Processes
+  class ProcessPrunedError < RuntimeError
+    def initialize: (String) -> void
+  end
+end
+
+class SolidQueue::ClaimedExecution
+  def failed_with: (Exception) -> untyped
+end

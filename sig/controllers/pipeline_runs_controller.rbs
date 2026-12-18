@@ -5,6 +5,7 @@ class PipelineRunsController < ApplicationController
 
   # GET /pipeline_runs
   def index: -> void
+  def pipeline_status: -> void
 
   # POST /pipeline_runs/:id/force_fail — D-19.
   def force_fail: -> void
