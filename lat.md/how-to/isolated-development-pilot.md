@@ -44,7 +44,7 @@ The inventory reads tracked example files by default. The operator can run `scri
 
 [[scripts/agent-lab/pilot]] creates a local [sandbox without a host workspace](https://docs.docker.com/reference/cli/sbx/create/). The guest has a separate Docker engine. The two exports share that guest and its development credentials.
 
-- [ ] **B1 · Operator** After A1 passes, run `scripts/agent-lab/pilot create` once. Before seeding or attaching any agent, repeat the A1 checks and run `sbx secret ls --sandbox sway-lab --quiet`. Require a successful listing and review every name against the pilot’s minimum authority. Repeat before later attachments if settings or credentials changed. Review `sbx policy ls sway-lab` and [network defaults](https://docs.docker.com/sandboxes/security/defaults/). Limit destinations to required development services. Keep production, private LAN, tailnet, host administration and vault services inaccessible. Leave shared skills and MCP disabled for the first trial.
+- [ ] **B1 · Operator** After A1 passes, run `scripts/agent-lab/pilot create` once. Before seeding or attaching any agent, repeat the A1 checks and run `sbx secret ls --sandbox sway-lab --quiet`. Require a successful listing and review every name against the pilot’s minimum authority. Repeat before each later attachment. Review `sbx policy ls sway-lab` and [network defaults](https://docs.docker.com/sandboxes/security/defaults/). Limit destinations to required development services. Keep production, private LAN, tailnet, host administration and vault services inaccessible. Leave shared skills and MCP disabled for the first trial.
 - [ ] **B2 · Operator** Run `scripts/agent-lab/pilot verify`. Check the sandbox mounts and Docker context independently. The helper compares daemon IDs, checks Compose, Git and tar, and rejects selected inherited variables. It cannot prove containment. Use disposable canaries for denied file and network access, never production endpoints.
 - [ ] **B3 · Operator** Substitute the two reviewed full commit IDs from A2 below. Confirm both guest repositories have one baseline commit and no remotes. Keep the trust settings on the Mac outside the guest.
 - [ ] **B4 · Agent** From the guest, confirm both project directories are usable and that no host checkout, production key, database snapshots or host Docker socket are shared. Report missing tools without requesting secrets.
@@ -61,18 +61,46 @@ The export omits uncommitted work, Git history, dotenv files including examples,
 
 Keep the pilot disposable. The guest can run downloaded code and read any credentials supplied to it. Use synthetic data until both projects pass the trial.
 
-- [ ] **C1 · Agent** Install the pinned development tools inside the guest. Adapt [[scripts/dip/provision.sh]], [[scripts/dip/dev.sh]] and the Compose settings so ordinary development and tests boot without the shared master key, production preview, tunnels or a host secret directory. Create synthetic dotenv inputs from A3 and use test deployment settings. Test a missing secret and a fresh worktree.
-- [ ] **C2 · Agent** Confirm the Docker engine is the guest's. Run the guest commands below in Sway. Provisioning recreates databases. Verify web, jobs, Vite and Caddy. After changes to job code, let work finish and restart the guest jobs service before retesting.
-- [ ] **C3 · Operator** With the sandbox running, publish the guest HTTPS port on Mac loopback using `sbx port publish sway-lab 127.0.0.1:13333:3333`. Check the development certificate, redirects, passkeys and asset URLs at `https://localhost:13333`. Keep the existing host stack on its own ports. Never import an agent-generated root CA into the Mac trust store.
-- [ ] **C4 · Agent** Verify a real local Sway to Open Legislator request with synthetic data, then exercise a local background job. Check browser tests, hot reload, persistence after sandbox restart and access from a second agent. Test only the required host llama.cpp port with operator approval. Record gaps in mobile simulator access, Lat, CQ and issue tracking.
+- [ ] **C1 · Agent** Install both projects’ pinned tools in the guest. Adapt Sway’s [[scripts/dip/provision.sh]], [[scripts/dip/dev.sh]] and Compose inputs for synthetic dotenv and deployment settings, with preview and tunnels off. Test a missing secret and a fresh worktree. Adapt Open Legislator’s `dip.yml`, `scripts/dip/dev.sh`, certificates and seeds for the guest. Replace live imports with synthetic fixtures, including one public Baltimore matter with file number `PILOT-001`. Complete the network and certificate setup below before C2.
+- [ ] **C2 · Agent** Verify the guest engine ID from B2 and separate Compose projects and volumes. Provisioning resets data. In each guest checkout run its commands below. Require passing suites and healthy web, jobs, Vite and Caddy in both stacks. After changing job code, drain and restart that project’s guest jobs service.
+- [ ] **C3 · Operator** Publish only Sway’s guest HTTPS listener on Mac loopback with `sbx port publish sway-lab 127.0.0.1:13333:3333`. Use a fresh, unsynced browser profile without personal accounts, extensions or saved credentials. Browse only `https://sway-pilot.test:13333`. Verify TLS, redirects, assets, hot reload and registration/sign-in with a disposable local passkey or virtual authenticator. Localhost cookies can reach other localhost ports, and passkey relying-party IDs do not include a port.
+- [ ] **C4 · Agent** From Sway’s running web container, run both read-only checks below. Require the synthetic matter from both. Exercise a local background job and check persistence after restarting the sandbox. From each intended agent client, run `docker info --format '{{.ID}}'` and `dip compose ps` in each guest checkout. Require the verified guest daemon, expected services and no per-command operator approval. Run one ordinary Compose exec in each project through each client to confirm it can operate the guest stack. Test only the required host llama.cpp port with operator approval. Record gaps in mobile simulator access, Lat, CQ and issue tracking.
 - [ ] **C5 · Operator** Decide whether the two projects and required agent clients can share the stack with acceptable performance. If either fails, retain the existing workflow and go to F. Consider a separate Lima trial after cleanup. Do not relax production access to make a test pass.
 
+1. **C1, operator and agent.** Resolve `sway-pilot.test` only to `127.0.0.1` on the Mac. Issue a dedicated, single-name leaf certificate from an already trusted development CA on the operator side. Deliver only the leaf and its key to guest Caddy. Omit the mkcert CA directory mount and bypass certificate regeneration in the pilot launchers. Keep the CA key on the operator side and decline guest-issued roots. In the guest set `DEV_TUNNEL_HOST`, `WEBAUTHN_RP_ID` and `SWAY_DEV_BROWSER_HOST` to `sway-pilot.test`, `SWAY_DEV_BROWSER_PORT=13333` and `WEBAUTHN_ALLOWED_ORIGINS=https://sway-pilot.test:13333`. Verify Caddy accepts this host on guest port 3333, preserves the browser authority and proxies the Vite assets and HMR socket at that same public origin.
+2. **C1, agent.** In the verified guest engine run `docker network create --internal sway-pilot-api` once. In each guest Compose configuration declare this network as external by that exact name. Add only Sway’s API consumers (web and jobs) and Open Legislator’s web service to it, preserving each service’s existing project networks. Give the latter the alias `ol-api-pilot` and permit that exact host in its development Rails host allowlist. Set `OPEN_LEGISLATOR_BASE_URL=http://ol-api-pilot:4400/baltimore/api/v1` in the Sway containers and align any locale override. Keep databases, Open Legislator ports and this network inside the guest. Its Caddy listens on 4443, Rails on 4400 and Vite on 4436.
+3. **C2, agent.** Run each sequence in its own guest terminal. Leave each dev launcher running.
+
 ```bash
-# Guest only, after C1
+# Guest terminal 1
+cd "$HOME/workspace/open-legislator"
+dip provision && dip run rspec && dip run vitest && dip run dev
+```
+
+```bash
+# Guest terminal 2
 cd "$HOME/workspace/sway"
-dip provision
-dip run verify
-dip run dev
+dip provision && dip run verify && dip run dev
+```
+
+4. **C4, agent.** In another guest terminal run the following from the Sway root. The first check exercises Open Legislator’s jurisdiction-scoped route. The second exercises the Sway client. Its current absolute `/api/v1/` request path can discard the jurisdiction prefix. A direct GET alone cannot pass C4. If the client fails, correct the integration in the pilot and rerun both checks before adopting it.
+
+```bash
+dip compose exec -T web bin/rails runner '
+  require "net/http"
+  base = Sway::Settings.upstream.open_legislator_base_url
+  abort "Unexpected pilot API URL" unless base == "http://ol-api-pilot:4400/baltimore/api/v1"
+  uri = URI("#{base}/matters?file_number=PILOT-001")
+  response = Net::HTTP.get_response(uri)
+  abort "Pilot API check failed" unless response.code == "200" &&
+    JSON.parse(response.body).fetch("data").any? { |m| m["file_number"] == "PILOT-001" }
+'
+dip compose exec -T web bin/rails runner '
+  base = Sway::Settings.upstream.open_legislator_base_url
+  abort "Unexpected pilot API URL" unless base == "http://ol-api-pilot:4400/baltimore/api/v1"
+  client = OpenLegislator::Client.new(base_url: base)
+  abort "Pilot client check failed" unless client.matter_by_file_number("PILOT-001")&.fetch("file_number") == "PILOT-001"
+'
 ```
 
 ## Introduce development credentials
