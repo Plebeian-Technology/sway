@@ -66,9 +66,11 @@ vi.mock("@inertiajs/react", () => ({
 // Every `remoteRunId` and `only:` list the component hands the live connection, captured
 // the same way as usePollOnlyLists, so tests can verify both subscription target and props.
 const useSubscriptionRunIds: (string | null)[] = [];
+const includeActiveRunOnBillUpdates: boolean[] = [];
 const useSubscriptionOnlyLists: (readonly string[])[] = [];
 vi.mock("app/frontend/hooks/usePipelineRunSubscription", () => ({
-    usePipelineRunSubscription: (runId: string | null, onlyProps: readonly string[]) => {
+    usePipelineRunSubscription: (runId: string | null, onlyProps: readonly string[], includeActiveRun = false) => {
+        includeActiveRunOnBillUpdates.push(includeActiveRun);
         useSubscriptionRunIds.push(runId);
         useSubscriptionOnlyLists.push(onlyProps);
         return { connected: true, downgraded: false, lastDisconnectedAt: null };
@@ -94,6 +96,7 @@ afterEach(() => {
     usePollOnlyLists.length = 0;
     useSubscriptionRunIds.length = 0;
     useSubscriptionOnlyLists.length = 0;
+    includeActiveRunOnBillUpdates.length = 0;
 });
 
 // ── Sample data ──────────────────────────────────────────────────────────────
@@ -339,15 +342,22 @@ describe("BillCreatorPipelineLlm — polling gate", () => {
         ({ run }) => {
             setupPage({
                 legislation_pipeline_run: run as typeof baseRunAllBills | null,
-                active_legislation_pipeline_run: { remote_run_id: "other-locale-run", status: "running" },
+                active_legislation_pipeline_run: { ...baseRunAllBills, id: 101, remote_run_id: "other-locale-run" },
             });
             render(<BillCreatorPipelineLlm onCancelRun={vi.fn<(runId: number) => void>()} />);
 
             expect(startPollingMock).toHaveBeenCalled();
             expect(stopPollingMock).not.toHaveBeenCalled();
             expect(useSubscriptionRunIds.at(-1)).toBe("other-locale-run");
+            expect(includeActiveRunOnBillUpdates.at(-1)).toBe(true);
         },
     );
+
+    it("uses the displayed run for bill updates when both props identify the same run", () => {
+        setupPage({ active_legislation_pipeline_run: baseRunAllBills });
+        render(<BillCreatorPipelineLlm onCancelRun={vi.fn<(runId: number) => void>()} />);
+        expect(includeActiveRunOnBillUpdates.at(-1)).toBe(false);
+    });
 
     it("subscribes to the displayed run's remote_run_id when it is in flight alongside active_legislation_pipeline_run", () => {
         setupPage({

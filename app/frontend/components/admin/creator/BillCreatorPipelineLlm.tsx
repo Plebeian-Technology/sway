@@ -111,7 +111,12 @@ const BillCreatorPipelineLlm: React.FC<IProps> = ({ onCancelRun }) => {
     // @lat: [[bill-creator-pipeline-llm-tab#Why the subscription is created here, once, for the whole panel]]
     const subscriptionRemoteRunId =
         (isDisplayedRunInFlight ? run?.remote_run_id : (activeRun?.remote_run_id ?? run?.remote_run_id)) ?? null;
-    const subscription = usePipelineRunSubscription(subscriptionRemoteRunId, PIPELINE_LLM_ONLY_PROPS);
+    const includeActiveRunOnBillUpdate = !isDisplayedRunInFlight && isActiveRunInFlight && activeRun?.id !== run?.id;
+    const subscription = usePipelineRunSubscription(
+        subscriptionRemoteRunId,
+        PIPELINE_LLM_ONLY_PROPS,
+        includeActiveRunOnBillUpdate,
+    );
     // @lat: [[bill-creator-pipeline-llm-tab#Why isPollingActive doesn't reuse the LLM summary's isPipelineBusy helper]]
     const isPollingActive = isRunInFlight || billPipelineStatus === "queued" || billPipelineStatus === "running";
 

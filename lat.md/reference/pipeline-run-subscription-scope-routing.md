@@ -43,7 +43,8 @@ Routing specifications mapping subscription scope events to targeted Inertia pag
 
 - `scope === "bill"`: the reload is narrowed to `BILL_SCOPE_PROPS` ∩ the
   caller's `onlyProps` — the bill grid, the cache panel, and the nested
-  `pipeline_run_bills` data under `legislation_pipeline_run`. If the
+  `pipeline_run_bills` data under `legislation_pipeline_run`. Pipeline includes `active_legislation_pipeline_run`
+  when the live bar follows a different run than the selection or the selection is empty. If the
   caller's `onlyProps` doesn't overlap `BILL_SCOPE_PROPS` at all, the hook
   falls back to reloading the full `onlyProps` set instead of reloading
   nothing.

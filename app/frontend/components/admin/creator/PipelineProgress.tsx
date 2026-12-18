@@ -36,6 +36,7 @@ const PipelineProgress: React.FC<IProps> = ({ run, activeRun, pickedBillId, subs
     const fallback = usePipelineRunSubscription(
         subscription === undefined ? (liveRun?.remote_run_id ?? run?.remote_run_id ?? null) : null,
         ["legislation_pipeline_run", "active_legislation_pipeline_run"],
+        liveRun !== null && liveRun.id !== run?.id,
     );
     const { connected: isSubscribed } = subscription ?? fallback;
     const { confirming, arm, disarm } = useTwoTapConfirm();

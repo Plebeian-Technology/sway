@@ -30,14 +30,17 @@ export const BILL_SCOPE_PROPS = new Set([
 ]);
 
 // @lat: [[pipeline-run-subscription-reload-scoping#Implementation: refs and timers]]
-export const narrowToBillScope = (onlyProps: readonly string[]): string[] => {
-    return onlyProps.filter((p) => BILL_SCOPE_PROPS.has(p));
+export const narrowToBillScope = (onlyProps: readonly string[], includeActiveRun = false): string[] => {
+    return onlyProps.filter(
+        (p) => BILL_SCOPE_PROPS.has(p) || (includeActiveRun && p === "active_legislation_pipeline_run"),
+    );
 };
 
 // @lat: [[pipeline-run-subscription-reload-scoping#Why bill-scoped updates narrow the reload]]
 export const usePipelineRunSubscription = (
     runId: string | null,
     onlyProps: readonly string[],
+    includeActiveRunOnBillUpdate = false,
 ): PipelineRunSubscriptionState => {
     const [state, setState] = useState<PipelineRunSubscriptionState>({
         connected: false,
@@ -46,10 +49,10 @@ export const usePipelineRunSubscription = (
     });
 
     // @lat: [[pipeline-run-subscription-reload-scoping#Implementation: refs and timers]]
-    const onlyPropsRef = useRef<readonly string[]>(onlyProps);
+    const reloadRef = useRef({ onlyProps, includeActiveRunOnBillUpdate });
     useEffect(() => {
-        onlyPropsRef.current = onlyProps;
-    }, [onlyProps]);
+        reloadRef.current = { onlyProps, includeActiveRunOnBillUpdate };
+    }, [onlyProps, includeActiveRunOnBillUpdate]);
 
     const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     // @lat: [[pipeline-run-subscription-reload-scoping#Implementation: refs and timers]]
@@ -83,19 +86,20 @@ export const usePipelineRunSubscription = (
                     logDev("usePipelineRunSubscription connected for run:", runId);
                     if (wasMeaningfulDisconnect) {
                         // @lat: [[pipeline-run-subscription-scope-routing#Prop reload routing]]
-                        router.reload({ only: [...onlyPropsRef.current] });
+                        router.reload({ only: [...reloadRef.current.onlyProps] });
                     }
                 },
                 received(payload: PipelineRunPayload) {
                     // @lat: [[pipeline-run-subscription-reload-scoping#Why bill-scoped updates narrow the reload]]
                     // @lat: [[pipeline-run-subscription-scope-routing#Prop reload routing]]
                     const scope = payload?.scope;
-                    const fullOnly = [...onlyPropsRef.current];
-                    // @lat: [[pipeline-run-subscription-reload-scoping#Why bill-scoped updates narrow the reload]]
-                    // @lat: [[pipeline-run-subscription-scope-routing#Prop reload routing]]
-                    const billOnly = narrowToBillScope(fullOnly);
+                    const fullOnly = [...reloadRef.current.onlyProps];
                     switch (scope) {
                         case "bill": {
+                            const billOnly = narrowToBillScope(
+                                fullOnly,
+                                reloadRef.current.includeActiveRunOnBillUpdate,
+                            );
                             // @lat: [[pipeline-run-subscription-scope-routing#Prop reload routing]]
                             const propsToReload = billOnly.length > 0 ? billOnly : fullOnly;
                             logDev("usePipelineRunSubscription received bill-scoped delta", {

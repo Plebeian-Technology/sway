@@ -44,6 +44,9 @@ import {
 } from "app/frontend/hooks/usePipelineRunSubscription";
 import { PIPELINE_LLM_ONLY_PROPS } from "app/frontend/components/admin/creator/pipelineLlmOnlyProps";
 
+import { POSITIONS_ONLY_PROPS } from "app/frontend/components/admin/creator/positionsOnlyProps";
+import { SUMMARY_ONLY_PROPS } from "app/frontend/components/admin/creator/summaryOnlyProps";
+
 describe("usePipelineRunSubscription — return shape", () => {
     beforeEach(() => {
         vi.useFakeTimers();
@@ -143,6 +146,24 @@ describe("usePipelineRunSubscription — payload.scope routing", () => {
             only: string[];
         };
         expect(lastCall.only).toContain("legislation_pipeline_run");
+        expect(lastCall.only).not.toContain("active_legislation_pipeline_run");
+    });
+
+    it.each([
+        { tab: "Summary", props: SUMMARY_ONLY_PROPS },
+        { tab: "Positions", props: POSITIONS_ONLY_PROPS },
+    ])("reloads only the bill for a bill event on $tab", ({ props }) => {
+        renderHook(() => usePipelineRunSubscription("run-1", props));
+        act(() => receivedCb({ scope: "bill" }));
+        expect(routerReload).toHaveBeenCalledWith({ only: ["bill"] });
+    });
+
+    it("refreshes the active run for a bill event when Pipeline displays a different run", () => {
+        renderHook(() => usePipelineRunSubscription("run-1", PIPELINE_LLM_ONLY_PROPS, true));
+        act(() => receivedCb({ scope: "bill" }));
+        expect(routerReload).toHaveBeenCalledWith({
+            only: ["bill", "legislation_pipeline_run", "active_legislation_pipeline_run", "bill_artifact_mirrors"],
+        });
     });
 
     it("reloads onlyProps on a legacy payload (no scope key)", () => {
@@ -162,6 +183,7 @@ describe("narrowToBillScope (REVIEW-10 LOW-3)", () => {
             "pipeline_run_bills",
             "bill_artifact_mirrors",
             "legislation_pipeline_run",
+            "active_legislation_pipeline_run",
         ]);
         expect(result.sort()).toEqual([...BILL_SCOPE_PROPS].sort());
     });
