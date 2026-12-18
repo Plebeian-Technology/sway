@@ -5,7 +5,7 @@ lat:
 
 # Entrypoint bootstrap notes
 
-Notes on two decisions in `app/frontend/entrypoints/application.tsx` that are not obvious from the code alone.
+Decisions behind the startup of the main and public web applications.
 
 ## Why the stylesheet import comes first
 
@@ -45,3 +45,9 @@ already been passed to createRoot() before.
 `public.tsx` shipped this way briefly. It declared a `PublicShell` component inline, and oxlint's `react(only-export-components)` reported exactly the right diagnosis — "Fast refresh only works when a file has exports. Move your component(s) to a separate file." The warning was suppressed with an `oxlint-disable` line rather than acted on, and the double mount reached the browser. Moving the component to its own file removed both the warning and the bug, and the suppression comment came out with it.
 
 The symptom is easy to misread as an Inertia or a layout problem. The quickest confirmation is a module-level `console.log` of `import.meta.url` in the entrypoint: if it prints twice with two different URLs, one bare and one carrying `?t=`, this is the cause.
+
+## Why both entrypoints provide Object.hasOwn
+
+When native `structuredClone` is missing or rejects a value, Inertia uses es-toolkit to clone page props for browser history. Its array clone calls `Object.hasOwn`, which can also be missing in older browsers.
+
+The [[app/frontend/entrypoints/application.tsx|main]] and [[app/frontend/entrypoints/public.tsx|public]] entrypoints load [[app/frontend/polyfills/objectHasOwn.ts|the polyfill]] before Inertia starts. It supplies the ownership check when missing and preserves the browser's implementation when present.

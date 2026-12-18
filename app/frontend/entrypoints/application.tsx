@@ -1,5 +1,6 @@
 // @lat: [[use-theme-server-driven-no-effect#Why fromServerId checks against isValidThemeId instead of its own list]]
 
+import "app/frontend/polyfills/objectHasOwn";
 import { SentryUtil } from "app/frontend/sway_utils/sentry";
 import { registerPWA } from "app/frontend/service-worker/registerSW";
 import { reportWhyThePageReloaded } from "app/frontend/dev/reportWhyThePageReloaded";

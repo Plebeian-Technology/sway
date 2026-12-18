@@ -2,6 +2,7 @@
 
 // @lat: [[application-entrypoint-bootstrap-notes#Why the entrypoint bails out when the document carries no Inertia payload]]
 
+import "app/frontend/polyfills/objectHasOwn";
 import { SentryUtil } from "app/frontend/sway_utils/sentry";
 SentryUtil.init().catch(console.error); // only fulfilled in prod
 
