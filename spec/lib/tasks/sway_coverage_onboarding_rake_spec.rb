@@ -9,7 +9,23 @@ RSpec.describe "sway:coverage:onboarding" do
     Rails.application.load_tasks unless Rake::Task.task_defined?("sway:coverage:onboarding")
   end
 
-  before { Rake::Task["sway:coverage:onboarding"].reenable }
+  let(:resultset_present) { true }
+
+  before do
+    Rake::Task["sway:coverage:onboarding"].reenable
+    allow(File).to receive(:exist?).and_call_original
+    allow(File).to receive(:exist?).with(Rails.root.join("coverage", ".resultset.json").to_s).and_return(resultset_present)
+  end
+
+  context "when no coverage report exists" do
+    let(:resultset_present) { false }
+
+    it "aborts before checking floors" do
+      expect { Rake::Task["sway:coverage:onboarding"].invoke }
+        .to raise_error(SystemExit)
+        .and output(%r{coverage/\.resultset\.json not found}).to_stderr
+    end
+  end
 
   it "prints each file's coverage and passes when no file is under its floor" do
     fake_check = instance_double(OnboardingCoverageCheck, report: ["app/models/user.rb: line 90.0% (floor 90.0%), branch 80.0% (floor 80.0%)"], failures: [])
