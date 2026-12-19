@@ -44,7 +44,7 @@ RSpec.describe Legislation::BaltimoreReaderApi do
   it "respects Retry-After even when an outage would normally allow a browser lookup" do
     stub_request(:get, endpoint).to_return(status: 503, headers: {"Retry-After" => "120"})
     gate = Legislation::ProviderGate.new(directory: @dir)
-    allow(Legislation::ProviderGate).to receive(:call) { |provider, gateway:, &block| gate.call(provider, gateway: gateway, &block) }
+    allow(Legislation::ProviderGate).to receive(:call, &gate.method(:call))
     allow(Legislation::ProviderGate).to receive(:status) { |provider| gate.status(provider) }
     expect { api.fetch(missing) }.to raise_error(Legislation::ProviderGate::Deferred)
   end
