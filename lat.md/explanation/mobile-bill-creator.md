@@ -25,6 +25,8 @@ The picker fetches on focus and cancels in-flight requests when it loses focus. 
 
 [[mobile/src/components/admin/billCreator/BillCreatorSwayLocalePicker.tsx#BillCreatorSwayLocalePicker]] shares one Sway locale choice across [[mobile-admin-area#The pipeline runs screen]], [[mobile-bill-creator#The bill picker]] and every tab on [[mobile-bill-creator#The bill creator screen]].
 
+[[mobile/src/api/routes.ts#withSwayLocale]] adds the optional locale as a query parameter. The [[spec/requests/api/v1/mobile_routes_contract_spec.rb|route contract]] checks the underlying bill and pipeline paths because the Rails router matches the path independently of the selected locale.
+
 Clients built with Expo UI use the system picker. Older development clients use [[mobile/src/components/SwayLocalePickerSheet.tsx#SwayLocalePickerSheet]]. Both read the bootstrap choices and call the same [[mobile-locale-override-design#The lifecycle of the override value|bootstrap refetch]] as the rest of the app.
 
 A change clears the bill search, previous history and any pinned run before the next response arrives. A delayed save or queue response from the previous selection cannot replace the new screen. A new bill keeps its typed text while the Creator tab replaces its sponsor list.

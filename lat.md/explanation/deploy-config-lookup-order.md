@@ -29,6 +29,8 @@ Tests are the one exception, and it is not a hidden one.
 
 Under `RAILS_ENV=test`, the reader loads `deploy/config/sway.test.env` instead. That file *is* tracked, and every value in it is obviously fake. A test suite that needed somebody's real bucket name would fail on every other machine.
 
+[[spec/lib/sway_deploy_config_spec.rb]] checks the key set against [[deploy/config/sway.env.example]] so the example documents every setting exercised by the test configuration.
+
 ## Why this file avoids Rails and gems
 
 `SwayDeployConfig` must not depend on Rails or on any gem. It is read before the autoloader exists: `config/deploy.yml` renders it through ERB, and `config/storage.yml` asks it for a project name while the app is still starting.

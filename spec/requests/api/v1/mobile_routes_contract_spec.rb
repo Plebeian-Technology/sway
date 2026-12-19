@@ -20,6 +20,7 @@ RSpec.describe "Mobile API routes contract" do
     "adminBillCreatorPipelinePreview" => "/admin/bill_creator/1/pipeline?selected_stages=fetch&download_missing_assets=0"
   }
 
+  routes_object = routes_object.gsub(/withSwayLocale\((["`][^"`]+["`]), swayLocaleId\)/, '\1')
   mobile_paths = routes_object.scan(/^\s+(\w+): \([^)]*\) =>\s*["`]([^"`]+)["`],$/)
     .to_h { |key, path| [key, path.to_s.gsub(/\$\{(?:encodeURIComponent\()?(\w+)\)?\}/) { sample_values.fetch($1, "1") }] }
     .merge(computed_paths)
@@ -84,6 +85,7 @@ RSpec.describe "Mobile API routes contract" do
     "adminLlmRemoveModel" => %i[delete],
     "adminRegistrationFunnel" => %i[get],
     "adminPipelineRuns" => %i[get],
+    "adminLegislationProxy" => %i[get],
     "adminPartnerReports" => %i[get],
     "adminPartnerReport" => %i[get],
     "adminBillSummaryReport" => %i[get patch],
