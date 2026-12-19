@@ -42,6 +42,10 @@ RSpec.describe "scripts/ci/rspec-shard" do
       %w[browser 2 2] => %w[spec/system/b_spec.rb spec/system/c_spec.rb],
       %w[nonbrowser 1 1] => %w[spec/d_spec.rb]
     }.each do |args, files|
+      listing, errors, result = shard("--list", *args)
+      expect(result).to be_success, errors
+      expect(listing.lines.map(&:chomp)).to eq(files)
+
       stdout, stderr, status = shard(*args)
       expect(status.exitstatus).to eq(23), "#{stdout} #{stderr}"
       expect(stdout.lines.map(&:chomp)).to eq([args.first(2).join("-"), "exec", "rspec", *files])

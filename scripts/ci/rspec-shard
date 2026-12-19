@@ -1,10 +1,12 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+list = ARGV.first == "--list"
+ARGV.shift if list
 lane, index, count = ARGV
 unless ARGV.size == 3 && %w[browser nonbrowser].include?(lane) &&
     [index, count].all? { |arg| arg.match?(/\A[1-9]\d*\z/) } && index.to_i <= count.to_i
-  abort "Usage: scripts/ci/rspec-shard browser|nonbrowser INDEX COUNT (1 <= INDEX <= COUNT)"
+  abort "Usage: scripts/ci/rspec-shard [--list] browser|nonbrowser INDEX COUNT (1 <= INDEX <= COUNT)"
 end
 
 files = Dir.glob("spec/**/*_spec.rb").select do |path|
@@ -19,6 +21,11 @@ files.map { |path| [-File.size(path), path] }.sort.each do |negative_size, path|
   worker = loads.index(loads.min)
   loads[worker] += 1 - negative_size
   selected << path if worker == index.to_i - 1
+end
+
+if list
+  puts selected
+  exit
 end
 
 exec({"SWAY_TEST_LANE" => "#{lane}-#{index}"}, "bundle", "exec", "rspec", *selected)
