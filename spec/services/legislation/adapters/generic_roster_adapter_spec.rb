@@ -643,6 +643,7 @@ RSpec.describe Legislation::Adapters::GenericRosterAdapter do
       let(:adapter) { described_class.new(engine: "congress_dot_gov", base_url: "https://api.congress.gov/v3") }
 
       it "raises a runtime error with status details" do
+        allow(EnvSecret).to receive(:congress_gov_api_key!).and_return("mock_congress_key")
         stubs = Faraday::Adapter::Test::Stubs.new
         stubs.get("/v3/member") { [500, {}, "Server error"] }
         conn = Faraday.new("https://api.congress.gov/v3") { |f| f.adapter :test, stubs }

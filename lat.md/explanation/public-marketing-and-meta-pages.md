@@ -13,7 +13,7 @@ These controllers host pages outside the main application authentication perimet
 
 [[app/controllers/marketing_controller.rb#MarketingController#support]] serves the public contact page at `/support` so App Store users can find help without signing in or running JavaScript.
 
-The page shows an email link to `support@sway.vote` in the HTML response, so the store listing can point directly to a contact that is visible as soon as the page loads.
+The [[app/views/pages/support.html.erb|support page]] includes the email link in the HTML response so visitors can reach support as soon as the page loads.
 
 ## Why MarketingController sms, privacy and terms exist
 
