@@ -5,6 +5,7 @@ require "rake"
 
 # @lat: [[verification-gates#Onboarding coverage gate]]
 RSpec.describe "sway:coverage:onboarding" do
+  # @type self: SwayCoverageOnboardingRakeSpecContext
   before(:all) do
     Rails.application.load_tasks unless Rake::Task.task_defined?("sway:coverage:onboarding")
   end

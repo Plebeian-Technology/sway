@@ -4,14 +4,7 @@ require "rails_helper"
 require "open3"
 require "tmpdir"
 
-RSpec.describe "CI coverage collation" do
-  around do |example|
-    Dir.mktmpdir do |dir|
-      @checkout = File.realpath(dir)
-      example.run
-    end
-  end
-
+module MergeCoverageSpecHelpers
   def write_shard(name, worker:, lines:)
     directory = File.join(@checkout, "artifacts", name, "coverage")
     FileUtils.mkdir_p(directory)
@@ -24,6 +17,18 @@ RSpec.describe "CI coverage collation" do
   def merge
     Open3.capture2e(Rails.root.join("scripts", "ci", "merge-coverage").to_s, "artifacts", "2", chdir: @checkout)
   end
+end
+
+RSpec.describe "CI coverage collation" do
+  # @type self: MergeCoverageSpecContext
+  include MergeCoverageSpecHelpers
+
+  around do |example|
+    Dir.mktmpdir do |dir|
+      @checkout = File.realpath(dir)
+      example.run
+    end
+  end
 
   it "combines hits across different checkout paths with the onboarding gate's merger" do
     write_shard("one", worker: "browser", lines: [1, 0])
@@ -33,7 +38,8 @@ RSpec.describe "CI coverage collation" do
 
     reports = JSON.parse(File.read(File.join(@checkout, "coverage/.resultset.json")))
     _, files = SimpleCov::ResultMerger.merge_valid_results(reports, ignore_timeout: true)
-    expect(files.fetch("#{@checkout}/app/example.rb").fetch("lines")).to eq([1, 1])
+
+    expect(files&.dig("#{@checkout}/app/example.rb", "lines")).to eq([1, 1])
   end
 
   it "keeps subprocess results in the same shard" do

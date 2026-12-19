@@ -4,7 +4,19 @@ require "rails_helper"
 require "open3"
 require "tmpdir"
 
+module CiRspecShardSpecHelpers
+  def shard(*args)
+    path = "#{@dir}:#{ENV.fetch("PATH")}"
+    Bundler.with_unbundled_env do
+      Open3.capture3({"PATH" => path}, Rails.root.join("scripts", "ci", "rspec-shard").to_s, *args, chdir: @dir)
+    end
+  end
+end
+
 RSpec.describe "scripts/ci/rspec-shard" do
+  # @type self: CiRspecShardSpecContext
+  include CiRspecShardSpecHelpers
+
   around do |example|
     Dir.mktmpdir("ci-shard", Rails.root.join("tmp")) do |dir|
       @dir = dir
@@ -17,13 +29,6 @@ RSpec.describe "scripts/ci/rspec-shard" do
       SH
       File.chmod(0o755, "#{dir}/bundle")
       example.run
-    end
-  end
-
-  def shard(*args)
-    path = "#{@dir}:#{ENV.fetch("PATH")}"
-    Bundler.with_unbundled_env do
-      Open3.capture3({"PATH" => path}, Rails.root.join("scripts", "ci", "rspec-shard").to_s, *args, chdir: @dir)
     end
   end
 

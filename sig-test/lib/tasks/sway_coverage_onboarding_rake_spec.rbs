@@ -1,0 +1,3 @@
+class SwayCoverageOnboardingRakeSpecContext
+    def resultset_present: () -> bool
+end

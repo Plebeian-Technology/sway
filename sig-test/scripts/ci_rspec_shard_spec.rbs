@@ -1,0 +1,7 @@
+module CiRspecShardSpecHelpers
+    def shard: (*String args) -> [String, String, Process::Status]
+end
+
+class CiRspecShardSpecContext
+    include CiRspecShardSpecHelpers
+end

@@ -1,0 +1,8 @@
+module MergeCoverageSpecHelpers
+    def write_shard: (String name, worker: String, lines: Array[Integer]) -> Integer
+    def merge: () -> [String, Process::Status]
+end
+
+class MergeCoverageSpecContext
+    include MergeCoverageSpecHelpers
+end
