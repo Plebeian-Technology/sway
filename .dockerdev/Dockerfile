@@ -3,6 +3,9 @@
 ARG RUBY_VERSION=4.0.10
 ARG DISTRO_NAME=trixie
 
+# @lat: [[production-image#Node in the web images]]
+FROM node:26.15.1-trixie-slim AS node
+
 FROM ruby:$RUBY_VERSION-slim-$DISTRO_NAME
 
 # Common dependencies
@@ -20,6 +23,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     pkg-config \
     curl \
     gnupg2 \
+    libatomic1 \
     libssl-dev \
     ca-certificates \
     less \
@@ -41,16 +45,12 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 RUN chromium --headless=new --no-sandbox --disable-gpu \
     --disable-dev-shm-usage --dump-dom about:blank > /dev/null
 
-ARG NODE_MAJOR=24
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-  --mount=type=cache,target=/var/lib/apt,sharing=locked \
-  --mount=type=tmpfs,target=/var/log \
-  curl -sL https://deb.nodesource.com/setup_$NODE_MAJOR.x | bash - && \
-  DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends \
-    nodejs && \
-  npm i -g pnpm@12 && \
-  strip --strip-unneeded /usr/bin/node && \
-  rm -rf /usr/include/node /usr/share/doc/nodejs /root/.npm /tmp/*
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
+    ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx && \
+    npm install -g pnpm@12 && \
+    rm -rf /root/.npm
 
 # Configure bundler
 # Store Bundler settings in the project's root

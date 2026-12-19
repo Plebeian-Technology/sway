@@ -2,6 +2,9 @@
 
 ARG RUBY_VERSION=4.0.10
 
+# @lat: [[production-image#Node in the web images]]
+FROM node:26.15.1-alpine AS node
+
 # ─── base ───────────────────────────────────────────────────────────
 # Shared by build stages and the final runtime image.
 FROM registry.docker.com/library/ruby:${RUBY_VERSION}-alpine AS base
@@ -33,9 +36,8 @@ RUN --mount=type=cache,target=/var/cache/apk,sharing=locked \
         build-base \
         ca-certificates \
         git \
+        libatomic \
         linux-headers \
-        nodejs \
-        npm \
         openssl-dev \
         pkgconf \
         tzdata \
@@ -43,7 +45,11 @@ RUN --mount=type=cache,target=/var/cache/apk,sharing=locked \
         zlib-dev
 
 # @lat: [[production-image#Why the package manager floats within its major]]
-RUN gem install bundler -N && \
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
+    ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx && \
+    gem install bundler -N && \
     npm install -g pnpm@12 && \
     rm -rf /root/.npm /root/.gem "${BUNDLE_PATH}/cache"
 

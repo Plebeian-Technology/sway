@@ -177,3 +177,9 @@ Runtime asset serving is handled by Rails through `ActionDispatch::Static` with 
 Because `import.meta.glob` in `application.tsx` previously matched all files under `../pages/**/*.tsx`, 24 test suites and Vitest runtime dependencies leaked into production bundles and were eagerly downloaded by the service worker precache. Restricting the glob to exclude `__tests__` directories and `*.test.tsx` files eliminated ~340 KB of JavaScript and prevented test runners from reaching visitors.
 
 Pruning unreferenced static assets — including legacy login bubbles (1.17 MB), abandoned gamification awards (1.68 MB), unused UI mockups (402 KB), an unreferenced web font (517 KB), and duplicate Sprockets images (180 KB), alongside replacing an uncompressed 308 KB bitmap favicon with a 1.5 KB PNG-based icon — removed ~4.7 MB of permanent waste from git tracking and container images.
+
+## Node in the web images
+
+[[.dockerdev/Dockerfile]] and [[docker/dockerfiles/production.alpine.dockerfile]] copy Node and npm from official images that match the [[node-version-pin-drift|host version pins]].
+
+The development image uses the Debian build and the production asset builder uses the Alpine build to match each system’s C library. Compose leaves the Node version to the Dockerfile. The production runtime starts from the Ruby base and does not inherit Node.

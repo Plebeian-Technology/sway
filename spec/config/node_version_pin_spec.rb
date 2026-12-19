@@ -7,6 +7,8 @@ RSpec.describe "the Node version pins" do
   # @lat: [[toolchain-pins#Which file answers depends on the tool]]
   def pins
     {
+      ".dockerdev/Dockerfile" => Rails.root.join(".dockerdev", "Dockerfile").read[/^FROM node:([\d.]+)-trixie-slim AS node$/, 1],
+      "production.alpine.dockerfile" => Rails.root.join("docker", "dockerfiles", "production.alpine.dockerfile").read[/^FROM node:([\d.]+)-alpine AS node$/, 1],
       "mise.toml" => Rails.root.join("mise.toml").read[/^node\s*=\s*"([^"]+)"/, 1],
       ".node-version" => Rails.root.join(".node-version").read.strip.delete_prefix("v"),
       "mobile/.node-version" => Rails.root.join("mobile", ".node-version").read.strip.delete_prefix("v"),
