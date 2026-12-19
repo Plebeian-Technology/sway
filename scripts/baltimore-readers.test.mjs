@@ -13,6 +13,10 @@ test("selects the highest unambiguous reader on the official site", () => {
     assert.equal(selectReader([first, { ...second, text: first.text }]), undefined);
     assert.equal(selectReader([{ ...first, href: "https://other.test/View.ashx?M=F&ID=25" }]), undefined);
     assert.equal(selectReader([{ ...first, text: "Written testimony" }]), undefined);
+    const testimony = { ...second, text: "Written testimony on the 3rd Reader" };
+    const other = { ...second, text: "26-0271~3rd Reader" };
+    assert.equal(selectReader([first, testimony, other], "26-0270"), first.href);
+    assert.equal(selectReader([{ ...first, text: "CCB-26-0270~1st Reader.pdf" }], "26-0270"), first.href);
 });
 
 test("Chrome checks the detail number, saves only missing files and stops on denial", async (t) => {
@@ -20,7 +24,7 @@ test("Chrome checks the detail number, saves only missing files and stops on den
     t.after(() => browser.close());
     const folder = await mkdtemp(join(tmpdir(), "readers-"));
     t.after(() => rm(folder, { recursive: true }));
-    const tab = await browser.newPage({ javaScriptEnabled: false });
+    const tab = await browser.newPage();
     const page = {
         goto(href) {
             const url = new URL(href);
@@ -29,6 +33,7 @@ test("Chrome checks the detail number, saves only missing files and stops on den
             url.pathname = "/LegislationDetail.aspx";
             return tab.goto(url.href);
         },
+        evaluate: (...args) => tab.evaluate(...args),
         url: () => tab.url(),
         locator: (selector) => tab.locator(selector),
     };
@@ -36,19 +41,28 @@ test("Chrome checks the detail number, saves only missing files and stops on den
     await tab.route("**/*", (route) => {
         const url = new URL(route.request().url());
         requests.push(url.searchParams.get("ID"));
-        if (url.searchParams.get("ID") === "12") return route.fulfill({ status: 403, contentType: "text/html", body: "Access denied" });
+        if (url.pathname === "/View.ashx") {
+            assert.equal(route.request().resourceType(), "fetch");
+            assert.equal(url.searchParams.get("M"), "F");
+            return route.fulfill({ contentType: "application/pdf", body: "%PDF-1.7" });
+        }
+        if (url.searchParams.get("ID") === "12") {
+            return route.fulfill({ status: 403, contentType: "text/html", body: "Access denied" });
+        }
+        if (url.searchParams.get("ID") === "14") {
+            return route.fulfill({ contentType: "text/html", body: '<span id="ctl00_lblFile2">26-0274</span>' });
+        }
         return route.fulfill({
             contentType: "text/html",
-            body: '<span>26-0270</span><a href="/View.ashx?M=F&amp;ID=36">26-0270 1st Reader</a>',
+            body: `<span id="ctl00_ContentPlaceHolder1_lblFile2">26-0270</span><span>26-0271</span>
+                <span id="ctl00_ContentPlaceHolder1_lblAttachments2">1. <a href="View.ashx?M=F&amp;ID=36">26-0270~1st Reader</a></span>`,
         });
     });
-    t.mock.method(globalThis, "fetch", async (href) => {
-        assert.equal(href, "https://baltimore.legistar.com/View.ashx?M=F&ID=36");
-        return new Response("%PDF-1.7");
-    });
+    t.mock.method(globalThis, "fetch", () => assert.fail("PDF request left Chrome"));
     await collect(page, { "26-0270": 10 }, folder);
     assert.equal(await readFile(join(folder, "26-0270.pdf"), "utf8"), "%PDF-1.7");
     await assert.rejects(collect(page, { "26-0270": 10, "26-0271": 11 }, folder), /did not match/);
     await assert.rejects(collect(page, { "26-0272": 12, "26-0273": 13 }, folder), /403/);
-    assert.deepEqual(requests, ["10", "11", "12"]);
+    await assert.rejects(collect(page, { "26-0274": 14 }, folder), /Missing readers for 26-0274/);
+    assert.deepEqual(requests, ["10", "36", "11", "12", "14"]);
 });

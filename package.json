@@ -94,6 +94,7 @@
         "fmt:check": "oxfmt --check",
         "tsc": "tsc --project tsconfig.json",
         "typecheck": "tsc --project tsconfig.json",
+        "legislation:readers": "dip run bundle exec rake legislation:readers:missing && LEGISTAR_ENABLED=true node scripts/baltimore-readers.mjs && dip run bundle exec rake legislation:readers:import",
         "mobile:tokens": "node scripts/extract_sway_tokens.mjs && oxfmt mobile/src/theme/tokens.ts mobile/src/theme/tokens.js",
         "parity:auth": "node mobile/scripts/parity-auth-bootstrap.js",
         "parity:verify": "bash mobile/scripts/verify-evidence-pack.sh && node mobile/scripts/verify-summary.js",

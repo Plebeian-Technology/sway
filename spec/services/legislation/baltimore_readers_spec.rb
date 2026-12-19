@@ -20,13 +20,32 @@ RSpec.describe Legislation::BaltimoreReaders do
         text = "CITY OF BALTIMORE\nCOUNCIL BILL 26-0270\n(First Reader)\nA BILL ENTITLED\n1\nAN ORDINANCE concerning public records\nSECTION 1. BE IT ORDAINED BY THE MAYOR AND CITY COUNCIL OF BALTIMORE"
         extractor = instance_double(MupdfExtractor)
         allow(MupdfExtractor).to receive(:new).with(pdf.to_s).and_return(extractor)
-        allow(extractor).to receive(:call).and_return(text.sub("0270", "0271"), text)
-        expect(readers.import).to eq({"26-0270" => "unrecognized reader"})
-        expect(bill.reload.extracted_text).to be_nil
+        [text.sub("0270", "0271"), "Cover memo\f#{text}"].each do |invalid|
+          allow(extractor).to receive(:call).and_return(invalid)
+          expect(readers.import).to eq({"26-0270" => "unrecognized reader"})
+          expect(bill.reload.extracted_text).to be_nil
+        end
+        allow(extractor).to receive(:call).and_return(text)
         expect(readers.import).to eq({"26-0270" => "imported"})
         expect(bill.reload.extracted_text).to eq(text)
         expect(Legislation::Paths.bill_text_file(bill.external_id, sway_locale: locale.name).read).to eq(text)
         expect(readers.import).to be_empty
+      end
+    end
+  end
+
+  it "recognizes an ordinance with further ordained in its first section" do
+    locale = create(:sway_locale, :baltimore)
+    bill = create(:bill, sway_locale: locale, external_id: "26-0277", extracted_text: nil)
+    Dir.mktmpdir do |root|
+      with_app_config(:legislation, legislation_root: root) do
+        dir = Pathname(root)
+        pdf = dir.join("26-0277.pdf")
+        pdf.write("%PDF-1.4")
+        text = "CITY OF BALTIMORE\nCOUNCIL BILL 26-0277\n(First Reader)\nSECTION 1. AND BE IT FURTHER ORDAINED, That"
+        allow(MupdfExtractor).to receive(:new).with(pdf.to_s).and_return(instance_double(MupdfExtractor, call: text))
+        expect(described_class.new(dir).import).to eq({"26-0277" => "imported"})
+        expect(bill.reload.extracted_text).to eq(text)
       end
     end
   end

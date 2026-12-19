@@ -50,9 +50,9 @@ module Legislation
       return "invalid PDF" unless pdf.size <= 32.megabytes && pdf.binread(5) == "%PDF-"
 
       text = MupdfExtractor.new(pdf.to_s).call
-      header = text.first(1500).squish
+      header = text.first(1500).partition("\f").first.squish
       return "unrecognized reader" unless header.match?(/CITY OF BALTIMORE COUNCIL BILL #{Regexp.escape(number)}\s+\((First|Second|Third) Reader\)/i)
-      return "incomplete reader" unless text.match?(/BE\s+IT\s+ORDAINED/i) && !text.include?(MupdfExtractor::OCR_PAGE_TRUNCATION_NOTICE)
+      return "incomplete reader" unless text.match?(/BE\s+IT\s+(?:FURTHER\s+)?ORDAINED/i) && !text.include?(MupdfExtractor::OCR_PAGE_TRUNCATION_NOTICE)
 
       path = Paths.bill_text_file(number, sway_locale: LOCALE)
       bill.with_lock do
