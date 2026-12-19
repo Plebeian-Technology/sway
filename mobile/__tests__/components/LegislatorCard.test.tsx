@@ -65,11 +65,13 @@ describe("LegislatorCard (Phase 35 D-09 refactor)", () => {
         expect(screen.queryByText("Democrat")).toBeNull();
     });
 
-    test("renders three score tile labels: Agreed, Disagreed, No vote", () => {
+    test("fits each score label on one line so the counts stay aligned", () => {
         wrap(<LegislatorCard legislator={BASE_LEGISLATOR} onPress={() => {}} />);
-        expect(screen.getByText("Agreed")).toBeTruthy();
-        expect(screen.getByText("Disagreed")).toBeTruthy();
-        expect(screen.getByText("No vote")).toBeTruthy();
+        for (const label of ["Agreed", "Disagreed", "No vote"]) {
+            const text = screen.getByText(label);
+            expect(text).toHaveProp("numberOfLines", 1);
+            expect(text).toHaveProp("adjustsFontSizeToFit", true);
+        }
     });
 
     test("score tile values have fontVariant: ['tabular-nums'] on their Text nodes", () => {

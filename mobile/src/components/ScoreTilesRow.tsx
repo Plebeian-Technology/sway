@@ -36,11 +36,13 @@ export const ScoreTilesRow: React.FC<ScoreTilesRowProps> = ({ score, testID, cla
             {tiles.map(({ label, value, color }) => (
                 <View
                     key={label}
-                    className="flex-1 bg-surface-3-light dark:bg-surface-3-dark border border-border-light dark:border-border-dark rounded-xl px-3 py-3"
+                    className="flex-1 bg-surface-3-light dark:bg-surface-3-dark border border-border-light dark:border-border-dark rounded-xl px-2 py-3"
                 >
                     <Text
                         className="text-xs font-open-sans-semibold text-muted-foreground-light dark:text-muted-foreground-dark"
-                        style={{ textTransform: "uppercase", letterSpacing: 1.8 }}
+                        style={{ textTransform: "uppercase" }}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
                     >
                         {label}
                     </Text>

@@ -17,7 +17,7 @@ What it shows:
   in spaced-out capitals. There is no party badge and no "{title} · {party}" line;
   both were dropped on purpose.
 - Body: three score tiles (Agreed / Disagreed / No vote), in fixed-width digits so
-  the numbers do not shift about. Each tile label is in spaced-out capitals.
+  the numbers do not shift about. [[mobile/src/components/ScoreTilesRow.tsx#ScoreTilesRow]] keeps uppercase labels on one line and scales them to fit narrower tiles so the three counts stay aligned.
 - Footer: a "Show / Hide voter agreement" toggle, but only when there is a score.
 - Below the footer: the charts panel, when that toggle is open.
 
