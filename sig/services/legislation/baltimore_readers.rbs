@@ -1,0 +1,15 @@
+module Legislation
+  class BaltimoreReaders
+    LOCALE: String
+    @directory: Pathname
+
+    def initialize: (Pathname directory) -> void
+    def missing: () -> Hash[String, Integer]
+    def import: () -> Hash[String, String]
+
+    private
+
+    def candidates: () -> Array[Bill]
+    def import_reader: (Bill bill, String number, Pathname pdf) -> String
+  end
+end
