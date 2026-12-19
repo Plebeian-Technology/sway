@@ -23,7 +23,7 @@ The drawer's own header is hidden. Each top level screen renders [[mobile/src/co
 
 A view in the brand band colour, as tall as the top inset, covers the top edge, and `SafeAreaView` guards the other three. Nothing else in the layout leaves room for the home indicator. See [[mobile-chrome-and-scroll-layout#The brand band runs up under the status bar]].
 
-The drawer library stays on 7.13, and an override in [[mobile/pnpm-workspace.yaml]] holds its shared header package at 2.9.40, the release the native stack already uses. Later releases of both declare a newer navigation core than the app's 7.3 as a peer, and drawer 7.14 crashed on mount from that mismatch.
+The drawer library stays on 7.13, and an override in [[mobile/pnpm-workspace.yaml]] holds its shared header package at 2.9.40, the release the native stack already uses. The [[.github/workflows/mobile-test.yml|mobile test workflow]] installs from this workspace so the frozen lockfile sees the same override. Later releases of both declare a newer navigation core than the app's 7.3 as a peer, and drawer 7.14 crashed on mount from that mismatch.
 
 ### Sign Out stays below the drawer links
 

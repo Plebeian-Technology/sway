@@ -33,7 +33,7 @@
     },
     "devDependencies": {
         "@google-cloud/gcloud-mcp": "^0.5.3",
-        "@inertiajs/core": "3.11.0",
+        "@inertiajs/core": "3.12.0",
         "@playwright/mcp": "^0.0.84",
         "@tailwindcss/vite": "^4.3.5",
         "@testing-library/dom": "10.4.2",

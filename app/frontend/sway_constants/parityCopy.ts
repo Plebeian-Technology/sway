@@ -364,14 +364,6 @@ export const PARITY_COPY = {
             label: "Bill of the Month announcements",
             description: "We'll let you know when a new Bill of the Month is released.",
         },
-        legislatorVoted: {
-            label: "Legislator voted on a bill you voted on",
-            description: "Hear when one of your legislators casts a vote on a bill in your history.",
-        },
-        voteWindowClosing: {
-            label: "Vote window closing soon",
-            description: "A reminder before voting closes on a bill you haven't voted on yet.",
-        },
         orgPositionTaken: {
             label: "Sway recorded a position from an organization you track",
             description: "When Sway records a position from an organization you track on a new bill.",

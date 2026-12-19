@@ -31,7 +31,7 @@ const COPY = PARITY_COPY as unknown as {
 
 describe("parityCopy nested-key contract", () => {
     it("nested auth.passkeyPanel keys exist with correct strings", () => {
-        expect(COPY.auth.passkeyPanel.title).toBe("Start or login with your phone number.");
+        expect(COPY.auth.passkeyPanel.title).toBe("Start with your phone number.");
         expect(typeof COPY.auth.passkeyPanel.subtitle).toBe("string");
         expect(COPY.auth.passkeyPanel.continuePhone).toBe("Continue with Phone");
         expect(COPY.auth.passkeyPanel.confirmCode).toBe("Confirm code");

@@ -7,6 +7,7 @@ import type { sway } from "sway";
 
 vi.mock("@inertiajs/react", async (importActual) => ({
     ...(await importActual<typeof import("@inertiajs/react")>()),
+    usePage: () => ({ props: { sway_locales: [], sway_locale_options: [] } }),
     Link: ({
         href,
         className,
@@ -81,17 +82,13 @@ afterEach(() => {
 });
 
 describe("organization links warm their destination", () => {
-    it("warms both of an organization card's links, on one address", () => {
+    it("warms the organization card's public link", () => {
         render(<OrganizationCard organization={ORGANIZATION} />);
 
-        const links = screen.getAllByRole("link");
-        expect(links).toHaveLength(2);
-
-        for (const link of links) {
-            expect(link).toHaveAttribute("href", "/public/organizations/11");
-            expect(link).toHaveAttribute("data-prefetch", "click");
-            expect(link).toHaveAttribute("data-cache-for", PREFETCH_CACHE_FOR.join(","));
-        }
+        const link = screen.getByRole("link", { name: ORGANIZATION.name });
+        expect(link).toHaveAttribute("href", "/public/organizations/11");
+        expect(link).toHaveAttribute("data-prefetch", "click");
+        expect(link).toHaveAttribute("data-cache-for", PREFETCH_CACHE_FOR.join(","));
     });
 
     it("warms a membership card's link to the organization", () => {

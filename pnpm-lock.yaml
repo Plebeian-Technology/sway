@@ -67,8 +67,8 @@ importers:
         specifier: ^0.5.3
         version: 0.5.3(supports-color@7.2.0)
       '@inertiajs/core':
-        specifier: 3.11.0
-        version: 3.11.0(axios@1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0))
+        specifier: 3.12.0
+        version: 3.12.0(axios@1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0))
       '@playwright/mcp':
         specifier: ^0.0.84
         version: 0.0.84
@@ -1610,14 +1610,6 @@ packages:
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [win32]
-
-  '@inertiajs/core@3.11.0':
-    resolution: {integrity: sha512-YDqkKHsTiDUKofVzE3p6IduuU1u0ZwmheSpk2AZP6Eig3ZwhTlchDiLbUhFUCd138naqlhjRh2rTxIXeKrnmOQ==}
-    peerDependencies:
-      axios: ^1.15.2
-    peerDependenciesMeta:
-      axios:
-        optional: true
 
   '@inertiajs/core@3.12.0':
     resolution: {integrity: sha512-lYJ/6LBHZaLfkUfClIlu01uYtBvaJcwopypMTiqTndlO29nK2WhCW4CaFPlpA2CsXz7xm0ZqwSAVdQC2v7fJYw==}
@@ -9989,14 +9981,6 @@ snapshots:
 
   '@img/sharp-win32-x64@0.35.6':
     optional: true
-
-  '@inertiajs/core@3.11.0(axios@1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0))':
-    dependencies:
-      '@jridgewell/trace-mapping': 0.3.31
-      es-toolkit: 1.54.0
-      laravel-precognition: 2.2.0(axios@1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0))
-    optionalDependencies:
-      axios: 1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
 
   '@inertiajs/core@3.12.0(axios@1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0))':
     dependencies:

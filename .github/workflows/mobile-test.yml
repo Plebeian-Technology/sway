@@ -39,10 +39,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: mobile/pnpm-lock.yaml
 
-      # mobile/ is excluded from the root pnpm workspace — install must
-      # run with --ignore-workspace so pnpm targets mobile/pnpm-lock.yaml.
       - name: Install mobile deps
-        run: pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Jest (jest-expo)
         run: pnpm test:ci --coverage

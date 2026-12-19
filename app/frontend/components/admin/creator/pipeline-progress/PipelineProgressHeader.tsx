@@ -73,7 +73,7 @@ const PipelineProgressHeader: React.FC<IProps> = ({ run, liveRun }) => {
     const status = run && (
         <>
             {run.abandoned ? (
-                <Badge data-testid="pipeline-status-badge" variant="stamp" tone="warning">
+                <Badge data-testid="pipeline-abandoned-badge" variant="stamp" tone="warning">
                     Abandoned
                 </Badge>
             ) : (

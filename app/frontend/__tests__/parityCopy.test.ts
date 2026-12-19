@@ -283,8 +283,8 @@ describe("PARITY_COPY — Members + Invite keys (nested)", () => {
 // The newest names
 // ---------------------------------------------------------------------------
 describe("PARITY_COPY — auth.passkeyPanel keys", () => {
-    it("auth.passkeyPanel.title is 'Start or login with your phone number.'", () => {
-        expect(PARITY_COPY.auth.passkeyPanel.title).toBe("Start or login with your phone number.");
+    it("auth.passkeyPanel.title is 'Start with your phone number.'", () => {
+        expect(PARITY_COPY.auth.passkeyPanel.title).toBe("Start with your phone number.");
     });
 
     it("auth.passkeyPanel.continuePhone is 'Continue with Phone'", () => {
