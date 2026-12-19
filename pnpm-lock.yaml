@@ -129,6 +129,9 @@ importers:
       oxlint-tsgolint:
         specifier: ^7.1.2000
         version: 7.1.2000
+      playwright-core:
+        specifier: 1.66.1
+        version: 1.66.1
       promptfoo:
         specifier: 0.122.0
         version: 0.122.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@26.6.12)(pg@8.23.1)(playwright-core@1.66.1)(socks@2.8.11)(supports-color@7.2.0)
@@ -15407,8 +15410,7 @@ snapshots:
 
   playwright-core@1.65.0-alpha-2026-10-30: {}
 
-  playwright-core@1.66.1:
-    optional: true
+  playwright-core@1.66.1: {}
 
   playwright-extra@4.3.6(playwright-core@1.66.1)(playwright@1.66.1)(supports-color@7.2.0):
     dependencies:
