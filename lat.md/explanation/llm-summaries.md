@@ -926,6 +926,8 @@ nothing to act on. Its `rescue` clause has to sit above the generic
 `APIStatusError` clause it subclasses, same as the other four, or it never
 matches.
 
+[[app/services/llm/claude_error_translation.rb#ClaudeErrorTranslation#translate|The translator]] prefers the API message because the SDK adds status and request metadata to its exception text. Those additions would consume part of the validation message limit. Errors without a structured message retain the bounded SDK text.
+
 An exception that is not an Anthropic error passes through untouched. That is
 deliberate: a Sway bug disguised as a transport failure would be retried instead
 of fixed.

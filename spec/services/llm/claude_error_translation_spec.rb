@@ -11,10 +11,9 @@ RSpec.describe Llm::ClaudeErrorTranslation do
       url: URI("https://api.anthropic.com/v1/messages"),
       status: status,
       headers: {}, #: Hash[String, untyped]
-      body: nil,
+      body: {error: {message: message}, request_id: "req_test"},
       request: nil,
-      response: nil,
-      message: message
+      response: nil
     )
   end
 

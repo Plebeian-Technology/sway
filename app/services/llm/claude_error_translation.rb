@@ -17,8 +17,9 @@ module Llm
       raise Llm::TransportError, "claude transport: 401 authentication"
     # @lat: [[lat.md/explanation/llm-summaries#Talking to the Anthropic SDK#Why the rescue chain has an order]]
     rescue Anthropic::Errors::BadRequestError => e
+      detail = e.api_message || e.message
       raise Llm::TransportError,
-        "claude transport: #{e.status} #{e.class.name.demodulize.underscore} (#{e.message.to_s[0, MAX_TRANSLATED_ERROR_LENGTH]})"
+        "claude transport: #{e.status} #{e.class.name.demodulize.underscore} (#{detail.to_s[0, MAX_TRANSLATED_ERROR_LENGTH]})"
     rescue Anthropic::Errors::APIStatusError => e
       raise Llm::TransportError, "claude transport: #{e.status} #{e.class.name.demodulize.underscore}"
     end
