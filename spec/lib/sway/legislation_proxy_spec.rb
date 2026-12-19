@@ -26,7 +26,8 @@ RSpec.describe Sway::FaradayStack, "legislation HTTP proxy" do
   end
 
   it "never retries DocketCity directly if the proxy is unreachable" do
-    expect(Net::HTTP).to receive(:new).once.with("www.docketcity.com", 443, "sway-egress", 8080, nil, nil, nil, false)
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::NullStore.new)
+    expect(Net::HTTP).to receive(:new).exactly(3).times.with("www.docketcity.com", 443, "sway-egress", 8080, nil, nil, nil, false)
       .and_wrap_original do |constructor, *args|
         constructor.call(*args).tap do |http|
           allow(http).to receive(:start).and_raise(Errno::ECONNREFUSED)

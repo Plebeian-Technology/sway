@@ -45,7 +45,7 @@ Discovery needs a usable list of bills. A failed attachment download leaves one 
 
 [[lib/sway/settings/legislation.rb|LEGISTAR_ENABLED]] defaults to false. [[app/services/legislation/traffic_middleware.rb|The transport]] blocks Legistar API, Gateway and attachment hosts even outside a tracked run. Link repair, PDF backfill and final passage lookups wait for access. [[config/deploy.yml|Deployment]] reads `LEGISTAR_ENABLED=true` from the deploy configuration to restore Legistar for all configured municipalities on the next rollout. [[legistar-client-design#Baltimore API access]] covers authentication.
 
-A proxy can close the connection before the first catalog page arrives. DocketCity retries catalog and detail GETs twice on [[lib/sway/faraday_stack.rb#FaradayStack#TRANSPORT_RETRY_EXCEPTIONS|transport failures]], waiting half a second and then one second. Each attempt uses the same configured route. HTTP errors and invalid content end the request immediately.
+A proxy can close the connection before the first catalog page arrives. DocketCity retries catalog and detail GETs twice on [[lib/sway/faraday_stack.rb#FaradayStack#TRANSPORT_RETRY_EXCEPTIONS|transport failures]], waiting half a second and then one second. The [[spec/lib/sway/legislation_proxy_spec.rb|proxy contract]] requires the original request and both retries to use the configured proxy even when it refuses the connection. HTTP errors and invalid content end the request immediately.
 
 The Annapolis bill and hearing rules declare `annapolismd` in `jurisdiction`, which both adapters use as the [[jurisdiction-rules#Strict Client Resolution and Fallback Eradication|official API tenant]]. DocketCity uses its own `md/annapolis` catalog path.
 
