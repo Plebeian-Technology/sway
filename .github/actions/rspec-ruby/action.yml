@@ -5,6 +5,7 @@ runs:
   steps:
     # @lat: [[toolchain-pins#Why the dockerfile gates read every file and then read the running library]]
     - name: Read SQLite build options
+      id: sqlite
       shell: bash
       run: |
         CFLAGS_ARG="$(sed -n "s/.*\(--with-sqlite-cflags='[^']*'\).*/\1/p" docker/dockerfiles/production.alpine.dockerfile)"
@@ -13,13 +14,13 @@ runs:
           exit 1
         }
         echo "BUNDLE_BUILD__SQLITE3=$CFLAGS_ARG" >> "$GITHUB_ENV"
+        echo "flags_hash=$(printf '%s' "$CFLAGS_ARG" | shasum -a 256 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
     - name: Set up Ruby (hosted) and install gems
       if: runner.environment == 'github-hosted'
       uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
       with:
-        ruby-version-file: .ruby-version
         bundler-cache: true
-        cache-version: sqlite-${{ hashFiles('docker/dockerfiles/production.alpine.dockerfile') }}
+        cache-version: sqlite-${{ steps.sqlite.outputs.flags_hash }}
 
     # @lat: [[continuous-integration#Why the runner's Ruby comes from the host toolchain]]
     - name: Set up Ruby (host mise) and install gems

@@ -91,6 +91,9 @@ the gate passed, and CI went on compiling the old options because the gem was
 already built and nothing rebuilds a gem that is already there. A gate that
 reads only source files cannot see that.
 
+[[.github/actions/rspec-ruby/action.yml]] hashes the SQLite build flags into
+the hosted gem cache key. Changing the Node image leaves that cache intact.
+
 What the runner does about it follows from the same fact: a check first, and a
 rebuild only where the check disagrees, because installing gems leaves an
 already-built one alone and a rebuild compiles SQLite from source rather than
