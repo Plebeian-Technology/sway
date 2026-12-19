@@ -8,6 +8,7 @@ module Legislation
     type health_status = { health: String, retry_at: String? }
 
     REQUEST_INTERVAL: Integer
+    LEGISTAR_INTERVAL: Integer
     FAILURE_LIMIT: Integer
     COOLDOWN: Integer
     ACCESS_DENIAL_STATUSES: Array[Integer]
@@ -27,7 +28,7 @@ module Legislation
 
     private
 
-    def perform_request: (Pathname path, state, gateway: bool) { () -> Faraday::Response } -> Faraday::Response
+    def perform_request: (Pathname path, state, gateway: bool, provider: provider) { () -> Faraday::Response } -> Faraday::Response
     def record_response: (state, Faraday::Response, gateway: bool, jitter: Float) -> void
     def record_failure: (state, Float now, Float jitter) -> void
     def retry_after: (String? header, Float now) -> Float?

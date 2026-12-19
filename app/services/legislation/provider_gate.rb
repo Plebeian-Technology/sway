@@ -10,6 +10,7 @@ module Legislation
     class Deferred < Faraday::Error; end
 
     REQUEST_INTERVAL = 1
+    LEGISTAR_INTERVAL = 5
     FAILURE_LIMIT = 3
     COOLDOWN = 15 * 60
     ACCESS_DENIAL_STATUSES = [401, 403].freeze
@@ -49,7 +50,7 @@ module Legislation
 
         delay = state[:next_request_at] - now
         @sleeper.call(delay) if delay.positive?
-        perform_request(path, state, gateway: gateway, &block)
+        perform_request(path, state, gateway: gateway, provider: provider, &block)
       end
     end
 
@@ -63,9 +64,10 @@ module Legislation
 
     private
 
-    def perform_request(path, state, gateway:)
+    def perform_request(path, state, gateway:, provider:)
       jitter = @jitter.call
-      interval = REQUEST_INTERVAL + jitter
+      minimum = (provider.to_s == "legistar") ? LEGISTAR_INTERVAL : REQUEST_INTERVAL
+      interval = minimum + jitter
       state[:next_request_at] = @clock.call.to_f + interval
       write_state(path, state)
       state[:next_request_at] = @clock.call.to_f + interval
@@ -107,7 +109,7 @@ module Legislation
       if state[:retry_at] || state[:failures] >= FAILURE_LIMIT
         state[:retry_at] = now + COOLDOWN
       else
-        state[:next_request_at] = now + (2**state[:failures]) + jitter
+        state[:next_request_at] = [state[:next_request_at], now + (2**state[:failures]) + jitter].max
       end
     end
 

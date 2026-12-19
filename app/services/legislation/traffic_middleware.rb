@@ -16,7 +16,7 @@ module Legislation
 
       traffic = Traffic.current
       before_dispatch = env.request.context&.fetch(:legislation_before_dispatch, nil)
-      unless traffic || @gate_requests
+      unless traffic || @gate_requests || provider == "legistar"
         before_dispatch&.call
         return @app.call(env)
       end

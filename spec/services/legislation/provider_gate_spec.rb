@@ -59,6 +59,18 @@ RSpec.describe Legislation::ProviderGate do
     end
   end
 
+  it "paces Legistar outside tracked runs even after a transient failure" do
+    first_start = @now
+    gate.call(:legistar) { provider_response(503) }
+    new_gate.call(:legistar) do
+      expect(@now).to eq(first_start + 5.25)
+      provider_response(200)
+    end
+    expect(described_class).to receive(:call).with("legistar", gateway: false).and_call_original
+    stub_request(:get, "https://webapi.legistar.com/test").to_return(status: 200)
+    with_app_config(:legislation, legistar_enabled: true) { Sway::FaradayStack.legistar.get("/test") }
+  end
+
   it "stores a provider whose identifier is a hostname" do
     gate.call("api.congress.gov") { provider_response(401) }
 
@@ -92,7 +104,7 @@ RSpec.describe Legislation::ProviderGate do
       .to raise_error(described_class::Deferred)
 
     new_gate.call(:legistar) do
-      expect(@now).to eq(first_start + 1.25)
+      expect(@now).to eq(first_start + 5.25)
       provider_response(200)
     end
     @now += 1
