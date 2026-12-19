@@ -1,0 +1,36 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+
+# @lat: [[verification-gates#Onboarding coverage gate]]
+directory, count = ARGV
+expected = Integer(count, exception: false)
+abort "Usage: merge-coverage DIRECTORY EXPECTED_COUNT" unless ARGV.size == 2 && expected&.positive?
+
+reports = Dir.glob("**/.resultset.json", base: directory)
+abort "Expected #{expected} coverage reports, found #{reports.size}" unless reports.size == expected
+
+workers = {}
+reports.each do |report|
+  path = File.join(directory, report)
+  root = File.read(File.join(File.dirname(path), "checkout-root")).chomp
+  abort "Invalid checkout root for #{report}" unless root.start_with?("/")
+
+  data = JSON.parse(File.read(path))
+  abort "Missing workers in #{report}" unless data.is_a?(Hash) && !data.empty?
+  data.each do |worker, result|
+    abort "Duplicate coverage worker #{worker}" if workers.key?(worker)
+
+    files = result.fetch("coverage")
+    abort "Empty coverage in #{report}" unless files.is_a?(Hash) && !files.empty?
+    files.transform_keys! do |file|
+      abort "#{file} outside #{root} in #{report}" unless file.start_with?("#{root}/")
+      File.join(Dir.pwd, file.delete_prefix("#{root}/"))
+    end
+    workers[worker] = result
+  end
+end
+
+Dir.mkdir("coverage") unless Dir.exist?("coverage")
+File.write("coverage/.resultset.json", JSON.generate(workers))
