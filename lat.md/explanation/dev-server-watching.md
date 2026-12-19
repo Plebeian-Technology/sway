@@ -18,6 +18,11 @@ testimony or an unsaved edit, and it destroys evidence, because a hands-on test
 proving that no screen needs a manual refresh cannot tell a reload sent from
 outside from the product reloading itself. `coverage` and `node_modules` are also matched at any depth in case a worktree or package folder sits outside the top-level directories, while `public/` remains watched because it holds the static Rails error pages.
 
+The watcher skips recovery drill output, the pilot and guided apps, and
+directories ending in `-guide` at the first two levels. This keeps separate
+HTML walkthroughs from reloading the application while product guides
+deeper in the frontend remain visible.
+
 ## Why the ignore list is a function and not a list of patterns
 
 The obvious spelling of an ignore rule is a glob, and a glob here does nothing at all.

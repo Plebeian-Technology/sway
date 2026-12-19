@@ -137,6 +137,11 @@ browser drivers (`/chromedriver/`), documentation (`/docs/`, `/screenshots/`),
 frontend test suites, and host typechecker binaries (`/bin/steep-rs*`) so
 non-runtime tooling never enters the build context or `/rails/bin`.
 
+Recovery drill output and local walkthroughs are excluded from both build
+contexts. Git ignores alone cannot protect files copied from a working
+directory. The Dockerfile-specific ignore file replaces the root rules.
+Neither file restricts access through a bind mount.
+
 ## What the final image keeps of the frontend
 
 The frontend source is deleted from the image except for one table Ruby reads while loading.

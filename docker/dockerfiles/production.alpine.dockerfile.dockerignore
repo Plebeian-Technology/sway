@@ -110,6 +110,11 @@
 /firefox-perf-profiles/
 /lat.md/
 /litestream/
+/recovery-drill/
+/pilot-app/
+/guided-app/
+/*-guide/
+/*/*-guide/
 /plans/
 /prompts/
 /registry/

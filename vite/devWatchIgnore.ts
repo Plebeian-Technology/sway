@@ -11,10 +11,13 @@ const IGNORED_TOP_LEVEL = new Set([
     ".pnpm-store",
     ".worktrees",
     "coverage",
+    "guided-app",
     "legislation",
     "log",
     "mobile",
     "node_modules",
+    "pilot-app",
+    "recovery-drill",
     "storage",
     "tmp",
 ]);
@@ -35,6 +38,7 @@ export const devWatchIgnore =
 
         const segments = within.split(sep).filter(Boolean);
         if (segments.length === 0) return false;
+        if (segments.slice(0, 2).some((segment) => segment.endsWith("-guide"))) return true;
 
         return IGNORED_TOP_LEVEL.has(segments[0]) || segments.some((segment) => IGNORED_ANYWHERE.has(segment));
     };

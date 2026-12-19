@@ -22,6 +22,11 @@
 /.beads
 /.gemini
 /scratch/
+/recovery-drill/
+/pilot-app/
+/guided-app/
+/*-guide/
+/*/*-guide/
 
 # @lat: [[personal-detail-scanner-design#Why the development storage directory is ignored outright]]
 /.dockerdev/storage/
