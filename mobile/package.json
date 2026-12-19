@@ -88,7 +88,7 @@
     "@testing-library/react-native": "^13.0.0",
     "@types/jest": "30.0.0",
     "@types/mdast": "^4.0.4",
-    "@types/node": "25.9.1",
+    "@types/node": "26.6.12",
     "@types/rails__actioncable": "8.0.3",
     "@types/react": "~19.3.3",
     "babel-preset-expo": "~58.0.28",
