@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "support/shared_contexts/registration_roster"
 require Rails.root.join("db", "seeds", "models", "sway_locale")
 require Rails.root.join("db", "seeds", "models", "legislator")
 
 RSpec.describe "President link after a Congress seed" do
+  include_context "with the registration roster"
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 

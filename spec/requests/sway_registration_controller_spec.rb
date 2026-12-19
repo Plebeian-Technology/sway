@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "support/shared_contexts/registration_roster"
 require Rails.root.join("db", "seeds", "models", "legislator")
 
 # @lat: [[steep-typed-spec-helpers#Why spec helpers avoid let, Class.new, and Struct.new blocks#A context class types a spec's lets, a helper module types its defs]]
@@ -1311,6 +1312,7 @@ RSpec.describe "/registration", type: :request do
 
   # @lat: [[registration-dead-ends#Correcting an address after a failed lookup]]
   describe "POST /sway_registration for a brand-new user through the real address-to-district path" do
+    include_context "with the registration roster"
     include ActiveSupport::Testing::TimeHelpers
 
     around { |example| travel_to(Date.new(2026, 11, 14)) { example.run } }

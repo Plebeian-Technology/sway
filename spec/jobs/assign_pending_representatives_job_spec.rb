@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "support/shared_contexts/registration_roster"
 require Rails.root.join("db", "seeds", "models", "legislator")
 
 RSpec.describe AssignPendingRepresentativesJob do
@@ -93,6 +94,7 @@ RSpec.describe AssignPendingRepresentativesJob do
   end
 
   context "when the user's typed address was never located" do
+    include_context "with the registration roster"
     let!(:maryland) { create(:sway_locale, :maryland) }
 
     def unlocated_pending_user

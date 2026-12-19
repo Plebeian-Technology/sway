@@ -3,10 +3,12 @@
 # @lat: [[sway-registration-controller-notes#What AddressScreen.parity.test.tsx deliberately does not cover]]
 
 require "rails_helper"
+require "support/shared_contexts/registration_roster"
 require Rails.root.join("db", "seeds", "models", "sway_locale")
 require Rails.root.join("db", "seeds", "models", "legislator")
 
 RSpec.describe "POST /sway_registration locale parity", type: :request do
+  include_context "with the registration roster"
   include_context "SessionDouble"
   include ActiveSupport::Testing::TimeHelpers
 

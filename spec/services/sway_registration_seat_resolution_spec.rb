@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "support/shared_contexts/registration_roster"
 require Rails.root.join("db", "seeds", "models", "sway_locale")
 require Rails.root.join("db", "seeds", "models", "legislator")
 
@@ -825,6 +826,7 @@ RSpec.describe SwayRegistrationService, "seat resolution" do
   end
 
   context "when an address registers against the seeded Congress roster" do
+    include_context "with the registration roster"
     include ActiveSupport::Testing::TimeHelpers
 
     let(:seeded_congress) { create(:sway_locale, :congress) }
