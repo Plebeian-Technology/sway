@@ -25,8 +25,6 @@ jobs:
       - name: Set up Ruby (hosted)
         if: runner.environment == 'github-hosted'
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        with:
-          ruby-version-file: .ruby-version
 
       # @lat: [[continuous-integration#Why the runner's Ruby comes from the host toolchain]]
       - name: Set up Ruby (host mise)

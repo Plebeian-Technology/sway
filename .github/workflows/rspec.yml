@@ -73,7 +73,7 @@ jobs:
       # @lat: [[production-image#Why the package manager floats within its major]]
       - name: Set up pnpm
         if: steps.dependencies.outputs.node == 'true' || steps.assets.outputs.cache-hit != 'true'
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12
 
@@ -120,7 +120,7 @@ jobs:
           scripts/ci/rspec-shard "${{ matrix.lane }}" "${{ matrix.shard }}" "$SHARDS_PER_LANE" 2>&1 | tee tmp/rspec-ci.log
           pwd -P > coverage/checkout-root
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.lane }}-${{ matrix.shard }}
           path: |
@@ -140,7 +140,7 @@ jobs:
 
       - name: Upload test screenshots on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-screenshots-${{ matrix.lane }}-${{ matrix.shard }}
           path: spec/screenshots/
@@ -156,7 +156,7 @@ jobs:
       - name: Require all checks and shards
         run: test "${{ needs.specs.result }}" = success && test "${{ needs.checks.result }}" = success
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: coverage-*
           path: tmp/coverage-shards

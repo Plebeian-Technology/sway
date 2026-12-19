@@ -21,7 +21,6 @@ jobs:
         if: runner.environment == 'github-hosted'
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
-          ruby-version-file: .ruby-version
           bundler-cache: true
 
       # @lat: [[continuous-integration#Why the runner's Ruby comes from the host toolchain]]
@@ -83,7 +82,7 @@ jobs:
 
       - name: Upload Brakeman report on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: brakeman-report-${{ github.run_id }}
           path: tmp/brakeman-ci.log

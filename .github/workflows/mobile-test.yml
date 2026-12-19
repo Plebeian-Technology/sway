@@ -21,19 +21,15 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # @lat: [[production-image#Why the package manager floats within its major]]
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12
 
-      # Read the pin rather than repeat it. A bare major floats to whatever
-      # 22.x is current, so this lane drifted from every other one on its own —
-      # and the runtime decides behaviour, not just syntax: Node 26 declares
-      # localStorage where 24 does not. Path is workspace-relative,
-      # not relative to the working-directory above.
-      - uses: actions/setup-node@v4
+      # @lat: [[node-version-pin-drift#Which file answers depends on the tool]]
+      - uses: actions/setup-node@v6
         with:
           node-version-file: mobile/.node-version
           cache: pnpm
