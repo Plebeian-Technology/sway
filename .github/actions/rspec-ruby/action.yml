@@ -1,0 +1,55 @@
+name: Set up RSpec Ruby
+description: Install the bundle with the production SQLite flags and verify the linked library.
+runs:
+  using: composite
+  steps:
+    # @lat: [[toolchain-pins#Why the dockerfile gates read every file and then read the running library]]
+    - name: Read SQLite build options
+      shell: bash
+      run: |
+        CFLAGS_ARG="$(sed -n "s/.*\(--with-sqlite-cflags='[^']*'\).*/\1/p" docker/dockerfiles/production.alpine.dockerfile)"
+        test -n "$CFLAGS_ARG" || {
+          echo "::error::no --with-sqlite-cflags line in docker/dockerfiles/production.alpine.dockerfile — did the bundle config set line move?"
+          exit 1
+        }
+        echo "BUNDLE_BUILD__SQLITE3=$CFLAGS_ARG" >> "$GITHUB_ENV"
+    - name: Set up Ruby (hosted) and install gems
+      if: runner.environment == 'github-hosted'
+      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      with:
+        ruby-version-file: .ruby-version
+        bundler-cache: true
+        cache-version: sqlite-${{ hashFiles('docker/dockerfiles/production.alpine.dockerfile') }}
+
+    # @lat: [[continuous-integration#Why the runner's Ruby comes from the host toolchain]]
+    - name: Set up Ruby (host mise) and install gems
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      run: |
+        # @lat: [[continuous-integration#Why the shim directory is proved before it is trusted]]
+        MISE_SHIMS="$HOME/.local/share/mise/shims"
+        test -x "$MISE_SHIMS/ruby" || {
+          echo "::error::mise shims not found at $MISE_SHIMS — is mise installed for the runner user?"
+          exit 1
+        }
+        echo "$MISE_SHIMS" >> "$GITHUB_PATH"
+        export PATH="$MISE_SHIMS:$PATH"
+        # Prove the resolved version matches the repo pin before spending a
+        # bundle install on it.
+        EXPECTED="$(tr -d '[:space:]' < .ruby-version)"
+        ACTUAL="$(ruby -e 'print RUBY_VERSION')"
+        test "$ACTUAL" = "$EXPECTED" || {
+          echo "::error::.ruby-version wants $EXPECTED but the toolchain gave $ACTUAL"
+          exit 1
+        }
+        ruby -v
+        bundle install --jobs 4
+
+    - name: Check SQLite runtime
+      shell: bash
+      run: |
+        bundle exec rails docker:lint:sqlite_runtime || {
+          echo "Rebuilding sqlite3 with $BUNDLE_BUILD__SQLITE3"
+          bundle pristine sqlite3
+          bundle exec rails docker:lint:sqlite_runtime
+        }

@@ -72,3 +72,9 @@ failure, that an emptied `.ruby-version` produces, because the version manager
 then falls through to each machine's global Ruby. The shim path is therefore
 tested for an executable Ruby, and the version it resolves is compared against
 the repository's pin, before a bundle install is spent on either.
+
+## Why test jobs share compiled dependencies
+
+[[.github/actions/rspec-ruby/action.yml]] sets SQLite options before Bundler runs. The hosted bundle cache includes the production Dockerfile digest so an options change cannot silently reuse a library built with different flags.
+
+[[.github/workflows/rspec.yml]] checks the loaded library on each runner and caches the test assets by their build inputs. Browser jobs with a cache hit can skip Node setup. Non-browser tests still invoke TypeScript. Rails checks and type checks run separately so test workers can start immediately.

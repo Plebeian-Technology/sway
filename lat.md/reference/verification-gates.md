@@ -70,6 +70,7 @@ Each rspec lane splits its examples across a fixed number of `parallel_tests` wo
 - The resolved numbers become the `N` in `sway:test:lane[browser,N]` and `sway:test:lane[nonbrowser,N]`, in the lane commands and in the printed reruns alike; `lib/tasks/sway_test_shards.rake` turns each into that many `parallel_rspec` workers with one SQLite file apiece
 - 2 and 4 are the CPU-budget setting: larger counts finish the rspec lanes sooner but oversubscribe the CPU beside the host lanes, and at 2 and 4 rspec is not the critical path
 - Larger counts are the faster setting for a quiet machine; gains flatten once one slow spec file sets the floor of a shard, and memory has not constrained the counts
+- [[.github/workflows/rspec.yml]] runs browser and non-browser jobs independently. [[scripts/ci/rspec-shard]] assigns the largest files first to the lightest group in each lane. Each job has its own checkout, SQLite database and coverage worker name.
 - The rspec compose service carries no `cpus:` cap: a hard cap starves Selenium and turns browser examples into timeouts, whereas fewer shards means fewer processes contending
 
 ## Focused runs
@@ -131,7 +132,7 @@ Each red lane prints a copy-pasteable rerun beside its log path. Every Docker la
 
 - [[lib/onboarding_coverage_check.rb#OnboardingCoverageCheck]] merges the per-worker results in `coverage/.resultset.json` with SimpleCov's own result merger and scores each listed file with SimpleCov's own source-file statistics, so its numbers match the HTML report
 - `dip run verify` runs the task in its own container once both rspec lanes are green, passing the run's start time so only this run's worker results are merged; it prints every file's numbers under `onboarding coverage:` after the lane table, and a red check makes the run exit `1`. The check is not a lane and is absent from `summary.json`
-- CI runs the task after the rspec step in `.github/workflows/rspec.yml`, where the one fresh worker result is the whole report
+- CI runs the task after the rspec step in `.github/workflows/rspec.yml`, after [[scripts/ci/merge-coverage]] checks the report count, rejects duplicate workers and resolves source paths against the final checkout
 - Each floor is the percentage measured on the commit that set it, rounded down to one decimal place
 - Raising a floor: measure the file after the change that adds coverage, then write the new percentage, rounded down to one decimal place, into the floor file in the same commit; a floor is never lowered to make a run pass
 - A line no test can reach, such as the `return nil unless change` guard in [[app/services/user_address_switch_service.rb]], keeps its file under 100 percent until the line is removed; sub-100 entries in [[config/onboarding_coverage_floor.yml]] document the unreachable line or branch in an adjacent YAML `#` comment
