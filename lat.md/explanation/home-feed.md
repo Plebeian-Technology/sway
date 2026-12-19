@@ -44,6 +44,10 @@ The mobile feed renders a Bill of the Month summary as markdown cut to a few lin
 
 [[mobile/src/components/feed/FeedBillBlock.tsx#FeedBillBlock]] draws the raw summary through [[mobile/src/components/Markdown.tsx#Markdown]] with a character budget rather than a line clamp, because the renderer already cuts on the parsed tree and never splits a link or list item. [[app/frontend/components/feed/feedSummary.ts#cleanFeedSummary]] stays only as the emptiness check, so an empty summary or the placeholder shows nothing on both surfaces. A "Show more" link appears only when [[mobile/src/components/Markdown.tsx#markdownExceedsLimit]] reports a cut, and it opens the bill like the card does.
 
+## Mobile bill actions
+
+[[mobile/src/components/feed/FeedBillActions.tsx#FeedBillActions]] centers the share icon and label together in one row. The button keeps that layout whether it sits beside Go vote or a recorded vote.
+
 ## Mobile subject icon
 
 The mobile feed header shows a small muted icon beside the who-line that names what the item is about.

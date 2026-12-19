@@ -952,6 +952,22 @@ describe("FeedScreen", () => {
         expect(parentNavigate).toHaveBeenCalledWith("Legislators", { screen: "LegislatorsList", pop: true });
     });
 
+    it.each([null, "FOR"])("keeps the share icon and label centered in one row with support %s", async (support) => {
+        mockApiGet.mockResolvedValueOnce({
+            items: [{ ...ALL_KIND_ITEMS[0], user_support: support }],
+            feed_cursor: null,
+            feed_search: null,
+        });
+
+        render(<FeedScreen navigation={makeNav()} />);
+        const button = await screen.findByTestId("feed-share-bill-101");
+        const row = within(button).getByTestId("feed-share-bill-content-101");
+        const label = within(row).getByText(PARITY_COPY.bill.shareBill);
+        expect(within(row).getByTestId("lucide-share2")).toBeTruthy();
+        expect(row).toHaveStyle({ flexDirection: "row", alignItems: "center", justifyContent: "center" });
+        expect(label).toHaveProp("numberOfLines", 1);
+    });
+
     it("sizes Go vote and Share bill identically when paired on a feed item", async () => {
         mockApiGet.mockResolvedValueOnce({
             items: [ALL_KIND_ITEMS[0]],

@@ -15,6 +15,7 @@ interface IProps {
     onShareBill: (bill: IFeedBill) => void;
 }
 
+// @lat: [[home-feed#Mobile bill actions]]
 const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onShareBill }) => {
     const { protocol, radii, colors: t, fonts, colorScheme } = useThemeStyles();
 
@@ -150,22 +151,23 @@ const FeedBillActions: React.FC<IProps> = ({ bill, userSupport, onPressBill, onS
                 onPress={() => onShareBill(bill)}
                 testID={`feed-share-bill-${bill.id}`}
                 accessibilityLabel={PARITY_COPY.bill.shareBill}
-                style={
-                    pairedButtons
-                        ? { flex: 1, minWidth: 120, flexDirection: "row", gap: 6 }
-                        : { flexDirection: "row", gap: 6 }
-                }
+                style={pairedButtons ? { flex: 1, minWidth: 120 } : undefined}
             >
-                <Share2 size={16} color={t.accent} />
-                <Text
-                    maxFontSizeMultiplier={1.3}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.75}
-                    style={{ flexShrink: 1, fontFamily: fonts.emphasis, fontSize: 14, color: t.accent }}
+                <View
+                    testID={`feed-share-bill-content-${bill.id}`}
+                    style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}
                 >
-                    {PARITY_COPY.bill.shareBill}
-                </Text>
+                    <Share2 size={16} color={t.accent} />
+                    <Text
+                        maxFontSizeMultiplier={1.3}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
+                        style={{ flexShrink: 1, fontFamily: fonts.emphasis, fontSize: 14, color: t.accent }}
+                    >
+                        {PARITY_COPY.bill.shareBill}
+                    </Text>
+                </View>
             </Pressable>
         </View>
     );
