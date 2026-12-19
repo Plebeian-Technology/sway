@@ -16,13 +16,9 @@ runner into the file would hand every other copy of the repository a job that
 queues forever with no machine to take it. Naming the exception in a variable,
 rather than the rule in the file, leaves the default case as the safe one.
 
-### Why a runner without a browser still reports green
+### Why the browser job requires Chrome
 
-System examples need a Chromium binary and its driver at the paths `SystemBrowserPreflight` looks in, and where neither is present those examples skip while the rest of the suite runs.
-
-The run then reports green having tested less, and nothing in its log says so.
-On x64 the workflow installs a browser itself, so the gap belongs to the
-machines it cannot install one on.
+[[spec/support/system_driver.rb]] allows local runs to skip JavaScript examples when Chrome is unavailable. The browser job requires the runner's browser so a missing installation fails the job instead of silently reducing coverage.
 
 ## Browser reset after a system example
 
@@ -77,4 +73,4 @@ the repository's pin, before a bundle install is spent on either.
 
 [[.github/actions/rspec-ruby/action.yml]] sets SQLite options before Bundler runs. The hosted bundle cache includes the production Dockerfile digest so an options change cannot silently reuse a library built with different flags.
 
-[[.github/workflows/rspec.yml]] checks the loaded library on each runner and caches the test assets by their build inputs. Browser jobs with a cache hit can skip Node setup. Non-browser tests still invoke TypeScript. Rails checks and type checks run separately so test workers can start immediately.
+[[.github/workflows/rspec.yml]] checks the loaded library on each runner and caches the test assets by their build inputs. Browser jobs with a cache hit can skip Node setup. Non-browser tests still invoke TypeScript. Both groups exercise PDF extraction, so Linux workers install MuPDF and locate the English OCR data before starting RSpec. Browser jobs require Chrome on the runner and fail if it is missing. Rails checks and type checks run separately so test workers can start immediately.

@@ -32,7 +32,7 @@ jobs:
         run: bundle exec rbs collection install
 
       - name: Validate RBS
-        run: bundle exec rbs validate
+        run: scripts/ci/validate-rbs
 
       - name: Run steep
         # @lat: [[verification-gates]]
@@ -46,7 +46,7 @@ jobs:
       fail-fast: false
       matrix:
         lane: [browser, nonbrowser]
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v6
@@ -78,20 +78,14 @@ jobs:
         if: matrix.lane == 'nonbrowser' || steps.assets.outputs.cache-hit != 'true'
         run: pnpm install --frozen-lockfile
 
-      # Chrome for Testing ships no linux/arm64 build, so this action can only
-      # run on x64 (GitHub-hosted or an x64 self-hosted runner). On arm64,
-      # pre-install chromium + chromium-driver on the runner instead; the
-      # system-spec preflight skips browser specs when neither is present.
-      - name: Install Chrome
-        if: matrix.lane == 'browser' && runner.arch == 'X64'
-        uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1.7.3
-        with:
-          chrome-version: stable
-
-      # @lat: [[testing-the-toolchain#One example lets the real converter run]]
-      - name: Install mutool
-        if: matrix.lane == 'nonbrowser' && runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mupdf-tools golang-go
+      - name: Install PDF tools and locate English OCR data
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mupdf-tools golang-go tesseract-ocr-eng
+          data="$(dpkg-query -L tesseract-ocr-eng | grep '/eng.traineddata$')"
+          test -f "$data"
+          echo "TESSDATA_PREFIX=$(dirname "$data")" >> "$GITHUB_ENV"
 
       - name: Precompile assets
         if: steps.assets.outputs.cache-hit != 'true'
@@ -106,6 +100,8 @@ jobs:
         shell: bash
         env:
           SCREENSHOT_DIR: spec/screenshots
+          SWAY_REQUIRE_BROWSER: ${{ matrix.lane == 'browser' && '1' || '0' }}
+          SPEC_OPTS: --format documentation --profile 10
         run: |
           scripts/ci/rspec-shard "${{ matrix.lane }}" "${{ matrix.shard }}" "$(( ${{ strategy.job-total }} / 2 ))" 2>&1 | tee tmp/rspec-ci.log
           pwd -P > coverage/checkout-root
