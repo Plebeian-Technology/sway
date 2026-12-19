@@ -12,6 +12,8 @@ export default defineConfig({
     plugins: [react()],
     test: {
         environment: "jsdom",
+        // @lat: [[node-version-pin-drift#Which file answers depends on the tool]]
+        execArgv: ["--no-experimental-webstorage"],
         globals: true,
         setupFiles: ["./app/frontend/__tests__/setup.ts"],
         globalSetup: ["./app/frontend/__tests__/assert-pinned-node.ts"],

@@ -5,7 +5,7 @@ lat:
 
 # Why the Node version pins must agree exactly
 
-Two files in the repo root name the Node version this project runs on (`mise.toml` and `.node-version`), and two live under `mobile/` (`mobile/.node-version` and `mobile/.nvmrc`). All four have to name the same one.
+Two files in the repo root name the Node version this project runs on (`mise.toml` and `.node-version`), and two live under `mobile/` (`mobile/.node-version` and `mobile/.nvmrc`). The development and production Dockerfiles use the same version.
 
 ## Which file answers depends on the tool
 
@@ -14,6 +14,8 @@ Two files in the repo root name the Node version this project runs on (`mise.tom
 `nvm`, `fnm`, and GitHub's `setup-node` action read `.node-version`. While `mise.toml` said `"lts"` and `.node-version` said `v24.19.0`, the two named different interpreters, so a test could pass for one person and fail for another with nothing in the code different. `mise which node` resolved to a different version than `.node-version` asked for, and a Vitest run went through the first.
 
 `mobile/.node-version` is a third file, and it went unread by anything at all: it drifted to 24.18.0 while the root moved to 24.19.0, and the mobile CI lane ran a floating major 22. `mobile-test.yml` now reads `mobile/.node-version`. `mobile/.nvmrc` is a fourth file, read by `eas build --local` when `mobile/eas.json` omits a `node` key; when it drifted behind the system Node, local EAS builds warned that the `eas.json` Node version did not match the installed interpreter. Both mobile pin files are checked alongside the root pins.
+
+[[vitest.config.ts]] disables Node 26’s built-in Web Storage in test workers so jsdom supplies the browser storage APIs. Node’s file-backed storage can otherwise leave tests without a working localStorage object. [[.github/workflows/rspec.yml]] also includes [[.node-version]] in the Vite cache key so an older runtime’s bundle cannot survive a change of interpreter.
 
 ## Neither may be a moving alias
 
