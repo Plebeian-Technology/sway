@@ -17,9 +17,13 @@ abort "Cannot split #{files.size} #{lane} files into #{count} nonempty shards" i
 # @lat: [[verification-gates#Shard counts]]
 loads = Array.new(count.to_i, 0)
 selected = []
-files.map { |path| [-File.size(path), path] }.sort.each do |negative_size, path|
+ordered = files.sort_by do |path|
+  roster = File.binread(path).include?('include_context "with the registration roster"')
+  [roster ? 0 : 1, -File.size(path), path]
+end
+ordered.each do |path|
   worker = loads.index(loads.min)
-  loads[worker] += 1 - negative_size
+  loads[worker] += 1 + File.size(path)
   selected << path if worker == index.to_i - 1
 end
 

@@ -52,6 +52,19 @@ RSpec.describe "scripts/ci/rspec-shard" do
     end
   end
 
+  it "distributes specs that seed the registration roster before balancing other files" do
+    File.write("#{@dir}/spec/large_spec.rb", "x" * 200)
+    %w[a b].each do |name|
+      File.write("#{@dir}/spec/#{name}_spec.rb", 'include_context "with the registration roster"')
+    end
+
+    %w[1 2].each do |index|
+      listing, errors, result = shard("--list", "nonbrowser", index, "2")
+      expect(result).to be_success, errors
+      expect(listing.lines.grep(%r{spec/[ab]_spec}).size).to eq(1)
+    end
+  end
+
   it "refuses malformed arguments and empty shards before launching RSpec" do
     File.write("#{@dir}/spec/system/a_spec.rb", "")
     [%w[browser 0 1], %w[browser 2 1], %w[browser 1x 1], %w[unknown 1 1], %w[browser 1 2]].each do |args|
