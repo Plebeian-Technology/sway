@@ -53,6 +53,11 @@ RSpec.describe "Rate limiting", type: :request do
               headers: {"REMOTE_ADDR" => "10.0.0.1"}
           end
 
+          expect(response).to rate_limited_status
+          expect(response.headers["Retry-After"]).to eq("300")
+
+          # @lat: [[phone-verification-rate-limits#Why one phone gets one code a minute and ten a day]]
+          travel 61.seconds
           post "/users/webauthn/sessions",
             params: {phone: "4105551212"},
             headers: {"REMOTE_ADDR" => "10.0.0.2"},
