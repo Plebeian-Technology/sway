@@ -5,7 +5,7 @@ lat:
 
 # Toolchain pins
 
-Four files name the Node version this repo runs on, and different tools read different ones.
+Six files pin the Node version for the web app, mobile app and container builds. Each tool reads its own input.
 
 They have to agree, and each has to name a version somebody chose. The failures that follow from disagreement read as application defects rather than as environment drift, which is what makes them expensive.
 

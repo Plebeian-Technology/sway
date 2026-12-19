@@ -1,6 +1,6 @@
 [tools]
 # @lat: [[toolchain-pins#Why a moving alias is refused]]
-node = "24.19.0"
+node = "26.15.1"
 python = "latest"
 # @lat: [[toolchain-pins#Why Ruby and Python are exempt from the same check]]
 ruby = { version = "latest", postinstall = "gem install --no-document dip kamal" }
