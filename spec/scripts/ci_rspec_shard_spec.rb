@@ -48,7 +48,7 @@ RSpec.describe "scripts/ci/rspec-shard" do
 
       stdout, stderr, status = shard(*args)
       expect(status.exitstatus).to eq(23), "#{stdout} #{stderr}"
-      expect(stdout.lines.map(&:chomp)).to eq([args.first(2).join("-"), "exec", "rspec", *files])
+      expect(stdout.lines.map(&:chomp)).to eq([args.first(2).join("-"), "exec", "parallel_rspec", "-n", "2", "--group-by", "filesize", *files])
     end
   end
 

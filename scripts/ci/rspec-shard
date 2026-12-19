@@ -28,4 +28,4 @@ if list
   exit
 end
 
-exec({"SWAY_TEST_LANE" => "#{lane}-#{index}"}, "bundle", "exec", "rspec", *selected)
+exec({"SWAY_TEST_LANE" => "#{lane}-#{index}"}, "bundle", "exec", "parallel_rspec", "-n", "2", "--group-by", "filesize", *selected)

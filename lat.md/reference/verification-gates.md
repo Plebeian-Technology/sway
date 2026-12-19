@@ -70,7 +70,7 @@ Each rspec lane splits its examples across a fixed number of `parallel_tests` wo
 - The resolved numbers become the `N` in `sway:test:lane[browser,N]` and `sway:test:lane[nonbrowser,N]`, in the lane commands and in the printed reruns alike; `lib/tasks/sway_test_shards.rake` turns each into that many `parallel_rspec` workers with one SQLite file apiece
 - 2 and 4 are the CPU-budget setting: larger counts finish the rspec lanes sooner but oversubscribe the CPU beside the host lanes, and at 2 and 4 rspec is not the critical path
 - Larger counts are the faster setting for a quiet machine; gains flatten once one slow spec file sets the floor of a shard, and memory has not constrained the counts
-- [[.github/workflows/rspec.yml]] runs browser and non-browser jobs independently. [[scripts/ci/rspec-shard]] assigns the largest files first to the lightest group in each lane. Each job has its own checkout, SQLite database and coverage worker name.
+- [[.github/workflows/rspec.yml]] runs browser and non-browser jobs independently. [[scripts/ci/rspec-shard]] assigns the largest files first to the lightest group in each lane. Each job runs two parallel_tests workers. [[lib/tasks/sway_test_shards.rake]] gives each worker a SQLite database, and the lane, shard and worker number identify its coverage.
 - The rspec compose service carries no `cpus:` cap: a hard cap starves Selenium and turns browser examples into timeouts, whereas fewer shards means fewer processes contending
 
 ## Focused runs
