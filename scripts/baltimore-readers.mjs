@@ -1,5 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rmdir, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 
@@ -30,13 +31,22 @@ export function selectReader(links, number) {
     if (latest?.size === 1) return latest.values().next().value;
 }
 
-function checkStatus(status) {
-    if (status !== 200) throw new Error(`Legistar HTTP ${status}. Stopping downloads.`);
+export function pauseUntil(status, header, now = Date.now()) {
+    if (status < 400 || (!header && ![401, 403, 429].includes(status))) return 0;
+    const deadline = /^\d+$/.test(header) ? now + Number(header) * 1000 : Date.parse(header);
+    return Math.max(now + 900000, Number.isFinite(deadline) ? deadline : 0);
+}
+
+async function checkStatus(status, header, folder) {
+    if (status === 200) return;
+    const until = pauseUntil(status, header);
+    if (until) await writeFile(`${folder}/pause-until`, String(until));
+    throw new Error(`Legistar HTTP ${status}. Stopping downloads.`);
 }
 
 async function fetchReader({ href, limit }) {
     const response = await fetch(href, { redirect: "manual", signal: AbortSignal.timeout(30000) });
-    if (response.status !== 200) throw new Error(`Reader HTTP ${response.status}. Stopping downloads.`);
+    if (response.status !== 200) return { status: response.status, retryAfter: response.headers.get("Retry-After") };
     const chunks = [];
     let bytes = 0;
     for await (const chunk of response.body) {
@@ -47,9 +57,10 @@ async function fetchReader({ href, limit }) {
     return (await new Blob(chunks).bytes()).toBase64();
 }
 
-async function download(page, href) {
+async function download(page, href, folder) {
     const input = { href, limit };
     const encoded = new URL(href).origin === origin ? await page.evaluate(fetchReader, input) : await fetchReader(input);
+    if (typeof encoded !== "string") await checkStatus(encoded.status, encoded.retryAfter, folder);
     const pdf = Buffer.from(encoded, "base64");
     if (pdf.length > limit) throw new Error("Reader exceeds 32 MiB");
     if (pdf.subarray(0, 5).toString() !== "%PDF-") throw new Error("Legistar did not return a PDF");
@@ -57,20 +68,20 @@ async function download(page, href) {
 }
 
 // @lat: [[baltimore-readers#Recover Baltimore bill text]]
-export async function collect(page, missing, folder = directory) {
+export async function collect(page, missing, folder = directory, wait = delay) {
     const unresolved = [];
     for (const [number, id] of Object.entries(missing)) {
         if (!/^\d{2}-\d{4}$/.test(number) || !Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid matter");
         const file = `${folder}/${number}.pdf`;
         if (existsSync(file)) continue;
         console.log(`Checking ${number}`);
-        await delay(1100);
+        await wait(5000);
         const response = await page.goto(`${origin}/Gateway.aspx?M=L&ID=${id}`, { waitUntil: "domcontentloaded" });
         if (response.status() === 403) {
             const reference = (await page.locator("body").innerText()).match(/Reference\s*#[\w.-]+/i);
             if (reference) console.warn(reference[0]);
         }
-        checkStatus(response.status());
+        await checkStatus(response.status(), response.headers()["retry-after"], folder);
         const url = new URL(page.url());
         if (url.origin !== origin || url.pathname.toLowerCase() !== "/legislationdetail.aspx") {
             throw new Error("Expected a public Legistar detail page");
@@ -86,21 +97,44 @@ export async function collect(page, missing, folder = directory) {
             console.warn(`${number} needs manual review. No unique reader link.`);
             continue;
         }
-        await delay(1100);
-        await writeFile(file, await download(page, href), { flag: "wx" });
+        await wait(5000);
+        await writeFile(file, await download(page, href, folder), { flag: "wx" });
         console.log(`Saved ${file}`);
     }
     if (unresolved.length) throw new Error(`Missing readers for ${unresolved.join(", ")}`);
 }
 
+export async function withReaderLock(folder, work) {
+    await mkdir(folder, { recursive: true });
+    const lock = `${folder}/running`;
+    await mkdir(lock);
+    try {
+        const pause = `${folder}/pause-until`;
+        if (existsSync(pause)) {
+            const until = Number(await readFile(pause, "utf8"));
+            if (!Number.isFinite(until) || until > Date.now()) throw new Error("Legistar reader requests paused");
+        }
+        await work();
+    } finally {
+        await rmdir(lock);
+    }
+}
+
 if (import.meta.main) {
     if (process.env.LEGISTAR_ENABLED !== "true") throw new Error("Set LEGISTAR_ENABLED=true to enable public requests");
-    const missing = JSON.parse(await readFile(`${directory}/missing.json`, "utf8"));
-    const browser = await chromium.launch({ channel: "chrome", headless: false });
-    try {
-        const page = await browser.newPage();
-        await collect(page, missing);
-    } finally {
-        await browser.close();
-    }
+    await withReaderLock(directory, async () => {
+        execFileSync("dip", ["run", "bash", "-c", "LEGISTAR_ENABLED=true bundle exec rake legislation:readers:fetch"], {
+            stdio: "inherit",
+        });
+        const missing = JSON.parse(await readFile(`${directory}/browser.json`, "utf8"));
+        if (Object.keys(missing).length) {
+            const browser = await chromium.launch({ channel: "chrome", headless: false });
+            try {
+                await collect(await browser.newPage(), missing);
+            } finally {
+                await browser.close();
+            }
+        }
+        execFileSync("dip", ["run", "bundle", "exec", "rake", "legislation:readers:import"], { stdio: "inherit" });
+    });
 }

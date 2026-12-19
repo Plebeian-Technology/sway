@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { collect, selectReader } from "./baltimore-readers.mjs";
+import { collect, selectReader, pauseUntil, withReaderLock } from "./baltimore-readers.mjs";
 
 test("selects the highest unambiguous reader on the official site", () => {
     const first = { text: "26-0270 1st Reader", href: "https://baltimore.legistar.com/View.ashx?M=F&ID=25" };
@@ -59,10 +59,30 @@ test("Chrome checks the detail number, saves only missing files and stops on den
         });
     });
     t.mock.method(globalThis, "fetch", () => assert.fail("PDF request left Chrome"));
-    await collect(page, { "26-0270": 10 }, folder);
+    const waits = [];
+    await collect(page, { "26-0270": 10 }, folder, (ms) => waits.push(ms));
+    assert.deepEqual(waits, [5000, 5000]);
     assert.equal(await readFile(join(folder, "26-0270.pdf"), "utf8"), "%PDF-1.7");
-    await assert.rejects(collect(page, { "26-0270": 10, "26-0271": 11 }, folder), /did not match/);
-    await assert.rejects(collect(page, { "26-0272": 12, "26-0273": 13 }, folder), /403/);
-    await assert.rejects(collect(page, { "26-0274": 14 }, folder), /Missing readers for 26-0274/);
+    await assert.rejects(collect(page, { "26-0270": 10, "26-0271": 11 }, folder, async () => {}), /did not match/);
+    await assert.rejects(collect(page, { "26-0272": 12, "26-0273": 13 }, folder, async () => {}), /403/);
+    await assert.rejects(collect(page, { "26-0274": 14 }, folder, async () => {}), /Missing readers for 26-0274/);
+    await assert.rejects(withReaderLock(folder, () => assert.fail("sent during pause")), /paused/);
     assert.deepEqual(requests, ["10", "36", "11", "12", "14"]);
+});
+
+test("browser denials pause future runs and honor longer Retry-After deadlines", () => {
+    const now = Date.parse("2026-12-19T10:00:00Z");
+    assert.equal(pauseUntil(403, null, now), now + 900000);
+    assert.equal(pauseUntil(429, "3600", now), now + 3600000);
+    assert.equal(pauseUntil(503, "Sat, 19 Dec 2026 11:00:00 GMT", now), now + 3600000);
+    assert.equal(pauseUntil(200, null, now), 0);
+});
+
+test("only one reader command can run in a checkout", async (t) => {
+    const folder = await mkdtemp(join(tmpdir(), "reader-lock-"));
+    t.after(() => rm(folder, { recursive: true }));
+    await withReaderLock(folder, async () => {
+        await assert.rejects(withReaderLock(folder, () => assert.fail("overlap")), { code: "EEXIST" });
+    });
+    await withReaderLock(folder, async () => {});
 });

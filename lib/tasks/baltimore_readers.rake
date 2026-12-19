@@ -12,6 +12,24 @@ namespace :legislation do
       puts "#{missing.size} missing readers"
     end
 
+    desc "Fetch a batch of missing reader PDFs through the Legistar API"
+    task fetch: :environment do
+      abort "Legistar is disabled" unless Sway::Settings.legislation.legistar_enabled
+
+      dir = Rails.root.join("tmp", "baltimore-readers")
+      dir.mkpath
+      missing = Legislation::BaltimoreReaders.new(dir).missing
+      pending = missing.reject { |number, _| dir.join("#{number}.pdf").exist? }
+      browser = Legislation::BaltimoreReaderApi.new(dir).fetch(pending)
+      Legislation::AtomicWrite.write(dir.join("browser.json")) { |path| path.write(JSON.generate(browser)) }
+      count = [pending.size, Legislation::BaltimoreReaderApi::BATCH_LIMIT].min
+      puts "#{count - browser.size} API downloads, #{browser.size} browser lookups, #{pending.size - count} left for later"
+    rescue Legistar::Client::HttpError => e
+      abort "Legistar HTTP #{e.status}. Stopping both sources. Check provider access before retrying."
+    rescue Legislation::ProviderGate::Deferred => e
+      abort e.message
+    end
+
     desc "Import Baltimore reader PDFs from tmp/baltimore-readers"
     task import: :environment do
       results = Legislation::BaltimoreReaders.new(Rails.root.join("tmp", "baltimore-readers")).import

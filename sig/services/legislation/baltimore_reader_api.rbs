@@ -1,0 +1,16 @@
+module Legislation
+  class BaltimoreReaderApi
+    BATCH_LIMIT: Integer
+    @directory: Pathname
+    @client: Legistar::Client
+    @download: Legistar::AttachmentFetch
+
+    def initialize: (Pathname directory) -> void
+    def fetch: (Hash[String, Integer] missing) -> Hash[String, Integer]
+
+    private
+
+    def check_access!: () -> void
+    def save_reader: (String number, Integer id) -> bool
+  end
+end

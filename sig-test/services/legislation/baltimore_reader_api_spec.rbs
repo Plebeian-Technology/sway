@@ -1,0 +1,7 @@
+class BaltimoreReaderApiSpecContext
+  @dir: Pathname
+  def api: () -> Legislation::BaltimoreReaderApi
+  def endpoint: () -> String
+  def pdf: () -> String
+  def missing: () -> Hash[String, Integer]
+end
