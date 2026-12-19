@@ -104,7 +104,11 @@ stays the only place a change has to be made.
 
 The `ruby` and `python` entries in `mise.toml` are deliberately outside it.
 
-Ruby is pinned by `.ruby-version`, and `mise.toml`'s `ruby` entry says `latest` rather than a version, so there is no second number for the check to compare it against. Whether a machine's shims really resolve that pin is settled at the machine instead, in [[continuous-integration#What a continuous-integration run assumes about its machine#Why the runner's Ruby comes from the host toolchain#Why the shim directory is proved before it is trusted]]. Python has no second file to disagree with either.
+The hosted CI runner reads [[.ruby-version]], while [[mise.toml]] tracks the latest stable Ruby for development. A new stable series may fall outside the range in [[Gemfile]] until the application supports it. The shim check is described in [[continuous-integration#What a continuous-integration run assumes about its machine#Why the runner's Ruby comes from the host toolchain#Why the shim directory is proved before it is trusted]].
+
+The Ruby postinstall command installs dip and Kamal into each new Ruby so their native dependencies build for that interpreter and platform. An existing Ruby skips this hook. For that case, `gem install --no-document dip kamal` performs the same setup.
+
+Python has no second file to disagree with either.
 
 ## Why no workflow writes the version inline
 

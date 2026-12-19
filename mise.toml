@@ -1,10 +1,9 @@
 [tools]
-"gem:dip" = "latest"
-"gem:kamal" = "latest"
 # @lat: [[toolchain-pins#Why a moving alias is refused]]
 node = "24.19.0"
 python = "latest"
-ruby = "4.0.10"
+# @lat: [[toolchain-pins#Why Ruby and Python are exempt from the same check]]
+ruby = { version = "latest", postinstall = "gem install --no-document dip kamal" }
 
 [env]
 # @lat: [[browser-error-reporting#Development reports stay on this machine#Where each development address is read]]
