@@ -7,6 +7,10 @@ RSpec.describe Scraper::Congress::House::LegislatorVotes do
 
   subject(:scraper) { described_class.new(roll_call_number: 25, year: 2024) }
 
+  before do
+    allow(EnvSecret).to receive(:congress_gov_api_key!).and_return("test-congress-key")
+  end
+
   let(:house_xml) do
     <<~JSON
       {

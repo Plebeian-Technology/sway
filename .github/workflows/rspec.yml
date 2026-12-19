@@ -100,9 +100,11 @@ jobs:
         shell: bash
         env:
           SCREENSHOT_DIR: spec/screenshots
-          SWAY_REQUIRE_BROWSER: ${{ matrix.lane == 'browser' && '1' || '0' }}
           SPEC_OPTS: --format documentation --profile 10
         run: |
+          if [[ "${{ matrix.lane }}" == browser ]]; then
+            export SWAY_REQUIRE_BROWSER=1
+          fi
           scripts/ci/rspec-shard "${{ matrix.lane }}" "${{ matrix.shard }}" "$(( ${{ strategy.job-total }} / 2 ))" 2>&1 | tee tmp/rspec-ci.log
           pwd -P > coverage/checkout-root
 
