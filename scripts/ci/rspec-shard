@@ -1,0 +1,24 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+lane, index, count = ARGV
+unless ARGV.size == 3 && %w[browser nonbrowser].include?(lane) &&
+    [index, count].all? { |arg| arg.match?(/\A[1-9]\d*\z/) } && index.to_i <= count.to_i
+  abort "Usage: scripts/ci/rspec-shard browser|nonbrowser INDEX COUNT (1 <= INDEX <= COUNT)"
+end
+
+files = Dir.glob("spec/**/*_spec.rb").select do |path|
+  path.start_with?("spec/system/") == (lane == "browser")
+end
+abort "Cannot split #{files.size} #{lane} files into #{count} nonempty shards" if files.size < count.to_i
+
+# @lat: [[verification-gates#Shard counts]]
+loads = Array.new(count.to_i, 0)
+selected = []
+files.map { |path| [-File.size(path), path] }.sort.each do |negative_size, path|
+  worker = loads.index(loads.min)
+  loads[worker] += 1 - negative_size
+  selected << path if worker == index.to_i - 1
+end
+
+exec({"SWAY_TEST_LANE" => "#{lane}-#{index}"}, "bundle", "exec", "rspec", *selected)
