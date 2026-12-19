@@ -119,7 +119,7 @@ RSpec.describe "Passkey management", type: :system, js: true do
     visit root_path
     expect(page).to have_button("Continue with Phone", wait: 10)
 
-    click_button "Sign in with a passkey"
+    click_button "Sign In", exact: true
 
     # discoverable_callback works out who the user is from the signed response
     # alone, then sends a fully registered user to /feed.

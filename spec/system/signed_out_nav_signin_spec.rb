@@ -41,6 +41,6 @@ RSpec.describe "Signed-out nav sign-in link", type: :system, js: true do
 
     expect(page).to have_current_path(root_path, ignore_query: true, wait: 10)
     expect(page).to have_text("Remember in November.", wait: 10)
-    expect(page).to have_button("Sign in with a passkey", wait: 10)
+    expect(page).to have_button("Sign In", exact: true, wait: 10)
   end
 end

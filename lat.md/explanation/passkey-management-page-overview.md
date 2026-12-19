@@ -62,7 +62,7 @@ The validation exists so the multi-passkey UI can reject a duplicate device labe
 
 Two sign-in screens shipped with no browser coverage before `spec/system/passkey_management_spec.rb`.
 
-Two sign-in screens shipped with no browser coverage before `spec/system/passkey_management_spec.rb`: the "Add a passkey" flow on `/users/passkeys`, which first sends an SMS code, and the "Sign in with a passkey" button on the login panel. Both run against the browser's real `navigator.credentials` API, backed by the fake authenticator Chrome provides for testing. That fake can store credentials on itself, which is what lets a sign-in succeed without being handed a list of credentials to try.
+Two sign-in screens shipped with no browser coverage before `spec/system/passkey_management_spec.rb`: the "Add a passkey" flow on `/users/passkeys`, which first sends an SMS code, and the "Sign In" button on the login panel. Both run against the browser's real `navigator.credentials` API, backed by the fake authenticator Chrome provides for testing. That fake can store credentials on itself, which is what lets a sign-in succeed without being handed a list of credentials to try.
 
 The spec relies on one account per phone number: adding a credential needs a fresh SMS check, which `TwilioDouble` approves, and passkey sign-in only works for an account that already has a credential tied to its phone.
 

@@ -256,7 +256,7 @@ RSpec.describe "Signup passkey failure handling", type: :system, js: true do
       expect(page).to have_button("Continue with Phone", disabled: false, wait: 10)
       expect(page).to have_no_css("#application-loading")
 
-      click_button "Sign in with a passkey"
+      click_button "Sign In", exact: true
 
       expect(page).to have_current_path(sway_registration_index_path, wait: 15)
       expect(page).to have_css("h1", text: "Complete your registration")

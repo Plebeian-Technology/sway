@@ -60,7 +60,7 @@ RSpec.describe "Web profile page", type: :system, js: true do
 
     expect(page).to have_text("You have been signed out on every device.", wait: 15)
     expect(page).to have_current_path(root_path, ignore_query: true)
-    expect(page).to have_button("Sign in with a passkey", wait: 10)
+    expect(page).to have_button("Sign In", exact: true, wait: 10)
     expect(user.reload.session_generation).to eq(1)
 
     visit "/profile"
@@ -82,12 +82,12 @@ RSpec.describe "Web profile page", type: :system, js: true do
 
     expect(page).to have_text("Your account has been deleted.", wait: 15)
     expect(page).to have_current_path(root_path, ignore_query: true)
-    expect(page).to have_button("Sign in with a passkey", wait: 10)
+    expect(page).to have_button("Sign In", exact: true, wait: 10)
     expect(User.exists?(user.id)).to be(false)
 
     page.refresh
     wait_until_loaded
-    expect(page).to have_button("Sign in with a passkey", wait: 10)
+    expect(page).to have_button("Sign In", exact: true, wait: 10)
 
     visit "/profile"
     wait_until_loaded
