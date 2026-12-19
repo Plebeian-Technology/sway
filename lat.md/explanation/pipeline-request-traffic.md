@@ -34,11 +34,11 @@ The direct lookup measures the container's path to the internet. Split routing, 
 
 ## Counting network attempts
 
-[[app/services/legislation/traffic_middleware.rb]] runs inside the retry and redirect handlers. Each attempt that reaches a transport counts once, including attempts that time out. A paused source can have zero attempts for the stage.
+[[app/services/legislation/traffic_middleware.rb]] runs inside the retry and redirect handlers. In a tracked run, each attempt that reaches a transport counts once, including timeouts. A paused source can have zero attempts for the stage.
 
 The [[legislation-provider-gate#Legislation provider gate]] groups Legistar API, public site and attachment hosts together. DocketCity has an independent allowance. Other legislative sources use their hostname. Grouping removes a trailing DNS dot and ignores case. No request path, query, credential or response body is stored in the counters.
 
-[[app/jobs/import_bill_and_run_pipeline_job.rb#ImportBillAndRunPipelineJob#import_under_locale_lock|The background import]] shares the provider gate during bill lookup. Its temporary context has no run ID, so these requests do not write run counters.
+All Legistar requests through this middleware share the gate, even without a traffic context. Neither [[app/jobs/import_bill_and_run_pipeline_job.rb#ImportBillAndRunPipelineJob#import_under_locale_lock|background bill lookup]] nor the [[app/services/legislation/baltimore_reader_api.rb|reader API client]] has a pipeline run ID, so neither writes run counters. The [[baltimore-readers#Recover Baltimore bill text|desktop browser fallback]] manages its own pacing outside Rails.
 
 GET profiles built for the pipeline allow at most two retries, retaining any lower profile limit. A 429 goes straight to the caller so the shared pause governs the next request. A blocked file transfer or a download skipped after its time budget contributes to deferred downloads. Failed requests that already reached the provider count as attempts.
 
