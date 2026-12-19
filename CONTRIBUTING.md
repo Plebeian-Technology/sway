@@ -70,7 +70,7 @@ dip run verify                                     # Runs all host and Docker ve
 
 ## Making a pull request
 
-1. Fork the repository and branch from the default branch.
+1. Fork the repository and branch from `padawan`. Target `padawan` when opening the pull request. Maintainers merge into `main` only for releases.
 2. Keep each pull request to one change. Small pull requests get reviewed faster.
 3. Add or update tests. A behaviour change ships with the test that would have caught the bug.
 4. Run `dip run verify` before you push. It runs every test suite and lint in parallel; the focused commands are listed in the README.
