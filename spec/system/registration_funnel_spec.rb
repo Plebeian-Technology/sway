@@ -14,7 +14,6 @@ RSpec.describe "Registration funnel admin", type: :system, js: true do
   before do
     create(:user_legislator, user: sway_admin_user, legislator:)
 
-    # Seed funnel events
     RegistrationFunnelEvent.create!(
       visitor_token: "v-system-1",
       step: :landing,
@@ -87,19 +86,21 @@ RSpec.describe "Registration funnel admin", type: :system, js: true do
     visit root_path
     wait_until_loaded
 
-    wait_until { RegistrationFunnelEvent.where(step: :landing).exists? }
-    initial_landing_count = RegistrationFunnelEvent.where(step: :landing).count
+    events = RegistrationFunnelEvent.where.not(visitor_token: "v-system-1")
+    wait_until { events.where(step: :landing).exists? }
+    landing = events.where(step: :landing).sole
 
     visit root_path
     wait_until_loaded
-    expect(RegistrationFunnelEvent.where(step: :landing).count).to eq(initial_landing_count)
 
     test_phone = "4105550199"
     fill_in "v2-phone", with: test_phone
     click_button "Continue with Phone"
-    wait_until { RegistrationFunnelEvent.where(step: :phone_submitted).exists? }
+    submissions = events.where(step: :phone_submitted, visitor_token: landing.visitor_token)
+    wait_until { submissions.exists? }
 
-    phone_event = RegistrationFunnelEvent.where(step: :phone_submitted).last
+    expect(events.where(step: :landing).count).to eq(1)
+    phone_event = submissions.last!
     expect(phone_event.metadata.to_s).not_to include(test_phone)
   end
 end

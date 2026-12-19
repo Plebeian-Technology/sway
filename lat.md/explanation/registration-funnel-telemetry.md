@@ -18,6 +18,8 @@ Client telemetry dispatches non-blocking events using `navigator.sendBeacon` wit
 
 The client tracker maps the primary onboarding progression: `landing` on public pages, `phone_entered` in the passkey panel, `sms_verified` after carrier confirmation, `passkey_enrolled` following biometric creation, `address_submitted` upon jurisdiction entry, `registration_completed` when district assignment finishes, and `first_vote_cast` when a ballot is submitted. Sub-events capture ceremony cancellations and validation errors to surface granular drop-off friction without transmitting sensitive input values.
 
+The [[spec/system/registration_funnel_spec.rb|browser test]] excludes the dashboard fixture and waits for the visiting browser’s phone event before counting landings. A pre-existing event could otherwise satisfy the wait while the first beacon was still in flight.
+
 ## Ingestion API and rate limiting
 
 The public ingestion endpoint at `POST /api/v1/funnel_events` validates step enumerations and clamps metadata payloads. Rails 8 rate limiting restricts incoming telemetry to sixty requests per minute per IP.
