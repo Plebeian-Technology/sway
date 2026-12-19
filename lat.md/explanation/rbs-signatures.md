@@ -256,3 +256,9 @@ Both collisions were therefore only visible through `bin/steep check`, where the
 Rails follow_redirect! accepts a headers hash and forwards other request keywords to the redirected request. Both spec-helper declarations preserve that contract and return the resulting integer HTTP status.
 
 The redirect helper supplies a Referer unless the caller supplied one. Inertia request specs need their version and request headers on the destination request; a zero-argument signature incorrectly rejects that supported flow. RBS parsing checks syntax, while the full validation and Steep lanes check compatibility.
+
+## Collection validation in CI
+
+[[scripts/ci/validate-rbs]] validates the dependency collection in a temporary copy because the RBS standard library and the upstream CGI and Active Support signatures both declare the same methods.
+
+RBS subtract removes overlapping declarations for CGI escaping and IP address JSON serialization from the copied files. The standard library supplies those methods. [[sig/shims/down_http.rbs]] supplies names that Down references from its optional HTTP backend. Neither the installed signatures nor the collection lockfile changes. Project signatures have a separate check in [[scripts/dip/verify.sh]].

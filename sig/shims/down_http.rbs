@@ -1,0 +1,13 @@
+# @lat: [[rbs-signatures#Collection validation in CI]]
+module HTTP
+    type verb = Symbol
+
+    class Client
+    end
+
+    class Session
+    end
+
+    class Response
+    end
+end
