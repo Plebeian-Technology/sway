@@ -32,7 +32,9 @@ The host's own toolchain answers instead, and `Gemfile.lock` already matches the
 development environment, so installing gems there is a fast no-op check rather
 than a build. A hosted machine has neither that toolchain nor a runner-user home
 folder to read shims from, so it takes the action's path; `.ruby-version` is the
-one pin on either machine.
+one pin on either machine. The pinned ruby/setup-ruby action in RSpec,
+Brakeman and wiki sync must list that Ruby version in its build manifest.
+An older action rejects an unknown version before Bundler starts.
 
 That the shim reads `.ruby-version` and nothing else was checked rather than
 assumed: in a directory holding `.ruby-version` alone, it resolved 4.0.7. The
