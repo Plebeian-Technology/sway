@@ -277,7 +277,7 @@ describe("Pipeline progress and run selection", () => {
             />,
         );
         expect(bar()).toHaveAttribute("aria-valuenow", "0");
-        expect(screen.getByTestId("pipeline-status-badge")).toHaveTextContent("Abandoned");
+        expect(screen.getByTestId("pipeline-abandoned-badge")).toHaveTextContent("Abandoned");
         expect(screen.queryByTestId("pipeline-phase")).toBeNull();
         expect(panel()).not.toHaveTextContent("Running");
         expect(panel()).toHaveTextContent("Stopped at 38%");

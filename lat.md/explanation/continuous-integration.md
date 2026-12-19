@@ -24,6 +24,16 @@ The run then reports green having tested less, and nothing in its log says so.
 On x64 the workflow installs a browser itself, so the gap belongs to the
 machines it cannot install one on.
 
+## Browser reset after a system example
+
+Chrome can reject the wildcard origin Capybara uses to clear storage. The [[spec/support/system_driver.rb|reset guard]] ends that browser session so the next example starts with a fresh profile. Other invalid arguments still fail.
+
+## Optional historical scores in tests
+
+Fresh databases lack the historical score table. Examples tagged for historical scores create a fixture table inside their transaction when needed. Untagged requests exercise the installed schema.
+
+The [[spec/support/historical_scores.rb|fixture]] uses the same model and queries as databases with the optional table. Clearing the model's column cache after rollback keeps later examples independent of execution order.
+
 ## Why the runner's Ruby comes from the host toolchain
 
 On a self-hosted macOS runner the standard setup action is passed over, because its prebuilt macOS rubies are hardwired to the GitHub-hosted tool-cache prefix and fail with a permissions error anywhere else.

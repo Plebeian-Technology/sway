@@ -63,6 +63,7 @@ require "support/shared_examples/phone_verification_send_limit"
 require "support/shared_contexts/in_memory_rails_cache"
 require "support/shared_contexts/voter_minimum_of_one"
 require "support/system_driver"
+require "support/historical_scores"
 # Must follow system_driver: the capture is only ever non-empty because the
 # driver registered there asks Chrome to keep a console history.
 require "support/browser_console_capture"

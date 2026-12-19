@@ -204,8 +204,13 @@ module SystemBrowserSessionManager
 end
 
 module ChromeDriverResetGuard
+  # @lat: [[continuous-integration#Browser reset after a system example]]
   def reset!
     super
+  rescue Selenium::WebDriver::Error::InvalidArgumentError => e
+    raise unless e.message.include?("invalid argument: * is not a valid URL")
+
+    quit
   rescue StandardError, ScriptError => e
     if SystemBrowserSessionManager.dead_driver_error?(e)
       begin

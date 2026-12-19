@@ -322,7 +322,7 @@ RSpec.describe "Serializer whitelists (alba)", type: :request do
   end
 
   describe "GET /legislators/:id (LegislatorResource terms and Bill of the Month votes whitelist)" do
-    it "ships the whitelisted keys for legislator detail, terms, sub-scores, and bill_of_the_month_votes" do
+    it "ships the whitelisted keys for legislator detail, terms, sub-scores, and bill_of_the_month_votes", :historical_scores do
       sway_locale, user = setup
       legislator = sway_locale.legislators.first
       term = legislator.active_term

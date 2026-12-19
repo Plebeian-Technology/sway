@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Legislator Terms Query Stress and Scalability", type: :request do
+RSpec.describe "Legislator Terms Query Stress and Scalability", :historical_scores, type: :request do
   include_context "SessionDouble"
 
   let(:sway_locale) { create(:sway_locale, city: "congress", state: "congress", country: "United States") }

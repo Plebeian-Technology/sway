@@ -91,7 +91,7 @@ RSpec.describe LegislatorResource do
       expect(described_class.terms_for(create(:legislator, sway_locale:, district:))).to eq([])
     end
 
-    it "attaches term-specific, lifetime, and hash-indexed historical_score_explanations while ignoring other legislators' explanations" do
+    it "attaches term-specific, lifetime, and hash-indexed historical_score_explanations while ignoring other legislators' explanations", :historical_scores do
       term_2023
       term_2025
       other_leg = create(:legislator, sway_locale:, district:)

@@ -194,7 +194,7 @@ RSpec.describe "LegislatorsController", type: :request do
 
     it "skips historical_score_explanations queries when the table is absent" do
       _sway_locale, _user = setup
-      allow(HistoricalScoreExplanation).to receive(:table_exists?).and_return(false)
+      allow(HistoricalScoreExplanation).to receive(:table_exists?).and_return(false) if HistoricalScoreExplanation.table_exists?
 
       statements = [] #: Array[String]
       ActiveSupport::Notifications.subscribed(->(*, payload) { statements << payload[:sql].to_s }, "sql.active_record") do
@@ -321,7 +321,7 @@ RSpec.describe "LegislatorsController", type: :request do
       unlinked_sponsor = create(:legislator, sway_locale:, district: other_district)
       create(:legislator_term, legislator: unlinked_sponsor, district: other_district)
 
-      allow(HistoricalScoreExplanation).to receive(:table_exists?).and_return(false)
+      allow(HistoricalScoreExplanation).to receive(:table_exists?).and_return(false) if HistoricalScoreExplanation.table_exists?
 
       statements = [] #: Array[String]
       ActiveSupport::Notifications.subscribed(->(*, payload) { statements << payload[:sql].to_s }, "sql.active_record") do
@@ -827,7 +827,7 @@ RSpec.describe "LegislatorsController", type: :request do
       expect(votes.pluck("bill_id")).not_to include(senate_2024_bill.id, house_2026_bill.id)
     end
 
-    it "orders terms descending, distinguishes 0% agreement from unvoted terms, and serializes executive and legislative term scores without mutations" do
+    it "orders terms descending, distinguishes 0% agreement from unvoted terms, and serializes executive and legislative term scores without mutations", :historical_scores do
       congress = create(:sway_locale, city: "congress", state: "congress", country: "United States")
       user = create(:user)
       session_hash[:user_id] = user.id
