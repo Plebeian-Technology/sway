@@ -80,7 +80,7 @@ The gate is the authority, but focused commands stay useful while working.
 - `dip run rspec` — the full backend suite; takes no arguments
 - `dip run bundle exec rspec spec/path_spec.rb:42` — a single example
 - `dip run bundle exec rspec spec/path_spec.rb --seed 12345` — reproduce a specific randomized execution order
-- `dip run vitest` — runs on the host, because the image's Node is not the pinned one; takes file paths
+- `dip run vitest` — runs on the host and accepts file paths
 - `dip run steep` — steep on the host, the same check the gate's `steep` lane runs; no database
 - `bin/steep check --severity-level=information` — the same check as `dip run steep`, for a container or CI where dip is absent; runs a local, untracked `bin/steep-rs-<os>` build when one is present and enforces its exit status; otherwise runs `bundle exec steep` as an advisory check that always exits 0 (`SWAY_STEEP_STRICT=1` enforces it), slower by minutes and with known disagreements tracked in steep-rs; no database
 - `pnpm lint`, `pnpm fmt:check`, `npx tsc`, `bin/rubocop` — no database, host-runnable

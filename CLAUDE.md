@@ -62,7 +62,7 @@ dip run bundle exec rspec spec/models/           # Focused runs go through `bund
 dip run bundle exec rspec spec/path_spec.rb      # Run a single test file
 dip run bundle exec rspec spec/path_spec.rb:42   # Run a single example by line
 
-dip run vitest                         # Frontend unit/component tests — runs on the HOST (the image's Node is not the pinned one); takes file paths
+dip run vitest                         # Frontend unit/component tests — runs on the HOST; takes file paths
 # Live Claude API verification (costs ~$0.02 per run; explicit opt-in to avoid
 # accidental billing). Requires ANTHROPIC_API_KEY in your env AND
 # explicit RUN_LIVE_LLM_TESTS=1.

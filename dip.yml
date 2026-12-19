@@ -55,21 +55,7 @@ interaction:
         description: Run the full regression gate (takes no arguments)
         command: scripts/dip/verify.sh
 
-    # A shortcut to run Vitest (frontend unit/component tests).
-    #
-    # No `service:` on purpose: it runs on the HOST, for a different reason
-    # from rspec: and verify: above. Vitest is node-only and needs no Rails, so
-    # every JS/TS check runs on the host; the gate's own vitest lane
-    # already runs there. The image could not run it anyway — the Dockerfile
-    # installs Alpine's `nodejs` package, which is 24.19.0 against
-    # .node-version's 24.19.0, and the pinned-Node guard in
-    # app/frontend/__tests__/assert-pinned-node.ts refuses the suite on a Node
-    # the repo does not pin. Pinning a patch release out of Alpine's package
-    # index is not something the image can promise, so the host is the answer.
-    #
-    # `--run` is gone with the container: `pnpm test` is already `vitest run`,
-    # which never watches, and dropping it lets `dip run vitest <path>` pass
-    # file paths straight through.
+    # @lat: [[node-version-pin-drift#Which file answers depends on the tool]]
     vitest:
         description: Run Vitest on the host (no arguments runs everything; takes file paths)
         command: pnpm test
