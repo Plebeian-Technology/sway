@@ -14,7 +14,7 @@ module Legislation
       end
 
       def sort_legistar_matters_newest_first(matters)
-        keyed = matters.map { |m| [legistar_matter_key(m), m] }
+        keyed = matters.map { |m| [legistar_matter_key(m), m] } #: Array[[Legislation::BillOrdering::legistar_key, Hash[String, untyped]]]
         keyed.sort { |a, b| compare_legistar_keys_desc(a[0], b[0]) }.map { |_key, item| item }
       end
 
@@ -24,7 +24,7 @@ module Legislation
       end
 
       def sort_bills_newest_first(bills)
-        keyed = bills.map { |bill| [bill_key(bill), bill] }
+        keyed = bills.map { |bill| [bill_key(bill), bill] } #: Array[[Legislation::BillOrdering::metadata_key, Bill]]
         keyed.sort { |a, b| compare_metadata_keys_desc(a[0], b[0]) }.map { |_key, item| item }
       end
 

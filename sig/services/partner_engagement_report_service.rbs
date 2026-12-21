@@ -38,9 +38,9 @@ class PartnerEngagementReportService
   def bills_count: () -> Integer
 
   @organization: Organization
-  @start_date: (Time | Date | DateTime)?
-  @end_date: (Time | Date | DateTime)?
+  @start_date: (Time | Date)?
+  @end_date: (Time | Date)?
 
-  def initialize: (organization: (Organization | Integer), ?start_date: (Time | Date | DateTime)?, ?end_date: (Time | Date | DateTime)?) -> void
+  def initialize: (organization: (Organization | Integer), ?start_date: (Time | Date)?, ?end_date: (Time | Date)?) -> void
   def call: () -> Report
 end

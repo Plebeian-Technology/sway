@@ -284,6 +284,7 @@ class FetchBillsService
       next unless matter_id.is_a?(Integer)
 
       adapter ||= adapter_for(sway_locale)
+      # @type var adapter: Legislation::Adapters::GenericLegislationAdapter
       intro = raw["introduction_date"]
       raw_status = raw["status"]
       status = adapter.map_status(raw_status)

@@ -136,12 +136,13 @@ class GenericLegislatorVoteUpdateService
     tz_name ||= (locale.time_zone.presence if locale.respond_to?(:time_zone))
     return nil if tz_name.blank?
 
+    # @type var tz_name: String
     ActiveSupport::TimeZone[tz_name] || Time.find_zone(tz_name)
   end
 
   def resolve_vote_date(raw_date)
     return nil if raw_date.blank?
-    return raw_date if raw_date.is_a?(Date) && !raw_date.is_a?(DateTime)
+    return raw_date if raw_date.is_a?(Date) && !raw_date.acts_like?(:time)
 
     tz = configured_timezone
 
@@ -172,7 +173,7 @@ class GenericLegislatorVoteUpdateService
     end
 
     return nil if time_obj.blank?
-    return time_obj if time_obj.is_a?(Date) && !time_obj.is_a?(DateTime)
+    return time_obj if time_obj.is_a?(Date) && !time_obj.acts_like?(:time)
 
     if tz && time_obj.respond_to?(:in_time_zone)
       time_obj.in_time_zone(tz).to_date
@@ -386,7 +387,8 @@ class GenericLegislatorVoteUpdateService
       return false
     end
 
-    actions = Array(matter["actions"]).select { |a| a.is_a?(Hash) }
+    rows = Array(matter["actions"]) #: Array[Object?]
+    actions = rows.select { |a| a.is_a?(Hash) } #: Array[Hash[String, Object?]]
     passage_action = actions.select do |a|
       res = a["result"].to_s.strip.downcase
       name = a["action_name"].to_s.strip.downcase

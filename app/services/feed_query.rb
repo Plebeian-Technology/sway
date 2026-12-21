@@ -78,7 +78,7 @@ class FeedQuery
     items.concat(organization_position_taken_items)
 
     items.sort do |a, b|
-      cmp = b.occurred_at <=> a.occurred_at
+      cmp = b.occurred_at <=> a.occurred_at #: Integer
       cmp.zero? ? b.key <=> a.key : cmp
     end
   end

@@ -69,7 +69,7 @@ class FetchBillsService
 
   @sway_locale_name: String?
 
-  attr_reader conn: Faraday::Connection
+  def conn: () -> Faraday::Connection
 
   def resolve_target_locale: (?SwayLocale | String | nil target_locale) -> SwayLocale?
 

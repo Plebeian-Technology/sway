@@ -1,5 +1,7 @@
 module Legislation
   class ArtifactWriter
-    def self.write: (String | Pathname path, String content, stage: String | Symbol, ?atomic: bool) -> void
+    def self.write: (String | Pathname path, String content, stage: String | Symbol, ?atomic: true) -> Pathname
+                  | (String | Pathname path, String content, stage: String | Symbol, atomic: false) -> Integer
+                  | (String | Pathname path, String content, stage: String | Symbol, atomic: bool) -> (Pathname | Integer)
   end
 end
