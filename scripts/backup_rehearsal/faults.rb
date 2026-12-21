@@ -76,6 +76,7 @@ def fresh_heartbeat
   end
 end
 
+require "./app/lib/env_secret"
 require "./lib/sway_backup_storage"
 require "./app/services/database_backup_service"
 require "./app/jobs/application_job"
