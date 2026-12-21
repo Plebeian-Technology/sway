@@ -30,11 +30,21 @@ require_relative "fixture_runtime"
 Rails.root = Pathname.pwd
 Legislation::ArtifactFloor.bills_text_floor = 0
 
+module RehearsalSettings
+  attr_reader :legislation
+
+  def with_legislation(settings)
+    previous = @legislation
+    @legislation = settings
+    yield
+  ensure
+    @legislation = previous
+  end
+end
+
 module Sway
   module Settings
-    class << self
-      attr_accessor :legislation
-    end
+    extend RehearsalSettings
   end
 end
 
@@ -50,8 +60,8 @@ module FixtureSettings
   def with_app_config(group, **options)
     raise unless group == :legislation
 
-    Sway::Settings.legislation = Struct.new(*options.keys).new(*options.values)
-    yield
+    settings = Struct.new(*options.keys).new(*options.values)
+    Sway::Settings.with_legislation(settings) { yield }
   end
 end
 
