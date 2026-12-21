@@ -240,7 +240,7 @@ LANE_RERUN=(
     "pnpm --dir mobile run typecheck"
     "pnpm lint:mobile"
     "bundle exec brakeman --no-pager --exit-on-warn --exit-on-error"
-    "XDG_CACHE_HOME=\"\$PWD/tmp/rbs-cache\" bundle exec rbs collection install && pnpm exec oxfmt --write rbs_collection.lock.yaml && bundle exec rbs -I sig -I sig-test validate"
+    "XDG_CACHE_HOME=\"\$PWD/tmp/rbs-cache\" bundle exec rbs collection install && pnpm exec oxfmt --write rbs_collection.lock.yaml && scripts/ci/validate-rbs project"
     "$COMPOSE_RUN -e SWAY_VITE_BUILD_DIR=\"$SWAY_VITE_BUILD_DIR\" rspec scripts/dip/rake-gates.sh ${RAKE_GATES[*]}"
     "$COMPOSE_RUN $RSPEC_LANE_FLAGS -e SWAY_TEST_LANE=browser -e SWAY_REQUIRE_BROWSER=1 rspec bundle exec rake \"sway:test:lane[browser,$BROWSER_SHARDS]\""
     "$COMPOSE_RUN $RSPEC_LANE_FLAGS -e SWAY_TEST_LANE=nonbrowser rspec bundle exec rake \"sway:test:lane[nonbrowser,$NONBROWSER_SHARDS]\""
@@ -368,7 +368,7 @@ run_lane() {
                 return "$RBS_INSTALL_EXIT"
             fi
             # @lat: [[rbs-signatures#Why this is not caught by the verification gate]]
-            bundle exec rbs -I sig -I sig-test validate
+            scripts/ci/validate-rbs project
             ;;
         rake-gates)
             # This lane never touches the frontend build itself; grouped here

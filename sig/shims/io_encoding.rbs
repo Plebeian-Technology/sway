@@ -1,5 +1,8 @@
 # @lat: [[rbs-signatures#Why a hand-written signature can outrank the standard library's]]
 class IO
+    def self.select: (Array[IO]?, Array[IO]?, Array[IO]?, Numeric timeout) -> [Array[IO], Array[IO], Array[IO]]?
+                   | ...
+
     def external_encoding: () -> Encoding?
                          | ...
 end

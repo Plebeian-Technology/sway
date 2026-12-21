@@ -1,7 +1,5 @@
 # @lat: [[rbs-signatures#Why a shim stops being a shim when the collection grows]]
 module Sentry
-  def self.capture_check_in: (String slug, Symbol status, **untyped options) -> untyped
-
   module Cron
     class MonitorConfig
       def self.from_crontab: (String crontab, **untyped options) -> MonitorConfig
