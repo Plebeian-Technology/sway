@@ -462,6 +462,7 @@ Why Sway is built the way it is. These pages carry every why-comment's reasoning
 - [Toolchain pins](toolchain-pins.md) — Three files name the Node version this repo runs on, and different tools read different ones.
 - [Twilio error phone redaction](twilio-error-phone-redaction.md) — Outbound SMS delivery sanitizes Twilio API errors and suppresses exception cause chains to prevent recipient phone numbers from leaking into application logs and monitoring telemetry.
 - [Twice-daily snapshot staging](proton-snapshot-export.md) — Private staging preserves the original snapshot deadline while off-site delivery remains disabled.
+- [Encrypted snapshot mounts](proton-staging-mounts.md) describes the job-only recipient and staging directories.
 - [Two admins, one LLM settings form](admin-llm-settings-stale-write-race.md) — \`useForm\` fills itself from the page's props when it mounts.
 - [Two Apple key pairs, one per APNs environment](apns-key-environment-pairing.md) — Apple now issues APNs auth keys restricted to a single environment, so Sway holds a production key pair and a sandbox key pair rather than one key serving both.
 - [Type-contract decisions in llm-summary/types.ts](llm-summary-types-contract.md) — Explains several IBillLlmProvisioning/IOrgPosition/IBillPipelineLastFailure type-contract decisions.
