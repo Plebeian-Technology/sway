@@ -27,7 +27,7 @@ class DatabaseBackupService
 
     def call
       copies = DatabaseBackupService.matching(list_files(bucket_name: BUCKET_NAME, prefix: "db/#{Rails.env}/"), @db_name)
-      now = Time.current
+      now = Time.now.utc
       cutoff = now - RETENTION_DAYS.days
       return unless copies.any? { |file| file.created_at&.between?(cutoff, now) && file.size.positive? }
 
@@ -62,7 +62,8 @@ class DatabaseBackupService
       SQLite3::Database.new(dest_path.to_s) do |copy|
         backup = SQLite3::Backup.new(copy, "main", source, "main")
         begin
-          raise IOError, "Incomplete SQLite snapshot" unless backup.step(-1) == SQLite3::Constants::ErrorCode::DONE
+          result = backup.step(-1)
+          raise IOError, "Incomplete SQLite snapshot" unless SQLite3::Constants::ErrorCode::DONE.eql?(result)
         ensure
           backup.finish
         end

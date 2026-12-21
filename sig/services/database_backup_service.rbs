@@ -31,3 +31,9 @@ class DatabaseBackupService
   def report_refusal: (new_size: Integer, previous_size: Integer?) -> void
   def existing_backups: () -> Array[SwayGoogleCloudStorage::ListedFile]
 end
+
+module SQLite3::Constants
+  module ErrorCode
+    DONE: Integer
+  end
+end
