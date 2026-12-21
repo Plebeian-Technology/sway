@@ -30,6 +30,13 @@ class SwayLocale
       def active?: () -> bool
     end
 
+    interface _SessionData
+      def fetch: ("name") -> String
+               | ("active", false) -> bool
+      def []: ("start_date" | "end_date") -> (String | Date)
+            | ("upstream_name") -> String?
+    end
+
     class Document
       @source_rules: Hash[Symbol, untyped]?
       @term_rules: Hash[Symbol, untyped]?
