@@ -540,6 +540,7 @@ module Admin
       resolved_labels = labels || build_catalog_labels(catalog, decision_catalog_models || [])
 
       offered_list = offered_models_list(setting, catalog_models: catalog, decision_catalog_models: decision_catalog_models)
+      # @type var offered: Array[{id: String, label: String, selectable: bool, supports_reasoning: bool}]
       offered = offered_list.map do |id|
         {
           id: id,
@@ -563,6 +564,7 @@ module Admin
 
       stored = [setting.summarization_model, setting.classification_model].compact.uniq
       eligible_active = offered_list + (active_decision_in_classification ? [active_decision_in_classification] : [])
+      # @type var retired: Array[{id: String, label: String, selectable: bool, supports_reasoning: bool}]
       retired = (stored - eligible_active).map do |id|
         {
           id: id,

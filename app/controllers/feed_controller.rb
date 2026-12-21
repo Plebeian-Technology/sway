@@ -25,7 +25,7 @@ class FeedController < ApplicationController
       render inertia: Pages::FEED, props: {
         items: -> {
           feed_query = page_feed_query(user:, query:, cursor:)
-          InertiaRails.scroll( # steep:ignore
+          InertiaRails.scroll(
             page_name: "feed_cursor",
             current_page: cursor,
             next_page: feed_query.next_cursor,
@@ -37,7 +37,7 @@ class FeedController < ApplicationController
         },
         feed_search: query,
         feed_match_count: -> { page_feed_query(user:, query:, cursor:).match_count },
-        newest_keys: InertiaRails.optional { # steep:ignore
+        newest_keys: InertiaRails.optional {
           first_page_query(user:, query:).items.map(&:key)
         }
       }
