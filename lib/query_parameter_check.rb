@@ -60,7 +60,10 @@ class QueryParameterCheck
 
   def registry_projection
     load_registry!
-    @registry_projection || {
+    projection = @registry_projection
+    return projection if projection
+
+    {
       global_ambient: global_ambient,
       features: features.transform_values do |feature|
         {
