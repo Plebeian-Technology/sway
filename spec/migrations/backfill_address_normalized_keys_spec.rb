@@ -52,6 +52,7 @@ RSpec.describe "BackfillAddressNormalizedKeys data migration", type: :model do
     first = insert_address(street: "100 Main St", latitude: "39.2904", longitude: "-76.6122")
     second = insert_address(street: "102 Main St", latitude: "39.2904", longitude: "-76.6122")
 
+    allow(migration).to receive(:verbose).and_return(true)
     expect { migration.up }
       .to output(/shared by more than one row.*#{first.id}.*#{second.id}|shared by more than one row.*#{second.id}.*#{first.id}/m)
       .to_stdout
