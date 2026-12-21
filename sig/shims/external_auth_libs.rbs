@@ -311,17 +311,6 @@ module SQLite3
     end
 end
 
-module PDF
-    class Reader
-        class Page
-            def text: -> String
-        end
-
-        def initialize: (*top args, **top kwargs) -> void
-        def pages: -> Array[Page]
-    end
-end
-
 module SimpleCov
     def self.start: (*top args, **top kwargs) -> top
                   | (*top args, **top kwargs) { (untyped) -> untyped } -> top
@@ -371,31 +360,6 @@ module Open3
     # deadline, and killing a hung child requires access to its wait thread.
     # @lat: [[rbs-signatures#Why a hand-written signature can outrank the standard library's]]
     def self.popen3: (*(String | [String, String]), ?unsetenv_others: bool, ?pgroup: true | Integer, ?umask: Integer, ?close_others: bool, ?chdir: String) -> [IO, IO, IO, Process::Waiter]
-end
-
-module InertiaRails
-  def self.defer: -> untyped
-               | { -> untyped } -> untyped
-  def self.once: -> untyped
-              | { -> untyped } -> untyped
-  # Phase 65 (D-10): the first InertiaRails.optional usage in this codebase
-  # (LegislatorsController#index — the lazy History prop).
-  def self.optional: -> untyped
-                   | { -> untyped } -> untyped
-
-  # @lat: [[lazy-inertia-props#Mobile JSON omission is an explicit request]]
-  class BaseProp
-    def call: (untyped controller) -> untyped
-  end
-
-  class IgnoreOnFirstLoadProp < BaseProp
-  end
-
-  class OptionalProp < IgnoreOnFirstLoadProp
-  end
-
-  class DeferProp < IgnoreOnFirstLoadProp
-  end
 end
 
 module Test
