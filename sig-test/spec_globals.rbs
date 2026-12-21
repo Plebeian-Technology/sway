@@ -162,21 +162,6 @@ module SeedPreparers
   end
 end
 
-# spec/config/recurring_spec.rb — the `fugit` gem parses solid_queue's
-# recurring.yml cron schedules. No RBS collection entry exists for it, so a
-# minimal shim covers the two call sites the spec exercises.
-module Fugit
-  class Cron
-    def next_time: (*untyped) -> untyped
-  end
-
-  # Returns untyped (not `Fugit::Cron?`) — the spec dereferences the parsed
-  # result directly after an `expect(...).not_to be_nil` assertion, with no
-  # narrowing annotation; a nilable return here would just relocate the
-  # NoMethod error onto `parsed.next_time` instead of resolving it.
-  def self.parse: (untyped) -> untyped
-end
-
 # spec/migrations/add_term_columns_to_legislators_spec.rb — migration class
 # constructed and run directly via .new.up/.new.down. Same pattern as
 # AddSourceToLegislatorVotes below.
@@ -233,95 +218,17 @@ module Seedable
 end
 
 module VCR
-  def self.configure: () { (untyped) -> untyped } -> untyped
-  def self.use_cassette: (String name, **untyped opts) { () -> untyped } -> untyped
-  def self.insert_cassette: (String name, **untyped opts) -> untyped
-  def self.eject_cassette: () -> untyped
-
-  # B2-WR-07: live_llm_network_gate_spec.rb asserts the ignored-host half of
-  # the opt-in directly, because VCR refuses an uncassetted request BEFORE
-  # WebMock's allowlist is consulted — so WebMock's half alone proves nothing.
   def self.request_ignorer: () -> VCR::RequestIgnorer
 
-  # E-W-5: vcr_credential_filter_spec.rb runs VCR's OWN before_record hook
-  # chain — `configuration.invoke_hook(:before_record, interaction.hook_aware,
-  # cassette)`, the same call VCR::Cassette makes on the way to disk — rather
-  # than a re-implementation of it, because a filter that is registered but
-  # never invoked passes a mock and leaks in production. So the structs and
-  # configuration surface that spec touches is declared here.
-  #
-  # Member names, order and arity follow vcr-6.4.0's lib/vcr/structs.rb (each
-  # of these is a Struct.new(...) subclass with a normalizing #initialize).
-  # Members no spec reads — Response#adapter_metadata, HTTPInteraction
-  # #recorded_at — are left undeclared rather than guessed at.
-  def self.configuration: () -> VCR::Configuration
-
-  # Struct.new(:method, :uri, :body, :headers) / (:status, :headers, :body,
-  # ...): a header set is a multimap, one Array of values per field name.
-  type header_map = Hash[String, Array[String]]
-
   class Configuration
-    # VCR::Hooks#invoke_hook. Declared at the :before_record shape, which is
-    # the one the suite drives. `-> void`: the value is the collected return
-    # of every registered hook lambda — the hook author's business, and not
-    # part of the surface this shim exists to pin.
     def invoke_hook: (Symbol hook_type, VCR::HTTPInteraction::HookAware interaction, VCR::Cassette cassette) -> void
-
-    # The registration half of the same feature: VcrCredentialFilter.apply!
-    # calls this once per provisioned credential. `filter_sensitive_data` is
-    # the documented spelling and an alias of #define_cassette_placeholder in
-    # the gem (configuration.rb:237), so both are declared.
-    #
-    # The block is optional-arity at runtime (VCR#call_block dispatches on
-    # Proc#arity), and our call sites take none; the yielded HookAware is
-    # declared optional to match. A nil return is inert — VCR gsubs on the
-    # stringified value and HookAware#filter! no-ops on "".
     def define_cassette_placeholder: (String placeholder, ?Symbol? tag) { (?VCR::HTTPInteraction::HookAware interaction) -> String? } -> void
-
-    alias filter_sensitive_data define_cassette_placeholder
+                                   | ...
   end
 
   class Request
-    def initialize: (Symbol method, String uri, ?String? body, ?VCR::header_map? headers) -> void
     def method: () -> Symbol
-    def uri: () -> String
-    def body: () -> String?
-    def headers: () -> VCR::header_map?
-  end
-
-  class ResponseStatus
-    def initialize: (Integer code, ?String? message) -> void
-    def code: () -> Integer
-    def message: () -> String?
-  end
-
-  class Response
-    def initialize: (VCR::ResponseStatus status, ?VCR::header_map? headers, ?String? body, ?String? http_version) -> void
-    def status: () -> VCR::ResponseStatus
-    def headers: () -> VCR::header_map?
-    def body: () -> String?
-  end
-
-  class HTTPInteraction
-    def initialize: (VCR::Request request, VCR::Response response, ?Time recorded_at) -> void
-    def request: () -> VCR::Request
-    def response: () -> VCR::Response
-    def hook_aware: () -> VCR::HTTPInteraction::HookAware
-
-    # At runtime this is `DelegateClass(HTTPInteraction)` plus ignore!/ignored?
-    # and #filter!. RBS cannot express DelegateClass, and a subclass is the
-    # closest true statement about the surface: every reader below resolves on
-    # it, by delegation rather than inheritance.
-    class HookAware < HTTPInteraction
-      def ignore!: () -> void
-      def ignored?: () -> bool
-      def filter!: (String? text, String? replacement_text) -> void
-    end
-  end
-
-  class Cassette
-    def name: () -> String
-    def tags: () -> Array[String]
+              | ...
   end
 
   class RequestIgnorer
@@ -443,27 +350,11 @@ module RequestSpecSessionHelpers
 end
 
 module WebMock
-  def self.disable_net_connect!: (**untyped) -> void
-  # Phase 63 Plan 11 (fetch_hearings_service_spec.rb C12 two-run example):
-  # not in the vendored .gem_rbs_collection webmock sig.
-  def self.reset!: () -> void
-
-  # B2-WR-07: the readable half of .disable_net_connect!. LiveLlmGate writes
-  # `allow: [HOST]` only on the opted-in branch, so `allow` is nil in an
-  # ordinary run — which is exactly what the gate spec asserts.
   class Config
-    def self.instance: () -> WebMock::Config
     def allow: () -> Array[String]?
+             | ...
     def allow_localhost: () -> bool
-  end
-
-  # Returned by stub_request; asserted on with have_been_requested.
-  class RequestStub
-  end
-
-  class RequestRegistry
-    def self.instance: () -> WebMock::RequestRegistry
-    def reset!: () -> void
+                       | ...
   end
 end
 
@@ -476,16 +367,6 @@ end
 class IPAddr
   def self.new: (String addr) -> IPAddr
   def to_s: () -> String
-end
-
-module Rake
-  class Task
-    def self.task_defined?: (String name) -> bool
-    def self.[]: (String name) -> Rake::Task
-    def invoke: (*untyped) -> void
-    def execute: (*untyped) -> void
-    def reenable: () -> void
-  end
 end
 
 # Phase 39 plan 07 closing-gate stubs — Ruby stdlib + project migration

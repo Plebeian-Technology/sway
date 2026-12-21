@@ -1,10 +1,6 @@
 # @lat: [[rbs-signatures#Why a shim stops being a shim when the collection grows]]
 module Sentry
-  def self.configuration: () -> untyped
-  def self.close: () -> void
   def self.get_current_scope: () -> untyped
-  def self.initialized?: () -> bool
-  def self.add_breadcrumb: (untyped crumb, **untyped) -> void
 
   class Breadcrumb
     def initialize: (?category: untyped, ?data: untyped, ?message: untyped, ?timestamp: untyped, ?level: untyped, ?type: untyped) -> void

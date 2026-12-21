@@ -49,20 +49,10 @@ module DeployEntryPointHelper : ::BasicObject, ::Kernel
   def format_deploy_env_value: (String value) -> String
 end
 
-module RSpec
-  module Core
-    class ExampleGroup
-      include DeployEntryPointHelper
-    end
-  end
-end
-
 class Object
   include DeployEntryPointHelper
 end
 
 class DeployEntryPointSpecContext < Object
-  include DeployEntryPointHelper
-
   def a_string_starting_with: (*String prefixes) -> untyped
 end
