@@ -9,7 +9,9 @@ require "tmpdir"
 RSpec.describe "scripts/ci/validate-rbs" do
   it "validates both project trees separately from the collection and propagates failure" do
     script = File.expand_path("../../scripts/ci/validate-rbs", __dir__)
-    Dir.mktmpdir do |dir|
+    tmp = File.expand_path("../../tmp", __dir__)
+    FileUtils.mkdir_p(tmp)
+    Dir.mktmpdir("validate-rbs", tmp) do |dir|
       FileUtils.mkdir_p(File.join(dir, ".gem_rbs_collection"))
       %w[rbs_collection.yaml rbs_collection.lock.yaml Gemfile.lock].each { |name| File.write(File.join(dir, name), "") }
       bundle = File.join(dir, "bundle")
