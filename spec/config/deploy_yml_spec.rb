@@ -16,6 +16,7 @@ RSpec.describe "config/deploy.yml" do
   end
 
   describe "Litestream replica selection" do
+    # @type self: DeployReplicaSpecContext
     let(:template) { Rails.root.join("config", "litestream", "litestream.yml.erb") }
     let(:replica) { YAML.safe_load(ERB.new(template.read).result).fetch("dbs").sole.fetch("replica") }
     let(:keys) { %w[SWAY_LITESTREAM_WRITER_ACCESS_KEY_ID SWAY_LITESTREAM_WRITER_SECRET_ACCESS_KEY] }
