@@ -260,6 +260,7 @@ module Scraper
           return nil unless rollcall.is_a?(Hash)
 
           members = Array(rollcall["votes"]).filter_map do |v|
+            # @type var v: Hash[String, String | Integer | nil]
             next unless v.is_a?(Hash)
 
             party = PARTY_MAP[v["party_name"]] ||
