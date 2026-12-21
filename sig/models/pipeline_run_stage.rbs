@@ -6,6 +6,9 @@ class PipelineRunStage < ApplicationRecord
   def output_summary: () -> Hash[String, json_value]?
   def output_summary=: (Hash[String, json_value]?) -> Hash[String, json_value]?
 
+  def started_at=: (Time | ActiveSupport::TimeWithZone?) -> (Time | ActiveSupport::TimeWithZone?)
+  def finished_at=: (Time | ActiveSupport::TimeWithZone?) -> (Time | ActiveSupport::TimeWithZone?)
+
   # State predicates (state_machines-activerecord dynamic methods)
   def pending?: () -> bool
   def running?: () -> bool
