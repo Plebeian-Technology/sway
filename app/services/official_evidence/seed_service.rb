@@ -58,6 +58,8 @@ class OfficialEvidence
     def ambiguous_offices
       facts_to_seed.group_by { |fact| [fact.district, fact.office_identity] }.each_with_object([]) do |((_, office_identity), facts), ambiguous|
         conflicting_overlap = facts.combination(2).any? do |left, right|
+          # @type var left: OfficialEvidence::Fact
+          # @type var right: OfficialEvidence::Fact
           intervals_overlap?(left, right) && !same_fact?(left, right)
         end
         ambiguous << [facts.first.district, office_identity] if conflicting_overlap
