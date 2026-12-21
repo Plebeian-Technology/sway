@@ -3,6 +3,7 @@
 require_relative "../../../../app/services/legislation/exchange/batch"
 
 RSpec.describe Legislation::Exchange::Batch do
+  # @type self: ExchangeBatchSpecContext
   let(:key) { OpenSSL::PKey.generate_key("ED25519") }
   let(:clock) { Time.utc(2026, 12, 1) }
   let(:versions) { {"extract" => "1", "summary" => "2", "positions" => "3"} }
@@ -36,12 +37,12 @@ RSpec.describe Legislation::Exchange::Batch do
      "versions" => versions, "files" => {"text" => "First reading"}}
   end
 
-  def publish(entries, at: clock)
+  define_method(:publish) do |entries, at: clock|
     batch.publish(entries, writer: writer, signing_key: key, created_at: at,
       approved: entries.map { |entry| described_class.approval(entry) })
   end
 
-  def read(id, verifier: batch, now: clock)
+  define_method(:read) do |id, verifier: batch, now: clock|
     verifier.verify(id, reader: reader, public_key: OpenSSL::PKey.read(key.public_to_der), now: now)
   end
 
@@ -128,9 +129,10 @@ RSpec.describe Legislation::Exchange::Batch, "computed results" do
     versions = {"extract" => "1", "summary" => "2", "positions" => "1"}
     policy = {jurisdiction: "city", session: "2026", sources: ["public.example"], versions: versions, publisher: "desk"}
     batch = described_class.new(**policy)
+    files = {"text" => "text", "summary" => "draft", "positions" => "public"}
     entry = {"jurisdiction" => "city", "session" => "2026", "number" => "A1", "source" => "https://public.example/",
              "title" => "A", "revision" => 1, "provenance" => "official", "versions" => versions,
-             "files" => {"text" => "text", "summary" => "draft", "positions" => "public"}}
+             "files" => files}
     entry["inputs"] = %w[summary positions].to_h { |kind| [kind, described_class.input_digest(entry, kind)] }
     key = OpenSSL::PKey.generate_key("ED25519")
     public_key = OpenSSL::PKey.read(key.public_to_der)
@@ -148,7 +150,7 @@ RSpec.describe Legislation::Exchange::Batch, "computed results" do
     updated = described_class.new(**policy.merge(versions: versions.merge("positions" => "2")))
     result = updated.verify(id, reader: reader, public_key: public_key).first
     expect(result["files"].keys).to eq(%w[text summary])
-    entry["files"]["text"] = "new"
+    files["text"] = "new"
     expect { upload.call }.to raise_error(ArgumentError)
   end
 end

@@ -1,0 +1,57 @@
+class ExchangeBatchSpecContext < Object
+  def define_method: (:publish) { (Array[Legislation::Exchange::Batch::entry], ?at: Time) -> String } -> Symbol
+                   | (:read) { (String, ?verifier: Legislation::Exchange::Batch, ?now: Time) -> Array[Legislation::Exchange::Batch::entry] } -> Symbol
+  def clock: () -> Time
+  def versions: () -> Hash[String, String]
+  def policy: () -> { jurisdiction: String, session: String, sources: Array[String], versions: Hash[String, String], publisher: String }
+  def batch: () -> Legislation::Exchange::Batch
+  def store: () -> Hash[String, String]
+  def writer: () -> Legislation::Exchange::Transport::Writer
+  def reader: () -> Legislation::Exchange::Transport::Reader
+  def bill: () -> Legislation::Exchange::Batch::entry
+  def publish: (Array[Legislation::Exchange::Batch::entry], ?at: Time) -> String
+  def read: (String, ?verifier: Legislation::Exchange::Batch, ?now: Time) -> Array[Legislation::Exchange::Batch::entry]
+end
+
+class ExchangeCatalogSpecContext < Object
+  def catalog: () -> Legislation::Exchange::Catalog
+  def bills: () -> singleton(ExchangeFixtureRecord)
+  def records: () -> singleton(ExchangeFixtureRecord)
+  def one: () -> Legislation::Exchange::Catalog::entry
+  def two: () -> Legislation::Exchange::Catalog::entry
+end
+
+class ExchangeResolutionSpecContext < Object
+  def now: () -> Time
+  def versions: () -> Hash[String, String]
+  def entry: () -> Legislation::Exchange::Catalog::entry
+  def catalog: () -> Legislation::Exchange::Catalog
+  def resolver: () -> Legislation::Exchange::Resolution
+end
+
+class ExchangeTransportSpecContext < Object
+  def writer: () -> Legislation::Exchange::Transport::Writer
+  def reader: () -> Legislation::Exchange::Transport::Reader
+  def key: () -> String
+  def client: () -> Aws::S3::Client
+end
+
+class ExchangeFixtureRecord < ApplicationRecord
+  def self.create!: (**(Integer | String)) -> ExchangeFixtureRecord
+  def summary: () -> String?
+  def self.count: () -> Integer
+  def self.table_name=: (String) -> String
+end
+
+class CreateBillExchangeEntries < ActiveRecord::Migration
+end
+
+class Aws::S3::Errors::AccessDenied < Aws::S3::Errors::ServiceError
+end
+
+class Aws::S3::Client
+  def initialize: (stub_responses: true, region: String, access_key_id: String, secret_access_key: String) -> void
+               | ...
+  def stub_responses: (Symbol, *(String | Hash[Symbol, String])) -> void
+  def api_requests: () -> Array[Hash[Symbol, untyped]]
+end

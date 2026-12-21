@@ -4,6 +4,7 @@ require_relative "../../../../app/services/legislation/exchange/batch"
 require_relative "../../../../app/services/legislation/exchange/resolution"
 
 RSpec.describe Legislation::Exchange::Resolution do
+  # @type self: ExchangeResolutionSpecContext
   let(:now) { Time.utc(2030) }
   let(:versions) { {"extract" => "1", "summary" => "2", "positions" => "3"} }
   let(:entry) do
@@ -52,7 +53,9 @@ RSpec.describe Legislation::Exchange::Resolution do
     entry.merge!("title" => "Title", "source" => "https://official.example/A")
     bill = double("existing", external_version: "1", link: entry["source"], title: entry["title"],
       extracted_text: nil, archived_at: nil, sway_locale_id: 7, legislative_session_id: 42, external_id: "A")
-    stub_const("Bill", Class.new)
+    bill_model = Class.new
+    bill_model.define_singleton_method(:find_by) { |**| raise "Unexpected bill lookup" }
+    stub_const("Bill", bill_model)
     allow(Bill).to receive(:find_by).with(sway_locale_id: 7, legislative_session_id: 42,
       external_id: "A", archived_at: nil).and_return(bill)
     allow(bill).to receive(:with_lock).and_yield

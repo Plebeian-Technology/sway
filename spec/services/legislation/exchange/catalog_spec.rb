@@ -8,11 +8,18 @@ require_relative "../../../../app/services/legislation/exchange/catalog"
 require_relative "../../../../db/migrate/20261221000001_create_bill_exchange_entries"
 
 RSpec.describe Legislation::Exchange::Catalog do
+  # @type self: ExchangeCatalogSpecContext
   let(:locale) { Struct.new(:id, :name).new(42, "city") }
   let(:session) { Struct.new(:id, :name, :sway_locale_id).new(21, "2026", 42) }
   let(:catalog) { described_class.new(locale:, session:, bills:, records:) }
-  let(:records) { Class.new(base) { self.table_name = "bill_exchange_entries" } }
-  let(:bills) { Class.new(base) { self.table_name = "bills" } }
+  let(:records) { Class.new(base) }
+  let(:bills) { Class.new(base) }
+
+  before do
+    records.table_name = "bill_exchange_entries"
+    bills.table_name = "bills"
+  end
+
   let(:base) do
     stub_const("ExchangeFixtureRecord", Class.new(ApplicationRecord))
     ExchangeFixtureRecord.abstract_class = true
@@ -50,15 +57,15 @@ RSpec.describe Legislation::Exchange::Catalog do
     key = OpenSSL::PKey.generate_key("ED25519")
     public_key = OpenSSL::PKey.read(key.public_to_der)
     store = {}
-    writer = Object.new
-    reader = Object.new
-    writer.define_singleton_method(:create) do |path, bytes|
+    writer = double("writer")
+    reader = double("reader")
+    allow(writer).to receive(:create) do |path, bytes|
       next :exists if store.key?(path)
 
       store[path] = bytes
       :created
     end
-    reader.define_singleton_method(:read) { |path, limit| store.fetch(path).byteslice(0, limit) }
+    allow(reader).to receive(:read) { |path, limit| store.fetch(path).byteslice(0, limit) }
     clock = Time.utc(2026, 12, 1)
     publish = lambda do |entries|
       batch.publish(entries, writer:, signing_key: key, created_at: clock, approved: entries.map { |e| exchange.approval(e) })
@@ -71,11 +78,10 @@ RSpec.describe Legislation::Exchange::Catalog do
     end
     initial = publish.call(entries)
     changed = publish.call([entries.first.except("inputs").merge("files" => {"text" => "Second"}, "revision" => 2), entries.last])
-    args = {reader:, public_key:, catalog:, now: clock}
-    expect(batch.import(initial, **args)).to include(created: 2)
+    expect(batch.import(initial, reader:, public_key:, catalog:, now: clock)).to include(created: 2)
     expect(records.count).to eq(0)
-    expect(batch.import(initial, **args, dry_run: false)).to include(created: 2)
-    expect(batch.import(initial, **args, dry_run: false)).to include(unchanged: 2)
+    expect(batch.import(initial, reader:, public_key:, catalog:, now: clock, dry_run: false)).to include(created: 2)
+    expect(batch.import(initial, reader:, public_key:, catalog:, now: clock, dry_run: false)).to include(unchanged: 2)
     resolver = Legislation::Exchange::Resolution.new(catalog:, versions:, clock: -> { clock })
     calls = []
     entries.each do |entry|
@@ -87,13 +93,13 @@ RSpec.describe Legislation::Exchange::Catalog do
       end
     end
     expect(calls).to be_empty
-    expect(batch.import(changed, **args, dry_run: false)).to eq(created: 0, revised: 1, unchanged: 1)
+    expect(batch.import(changed, reader:, public_key:, catalog:, now: clock, dry_run: false)).to eq(created: 0, revised: 1, unchanged: 1)
     entries.each_with_index do |entry, index|
       resolver.fetch(number: entry["number"], revision: index.zero? ? 2 : 1, kind: "summary",
         input_digest: entry.dig("inputs", "summary")) { calls << entry["number"] }
     end
     expect(calls).to eq(["A1"])
-    expect(catalog.lookup("A2").dig("files", "text")).to eq("Café")
+    expect(catalog.lookup("A2")&.dig("files", "text")).to eq("Café")
     expect(records.count).to eq(2)
   end
 
@@ -103,10 +109,10 @@ RSpec.describe Legislation::Exchange::Catalog do
     later = one.merge("verified_at" => time + 600)
     catalog.apply([first], dry_run: false)
     catalog.apply([later])
-    expect(catalog.lookup("A1")["verified_at"]).to eq(time)
+    expect(catalog.lookup("A1")&.fetch("verified_at")).to eq(time)
     catalog.apply([later], dry_run: false)
     catalog.apply([first], dry_run: false)
-    expect(catalog.lookup("A1")["verified_at"]).to eq(time + 600)
+    expect(catalog.lookup("A1")&.fetch("verified_at")).to eq(time + 600)
   end
 
   it "previews, imports, replays and updates only the changed bill" do
@@ -118,9 +124,9 @@ RSpec.describe Legislation::Exchange::Catalog do
     expect(catalog.apply([one, two], dry_run: false)).to eq(created: 0, revised: 0, unchanged: 2)
     changed = one.merge("revision" => 2, "files" => {"text" => "second"})
     expect(catalog.apply([changed, two], dry_run: false)).to eq(created: 0, revised: 1, unchanged: 1)
-    expect(catalog.lookup("A1").fetch("files")).to eq("text" => "second")
+    expect(catalog.lookup("A1")&.fetch("files")).to eq("text" => "second")
     expect(catalog.lookup("A2")).to eq(snapshot)
-    expect(snapshot.dig("files", "pdf")).to eq("%PDF-\xff".b)
+    expect(snapshot&.dig("files", "pdf")).to eq("%PDF-\xff".b)
     expect(bill.reload.summary).to eq("reviewed")
     expect(records.count).to eq(2)
     expect { catalog.apply([one], dry_run: false) }.to raise_error(described_class::Conflict)

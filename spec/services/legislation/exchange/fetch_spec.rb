@@ -8,7 +8,9 @@ require_relative "../../../../app/services/fetch_bills_service"
 
 RSpec.describe FetchBillsService, "verified exchange lookup" do
   it "replays two current bills without a client and requests only the amended bill" do
-    stub_const("Bill", Class.new)
+    bill_model = Class.new
+    bill_model.define_singleton_method(:find_by) { |**| raise "Unexpected bill lookup" }
+    stub_const("Bill", bill_model)
     stub_const("SwayLocale", Class.new)
     locale = double("locale", id: 7, jurisdiction_rules: nil)
     catalog = double("catalog", locale: locale, session: double(id: 42))

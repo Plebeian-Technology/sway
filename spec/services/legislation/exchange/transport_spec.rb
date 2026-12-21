@@ -5,6 +5,7 @@ require "tempfile"
 require_relative "../../../../app/services/legislation/exchange/transport"
 
 RSpec.describe Legislation::Exchange::Transport do
+  # @type self: ExchangeTransportSpecContext
   let(:client) do
     Aws::S3::Client.new(stub_responses: true, region: "us-east-1", access_key_id: "fixture", secret_access_key: "fixture")
   end
