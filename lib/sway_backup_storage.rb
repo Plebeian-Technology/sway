@@ -19,8 +19,7 @@ module SwayBackupStorage
 
   # @lat: [[backup-storage#Role files]]
   def self.client(bucket_name: nil, monitor: false)
-    endpoint = SwayDeployConfig.litestream_s3_endpoint
-    raise ArgumentError, "S3 replica inactive" unless endpoint
+    endpoint = SwayDeployConfig.litestream_s3_endpoint || raise(ArgumentError, "S3 replica inactive")
 
     target = SwayDeployConfig.litestream_target_id
     raise ArgumentError, "Backup target mismatch" unless target == SwayDeployConfig.fetch("SWAY_LITESTREAM_TARGET_ID")
