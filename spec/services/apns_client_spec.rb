@@ -3,7 +3,10 @@
 require "rails_helper"
 
 RSpec.describe ApnsClient do
-  before do
+  around do |example|
+    previous_config = Rails.application.config.apns
+    previous_pool = Thread.current[ApnsClient::POOL_THREAD_KEY]
+    Thread.current[ApnsClient::POOL_THREAD_KEY] = nil
     Rails.application.config.apns = ActiveSupport::OrderedOptions.new.tap do |c|
       c.auth_key_p8 = "-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----"
       c.key_id = "ABC123"
@@ -12,7 +15,10 @@ RSpec.describe ApnsClient do
       c.env = "development"
       c.enabled = true
     end
-    Thread.current[:apns_pool_instance] = nil
+    example.run
+  ensure
+    Thread.current[ApnsClient::POOL_THREAD_KEY] = previous_pool
+    Rails.application.config.apns = previous_config
   end
 
   let(:fake_pool) { instance_double("Apnotic::ConnectionPool") }
@@ -69,10 +75,16 @@ RSpec.describe ApnsClient do
   end
 
   describe "delivery through the connection pool" do
+    after do
+      Thread.current[ApnsClient::POOL_THREAD_KEY]&.shutdown { |connection| connection.close }
+    end
+
     it "reuses one APNs connection for successive deliveries" do
       allow(described_class).to receive(:build_connection_pool).and_call_original
       allow(Apnotic::Connection).to receive(:new).and_return(fake_connection)
       allow(fake_connection).to receive(:push).and_return(double(ok?: true))
+
+      expect(fake_connection).to receive(:close).once
 
       2.times do
         expect(described_class.deliver(device_token: "abc", title: "T", body: "B")).to be(true)
