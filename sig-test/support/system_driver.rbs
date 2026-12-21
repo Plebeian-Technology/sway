@@ -31,3 +31,10 @@ end
 module ChromeDriverScreenshotGuard : Capybara::Selenium::Driver
   def save_screenshot: (*untyped args, **untyped kwargs) ?{ (*untyped args) -> untyped } -> untyped
 end
+
+class Selenium::WebDriver::Error::InvalidArgumentError < Selenium::WebDriver::Error::WebDriverError
+end
+
+class Capybara::Selenium::Driver::ChromeDriver
+  def reset!: () -> void
+end

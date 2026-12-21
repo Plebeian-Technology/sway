@@ -7,7 +7,7 @@ class Object
   def mirrored_asset_response_measurement: () { () -> void } -> Hash[Symbol, Integer]
 
   # Returns database queries and response bytes for one request.
-  def sql_response_measurement: () { () -> void } -> Hash[Symbol, Integer]
+  def sql_response_measurement: () { () -> void } -> { queries: Integer, max_repeats: Integer, top_fingerprint: String?, response_bytes: Integer }
 
   # Returns measurements for two collection sizes.
   def reads_at_two_sizes: (add: ^(Integer, Integer) -> void) { () -> void } -> [Hash[Symbol, Integer], Hash[Symbol, Integer]]

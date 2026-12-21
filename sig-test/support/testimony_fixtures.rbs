@@ -1,0 +1,3 @@
+class RSpec::Core::Example
+  def example_group_instance: () -> RSpec::Core::ExampleGroup?
+end

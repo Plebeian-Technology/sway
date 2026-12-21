@@ -103,7 +103,7 @@ RSpec.describe ImportBillAndRunPipelineJob, type: :job do
         lock_released_before_admission = false
         allow(LegislationPipelineRunService).to receive(:new).and_wrap_original do |orig, **kwargs|
           lock_released_before_admission = PipelineLocaleLock.with_locale(import_job_locale.id, wait: false) { true }
-          orig.call(**kwargs) # steep:ignore
+          orig.call(**kwargs)
         end
 
         expect {

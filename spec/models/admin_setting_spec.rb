@@ -838,7 +838,7 @@ RSpec.describe AdminSetting do
       end
 
       it "uses preloaded decision_catalog_models without querying decision_models" do
-        # @type var preloaded: Array[Llm::OpenRouterModelsService::decision_model] # lat:ignore
+        # @type var preloaded: Array[Llm::OpenRouterModelsService::decision_model]
         preloaded = [{id: "preloaded/decision-model", label: "Preloaded Decision", supports_reasoning: false, mode: :decision}]
         setting.update_column(:offered_models, setting.offered_models_list + ["preloaded/decision-model"])
 
@@ -867,7 +867,7 @@ RSpec.describe AdminSetting do
 
     describe ".offered_model_labels" do
       it "merges labels for decision and extraction models alongside catalog entries" do
-        # @type var decision_catalog: Array[Llm::OpenRouterModelsService::decision_model] # lat:ignore
+        # @type var decision_catalog: Array[Llm::OpenRouterModelsService::decision_model]
         decision_catalog = [
           {id: "custom/decision-label", label: "Custom Decision Label", supports_reasoning: false, mode: :decision}
         ]

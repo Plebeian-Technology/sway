@@ -163,6 +163,7 @@ RSpec.describe RetryFailedAttachmentsJob do
       Dir.mktmpdir do |directory|
         gate = Legislation::ProviderGate.new(directory: Pathname(directory), clock: -> { Time.utc(2026, 12, 12) })
         allow(Legislation::ProviderGate).to receive(:call) do |provider, gateway:, &dispatch|
+          # @type var dispatch: ^() -> Faraday::Response
           gate.call(provider, gateway: gateway, &dispatch)
         end
 

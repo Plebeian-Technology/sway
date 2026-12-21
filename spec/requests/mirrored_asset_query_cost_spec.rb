@@ -674,6 +674,7 @@ RSpec.describe "Reading response payloads and stored copies", type: :request do
       sway_locale, _user = setup
       session_hash.clear
 
+      # @type var user_select_count: ^() { () -> void } -> Integer
       user_select_count = lambda do |&block|
         count = 0
         subscription = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
