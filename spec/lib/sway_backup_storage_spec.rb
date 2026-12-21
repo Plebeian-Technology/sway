@@ -77,6 +77,15 @@ RSpec.describe SwayBackupStorage do
       storage.list_files(bucket_name: SwayDeployConfig.fetch("SWAY_GCS_BUCKET_LEGISLATION"), prefix: "legislation/")
     end
 
+    it "refuses missing or blank target pins before reading credentials" do
+      expect(described_class).not_to receive(:read_identity)
+      expect(Aws::S3::Client).not_to receive(:new)
+      [nil, "", " "].each do |pin|
+        allow(SwayDeployConfig).to receive(:[]).with("SWAY_LITESTREAM_TARGET_ID").and_return(pin)
+        expect { described_class.client(bucket_name: bucket) }.to raise_error(ArgumentError, "Backup target mismatch")
+      end
+    end
+
     it "refuses inactive S3, unpinned endpoints and mismatched target files" do
       expect(Aws::S3::Client).not_to receive(:new)
       allow(SwayDeployConfig).to receive(:[]).with("SWAY_LITESTREAM_BACKEND").and_return("gs")

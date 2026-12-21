@@ -22,7 +22,7 @@ module SwayBackupStorage
     endpoint = SwayDeployConfig.litestream_s3_endpoint || raise(ArgumentError, "S3 replica inactive")
 
     target = SwayDeployConfig.litestream_target_id
-    raise ArgumentError, "Backup target mismatch" unless target == SwayDeployConfig.fetch("SWAY_LITESTREAM_TARGET_ID")
+    raise ArgumentError, "Backup target mismatch" unless target == SwayDeployConfig["SWAY_LITESTREAM_TARGET_ID"]
 
     role = monitor ? "monitor" : bucket_role(bucket_name)
     ca = trusted_ca
