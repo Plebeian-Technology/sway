@@ -380,6 +380,7 @@ RSpec.describe ExternalAssetMirrorService do
       allow(http_double).to receive(:start).and_yield(http_double)
       allow(http_double).to receive(:finish)
       allow(http_double).to receive(:request) do |_req, &block|
+        # @type var block: ^(Net::HTTPResponse) -> void
         block.call(response_double)
         raise "probe did not return early — Net::HTTPResponse#reading_body would drain body"
       end

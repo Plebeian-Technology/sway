@@ -35,6 +35,7 @@ RSpec.describe Legistar::AttachmentFetch do
       raise Legislation::ProviderGate::Deferred if paused
 
       paused = true
+      # @type var dispatch: ^() -> Faraday::Response
       dispatch.call
     end
     pipeline = create(:legislation_pipeline_run)
@@ -237,6 +238,7 @@ RSpec.describe Legistar::AttachmentFetch do
       allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC) { current_time }
       allow(Legislation::ProviderGate).to receive(:call) do |provider, gateway:, &dispatch|
         current_time += 35.0
+        # @type var dispatch: ^() -> Faraday::Response
         dispatch.call
       end
       request = stub_request(:get, attachment_start_url).to_return(body: "%PDF-1.4 skipped")
@@ -257,6 +259,7 @@ RSpec.describe Legistar::AttachmentFetch do
       allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC) { current_time }
       allow(Legislation::ProviderGate).to receive(:call) do |provider, gateway:, &dispatch|
         current_time += 16.0
+        # @type var dispatch: ^() -> Faraday::Response
         dispatch.call
       end
       request = stub_request(:get, attachment_start_url).to_raise(Faraday::TimeoutError)

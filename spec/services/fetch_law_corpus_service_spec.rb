@@ -57,7 +57,7 @@ module FetchLawCorpusServiceSpecHelpers
       Faraday::Response.new(
         Faraday::Env.from({status: status, response_headers: Faraday::Utils::Headers.new(headers), body: ""})
       )
-    end
+    end #: ^(String) ?{ (StubRequest) -> void } -> Faraday::Response
   end
 end
 

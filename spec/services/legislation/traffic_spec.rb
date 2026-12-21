@@ -33,7 +33,10 @@ RSpec.describe Legislation::Traffic do
   it "stops repeat attempts across jobs and records the paused source even before sending" do
     Dir.mktmpdir do |dir|
       gate = Legislation::ProviderGate.new(directory: Pathname.new(dir))
-      allow(Legislation::ProviderGate).to receive(:call) { |provider, gateway:, &block| gate.call(provider, gateway: gateway, &block) }
+      allow(Legislation::ProviderGate).to(receive(:call) do |provider, gateway:, &block|
+        # @type var block: ^() -> Faraday::Response
+        gate.call(provider, gateway: gateway, &block)
+      end)
       allow(Legislation::ProviderGate).to receive(:status) { |provider| gate.status(provider) }
       request = stub_request(:get, url).to_return(status: 429, headers: {"Retry-After" => "90"})
       first = create(:legislation_pipeline_run)
@@ -54,7 +57,10 @@ RSpec.describe Legislation::Traffic do
     Dir.mktmpdir do |dir|
       now = Time.current.utc
       gate = Legislation::ProviderGate.new(directory: Pathname.new(dir), clock: -> { now }, sleeper: ->(seconds) { now += seconds })
-      allow(Legislation::ProviderGate).to receive(:call) { |provider, gateway:, &block| gate.call(provider, gateway: gateway, &block) }
+      allow(Legislation::ProviderGate).to(receive(:call) do |provider, gateway:, &block|
+        # @type var block: ^() -> Faraday::Response
+        gate.call(provider, gateway: gateway, &block)
+      end)
       allow(Legislation::ProviderGate).to receive(:status) { |provider| gate.status(provider) }
       gateway = stub_request(:head, "https://baltimore.legistar.com/Gateway.aspx").with(query: hash_including({})).to_return(status: 403)
       api = stub_request(:get, url).to_return(body: "[]")

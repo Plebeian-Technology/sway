@@ -58,7 +58,8 @@ RSpec.describe "NotifyOrganizationFollowersService", type: :service do
     it "delivers an already queued digest once after its recipient moves" do
       follower = create_follower(cadence: :daily, address: create(:address))
       service.call
-      follower.user_address.update!(address: create(:address, city: "Silver Spring"))
+      address = follower.user_address #: UserAddress
+      address.update!(address: create(:address, city: "Silver Spring"))
 
       expect { DailyOrgDigestJob.new.perform }.to have_enqueued_job(SmsDeliveryJob).exactly(:once)
       expect(PendingOrganizationDigestEntry.where(user_id: follower.id)).to be_empty
