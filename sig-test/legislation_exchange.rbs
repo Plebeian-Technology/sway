@@ -48,10 +48,3 @@ end
 
 class Aws::S3::Errors::AccessDenied < Aws::S3::Errors::ServiceError
 end
-
-class Aws::S3::Client
-  def initialize: (stub_responses: true, region: String, access_key_id: String, secret_access_key: String) -> void
-               | ...
-  def stub_responses: (Symbol, *(String | Hash[Symbol, String])) -> void
-  def api_requests: () -> Array[Hash[Symbol, untyped]]
-end

@@ -1,10 +1,12 @@
 module Aws
   module S3
     class Client
-      def self.new: (stub_responses: true, region: String, access_key_id: String, secret_access_key: String) -> Client
+      def initialize: (stub_responses: true, region: String, access_key_id: String, secret_access_key: String) -> void
         | ...
       def stub_responses: (:list_objects_v2, contents: Array[untyped], is_truncated: bool) -> void
         | (:put_object, StandardError) -> void
+        | (:put_object | :get_object, *(String | Hash[Symbol, String])) -> void
+      def api_requests: () -> Array[Hash[Symbol, untyped]]
     end
   end
 end
