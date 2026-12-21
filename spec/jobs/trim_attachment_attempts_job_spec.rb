@@ -194,6 +194,7 @@ RSpec.describe TrimAttachmentAttemptsJob, type: :job do
 
         parsed = Fugit.parse(entry["schedule"])
         expect(parsed).to be_a(Fugit::Cron)
+        # @type var parsed: Fugit::Cron
         expect(parsed.next_time).to be_present
       end
     end

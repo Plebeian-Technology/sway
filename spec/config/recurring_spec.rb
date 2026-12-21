@@ -25,6 +25,7 @@ RSpec.describe "config/recurring.yml" do
             parsed = Fugit.parse(entry["schedule"])
             expect(parsed).not_to be_nil,
               "#{env}/#{key} schedule #{entry["schedule"].inspect} is not Fugit-parseable"
+            # @type var parsed: Fugit::Cron
             expect(parsed.next_time).to be_present,
               "#{env}/#{key} schedule #{entry["schedule"].inspect} yields no next occurrence"
             klass = entry["class"].constantize
@@ -291,6 +292,7 @@ RSpec.describe "config/recurring.yml" do
         expect(entry["queue"]).to eq("background")
         cron = Fugit.parse(entry["schedule"])
         expect(cron).to be_a(Fugit::Cron)
+        # @type var cron: Fugit::Cron
         expect(cron.minutes&.size).to eq(1)
         expect(cron.hours).to be_nil
         expect(cron.monthdays).to be_nil
@@ -310,6 +312,7 @@ RSpec.describe "config/recurring.yml" do
         expect(entry["queue"]).to eq("background")
         cron = Fugit.parse(entry["schedule"])
         expect(cron).to be_a(Fugit::Cron)
+        # @type var cron: Fugit::Cron
         expect(cron.minutes&.size).to eq(1)
         expect(cron.hours&.size).to eq(1)
         expect(cron.monthdays).to be_nil

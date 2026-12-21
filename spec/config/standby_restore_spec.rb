@@ -272,6 +272,7 @@ RSpec.describe "scripts/standby-restore.sh" do
       fields = "AWS_ACCESS_KEY_ID=fixture\nAWS_SECRET_ACCESS_KEY=fixture\n"
       [[fields + "AWS_ACCESS_KEY_ID=duplicate", 0o600], [fields + "OTHER=extra", 0o600], [fields, 0o640]].each do |content, mode|
         File.write(file, content)
+        # @type var mode: Integer
         File.chmod(mode, file)
         _, _, result = standby_fixture(tmp, "drill", "SWAY_S3_CREDENTIALS_FILE" => file)
         expect(result.success?).to be(false)
