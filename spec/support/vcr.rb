@@ -6,8 +6,10 @@ VCR.configure do |config|
   config.hook_into :webmock
   config.configure_rspec_metadata!
 
+  # @type var record_mode: VCR::record_mode
+  record_mode = (ENV["VCR"].to_s == "record") ? :all : :once
   config.default_cassette_options = {
-    record: (ENV["VCR"].to_s == "record") ? :all : :once,
+    record: record_mode,
     match_requests_on: %i[method uri body]
   }
 

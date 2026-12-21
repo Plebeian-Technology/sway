@@ -217,7 +217,14 @@ module Seedable
   def seed_or_skip?: (_Stampable record, ?force: bool) -> bool
 end
 
+class TCPServer
+  def self.new: (String? host, Integer | String port) -> instance
+              | (Integer | String port) -> instance
+end
+
 module VCR
+  def self.use_cassette: [T] (String name, allow_playback_repeats: bool, match_requests_on: Array[Symbol]) { (Cassette?) -> T } -> T
+                       | ...
   def self.request_ignorer: () -> VCR::RequestIgnorer
 
   class Configuration
@@ -362,11 +369,6 @@ end
 # subprocess_spec.rb needs the latter for its pgroup: children.
 module Process
   def self.spawn: (*String command, ?pgroup: bool | Integer) -> Integer
-end
-
-class IPAddr
-  def self.new: (String addr) -> IPAddr
-  def to_s: () -> String
 end
 
 # Phase 39 plan 07 closing-gate stubs — Ruby stdlib + project migration
