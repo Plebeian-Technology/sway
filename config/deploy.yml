@@ -51,6 +51,13 @@ servers:
         # @lat: [[deploy-configuration#What the deploy file decides#Why application containers drop all capabilities]]
         options:
             cpus: "2.0"
+            # @lat: [[backup-storage#Role files]]
+            # <% if sway_replica_target %>
+            mount:
+                - "type=bind,source=/etc/sway/replica-ca.pem,target=/etc/sway/replica-ca.pem,readonly"
+                - "type=bind,source=/etc/sway/backup-target.env,target=/etc/sway/backup-target.env,readonly"
+                - "type=bind,source=/etc/sway/snapshot.json,target=/etc/sway/snapshot.json,readonly"
+            # <% end %>
             cap-drop: ["ALL"]
             security-opt: ["no-new-privileges:true"]
             # @lat: [[deploy-configuration#What the deploy file decides#Why PDF_EXTRACTOR_URL points at the host extractor port]]
@@ -64,6 +71,15 @@ servers:
         # @lat: [[deploy-configuration#What the deploy file decides#Why application containers drop all capabilities]]
         options:
             cpus: "1.0"
+            # @lat: [[backup-storage#Role files]]
+            # <% if sway_replica_target %>
+            mount:
+                - "type=bind,source=/etc/sway/replica-ca.pem,target=/etc/sway/replica-ca.pem,readonly"
+                - "type=bind,source=/etc/sway/backup-target.env,target=/etc/sway/backup-target.env,readonly"
+                - "type=bind,source=/etc/sway/snapshot.json,target=/etc/sway/snapshot.json,readonly"
+                - "type=bind,source=/etc/sway/legislation.json,target=/etc/sway/legislation.json,readonly"
+                - "type=bind,source=/etc/sway/monitor.json,target=/etc/sway/monitor.json,readonly"
+            # <% end %>
             cap-drop: ["ALL"]
             security-opt: ["no-new-privileges:true"]
             # @lat: [[deploy-configuration#What the deploy file decides#Why PDF_EXTRACTOR_URL points at the host extractor port]]
@@ -159,6 +175,10 @@ x-rails-pulse-shared-env: &rails_pulse_shared_env
 env:
     clear:
         <<: *rails_pulse_shared_env
+        # <% if sway_replica_target %>
+        SWAY_DEPLOY_CONFIG_FILE: "/etc/sway/backup-target.env"
+        SWAY_LITESTREAM_TARGET_ID: "<%= sway_replica_target %>"
+        # <% end %>
         # <% unless exit_node.empty? %>
         LEGISLATION_HTTP_PROXY: "http://sway-egress:8080"
         # <% end %>
