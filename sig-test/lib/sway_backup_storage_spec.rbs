@@ -3,5 +3,9 @@ class SwayBackupStorageSpecContext < Object
   def bucket: () -> String
   def key: () -> String
   def client: () -> Aws::S3::Client
+  def target: () -> String
+  def directory: () -> String
+  def ca_path: () -> String
+  def role_data: () -> Hash[String, String]
   def endpoint: () -> String
 end

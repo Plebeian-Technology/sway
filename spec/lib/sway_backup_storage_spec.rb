@@ -4,6 +4,8 @@ require "active_support"
 require "active_support/core_ext"
 require "digest/md5"
 require "spec_helper"
+require "openssl"
+require "json"
 require "tmpdir"
 require_relative "../../app/lib/env_secret"
 require_relative "../../lib/sway_google_cloud_storage"
@@ -25,61 +27,103 @@ RSpec.describe SwayBackupStorage do
   describe ".client" do
     let(:endpoint) { SwayDeployConfig.fetch("SWAY_BACKUP_S3_ENDPOINT") }
 
+    let(:directory) { Dir.mktmpdir }
+    let(:ca_path) { File.join(directory, "replica-ca.pem") }
+    let(:target) { SwayDeployConfig.litestream_target_id }
+    let(:role_data) do
+      {"role" => "snapshot", "target" => target,
+       "access-key-id" => "snap_test_only_001", "secret-access-key" => "synthetic" * 5}
+    end
+
     before do
       stub_const("Aws::S3::Client", Class.new do
         def initialize(**options)
           raise "Unexpected client construction"
         end
       end)
+      stub_const("SwayBackupStorage::DIRECTORY", directory)
       allow(SwayDeployConfig).to receive(:[]).and_call_original
-      allow(SwayDeployConfig).to receive(:[]).with("SWAY_LITESTREAM_BACKEND").and_return("gs")
+      allow(SwayDeployConfig).to receive(:[]).with("SWAY_LITESTREAM_TARGET_ID").and_return(target)
       allow(SwayDeployConfig).to receive(:[]).with("SWAY_BACKUP_S3_REGION").and_return(nil)
-      allow(EnvSecret).to receive(:fetch!).with("SWAY_BACKUP_S3_ACCESS_KEY_ID").and_return("fixture-access")
-      allow(EnvSecret).to receive(:fetch!).with("SWAY_BACKUP_S3_SECRET_ACCESS_KEY").and_return("fixture-secret")
+      key = OpenSSL::PKey::EC.generate("prime256v1")
+      cert = OpenSSL::X509::Certificate.new
+      cert.subject = cert.issuer = OpenSSL::X509::Name.parse("/CN=synthetic")
+      cert.public_key = key
+      cert.not_before = Time.now.utc - 60
+      cert.not_after = Time.now.utc + 3600
+      cert.sign(key, "SHA256")
+      File.write(ca_path, cert.to_pem, perm: 0o644)
+      File.write(File.join(directory, "snapshot.json"), JSON.generate(role_data), perm: 0o600)
     end
 
-    it "uses the validated endpoint, path addressing, verified TLS and dedicated credentials" do
-      expect(SwayDeployConfig.litestream_s3_endpoint).to be_nil
+    it "uses the pinned endpoint, path addressing, trusted CA and snapshot identity" do
       expect(Aws::S3::Client).to receive(:new).with(hash_including(
-        endpoint: endpoint, region: "us-east-1", force_path_style: true, ssl_verify_peer: true,
-        retry_mode: "standard", max_attempts: 3,
-        access_key_id: "fixture-access", secret_access_key: "fixture-secret"
+        endpoint: endpoint, region: "us-east-1", force_path_style: true, ssl_verify_peer: true, ssl_ca_bundle: ca_path,
+        retry_mode: "standard", max_attempts: 3, access_key_id: role_data.fetch("access-key-id"),
+        secret_access_key: role_data.fetch("secret-access-key")
       )).and_return(client)
-      expect(described_class.client).to equal(client)
+      expect(described_class.client(bucket_name: bucket)).to equal(client)
     end
 
-    it "refuses a monitor against an inactive S3 destination before reading credentials" do
-      expect(EnvSecret).not_to receive(:fetch!)
-      expect { described_class.client(monitor: true) }.to raise_error(ArgumentError, /inactive/)
+    it "uses only the dedicated identity for each bucket and the list-only monitor" do
+      {"monitor" => "mon_test_only_001", "legislation" => "leg_test_only_001"}.each do |role, id|
+        data = role_data.merge("role" => role, "access-key-id" => id)
+        File.write(File.join(directory, "#{role}.json"), JSON.generate(data), perm: 0o600)
+      end
+      allow(client).to receive(:list_objects_v2).and_return(double(contents: [], is_truncated: false))
+      expect(Aws::S3::Client).to receive(:new).with(hash_including(access_key_id: "mon_test_only_001", max_attempts: 1)).and_return(client)
+      expect(Aws::S3::Client).to receive(:new).with(hash_including(access_key_id: "leg_test_only_001", max_attempts: 3)).and_return(client)
+      storage.list_files(bucket_name: bucket, prefix: "litestream/test/ltx/", monitor: true)
+      storage.list_files(bucket_name: SwayDeployConfig.fetch("SWAY_GCS_BUCKET_LEGISLATION"), prefix: "legislation/")
     end
 
-    it "uses one attempt and separate list-only credentials for the pinned monitor" do
-      allow(SwayDeployConfig).to receive(:litestream_s3_endpoint).and_return(endpoint)
-      expect(EnvSecret).to receive(:fetch!).with("SWAY_MONITOR_S3_ACCESS_KEY_ID").and_return("monitor")
-      expect(EnvSecret).to receive(:fetch!).with("SWAY_MONITOR_S3_SECRET_ACCESS_KEY").and_return("fixture")
-      expect(Aws::S3::Client).to receive(:new).with(hash_including(
-        endpoint: endpoint, force_path_style: true, ssl_verify_peer: true, max_attempts: 1,
-        access_key_id: "monitor", secret_access_key: "fixture"
-      )).and_return(client)
-      expect(described_class.client(monitor: true)).to equal(client)
+    it "refuses inactive S3, unpinned endpoints and mismatched target files" do
+      expect(Aws::S3::Client).not_to receive(:new)
+      allow(SwayDeployConfig).to receive(:[]).with("SWAY_LITESTREAM_BACKEND").and_return("gs")
+      expect { described_class.client(monitor: true) }.to raise_error(ArgumentError)
+      allow(SwayDeployConfig).to receive(:[]).with("SWAY_LITESTREAM_BACKEND").and_return("s3")
+      allow(SwayDeployConfig).to receive(:[]).with("SWAY_LITESTREAM_TARGET_ID").and_return("other")
+      expect { described_class.client(bucket_name: bucket) }.to raise_error(ArgumentError)
+      allow(SwayDeployConfig).to receive(:[]).with("SWAY_LITESTREAM_TARGET_ID").and_return(target)
+      allow(SwayDeployConfig).to receive(:[]).with("SWAY_BACKUP_S3_ENDPOINT").and_return("https://other.invalid:9000")
+      expect { described_class.client(bucket_name: bucket) }.to raise_error(ArgumentError)
     end
 
     it "accepts the configured signing region" do
       allow(SwayDeployConfig).to receive(:[]).with("SWAY_BACKUP_S3_REGION").and_return("us-west-2")
       expect(Aws::S3::Client).to receive(:new).with(hash_including(region: "us-west-2")).and_return(client)
-      described_class.client
+      described_class.client(bucket_name: bucket)
     end
 
-    it "refuses an unpinned endpoint before reading credentials" do
-      allow(SwayDeployConfig).to receive(:[]).with("SWAY_BACKUP_S3_ENDPOINT").and_return("https://other.invalid:9000")
-      expect(EnvSecret).not_to receive(:fetch!)
-      expect { described_class.client }.to raise_error(ArgumentError)
-    end
-
-    it "refuses missing credentials before constructing a client" do
-      allow(EnvSecret).to receive(:fetch!).with("SWAY_BACKUP_S3_SECRET_ACCESS_KEY").and_raise(KeyError)
+    it "refuses missing, unsafe, malformed or mismatched credentials without disclosing them" do
       expect(Aws::S3::Client).not_to receive(:new)
-      expect { described_class.client }.to raise_error(KeyError)
+      expect { described_class.client(monitor: true) }.to raise_error(ArgumentError, "Backup identity refused")
+      path = File.join(directory, "snapshot.json")
+      File.chmod(0o644, path)
+      expect { described_class.client(bucket_name: bucket) }.to raise_error(ArgumentError, "Backup identity refused")
+      File.chmod(0o600, path)
+      bad = [role_data.merge("target" => "other"), role_data.merge("role" => "monitor"),
+        role_data.merge("access-key-id" => "lsw_test_only_001"), role_data.merge("secret-access-key" => ""), role_data.merge("extra" => true)]
+      (bad.map(&:to_json) + ["{synthetic"]).each do |payload|
+        File.write(path, payload)
+        expect { described_class.client(bucket_name: bucket) }.to raise_error(ArgumentError, "Backup identity refused")
+      end
+    end
+
+    it "refuses malformed or writable CA files before constructing a client" do
+      expect(Aws::S3::Client).not_to receive(:new)
+      File.chmod(0o666, ca_path)
+      expect { described_class.client(bucket_name: bucket) }.to raise_error(ArgumentError)
+      File.chmod(0o644, ca_path)
+      File.write(ca_path, "invalid")
+      expect { described_class.client(bucket_name: bucket) }.to raise_error(ArgumentError)
+    end
+
+    it "rejects unknown or ambiguous buckets" do
+      expect(Aws::S3::Client).not_to receive(:new)
+      expect { described_class.client(bucket_name: "other") }.to raise_error(ArgumentError)
+      allow(SwayDeployConfig).to receive(:[]).with("SWAY_GCS_BUCKET_LEGISLATION").and_return(bucket)
+      expect { described_class.client(bucket_name: bucket) }.to raise_error(ArgumentError)
     end
   end
 

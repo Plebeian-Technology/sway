@@ -6,7 +6,7 @@ lat:
 
 [[lib/sway_backup_storage.rb|SwayBackupStorage]] provides S3 operations for private backup objects. It shares the listing record with [[sway-google-cloud-storage|the existing storage client]]. Public assets stay on their existing backend.
 
-The client uses the [[deploy-configuration#Private Litestream replica selection|validated HTTPS endpoint]] and path-style requests. [[lib/sway_deploy_config.rb|Endpoint validation]] is independent of the Litestream backend selection, so an object client can be tested without switching replication. Its process supplies its own backup credentials. It has no access to the Litestream writer file through this interface. Missing settings stop construction before the SDK can search for ambient credentials. The storage policy determines the prefixes and operations allowed to each identity.
+The client requires S3 mode and uses the [[deploy-configuration#Private Litestream replica selection|validated HTTPS endpoint]] with path-style requests. Returning Rails backups to Google requires the previous release. Changing the replica selection alone leaves these clients inactive. A missing or mismatched target stops the request before the client reads credentials. [[backup-storage#Role files]] separate the identities. The storage policy determines the prefixes and operations allowed to each identity.
 
 An upload streams a file. A download goes to a private temporary file beside the destination so a single rename publishes the complete object. An interrupted request leaves any existing destination intact. [[spec/lib/sway_backup_storage_spec.rb|The isolated examples]] exercise failures without a storage server.
 
@@ -17,3 +17,7 @@ Listings follow continuation tokens across pages. A missing or repeated token on
 [[config/deploy.yml]] mounts individual read-only files under `/etc/sway` in S3 mode. Web needs `snapshot.json` for the pre-migration backup. The job container also needs `legislation.json` and `monitor.json`.
 
 Both roles receive the trusted `replica-ca.pem` and a dedicated `backup-target.env`. That file carries only the S3 backend, endpoint, optional signing region, Tailscale address, replica bucket and prefix from the [[deploy-configuration#Private Litestream replica selection|deployment pins]]. The deployment passes the expected target fingerprint independently through `SWAY_LITESTREAM_TARGET_ID`. The build and the web dashboard need none of these files. The replica writer keeps its own package.
+
+The client accepts a regular CA bundle owned by root or the application account without group or world write permission. The SDK verifies the peer against that bundle. Each role file must be a single-link regular file owned by the application account with mode 0400 or 0600. A missing file or malformed identity stops the operation before SDK construction, so an ambient credential cannot take its place.
+
+The JSON object has exactly four fields. The `role` matches the filename stem, and `target` matches the replica fingerprint. The `access-key-id` starts with `snap_`, `leg_` or `mon_` respectively for snapshot, legislation or monitor. A suffix of 8 to 16 letters, digits, underscores or hyphens identifies the key. The `secret-access-key` contains 32 to 128 base64 or URL-safe characters. These checks catch accidental file swaps. Only server-side grants can limit each key's permissions.

@@ -71,7 +71,7 @@ class FixtureClient
 end
 
 CLIENT = FixtureClient.new
-SwayBackupStorage.define_singleton_method(:client) { CLIENT }
+SwayBackupStorage.define_singleton_method(:client) { |**| CLIENT }
 
 MARKER = "backup-rehearsal-committed-v1"
 ARTIFACT = "# Synthetic legislation\n#{MARKER}\n"

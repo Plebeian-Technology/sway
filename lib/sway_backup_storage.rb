@@ -2,8 +2,9 @@
 
 require "base64"
 require "tempfile"
+require "json"
+require "openssl"
 require_relative "sway_google_cloud_storage"
-require_relative "../app/lib/env_secret"
 
 # @lat: [[backup-storage#Private backup objects]]
 module SwayBackupStorage
@@ -13,30 +14,76 @@ module SwayBackupStorage
 
   MONITOR_PAGE_LIMIT = 4
 
-  def self.client(monitor: false)
-    if monitor
-      endpoint = SwayDeployConfig.litestream_s3_endpoint
-      raise ArgumentError, "S3 replica inactive" unless endpoint
+  DIRECTORY = "/etc/sway"
+  ROLE_PREFIXES = {"snapshot" => "snap_", "legislation" => "leg_", "monitor" => "mon_"}.freeze
 
-      access_key = EnvSecret.fetch!("SWAY_MONITOR_S3_ACCESS_KEY_ID")
-      secret_key = EnvSecret.fetch!("SWAY_MONITOR_S3_SECRET_ACCESS_KEY")
-    else
-      endpoint = SwayDeployConfig.backup_s3_endpoint
-      access_key = EnvSecret.fetch!("SWAY_BACKUP_S3_ACCESS_KEY_ID")
-      secret_key = EnvSecret.fetch!("SWAY_BACKUP_S3_SECRET_ACCESS_KEY")
-    end
+  # @lat: [[backup-storage#Role files]]
+  def self.client(bucket_name: nil, monitor: false)
+    endpoint = SwayDeployConfig.litestream_s3_endpoint
+    raise ArgumentError, "S3 replica inactive" unless endpoint
+
+    target = SwayDeployConfig.litestream_target_id
+    raise ArgumentError, "Backup target mismatch" unless target == SwayDeployConfig.fetch("SWAY_LITESTREAM_TARGET_ID")
+
+    role = monitor ? "monitor" : bucket_role(bucket_name)
+    ca = trusted_ca
+    identity = read_identity(role, target)
     require "aws-sdk-s3" unless defined?(Aws::S3::Client)
     Aws::S3::Client.new(
       endpoint: endpoint,
       region: SwayDeployConfig["SWAY_BACKUP_S3_REGION"].presence || "us-east-1",
       force_path_style: true,
       ssl_verify_peer: true,
+      ssl_ca_bundle: ca,
+      http_open_timeout: 5,
+      http_read_timeout: monitor ? 5 : 60,
       retry_mode: "standard",
       max_attempts: monitor ? 1 : 3,
-      access_key_id: access_key,
-      secret_access_key: secret_key
+      access_key_id: identity.fetch("access-key-id"),
+      secret_access_key: identity.fetch("secret-access-key")
     )
   end
+
+  def self.bucket_role(bucket_name)
+    db = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB")
+    legislation = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_LEGISLATION")
+    raise ArgumentError, "Ambiguous backup bucket" if db == legislation || bucket_name == SwayGoogleCloudStorage::BUCKETS.fetch(:ASSETS)
+    return "snapshot" if bucket_name == db
+    return "legislation" if bucket_name == legislation
+
+    raise ArgumentError, "Unknown backup bucket"
+  end
+
+  def self.trusted_ca
+    path = File.join(DIRECTORY, "replica-ca.pem")
+    stat = File.lstat(path)
+    raise ArgumentError unless stat.file? && (stat.mode & 0o022).zero?
+    raise ArgumentError unless stat.owned? || stat.uid.zero?
+
+    OpenSSL::X509::Store.new.add_file(path)
+    path
+  rescue
+    raise ArgumentError, "Backup CA refused", cause: nil
+  end
+
+  def self.read_identity(role, target)
+    prefix = ROLE_PREFIXES.fetch(role)
+    File.open(File.join(DIRECTORY, "#{role}.json"), File::RDONLY | File::NOFOLLOW | File::NONBLOCK) do |file|
+      stat = file.stat
+      raise ArgumentError unless stat.file? && stat.owned? && stat.nlink == 1 && [0o400, 0o600].include?(stat.mode & 0o7777)
+      raise ArgumentError if stat.size > 4096
+
+      data = JSON.parse(file.read(4097).to_s, allow_duplicate_key: false)
+      raise ArgumentError unless data.is_a?(Hash) && data.size == 4 && data["role"] == role && data["target"] == target
+      raise ArgumentError unless /\A#{prefix}[A-Za-z0-9_-]{8,16}\z/.match?(data.fetch("access-key-id"))
+      raise ArgumentError unless %r{\A[A-Za-z0-9+/=_-]{32,128}\z}.match?(data.fetch("secret-access-key"))
+
+      data
+    end
+  rescue
+    raise ArgumentError, "Backup identity refused", cause: nil
+  end
+  private_class_method :bucket_role, :trusted_ca, :read_identity
 
   def upload_file(bucket_name:, bucket_file_path:, local_file_path:, cache_control: nil)
     return if bucket_name.blank? || bucket_file_path.blank? || local_file_path.blank?
@@ -101,7 +148,7 @@ module SwayBackupStorage
   def backup_client(bucket_name)
     raise ArgumentError, "Public assets use separate storage" if bucket_name == SwayGoogleCloudStorage::BUCKETS.fetch(:ASSETS)
 
-    SwayBackupStorage.client
+    SwayBackupStorage.client(bucket_name: bucket_name)
   end
 
   def object_md5(etag)
