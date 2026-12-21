@@ -163,6 +163,7 @@ RSpec.describe "scripts/standby-restore.sh" do
       exec /usr/bin/stat -f "$f" "$3"
     SH
     File.chmod(0o700, File.join(bin, "stat"))
+    Dir.children(bin).each { |name| expect(File.executable?(File.join(bin, name))).to be(true), name }
     key = File.join(tmp, "reader")
     File.write(key, "AWS_ACCESS_KEY_ID=fixture-id\nAWS_SECRET_ACCESS_KEY=fixture-secret\n", perm: 0o600)
     ca = File.join(tmp, "ca")
@@ -184,7 +185,7 @@ RSpec.describe "scripts/standby-restore.sh" do
   end
 
   it "rejects missing or mismatched writer targets before creating a drill" do
-    Dir.mktmpdir do |tmp|
+    Dir.mktmpdir("standby-restore", "/var/tmp") do |tmp|
       dir = File.join(tmp, "drills")
       Dir.mkdir(dir, 0o700)
       [{"SWAY_LITESTREAM_TARGET_ID" => ""},
@@ -200,7 +201,7 @@ RSpec.describe "scripts/standby-restore.sh" do
   end
 
   it "keeps the installed writer target when the environment changes" do
-    Dir.mktmpdir do |tmp|
+    Dir.mktmpdir("standby-restore", "/var/tmp") do |tmp|
       File.write(File.join(tmp, "defaults"), "SWAY_LITESTREAM_TARGET_ID=#{Digest::SHA256.hexdigest("different")}\n")
       _, stderr, result = standby_fixture(tmp, "check")
       expect(result.success?).to be(false)
@@ -214,7 +215,7 @@ RSpec.describe "scripts/standby-restore.sh" do
   end
 
   it "creates distinct checked drills without reading installed defaults or replacing scheduled data" do
-    Dir.mktmpdir do |tmp|
+    Dir.mktmpdir("standby-restore", "/var/tmp") do |tmp|
       parent = File.join(tmp, "drills")
       Dir.mkdir(parent, 0o700)
       SQLite3::Database.new(File.join(tmp, "input")) do |db|
@@ -240,7 +241,7 @@ RSpec.describe "scripts/standby-restore.sh" do
   end
 
   it "promotes a checked WAL database and refuses stale status evidence" do
-    Dir.mktmpdir do |tmp|
+    Dir.mktmpdir("standby-restore", "/var/tmp") do |tmp|
       dir = File.join(tmp, "scheduled")
       Dir.mkdir(dir, 0o700)
       SQLite3::Database.new(File.join(tmp, "input")) do |db|
@@ -264,7 +265,7 @@ RSpec.describe "scripts/standby-restore.sh" do
   end
 
   it "rejects duplicate fields, extra settings, readable-by-group files and overlap" do
-    Dir.mktmpdir do |tmp|
+    Dir.mktmpdir("standby-restore", "/var/tmp") do |tmp|
       tmp = File.realpath(tmp)
       parent = File.join(tmp, "drills")
       Dir.mkdir(parent, 0o700)
@@ -284,7 +285,7 @@ RSpec.describe "scripts/standby-restore.sh" do
   end
 
   it "preserves previous data when the restored SQLite file is corrupt or incomplete" do
-    Dir.mktmpdir do |tmp|
+    Dir.mktmpdir("standby-restore", "/var/tmp") do |tmp|
       dir = File.join(tmp, "scheduled")
       Dir.mkdir(dir, 0o700)
       live = File.join(dir, "production.sqlite3")
@@ -301,7 +302,7 @@ RSpec.describe "scripts/standby-restore.sh" do
   end
 
   it "refuses unsafe targets and credentials before touching the drill directory" do
-    Dir.mktmpdir do |tmp|
+    Dir.mktmpdir("standby-restore", "/var/tmp") do |tmp|
       dir = File.join(tmp, "drills")
       Dir.mkdir(dir, 0o700)
       File.symlink("reader", File.join(tmp, "linked"))
@@ -331,7 +332,7 @@ RSpec.describe "scripts/standby-restore.sh" do
     end
 
     it "reports NO when nothing can be created where the copy would go" do
-      Dir.mktmpdir("standby-check") do |tmp|
+      Dir.mktmpdir("standby-check", "/var/tmp") do |tmp|
         File.write(File.join(tmp, "key.json"), "")
         # A plain file, so the folder beneath it cannot be written to by any
         # account, root included.
@@ -346,7 +347,7 @@ RSpec.describe "scripts/standby-restore.sh" do
     it "reports NO when the folder exists and the run account may not create in it" do
       skip "root can create a file in any folder" if Process.uid.zero?
 
-      Dir.mktmpdir("standby-check") do |tmp|
+      Dir.mktmpdir("standby-check", "/var/tmp") do |tmp|
         File.write(File.join(tmp, "key.json"), "")
         standby_dir = File.join(tmp, "standby")
         FileUtils.mkdir_p(standby_dir)
@@ -359,7 +360,7 @@ RSpec.describe "scripts/standby-restore.sh" do
     end
 
     it "reports yes on a folder it can write, and leaves nothing behind" do
-      Dir.mktmpdir("standby-check") do |tmp|
+      Dir.mktmpdir("standby-check", "/var/tmp") do |tmp|
         File.write(File.join(tmp, "key.json"), "")
         standby_dir = File.join(tmp, "standby")
         FileUtils.mkdir_p(standby_dir)
@@ -372,7 +373,7 @@ RSpec.describe "scripts/standby-restore.sh" do
     end
 
     it "says which account it is reporting on when that is not the caller" do
-      Dir.mktmpdir("standby-check") do |tmp|
+      Dir.mktmpdir("standby-check", "/var/tmp") do |tmp|
         File.write(File.join(tmp, "key.json"), "")
         standby_dir = File.join(tmp, "standby")
         FileUtils.mkdir_p(standby_dir)

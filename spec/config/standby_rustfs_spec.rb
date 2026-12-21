@@ -12,11 +12,15 @@ RSpec.describe "scripts/standby-rustfs.sh" do
   let(:rustfs_uuid) { "11111111-2222-3333-4444-555555555555" }
 
   def stub_command(name, body)
-    File.write("#{@root}/#{name}", "#!/bin/bash\n#{body}\n", perm: 0o755)
+    path = File.join(@root, name)
+    File.write(path, "#!/bin/bash\n#{body}\n").tap do
+      File.chmod(0o755, path)
+      expect(File.executable?(path)).to be(true), path
+    end
   end
 
   around do |example|
-    Dir.mktmpdir("rustfs") do |dir|
+    Dir.mktmpdir("rustfs", "/var/tmp") do |dir|
       @root = File.realpath(dir)
       Dir.mkdir("#{@root}/objects")
       File.write("#{@root}/keys", "RUSTFS_ACCESS_KEY=testadmin\nRUSTFS_SECRET_KEY=exampleonlysecret123\n", perm: 0o600)
@@ -326,7 +330,7 @@ RSpec.describe "scripts/standby-rustfs.sh" do
         exec setpriv --reuid=65534 --regid=#{@rustfs_account.gid} --clear-groups "$@"
       SH
       stub_command("stat", <<~SH)
-        if [[ "$*" == "-c %u:%a /tmp" ]]; then echo "0:755"; exit; fi
+        if [[ "$2" == "%u:%a" && "#{@root}" == "$3/"* ]]; then echo "0:755"; exit; fi
         #{@base_stat}
       SH
       settings = rustfs_tls_options.merge("SWAY_STANDBY_USER" => @rustfs_account.name, "OWNER" => "10001:#{@rustfs_account.gid}:770")
