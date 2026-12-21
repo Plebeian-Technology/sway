@@ -5,9 +5,9 @@ require_relative "../../lib/sway/deploy/litestream_writer"
 
 # @lat: [[deploy-configuration#Private Litestream replica selection]]
 RSpec.describe Sway::Deploy::LitestreamWriter do
-  let(:directory) { Dir.mktmpdir }
-  let(:input) { File.join(directory, "writer.json") }
-  let(:identity) do
+  let(:writer_directory) { Dir.mktmpdir }
+  let(:writer_input) { File.join(writer_directory, "writer.json") }
+  let(:writer_identity) do
     {"role" => "litestream-writer", "target" => SwayDeployConfig.litestream_target_id,
      "access-key-id" => "lsw_test_only_001", "secret-access-key" => "synthetic" * 5}
   end
@@ -23,12 +23,12 @@ RSpec.describe Sway::Deploy::LitestreamWriter do
   end
 
   before do
-    File.write(input, JSON.generate(identity), perm: 0o600)
+    File.write(writer_input, JSON.generate(writer_identity), perm: 0o600)
   end
 
   it "creates an exclusive owner-only package with one pinned replica and no substitutions" do
-    path = described_class.package(directory)
-    expect(File.basename(path)).to eq("litestream-#{identity.fetch("target")}.yml")
+    path = described_class.package(writer_directory)
+    expect(File.basename(path)).to eq("litestream-#{writer_identity.fetch("target")}.yml")
     expect(File.stat(path).mode & 0o777).to eq(0o400)
     db = YAML.safe_load_file(path).fetch("dbs")
     expect(db.length).to eq(1)
@@ -38,9 +38,9 @@ RSpec.describe Sway::Deploy::LitestreamWriter do
       "endpoint" => SwayDeployConfig.fetch("SWAY_BACKUP_S3_ENDPOINT"),
       "bucket" => SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB"),
       "path" => SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH"), "sync-interval" => "30s",
-      "access-key-id" => identity.fetch("access-key-id"), "secret-access-key" => identity.fetch("secret-access-key")
+      "access-key-id" => writer_identity.fetch("access-key-id"), "secret-access-key" => writer_identity.fetch("secret-access-key")
     )
-    expect { described_class.package(directory) }.to raise_error(ArgumentError, "Writer package refused")
+    expect { described_class.package(writer_directory) }.to raise_error(ArgumentError, "Writer package refused")
   end
 
   it "rejects a changed template before opening the writer identity" do
@@ -48,23 +48,23 @@ RSpec.describe Sway::Deploy::LitestreamWriter do
     changed = File.read(template).sub("force-path-style: true", "force-path-style: false")
     allow(File).to receive(:read).and_call_original
     allow(File).to receive(:read).with(template).and_return(changed)
-    expect { described_class.package(directory) }.to raise_error(ArgumentError, "Writer package refused")
-    expect(Dir.children(directory)).to eq(["writer.json"])
+    expect { described_class.package(writer_directory) }.to raise_error(ArgumentError, "Writer package refused")
+    expect(Dir.children(writer_directory)).to eq(["writer.json"])
   end
 
   it "refuses missing, unsafe, malformed, unrelated and incomplete credentials without disclosing them" do
     expect { described_class.package(Dir.mktmpdir) }.to raise_error(ArgumentError, "Writer package refused")
-    File.chmod(0o644, input)
-    expect { described_class.package(directory) }.to raise_error(ArgumentError, "Writer package refused")
-    File.chmod(0o600, input)
-    bad = %w[admin monitor reader].map { |role| identity.merge("role" => role) }
-    bad += [identity.merge("target" => "other"), identity.merge("access-key-id" => "admin"),
-      identity.merge("secret-access-key" => "${ENV}"), identity.merge("extra" => true)]
-    bad += identity.keys.map { |key| identity.except(key) }
+    File.chmod(0o644, writer_input)
+    expect { described_class.package(writer_directory) }.to raise_error(ArgumentError, "Writer package refused")
+    File.chmod(0o600, writer_input)
+    bad = %w[admin monitor reader].map { |role| writer_identity.merge("role" => role) }
+    bad += [writer_identity.merge("target" => "other"), writer_identity.merge("access-key-id" => "admin"),
+      writer_identity.merge("secret-access-key" => "${ENV}"), writer_identity.merge("extra" => true)]
+    bad += writer_identity.keys.map { |key| writer_identity.except(key) }
     (bad.map(&:to_json) + ["{broken"]).each do |payload|
-      File.write(input, payload)
-      expect { described_class.package(directory) }.to raise_error(ArgumentError, "Writer package refused")
+      File.write(writer_input, payload)
+      expect { described_class.package(writer_directory) }.to raise_error(ArgumentError, "Writer package refused")
     end
-    expect(Dir.children(directory)).to eq(["writer.json"])
+    expect(Dir.children(writer_directory)).to eq(["writer.json"])
   end
 end

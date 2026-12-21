@@ -1,0 +1,5 @@
+class Object
+  def writer_directory: () -> String
+  def writer_input: () -> String
+  def writer_identity: () -> Hash[String, String]
+end
