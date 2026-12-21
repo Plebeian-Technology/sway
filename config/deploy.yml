@@ -350,35 +350,29 @@ accessories:
     litestream:
         service: litestream
         # @lat: [[deploy-configuration#What the deploy file decides#Why the registry is plain HTTP and how accessory images are tagged]]
-        # <% if sway_replica_target %>
-        image: litestream/litestream:0.5.15@sha256:f45ca298a567bef6edd23d43429b5f80721473a9a9719e467f11d7888999403e
-        # <% else %>
-        image: litestream/litestream:0.5.15
-        # <% end %>
+        image: litestream/litestream:0.5.15<%= "@sha256:f45ca298a567bef6edd23d43429b5f80721473a9a9719e467f11d7888999403e" if sway_replica_target %>
         host: <%= sway_host %>
         cmd: replicate <%= "-no-expand-env " if sway_replica_target %>-config /etc/litestream.yml
         # Same host path web/job bind at `volumes:` above. Litestream needs
         # write access to the database's directory, not just the file.
         volumes:
             - <%= sway_storage_dir %>:/data
-        # <% if sway_replica_target %>
-        env:
-            clear:
-                SSL_CERT_FILE: /etc/litestream-ca.pem
-                SSL_CERT_DIR: /nonexistent
-                NO_PROXY: "*"
-                AWS_EC2_METADATA_DISABLED: "true"
-        # <% else %>
+            # <% unless sway_replica_target %>
             # @lat: [[litestream-credential#Why the key file needs no elevated privileges]]
             - <%= sway_keyfile_path %>:/etc/litestream/gcs-key.json:ro
         files:
             - config/litestream/litestream.yml.erb:/etc/litestream.yml
+        # <% end %>
         env:
             clear:
-                # A path, not a secret — the native gs client reads Google's
-                # standard credential chain, which looks at this variable.
+                # <% if sway_replica_target %>
+                SSL_CERT_FILE: /etc/litestream-ca.pem
+                SSL_CERT_DIR: /nonexistent
+                NO_PROXY: "*"
+                AWS_EC2_METADATA_DISABLED: "true"
+                # <% else %>
                 GOOGLE_APPLICATION_CREDENTIALS: /etc/litestream/gcs-key.json
-        # <% end %>
+                # <% end %>
         options:
             user: "100:101"
             # <% if sway_replica_target %>

@@ -27,6 +27,8 @@ reason nothing else here is: they name an installation's cloud account.
 
 [[lib/sway_deploy_config.rb|The deployment configuration]] selects one replica. The default remains the native Google client for existing installations. Explicit S3 mode requires HTTPS to the pinned Tailscale IPv4 on port 9000.
 
+Formatters parse [[config/deploy.yml]] before ERB runs. The Litestream accessory keeps both credential branches inside one environment mapping. [[spec/config/backup_roles_spec.rb]] checks the raw YAML alongside the rendered role settings.
+
 The deployment file pins the address, bucket and prefix independently of the effective settings. The bucket and prefix must match the existing database bucket and Litestream path. [[config/litestream/litestream.yml.erb]] specifies path-style access, a single database and 30-second synchronization. A SHA-256 fingerprint of the endpoint, bucket and prefix ties the writer filename to that destination.
 
 [[lib/sway/deploy/litestream_writer.rb|The offline packager]] checks the entire template before filling the two placeholders. An owner-only staging directory holds a single-link 0600 writer identity and an exclusively created 0400 output file. No credential passes through the application, build, command arguments or Kamal secret extraction. Role and target checks prevent accidental file swaps. Only server-side policies establish effective permissions.

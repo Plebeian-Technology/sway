@@ -15,6 +15,11 @@ RSpec.describe "Private backup mounts" do
     YAML.safe_load(ERB.new(template).result, aliases: true)
   end
 
+  it "keeps the unrendered template parseable by YAML tooling" do
+    template = File.read(File.join(SwayDeployConfig.root, "config/deploy.yml"))
+    expect(YAML.safe_load(template, aliases: true)).to have_key("accessories")
+  end
+
   it "restricts the web role to boot snapshots and gives only jobs the monitor and legislation files" do
     shared = %w[replica-ca.pem backup-target.env snapshot.json]
     jobs = %w[legislation.json monitor.json]
