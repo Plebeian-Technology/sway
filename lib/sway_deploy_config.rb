@@ -32,6 +32,47 @@ module SwayDeployConfig
       true
     end
 
+    # @lat: [[backup-storage#Private backup objects]]
+    def backup_s3_endpoint
+      endpoint = fetch("SWAY_BACKUP_S3_ENDPOINT")
+      ip = replica_pin("SWAY_LITESTREAM_TAILSCALE_IP")
+      unless tailnet_ipv4?(ip) && endpoint == "https://#{ip}:9000"
+        raise ArgumentError, "SWAY_BACKUP_S3_ENDPOINT must match the pinned private address and port"
+      end
+
+      endpoint
+    end
+
+    # @lat: [[deploy-configuration#Private Litestream replica selection]]
+    def litestream_s3_endpoint
+      case self["SWAY_LITESTREAM_BACKEND"]
+      when nil, "gs" then nil
+      when "s3"
+        endpoint = backup_s3_endpoint
+        bucket = replica_pin("SWAY_LITESTREAM_BUCKET")
+        unless bucket.match?(/\A[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\z/) && bucket == fetch("SWAY_GCS_BUCKET_DB")
+          raise ArgumentError, "SWAY_GCS_BUCKET_DB must match the pinned replica bucket"
+        end
+
+        prefix = replica_pin("SWAY_LITESTREAM_PREFIX")
+        unless prefix.match?(%r{\Alitestream(?:/[a-zA-Z0-9_-]+)+\z}) && prefix == fetch("SWAY_LITESTREAM_PATH")
+          raise ArgumentError, "SWAY_LITESTREAM_PATH must match the pinned replica prefix"
+        end
+
+        endpoint
+      else
+        raise ArgumentError, "SWAY_LITESTREAM_BACKEND must be gs or s3"
+      end
+    end
+
+    def litestream_target_id
+      require "digest/sha2"
+      endpoint = litestream_s3_endpoint
+      raise ArgumentError, "Writer package requires the private S3 backend" unless endpoint
+
+      Digest::SHA256.hexdigest([endpoint, fetch("SWAY_GCS_BUCKET_DB"), fetch("SWAY_LITESTREAM_PATH")].join("\n"))
+    end
+
     def file
       configured = ENV[FILE_VARIABLE]
       candidate =
@@ -57,6 +98,24 @@ module SwayDeployConfig
     end
 
     private
+
+    def replica_pin(name)
+      value = file_values[name]
+      raise MissingValue, "Set #{name} in the deployment file" if !value || blank?(value)
+      raise ArgumentError, "#{name} must match the deployment file" if ENV.key?(name) && ENV[name] != value
+
+      value
+    end
+
+    def tailnet_ipv4?(ip)
+      require "ipaddr"
+      return false unless ip.match?(/\A100\.[0-9]{2,3}\.[0-9]{1,3}\.[0-9]{1,3}\z/)
+
+      address = IPAddr.new(ip)
+      address.to_s == ip && IPAddr.new("100.64.0.0/10").include?(address)
+    rescue IPAddr::InvalidAddressError
+      false
+    end
 
     def file_values
       @file_values ||= parse(file)

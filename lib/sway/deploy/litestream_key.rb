@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "../../sway_deploy_config"
 require_relative "command"
 
 module Sway
@@ -51,6 +52,11 @@ module Sway
 
         if skip?
           @out.write("  skipped: practice run does not run Litestream.\n")
+          return 0
+        end
+
+        if SwayDeployConfig.litestream_s3_endpoint
+          @out.write("  skipped: private replica uses a separate writer file.\n")
           return 0
         end
 

@@ -6,8 +6,10 @@ class ReplicationLagCheckJob < ApplicationJob
   MONITOR_SLUG: String
   MONITOR_CRONTAB: String
   MONITOR_CHECKIN_MARGIN_MINUTES: Integer
+  MONITOR_MAX_RUNTIME_MINUTES: Integer
   MONITOR_CONFIG: Sentry::Cron::MonitorConfig
 
+  BASELINE_ALARM: String
   STALL_ALARM: String
   READ_FAILURE_ALARM: String
   EMPTY_LISTING_ALARM: String
@@ -23,7 +25,7 @@ class ReplicationLagCheckJob < ApplicationJob
   private
 
   def build_decision: (reading: Litestream::ReplicaReading, heartbeat: ReplicationHeartbeat, now: ActiveSupport::TimeWithZone) -> Litestream::LagDecision
-  def write_heartbeat: (heartbeat: ReplicationHeartbeat, decision: Litestream::LagDecision, checked_at: ActiveSupport::TimeWithZone) -> void
+  def write_heartbeat: (heartbeat: ReplicationHeartbeat, decision: Litestream::LagDecision, checked_at: ActiveSupport::TimeWithZone, marker: String) -> void
   def report: (decision: Litestream::LagDecision, reading: Litestream::ReplicaReading, previous_stalled_since: ActiveSupport::TimeWithZone?) -> void
   def report_stall: (decision: Litestream::LagDecision, reading: Litestream::ReplicaReading) -> void
   def report_recovery: (decision: Litestream::LagDecision, previous_stalled_since: ActiveSupport::TimeWithZone?) -> void

@@ -4,6 +4,8 @@ require "rails_helper"
 
 # @lat: [[deploy-yml-erb-then-yaml-reading#Why it needs checking]]
 RSpec.describe "readers of config/deploy.yml" do
+  around { |example| with_env("SWAY_LITESTREAM_BACKEND" => "gs") { example.run } }
+
   # Runs the real script rather than repeating its parsing here — a copy of the
   # logic would have passed happily while the script itself was broken.
   it "resolves the Litestream credential's destination to a real machine" do

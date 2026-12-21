@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "net/http"
+require "socket"
+
 module Legislation
   class ArtifactBackupService
     # @lat: [[legislation-artifact-backup#Why the walk asks the paths helper for each root]]
@@ -19,12 +22,15 @@ module Legislation
     TEMP_FILE_PATTERN = /\A\..+\.tmp-\d+-[0-9a-f]+\z/
 
     FAILURE_REASON_LENGTH = 200
+    UPLOAD_MAX_ATTEMPTS = 3
+    UPLOAD_RETRY_BASE_DELAY_SECONDS = 1.0
 
     def self.default_prefix
       "legislation/#{Rails.env}/"
     end
 
-    def initialize(bucket: ArtifactBucket.new, prefix: self.class.default_prefix)
+    def initialize(bucket: ArtifactBucket.new, prefix: self.class.default_prefix, retry_delay: UPLOAD_RETRY_BASE_DELAY_SECONDS)
+      @retry_delay = retry_delay
       @bucket = bucket
       @prefix = prefix
       @report = ArtifactBackupReport.new
@@ -48,6 +54,7 @@ module Legislation
     attr_reader :bucket
     attr_reader :prefix
     attr_reader :report
+    attr_reader :retry_delay
 
     # @lat: [[legislation-artifact-backup#Why the bucket is listed once and a failed listing stops the run]]
     def list_remote
@@ -166,10 +173,22 @@ module Legislation
     end
 
     def upload_candidates(candidates)
-      candidates.each do |object_name, path, size|
+      candidates.each { |object_name, path, size| upload_candidate(object_name, path, size) }
+      nil
+    end
+
+    # @lat: [[legislation-artifact-backup#Why only connection failures retry]]
+    def upload_candidate(object_name, path, size)
+      attempts = 0
+      begin
+        attempts += 1
         bucket.upload(object_name: object_name, local_path: path)
-        report.record_uploaded(size)
       rescue => e
+        if attempts < UPLOAD_MAX_ATTEMPTS && transient_connection_failure?(e)
+          sleep(retry_delay * (2**(attempts - 1))) if retry_delay.positive?
+          retry
+        end
+
         report.record_failure(object_name, "#{e.class.name}: #{e.message.to_s[0, FAILURE_REASON_LENGTH]}")
         SwayLogging.log_exception(
           "legislation_artifact_backup.upload_failed",
@@ -177,8 +196,16 @@ module Legislation
           level: :warn,
           object_name: object_name
         )
+      else
+        report.record_uploaded(size)
       end
-      nil
+    end
+
+    def transient_connection_failure?(error)
+      return true if error.is_a?(Errno::EADDRNOTAVAIL) || error.is_a?(Errno::ECONNREFUSED) || error.is_a?(Net::OpenTimeout)
+      return false unless error.is_a?(SocketError) || error.instance_of?(Google::Cloud::Error)
+
+      error.message.match?(/getaddrinfo.*(?:try again|temporary failure)|failed to open TCP connection.*(?:address not available|cannot assign requested address|connection refused)/i)
     end
 
     def finish(started_at)

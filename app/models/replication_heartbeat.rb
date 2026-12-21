@@ -12,6 +12,7 @@
 #  consecutive_read_failures  :integer          default(0), not null
 #  consecutive_stalls         :integer          default(0), not null
 #  last_replica_txid          :integer
+#  replica_generation         :string
 #  stalled_since              :datetime
 #  created_at                 :datetime         not null
 #  updated_at                 :datetime         not null

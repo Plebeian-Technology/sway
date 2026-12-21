@@ -363,6 +363,46 @@ class ::ReplicationHeartbeat < ::ApplicationRecord
     def updated_at_before_type_cast: () -> ::Time
 
     def updated_at_for_database: () -> ::Time
+
+    def replica_generation: () -> ::String?
+
+    def replica_generation=: (::String?) -> ::String?
+
+    def replica_generation?: () -> bool
+
+    def replica_generation_changed?: (?from: ::String?, ?to: ::String?) -> bool
+
+    def replica_generation_change: () -> [ ::String?, ::String? ]
+
+    def replica_generation_will_change!: () -> void
+
+    def replica_generation_was: () -> ::String?
+
+    def replica_generation_previously_changed?: (?from: ::String?, ?to: ::String?) -> bool
+
+    def replica_generation_previous_change: () -> ::Array[::String?]?
+
+    def replica_generation_previously_was: () -> ::String?
+
+    def replica_generation_before_last_save: () -> ::String?
+
+    def replica_generation_change_to_be_saved: () -> ::Array[::String?]?
+
+    def replica_generation_in_database: () -> ::String?
+
+    def saved_change_to_replica_generation: () -> ::Array[::String?]?
+
+    def saved_change_to_replica_generation?: (?from: ::String?, ?to: ::String?) -> bool
+
+    def will_save_change_to_replica_generation?: (?from: ::String?, ?to: ::String?) -> bool
+
+    def restore_replica_generation!: () -> void
+
+    def clear_replica_generation_change: () -> void
+
+    def replica_generation_before_type_cast: () -> ::String?
+
+    def replica_generation_for_database: () -> ::String?
   end
   include ::ReplicationHeartbeat::GeneratedAttributeMethods
   module ::ReplicationHeartbeat::GeneratedAliasAttributeMethods

@@ -1,0 +1,7 @@
+class SwayBackupStorageSpecContext < Object
+  def storage: () -> SwayBackupStorage
+  def bucket: () -> String
+  def key: () -> String
+  def client: () -> Aws::S3::Client
+  def endpoint: () -> String
+end

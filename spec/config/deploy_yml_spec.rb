@@ -15,6 +15,62 @@ RSpec.describe "config/deploy.yml" do
     YAML.load(ERB.new(deploy_path.read).result, aliases: true)
   end
 
+  describe "Litestream replica selection" do
+    let(:template) { Rails.root.join("config", "litestream", "litestream.yml.erb") }
+    let(:replica) { YAML.safe_load(ERB.new(template.read).result).fetch("dbs").sole.fetch("replica") }
+    let(:keys) { %w[SWAY_LITESTREAM_WRITER_ACCESS_KEY_ID SWAY_LITESTREAM_WRITER_SECRET_ACCESS_KEY] }
+    let(:shared) do
+      {"bucket" => SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB"),
+       "path" => SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH"), "sync-interval" => "30s"}
+    end
+
+    it "renders one private path-style S3 destination with offline writer placeholders" do
+      endpoint = SwayDeployConfig.fetch("SWAY_BACKUP_S3_ENDPOINT")
+      expect(replica).to eq(shared.merge("type" => "s3", "endpoint" => endpoint,
+        "region" => "us-east-1", "force-path-style" => true,
+        "access-key-id" => "${SWAY_LITESTREAM_WRITER_ACCESS_KEY_ID}", "secret-access-key" => "${SWAY_LITESTREAM_WRITER_SECRET_ACCESS_KEY}"))
+      expect(deploy_config.to_s).not_to match(/SWAY_BACKUP_S3|SWAY_LITESTREAM_WRITER|SWAY_LITESTREAM_BACKEND/)
+      expect(Rails.root.join(".kamal", "secrets-common").read).not_to match(/SWAY_BACKUP_S3|SWAY_LITESTREAM_WRITER/)
+    end
+
+    it "mounts the target-specific writer package read-only for Litestream alone" do
+      writer = deploy_config.dig("accessories", "litestream")
+      mount = "type=bind,source=/etc/sway/litestream-#{SwayDeployConfig.litestream_target_id}.yml,target=/etc/litestream.yml,readonly"
+      expect(writer.fetch("cmd")).to eq("replicate -no-expand-env -config /etc/litestream.yml")
+      expect(writer.fetch("image")).to match(/@sha256:[a-f0-9]{64}\z/)
+      expect(writer.fetch("volumes")).to eq(["#{SwayDeployConfig.fetch("SWAY_STORAGE_DIR")}:/data"])
+      expect(writer.dig("options", "mount")).to contain_exactly(mount,
+        "type=bind,source=/etc/sway/replica-ca.pem,target=/etc/litestream-ca.pem,readonly")
+      expect(writer.dig("options", "user")).to eq("100:101")
+      expect(writer).not_to have_key("files")
+      expect(writer.fetch("env")).to eq("clear" => {"NO_PROXY" => "*", "AWS_EC2_METADATA_DISABLED" => "true",
+                                                    "SSL_CERT_FILE" => "/etc/litestream-ca.pem", "SSL_CERT_DIR" => "/nonexistent"})
+      expect(deploy_config.to_s.scan("/etc/sway/litestream-").size).to eq(1)
+    end
+
+    it "rolls back to the native Google client without delivering S3 credentials" do
+      with_env("SWAY_LITESTREAM_BACKEND" => "gs") do
+        expect(replica).to eq(shared.merge("type" => "gs"))
+        expect(deploy_config.dig("env", "secret") & keys).to be_empty
+        expect(deploy_config.dig("accessories", "litestream", "env", "secret")).to be_nil
+        expect(deploy_config.dig("builder", "args")).not_to have_key("SWAY_BACKUP_S3_ENDPOINT")
+        expect(deploy_config.dig("accessories", "litestream", "env", "clear", "GOOGLE_APPLICATION_CREDENTIALS")).to eq("/etc/litestream/gcs-key.json")
+      end
+    end
+
+    it "rejects a public endpoint, embedded credentials or unrecognized backend" do
+      ["https://example.com", "http://user:pass@100.90.1.1:9000", "http://100.90.1.1:9000/path"].each do |url|
+        with_env("SWAY_BACKUP_S3_ENDPOINT" => url) do
+          expect { ERB.new(template.read).result }.to raise_error(ArgumentError)
+          expect { ERB.new(deploy_path.read).result }.to raise_error(ArgumentError)
+        end
+      end
+      with_env("SWAY_LITESTREAM_BACKEND" => "typo") do
+        expect { ERB.new(template.read).result }.to raise_error(ArgumentError)
+      end
+    end
+  end
+
   # @lat: [[deploy-yml-single-source-and-claude-wiring#Why the machine's address may appear only once, in the top block]]
   it "names no machine anywhere except the block at the top" do
     body = deploy_path.read.sub(/\A(?:#.*\n)+\n?/, "")
@@ -295,11 +351,15 @@ RSpec.describe "config/deploy.yml" do
     end
 
     it "runs Litestream as the database owner with a read-only credential and checks both mounts" do
-      replica = deploy_config.dig("accessories", "litestream")
-      key = replica.dig("env", "clear", "GOOGLE_APPLICATION_CREDENTIALS")
-      expect(replica.dig("options", "user")).to eq("100:101")
-      expect(replica.fetch("volumes")).to include("#{SwayDeployConfig.fetch("SWAY_KEYFILE_PATH")}:#{key}:ro")
-      expect(replica.dig("options", "health-cmd")).to include("test -r #{key}", "test -w /data &&", "test -w /data/production.sqlite3")
+      with_env("SWAY_LITESTREAM_BACKEND" => "gs") do
+        replica = deploy_config.dig("accessories", "litestream")
+        key = replica.dig("env", "clear", "GOOGLE_APPLICATION_CREDENTIALS")
+        expect(replica.dig("options", "user")).to eq("100:101")
+        expect(replica.fetch("volumes")).to include("#{SwayDeployConfig.fetch("SWAY_KEYFILE_PATH")}:#{key}:ro")
+        expect(replica.dig("options", "health-cmd")).to include("test -r #{key}", "test -w /data &&", "test -w /data/production.sqlite3")
+        expect(replica.dig("options", "mount")).to be_nil
+        expect(replica.fetch("files")).to eq(["config/litestream/litestream.yml.erb:/etc/litestream.yml"])
+      end
     end
 
     it "drops all capabilities and prevents privilege escalation on cloudflare_tunnel, litestream, and beszel" do

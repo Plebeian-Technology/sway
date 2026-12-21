@@ -1,0 +1,6 @@
+class Object
+  def stub_command: (String name, String body) -> Integer
+  def rustfs_run: (?String action, ?Hash[String, String] overrides) -> [String, Process::Status]
+  def fixture_certificate: (untyped key, untyped ca, untyped issuer_key, String? address) -> untyped
+  def startup_check: (?Hash[String, String] overrides) -> [String, Process::Status]
+end

@@ -31,3 +31,7 @@ gems:
     # @lat: [[rbs-signatures#Why a shim stops being a shim when the collection grows]]
     - name: geocoder
       ignore: true
+
+    # @lat: [[rbs-signatures#Why a shim stops being a shim when the collection grows]]
+    - name: aws-sdk-s3
+      ignore: true

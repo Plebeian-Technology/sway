@@ -5,7 +5,7 @@ lat:
 
 # Legislation artifact backup
 
-The pipeline's downloaded and rendered files sit on one disk on one machine, unlike the database, which is replicated continuously. A dedicated cloud bucket holds a second copy of that tree.
+The pipeline's downloaded and rendered files sit on one disk on one machine, unlike the database, which is replicated continuously. [[app/services/legislation/artifact_bucket.rb#ArtifactBucket]] uses [[backup-storage|the RustFS client]] for a separate copy.
 
 The bucket's name is not written down in this repository. It arrives through
 deploy config the same way the database bucket's name does, because the tracked
@@ -13,7 +13,7 @@ tree is public and a bucket name describes a deployment's cloud account.
 
 ## Why the lifecycle rules match only noncurrent versions
 
-`deploy/gcs/legislation-lifecycle.json` removes superseded object versions and never live ones. The `isLive: false` condition carried by every rule is what enforces that.
+The legacy Google policy in [[deploy/gcs/legislation-lifecycle.json]] removes superseded object versions and never live ones. RustFS requires separate verification of versioning and retention.
 
 The bucket keeps versions, and in a versioned bucket a `Delete` action against a
 live object does not remove it — it archives it as a noncurrent version. A rule
@@ -34,13 +34,9 @@ count rule is the bound on a defect that rewrites one file repeatedly.
 
 ## Why the application's credentials cannot delete
 
-The service account the application authenticates as holds object create and object view on this bucket, and deliberately not object admin.
+The legislation adapter exposes upload, download and list operations. It removes the inherited deletion method. A separate server policy limits each process to the operations it needs.
 
-The backup path only ever adds files, so deletion is an ability it never needs,
-and withholding it means a defective sweep or a mistaken prefix cannot destroy
-the copy the bucket exists to hold. Retention still happens, because lifecycle
-rules are carried out by the storage service itself rather than by the caller,
-and are unaffected by what the application's own credentials permit.
+The sweep needs list and put within its legislation scope. Restore needs list and get under that scope using a separate identity. Neither role needs delete. Retention belongs to the storage service.
 
 ## Why the bucket name is resolved on use rather than on load
 
@@ -142,13 +138,13 @@ time reads as untouched.
 
 [[legislation-artifact-backup#Why a rewrite with identical bytes is not copied again]]
 replaces that test with the stored object's MD5. The modification time is now
-read only for an object whose listing carries no MD5, which GCS omits for a
-composite object. For those the old reading stands: the file is copied when it
+read only for an object whose listing carries no MD5, including objects with
+multipart ETags. For those the old reading stands: the file is copied when it
 was modified after the stored version was created, and an object whose creation
 time is absent counts as older, because reading a missing value as a reason to
 copy errs toward the outcome that can still be undone.
 
-The bucket keeps versions and its lifecycle rules bound them at five newer
+The legacy Google bucket keeps versions and its lifecycle rules bound them at five newer
 versions or ninety days superseded, so a file whose bytes really changed costs a
 bounded number of stored copies, while an edit that is never noticed is not
 recoverable at all.
@@ -268,10 +264,9 @@ the prefix or the bucket is not what the caller believed.
 
 ## Why a restore fetches one object at a time
 
-The adapter's `download` takes a single object name and a single local path,
-rather than leaning on the shared storage module's whole-directory helper.
+[[app/services/legislation/artifact_bucket.rb#ArtifactBucket#download]] takes one object name and one local path.
 
-`download_directory` rebuilds each local path from the entire object name,
+The legacy Google helper `download_directory` rebuilds each local path from the entire object name,
 including the prefix. A restore through it would land the tree under
 `<destination>/legislation/<environment>/…` instead of reproducing the layout the
 pipeline reads, and the result would not serve as a `LEGISLATION_ROOT` without
@@ -339,6 +334,14 @@ payload is not.
 A later run is cheap regardless. The walk compares each file against the single
 listing taken at the start and uploads only what is missing or newer, so the
 count that matters after the first pass is the number of files that changed.
+
+## Why only connection failures retry
+
+[[app/services/legislation/artifact_backup_service.rb#ArtifactBackupService#upload_candidate|Each object]] gets at most three upload attempts. The pauses before the second and third attempts default to one and two seconds.
+
+Temporary DNS and connection setup failures can clear during a sweep. The S3 client handles retries for SDK transport errors. The service does not unwrap them into a second retry loop. Its bounded delays apply to direct connection failures and recognized Google connection errors on the legacy path.
+
+Only a successful return increments the uploaded file and byte totals. A permanent failure or a final failed attempt produces one warning and one report entry within the sample limit. Later objects still run, and [[app/jobs/backup_legislation_artifacts_job.rb|the scheduled job]] raises for the incomplete pass.
 
 ## An incomplete backup needs its object failures identified
 

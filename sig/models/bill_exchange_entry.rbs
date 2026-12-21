@@ -1,0 +1,2 @@
+class BillExchangeEntry < ApplicationRecord
+end

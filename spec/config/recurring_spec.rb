@@ -55,7 +55,7 @@ RSpec.describe "config/recurring.yml" do
     entry = config["production"]["replication_lag_check"]
     expect(entry["class"]).to eq("ReplicationLagCheckJob")
     expect(entry["queue"]).to eq("background")
-    expect(entry["schedule"]).to eq("*/15 * * * *")
+    expect(entry["schedule"]).to eq("* * * * *")
   end
 
   it "does NOT register replication_lag_check under development:" do

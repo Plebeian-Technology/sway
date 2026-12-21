@@ -17,9 +17,13 @@ Each of the three counters — `consecutive_stalls`, `consecutive_read_failures`
 
 ## Why FORGIVENESS_THRESHOLD is the same number for all three conditions
 
-The same threshold applies to all three conditions on purpose, so all three fault alarms share one bound.
+Two observations distinguish a transient gap from a persistent fault. The one-minute cadence leaves time for notification within the five-minute target.
 
-The same threshold applies to all three conditions on purpose, so all three fault alarms share one bound: 15 minutes (`config/recurring.yml`) times the one forgiven run plus the alarming run is 30 minutes from the last good run to the alert. The cron monitor's missed check-in margin is a separate 45-minute bound — see `ReplicationLagCheckJob::MONITOR_CHECKIN_MARGIN_MINUTES`.
+A healthy idle application still commits a heartbeat to the primary after each observation. A failed update fails the check-in. The next sample compares against that durable baseline. An advancing LTX transaction number proves remote movement, but cannot identify which application transaction was copied. A restore rehearsal verifies the actual marker.
+
+A stopped writer just after a poll can leave one last advance. Allowing three ticks, a ten-second listing and a simulated 45-second delivery uses 235 seconds. Scheduler delay and actual delivery still need measurement. Two unreadable samples raise their own alert before the monitor skips a tick. Empty listings have a separate alarm.
+
+The generation fingerprint covers the S3 backend, private endpoint, bucket and prefix. A pending fingerprint keeps first observations unhealthy until progress. A changed target triggers an alarm and starts a new baseline. A stale or future check-in triggers an alarm without lowering the same target's high-water mark. A reset at the same path remains stalled until the target is reviewed.
 
 ## call's else branch is unreachable, on purpose
 
@@ -65,17 +69,15 @@ An empty listing is not a stall: a mistyped `SWAY_LITESTREAM_PATH` would otherwi
 
 ## ReplicaPosition: reading the replica's position without downloading it
 
-`Litestream::ReplicaPosition` reads how far Litestream's continuous copy of the primary database has gotten.
+[[app/services/litestream/replica_position.rb#ReplicaPosition]] reads replication progress through [[backup-storage|the RustFS client]]. The monitor needs list permission only on the configured LTX prefix.
 
-`Litestream::ReplicaPosition` reads how far Litestream's continuous copy of the primary database has gotten, by listing the object names Litestream itself writes under `SWAY_LITESTREAM_PATH` and finding the highest segment number among them. It downloads nothing.
+The reader uses separate monitor credentials and requires the pinned S3 configuration. It accepts at most four pages within ten seconds, with one SDK attempt per page. Incomplete results count as unreadable. At one poll per minute the ceiling is 5,760 list requests per day before backoff. Its interface excludes upload, download and delete operations. A list-only identity keeps the monitor independent of the writer and restore credentials.
 
 Litestream 0.5's LTX layout, confirmed against the pinned 0.5.15 binary, is `<path>/ltx/<level>/<min>-<max>.ltx` — one folder per compaction level, min/max zero-padded hex transaction IDs (`docs/litestream-restore.md`'s `-txid` flag restores to "a specific hex transaction ID"). Retention prunes level 0 over time, so a segment can only be missing from level 0 — never absent from every level at once while the replica is healthy. `#call` therefore scans every level and keeps the highest max found anywhere, not just the one in the lowest-numbered folder.
 
 ### Why SEGMENT_NAME_PATTERN is anchored on the tail
 
-`SEGMENT_NAME_PATTERN` is anchored on the tail rather than the whole string: the prefix already passed to `files(prefix:)` limits what GCS returns, so this only has to reject a name shaped unlike a segment.
-
-The two hex numbers are matched at any length, case-insensitive — Litestream lowercases them, but nothing here depends on that holding forever. A width hard-coded to one level's padding would silently drop a differently-padded name from another level and answer with the wrong number.
+The parser requires the configured path and a complete LTX suffix. It ignores inverted ranges, zero maximum IDs and values above the signed SQLite integer limit.
 
 ### Why a bug in call's own parsing is left uncaught
 
@@ -91,9 +93,7 @@ The neighbouring `DatabaseBackupService` does the opposite (a class-body `BUCKET
 
 ### Why object_names has no rescue of its own
 
-`#object_names` is copied from `DatabaseBackupService#existing_backups` WITHOUT its rescue.
-
-That rescue swallows the error into an empty array, which would make "could not list" read exactly like "listed fine, found nothing" — the one distinction this whole check exists to keep.
+[[app/services/litestream/replica_position.rb#ReplicaPosition#object_names]] lets listing errors reach the caller. An empty successful listing and an unreadable replica trigger different alarms.
 
 ### Why parse_position returns nil instead of raising
 

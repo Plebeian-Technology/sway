@@ -4,7 +4,7 @@ lat:
 ---
 # The Litestream credential
 
-Litestream replicates the primary database through the provider's native client, which authenticates from a service-account key file on disk.
+The default Google replica uses a service-account key file on disk. [[deploy-configuration#Private Litestream replica selection]] describes the optional S3 credentials.
 
 Getting that file onto the right machine, with the right permissions, has several sharp edges.
 
@@ -12,7 +12,7 @@ Getting that file onto the right machine, with the right permissions, has severa
 
 The native client reads the provider's standard credential chain: a service-account JSON file plus the variable naming it. It cannot take the JSON from an environment variable.
 
-The accessory starts the replication binary directly. The file must exist on the host before the accessory boots. The replication configuration explains why the alternate replica type cannot be used with this provider.
+The accessory starts the replication binary directly. The file must exist on the host before the accessory boots. The file remains available for Google rollback.
 
 The credential never lands in the working tree: it goes from the password
 manager straight down the SSH pipe to the host. Pushing it is idempotent, so
@@ -34,7 +34,7 @@ the paragraph above.
 
 ## Why the destination is read out of the deploy configuration
 
-[[lib/sway/deploy/litestream_key.rb#LitestreamKey|Sway::Deploy::LitestreamKey]] invokes [[scripts/provision-litestream-key.sh]], which reads the machine, SSH identity, and path from `config/deploy.yml` so the credential cannot drift from the deploy.
+[[lib/sway/deploy/litestream_key.rb#LitestreamKey|Sway::Deploy::LitestreamKey]] skips native key provisioning after validating an S3 destination. In native mode it invokes [[scripts/provision-litestream-key.sh]], which reads the machine, SSH identity, and path from `config/deploy.yml` so the credential cannot drift from the deploy.
 
 The destination comes from the accessory's own volume mount, which makes that
 one file the place to change when the accessory moves to another machine. It

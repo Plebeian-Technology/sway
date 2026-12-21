@@ -1,4 +1,5 @@
 # @lat: [[rbs-signatures#Why some specs get their own file]]
 class Object
   def standby_check_output: (String standby_dir, String tmp, String run_user) -> String
+  def standby_fixture: (String tmp, String action, ?Hash[String, String] overrides) -> [String, String, Process::Status]
 end

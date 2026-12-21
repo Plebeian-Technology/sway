@@ -1,17 +1,81 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "json"
+require "open3"
+require "sqlite3"
+require "tempfile"
 
-# Keeps docs/litestream-restore.md from drifting away from the code it
-# describes. It is a guard against drift, not a test of the prose — every
-# expectation reads a constant off ReplicationLagCheckJob rather than typing
-# the text a second time, so a change to one without the other goes red.
 RSpec.describe "docs/litestream-restore.md" do
   let(:doc) { Rails.root.join("docs", "litestream-restore.md").read }
 
+  # @lat: [[litestream-restore#Litestream — replication and restore runbook#Health checks#Recovering from a Litestream replication stall (STALL_ALARM)]]
+  describe "the supervised stall procedure" do
+    let(:procedure) { doc.split("### Recovering from a Litestream replication stall (STALL_ALARM)").fetch(1).split("\n### ").first.to_s.strip }
+
+    it "keeps both copies aligned and distinguishes repeated sync chatter from a WAL failure" do
+      lat = Rails.root.join("lat.md", "how-to", "litestream-restore.md").read
+      expect(lat).to include(procedure)
+      expect(procedure).to include("docker logs", %q(grep -Fv 'msg="replica sync"'), "DB.monitor", "five minutes",
+        "prev WAL offset is less than the header size", "known commit", "same prefix", "PRAGMA page_size",
+        "Header().PageSize", "4096", "16384", "-12256", "ltx -level all -json")
+    end
+
+    it "checks a closed synthetic database against reviewed L0 evidence and fails closed on corrupt input" do
+      probe = Rails.root.join("scripts", "litestream-page-size.rb")
+      evidence = {level: 0, txid: "00000000000027b1", page_size: 4096, wal_offset: 32, wal_size: 4120}
+      Tempfile.create do |copy|
+        copy.close
+        SQLite3::Database.new(copy.path) do |db|
+          db.execute("PRAGMA page_size = 16384")
+          db.execute("CREATE TABLE marker (id INTEGER)")
+        end
+        check = lambda do |payload|
+          Open3.capture3(RbConfig.ruby, probe.to_s, copy.path, stdin_data: payload)
+        end
+        output, _, status = check.call(JSON.generate(evidence))
+        expect(status.exitstatus).to eq(2)
+        expect(output).to include("mismatch", "16384", "4096", "-12256")
+        output, _, status = check.call(JSON.generate(evidence.merge(page_size: 16384, wal_size: 16408)))
+        expect(status.exitstatus).to eq(0)
+        expect(output).to include("match only")
+        ["{", "{}", JSON.generate(evidence.merge(page_size: 123)), JSON.generate(evidence.merge(wal_size: 42))].each do |bad|
+          _, _, status = check.call(bad)
+          expect(status.exitstatus).to eq(1)
+        end
+      end
+    end
+
+    it "protects the source and requires an empty generation, a matching baseline and isolated restore proof" do
+      expect(procedure).to include("production.sqlite3-wal", "production.sqlite3-shm", "$SWAY_STORAGE_DIR/.production.sqlite3-litestream",
+        "checkDatabaseBehindReplica", "ReplicationHeartbeat", "last_replica_txid", "integrity_check", "exact marker", "Rollback")
+      expect(procedure).to match(/kamal accessory stop litestream.*mv -Tn.*kamal accessory reboot litestream/m)
+      expect(procedure).not_to match(/docker exec litestream sh|gcloud storage (?:mv|rm)|rm -rf|restore -o \/data\/production/)
+    end
+  end
+
+  # @lat: [[litestream-restore#Litestream — replication and restore runbook#The standby copy#Rehearse standby recovery from RustFS]]
+  it "documents an isolated RustFS restore and a supervised return to the previous schedule" do
+    lat = Rails.root.join("lat.md", "how-to", "litestream-restore.md").read
+    heading = "### Rehearse standby recovery from RustFS"
+    rehearsal = doc.split(heading).fetch(1).split("\n### ").first.to_s.strip
+    expect(lat).to include(rehearsal)
+    expect(rehearsal).to include("SWAY_REPLICA_URL", "SWAY_S3_ENDPOINT", "SWAY_S3_CA_FILE", "SWAY_S3_CREDENTIALS_FILE",
+      "0600", "read-only", "integrity_check", "committed marker", "standby-restore.sh drill")
+
+    schedule = doc.split("### Change or roll back the standby schedule").fetch(1).split("\n## ").first.to_s.strip
+    expect(lat).to include(schedule)
+    expect(schedule).to include("refuses existing files or timer enablement links", "leaves the timer disabled and inactive",
+      "standby-restore.timer", "daemon-reload", "Google")
+  end
+end
+
+RSpec.describe "lat.md/how-to/litestream-restore.md" do
+  let(:doc) { Rails.root.join("lat.md", "how-to", "litestream-restore.md").read }
+
   it "quotes the stall alarm exactly as the job sends it" do
     expect(doc).to include(ReplicationLagCheckJob::STALL_ALARM), <<~MESSAGE
-      docs/litestream-restore.md does not contain the exact text of
+      lat.md/how-to/litestream-restore.md does not contain the exact text of
       ReplicationLagCheckJob::STALL_ALARM. Either the constant changed and the
       doc needs the same edit, or the doc's copy picked up a typo. Quote the
       constant's current value word for word.
@@ -20,7 +84,7 @@ RSpec.describe "docs/litestream-restore.md" do
 
   it "quotes the read-failure alarm exactly as the job sends it" do
     expect(doc).to include(ReplicationLagCheckJob::READ_FAILURE_ALARM), <<~MESSAGE
-      docs/litestream-restore.md does not contain the exact text of
+      lat.md/how-to/litestream-restore.md does not contain the exact text of
       ReplicationLagCheckJob::READ_FAILURE_ALARM. Either the constant changed
       and the doc needs the same edit, or the doc's copy picked up a typo.
       Quote the constant's current value word for word.
@@ -29,7 +93,7 @@ RSpec.describe "docs/litestream-restore.md" do
 
   it "quotes the empty-listing alarm exactly as the job sends it" do
     expect(doc).to include(ReplicationLagCheckJob::EMPTY_LISTING_ALARM), <<~MESSAGE
-      docs/litestream-restore.md does not contain the exact text of
+      lat.md/how-to/litestream-restore.md does not contain the exact text of
       ReplicationLagCheckJob::EMPTY_LISTING_ALARM. Either the constant changed
       and the doc needs the same edit, or the doc's copy picked up a typo.
       Quote the constant's current value word for word.
@@ -38,7 +102,7 @@ RSpec.describe "docs/litestream-restore.md" do
 
   it "quotes the recovery message exactly as the job sends it" do
     expect(doc).to include(ReplicationLagCheckJob::RECOVERY_MESSAGE), <<~MESSAGE
-      docs/litestream-restore.md does not contain the exact text of
+      lat.md/how-to/litestream-restore.md does not contain the exact text of
       ReplicationLagCheckJob::RECOVERY_MESSAGE. Either the constant changed
       and the doc needs the same edit, or the doc's copy picked up a typo.
       Quote the constant's current value word for word.
@@ -47,7 +111,7 @@ RSpec.describe "docs/litestream-restore.md" do
 
   it "names the cron monitor's slug exactly as the job sets it" do
     expect(doc).to include(ReplicationLagCheckJob::MONITOR_SLUG), <<~MESSAGE
-      docs/litestream-restore.md does not contain
+      lat.md/how-to/litestream-restore.md does not contain
       ReplicationLagCheckJob::MONITOR_SLUG. The monitor is runtime state that
       lives only in the Sentry project — nothing in this repository can
       rebuild it, which is why the slug has to be written down here. If the
@@ -57,7 +121,7 @@ RSpec.describe "docs/litestream-restore.md" do
 
   it "does not claim a healthy replica reports a recent transaction and no repeated errors" do
     expect(doc.downcase).not_to include("healthy replica"), <<~MESSAGE
-      docs/litestream-restore.md still contains "healthy replica" somewhere.
+      lat.md/how-to/litestream-restore.md still contains "healthy replica" somewhere.
       That claim can read as healthy while every upload fails, because the
       field it relied on advances on an upload ATTEMPT, not a successful
       one. Remove it — the three alarm constants above are what a reader
@@ -67,7 +131,7 @@ RSpec.describe "docs/litestream-restore.md" do
 
   it "does not tell the reader to run the copier's own status subcommand" do
     expect(doc).not_to match(/^docker exec litestream litestream status\b/), <<~MESSAGE
-      docs/litestream-restore.md has a line starting with
+      lat.md/how-to/litestream-restore.md has a line starting with
       `docker exec litestream litestream status`. That command reports the
       local position and the write-ahead-log size, not the copy's position,
       and it can report "replicating" while every upload fails. Do not
@@ -79,7 +143,7 @@ RSpec.describe "docs/litestream-restore.md" do
 
   it "does not tell the reader to run a hand-run Rails command for checking replication" do
     expect(doc).not_to match(/bin\/rails (litestream|replication)|rake (litestream|replication)/), <<~MESSAGE
-      docs/litestream-restore.md names a bin/rails or rake command for
+      lat.md/how-to/litestream-restore.md names a bin/rails or rake command for
       checking replication. This phase deliberately adds none: every
       fault announces itself through the three alarms within 30 minutes with
       nobody watching. Remove the command.
@@ -88,7 +152,7 @@ RSpec.describe "docs/litestream-restore.md" do
 
   it "still says the litestream container is distroless" do
     expect(doc).to include("distroless"), <<~MESSAGE
-      docs/litestream-restore.md no longer says the litestream container is
+      lat.md/how-to/litestream-restore.md no longer says the litestream container is
       distroless. That fact is still true after the rewrite — `docker exec`
       still has to invoke the binary directly, since there is no shell
       inside the container. Restore the paragraph.
@@ -97,7 +161,7 @@ RSpec.describe "docs/litestream-restore.md" do
 
   it "still explains that authentication fails on every attempt rather than when the config is read" do
     expect(doc).to include("fails on every attempt"), <<~MESSAGE
-      docs/litestream-restore.md no longer explains that an authentication
+      lat.md/how-to/litestream-restore.md no longer explains that an authentication
       fault fails on every attempt rather than when the config is read. That
       fact is still true, and it is now the explanation behind the stall and
       read-failure alarms — restore the paragraph.

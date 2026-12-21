@@ -16,6 +16,7 @@ require "rails_helper"
 #  consecutive_read_failures  :integer          default(0), not null
 #  consecutive_stalls         :integer          default(0), not null
 #  last_replica_txid          :integer
+#  replica_generation         :string
 #  stalled_since              :datetime
 #  created_at                 :datetime         not null
 #  updated_at                 :datetime         not null
@@ -60,6 +61,14 @@ RSpec.describe ReplicationHeartbeat do
   end
 
   describe ".singleton" do
+    it "round-trips the replica generation and position together from an unbound baseline" do
+      heartbeat = described_class.singleton
+      expect(heartbeat.replica_generation).to be_nil
+      generation = "a" * 64
+      expect(heartbeat.update_columns(replica_generation: generation, last_replica_txid: 7)).to be(true)
+      expect(described_class.singleton).to have_attributes(replica_generation: generation, last_replica_txid: 7)
+    end
+
     it "returns the same row on consecutive calls, and leaves exactly one row behind" do
       first = described_class.singleton
       second = described_class.singleton

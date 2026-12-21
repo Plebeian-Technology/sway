@@ -29,6 +29,8 @@
 # <% sway_gcs_bucket_assets = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_ASSETS") %>
 # <% sway_gcs_bucket_db = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB") %>
 # <% sway_gcs_bucket_legislation = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_LEGISLATION") %>
+# @lat: [[deploy-configuration#Private Litestream replica selection]]
+# <% sway_replica_target = SwayDeployConfig.litestream_s3_endpoint && SwayDeployConfig.litestream_target_id %>
 # <% sway_litestream_path = SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH") %>
 # <% rails_allowed_hosts = SwayDeployConfig.fetch("RAILS_ALLOWED_HOSTS") %>
 # @lat: [[well-known-controller-notes#Why the served hosts are configuration]]
@@ -137,7 +139,6 @@ x-rails-pulse-shared-env: &rails_pulse_shared_env
     # before app code runs. Only the public names — not your own network
     # address for reaching this machine.
     RAILS_ALLOWED_HOSTS: "<%= rails_allowed_hosts %>"
-    # config/initializers/deploy_values.rb requires all five at boot.
     # Not secrets — a bucket name appears in every asset URL the browser
     # fetches; what protects a bucket is write access, not name secrecy.
     # Living here (not baked into the image) makes changing one a
@@ -320,19 +321,29 @@ accessories:
             secret:
                 - TUNNEL_TOKEN
 
-    # Continuous replication of the primary SQLite db to GCS,
-    # alongside the app against the same storage volume — Litestream reads
-    # the WAL of a live database, its designed use.
+    # @lat: [[deploy-configuration#Private Litestream replica selection]]
     litestream:
         service: litestream
         # @lat: [[deploy-configuration#What the deploy file decides#Why the registry is plain HTTP and how accessory images are tagged]]
+        # <% if sway_replica_target %>
+        image: litestream/litestream:0.5.15@sha256:f45ca298a567bef6edd23d43429b5f80721473a9a9719e467f11d7888999403e
+        # <% else %>
         image: litestream/litestream:0.5.15
+        # <% end %>
         host: <%= sway_host %>
-        cmd: replicate -config /etc/litestream.yml
+        cmd: replicate <%= "-no-expand-env " if sway_replica_target %>-config /etc/litestream.yml
         # Same host path web/job bind at `volumes:` above. Litestream needs
         # write access to the database's directory, not just the file.
         volumes:
             - <%= sway_storage_dir %>:/data
+        # <% if sway_replica_target %>
+        env:
+            clear:
+                SSL_CERT_FILE: /etc/litestream-ca.pem
+                SSL_CERT_DIR: /nonexistent
+                NO_PROXY: "*"
+                AWS_EC2_METADATA_DISABLED: "true"
+        # <% else %>
             # @lat: [[litestream-credential#Why the key file needs no elevated privileges]]
             - <%= sway_keyfile_path %>:/etc/litestream/gcs-key.json:ro
         files:
@@ -342,9 +353,16 @@ accessories:
                 # A path, not a secret — the native gs client reads Google's
                 # standard credential chain, which looks at this variable.
                 GOOGLE_APPLICATION_CREDENTIALS: /etc/litestream/gcs-key.json
+        # <% end %>
         options:
             user: "100:101"
+            # <% if sway_replica_target %>
+            mount:
+                - "type=bind,source=/etc/sway/replica-ca.pem,target=/etc/litestream-ca.pem,readonly"
+                - "type=bind,source=/etc/sway/litestream-<%= sway_replica_target %>.yml,target=/etc/litestream.yml,readonly"
+            # <% else %>
             health-cmd: "test -r /etc/litestream/gcs-key.json && test -w /data && test -w /data/production.sqlite3"
+            # <% end %>
             cap-drop: ["ALL"]
             security-opt: ["no-new-privileges:true"]
 

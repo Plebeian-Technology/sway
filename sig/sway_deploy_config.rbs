@@ -16,6 +16,10 @@ module SwayDeployConfig
   # Raises MissingValue rather than handing back a guess.
   def self.fetch: (String name) -> String
 
+  def self.backup_s3_endpoint: () -> String
+  def self.litestream_target_id: () -> String
+  def self.litestream_s3_endpoint: () -> String?
+
   def self.require_values!: (*String names) -> bool
 
   # nil when no file exists, which is normal — every value may come from the
@@ -28,6 +32,8 @@ module SwayDeployConfig
 
   private
 
+  def self.replica_pin: (String name) -> String
+  def self.tailnet_ipv4?: (String ip) -> bool
   def self.file_values: () -> Hash[String, String]
   def self.parse: (String? path) -> Hash[String, String]
   def self.unquote: (String value) -> String

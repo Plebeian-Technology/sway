@@ -4,6 +4,76 @@ require "rails_helper"
 
 # @lat: [[litestream-replica-position-spec-design#Shared stubbing convention]]
 RSpec.describe Litestream::ReplicaPosition do
+  it "lists only the private segment prefix and reads names without object access" do
+    expect(described_class.ancestors).to include(SwayBackupStorage)
+    expect(described_class.ancestors).not_to include(SwayGoogleCloudStorage)
+    service = described_class.new
+    expect(service.public_methods & %i[upload_file download_file delete_file]).to be_empty
+    path = SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH")
+    listed = SwayBackupStorage::ListedFile.new(name: "#{path}/ltx/0/01-ff.ltx", size: 32, created_at: nil)
+    expect(service).to receive(:list_files)
+      .with(bucket_name: SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB"), prefix: "#{path}/ltx/", monitor: true)
+      .and_return([listed])
+    expect(service.call.position).to eq(255)
+  end
+
+  it "keeps a failed private listing distinct from an empty replica" do
+    service = described_class.new
+    allow(service).to receive(:list_files).and_raise(IOError, "listing unavailable")
+    expect(service.call.status).to eq(:unreadable)
+  end
+
+  it "isolates generations by endpoint, bucket and prefix" do
+    service = described_class.new
+    initial = service.generation
+    expect(initial).to match(/\A[0-9a-f]{64}\z/)
+    expect(described_class.new.generation).to eq(initial)
+    with_env("SWAY_LITESTREAM_PATH" => "litestream/new") { expect(service.generation).not_to eq(initial) }
+    with_env("SWAY_GCS_BUCKET_DB" => "other") { expect(service.generation).not_to eq(initial) }
+    allow(SwayDeployConfig).to receive(:backup_s3_endpoint).and_return("https://other.invalid")
+    expect(service.generation).not_to eq(initial)
+  end
+
+  it "ignores foreign prefixes, nested decoys, reversed ranges and overflowing IDs" do
+    service = described_class.new
+    allow(service).to receive(:object_names).and_return(%w[
+      other/ltx/0/01-ff.ltx
+      litestream/test/nested/ltx/0/01-ff.ltx
+      litestream/test/ltx/0/ff-10.ltx
+      litestream/test/ltx/0/01-ffffffffffffffff.ltx
+      litestream/test/ltx/0/01-02.ltx
+    ])
+    expect(service.call.position).to eq(2)
+  end
+
+  it "follows continuation tokens within the monitor budget" do
+    client = double("monitor")
+    expect(SwayBackupStorage).to receive(:client).with(monitor: true).and_return(client)
+    prefix = "litestream/test/ltx/"
+    bucket = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB")
+    file = double(key: "#{prefix}0/01-07.ltx", size: 32, last_modified: nil, etag: nil)
+    expect(client).to receive(:list_objects_v2).with(bucket: bucket, prefix: prefix)
+      .and_return(double(contents: [], is_truncated: true, next_continuation_token: "next"))
+    expect(client).to receive(:list_objects_v2).with(bucket: bucket, prefix: prefix, continuation_token: "next")
+      .and_return(double(contents: [file], is_truncated: false))
+    expect(described_class.new.call.position).to eq(7)
+  end
+
+  it "discards partial results when the fourth page is truncated" do
+    client = double("monitor")
+    allow(SwayBackupStorage).to receive(:client).and_return(client)
+    file = double(key: "litestream/test/ltx/0/01-ff.ltx", size: 32, last_modified: nil, etag: nil)
+    expect(client).to receive(:list_objects_v2).exactly(4).times do
+      double(contents: [file], is_truncated: true, next_continuation_token: SecureRandom.hex)
+    end
+    expect(described_class.new.call.status).to eq(:unreadable)
+  end
+
+  it "treats a listing exceeding the whole request deadline as unreadable" do
+    expect(Timeout).to receive(:timeout).with(10).and_raise(Timeout::Error)
+    expect(described_class.new.call.status).to eq(:unreadable)
+  end
+
   describe "the object layout being parsed" do
     it "returns the highest number even when level 0 has been pruned and the highest max lives at level 1" do
       service = described_class.new

@@ -113,14 +113,53 @@ harmless: a copier that is still broken reopens the issue within 15 minutes.
 
 ### Recovering from a Litestream replication stall (STALL_ALARM)
 
-Recover from replication stall alerts without destroying local database state.
+Treat a stall as a possible loss of replication. Protect the serving database. Never restore over it or alter `production.sqlite3`, `production.sqlite3-wal` or `production.sqlite3-shm` during this procedure.
 
-> [!WARNING]
-> Do NOT run the destructive "Full restore after data loss" procedure when responding to STALL_ALARM on a healthy host. `storage/production.sqlite3` on the host is live, intact, and ahead of the stalled GCS replica. Running a full restore would overwrite fresh data with stale snapshots.
+1. **Confirm the target.** Get approval for read-only inspection. Check the serving host, running image digest and configuration against the release. On the host, `docker inspect --format '{{range .Mounts}}{{println .Source .Destination}}{{end}}' litestream` must show the canonical `$SWAY_STORAGE_DIR` at `/data`, the same source Rails mounts at `/rails/storage`. Stop on any discrepancy. This release uses native GCS at `gs://$SWAY_GCS_BUCKET_DB/$SWAY_LITESTREAM_PATH`. For a separately deployed RustFS release, verify its pinned private TLS endpoint, bucket, prefix and list-only reader. Never switch providers during repair.
+2. **Look beyond the last ten lines.** From the deployment checkout use `kamal accessory logs litestream -f` for current activity. On the serving host run `(set -o pipefail; docker logs --since 30m --timestamps litestream 2>&1 | grep -Fv 'msg="replica sync"')`. Keep logs private. A failed command or empty output is inconclusive. Repeated equal `txid.db` and `txid.replica` in Replica.monitor can hide DB.monitor `msg="sync error"` with backoff up to five minutes. Look for `cannot verify wal state: prev WAL offset is less than the header size`. Resolve permission, credential, disk, mount or transport failures separately. Only for a confirmed GCS credential failure, obtain rotation approval before using `scripts/provision-litestream-key.sh` and separate restart approval before `kamal accessory reboot litestream`.
+3. **Establish a stall.** Record UTC, the local maximum and the remote maximum across every level before a known commit to the primary database. Read the local L0 maximum from the writer’s local metadata inventory and compare it with the logged txid.db. Record the remote maximum from the object listing separately. During read-only diagnosis observe a normal durable commit with an independently recorded unique value and commit time. Each synthetic marker write requires separate explicit approval. On the host use `docker exec litestream litestream ltx -level all -json /data/production.sqlite3` for the remote view. The distroless image has no shell. Cross-check a separately authorized, fully paginated listing on the same prefix. Repeat after two 30-second sync intervals and again beyond the error backoff. Preserve all samples. Idle data, a failed or partial listing, a missing path or a changed target cannot establish this diagnosis. Escalate immediately while collecting evidence.
+4. **Check page sizes offline.** Obtain approval for a consistent, closed, independently verified SQLite safety copy and protected copies of the implicated local and remote L0 files. Retain their hashes and exact ranges. The CLI listing omits page size. With a trusted decoder for Litestream 0.5.15 (superfly/ltx v0.5.1), verify each entire segment and checksum, compare its range to the inventory and read `Header().PageSize`, WALOffset and WALSize. Have another reviewer verify the normalized record for each file. Example single-frame JSON is `{"level":0,"txid":"00000000000027b1","page_size":4096,"wal_offset":32,"wal_size":4120}` where txid is the maximum in hex. Use actual measured values. Run `ruby scripts/litestream-page-size.rb "$SAFETY_COPY" < "$REVIEWED_L0_JSON"` separately for both files. The probe checks SQLite integrity and `PRAGMA page_size`. Exit 1 means invalid evidence, 0 means sizes match only, 2 flags a mismatch. With 16384-byte SQLite pages the previous offset is 32 + 4120 − (16384 + 24) = -12256, below the 32-byte WAL header. A generic error string cannot prove this. Stop if evidence is incomplete, inconsistent or fails to explain the recurring fault.
+5. **Preserve the old generation.** For a confirmed mismatch, require supervised maintenance and a validated recovery copy. Pause competing automation, all monitor workers and standby pulls. Save the heartbeat row, release, writer and reader configuration, permissions and original prefix privately. With stop approval run `kamal accessory stop litestream` from the deployment checkout. On the host require `docker inspect --format '{{.State.Status}}' litestream` to report exited and independently exclude another copier or automatic restart. Obtain separate archival approval. Preserve the complete old remote prefix in place, protect it from retention and verify its inventory and independent archive. Never mix page sizes. With an empty local cache, `checkDatabaseBehindReplica` can fetch the incompatible L0 again.
+6. **Prepare a fresh destination.** Set `NEW_PREFIX` to a unique, explicitly reviewed sibling such as `litestream/recovery-<unique-id>` in the same approved bucket. Exclude overlapping prefixes and other writers. Require successful all-page listing with zero objects under the exact new scope using a trusted reader. Denial or timeout proves nothing. Verify the new scoped permissions, recovery access and rollback plan. Keep the old scope protected. Under separate configuration approval persist the new `SWAY_LITESTREAM_PATH` in the deployment settings and align writer, monitor, standby and restore tools, including any pinned prefix. Check all rendered targets before start.
+7. **Archive only the stopped writer's metadata.** On the host require the approved mount and original owner, and no symlinks, nested mounts or concurrent changes. Verify a protected metadata archive independently. After explicit move approval run the following in Bash. Stop on any error. Record the unique archive directory privately.
 
-1. Inspect the copier logs with `kamal accessory logs litestream -f` to see whether Litestream is failing authentication on `/etc/litestream/gcs-key.json`, encountering network or permission errors on `gs://$SWAY_GCS_BUCKET_DB`, or stopped.
-2. Re-push the GCS service-account keyfile from your secret store if needed via `scripts/provision-litestream-key.sh` and restart the accessory with `kamal accessory reboot litestream`.
-3. Verify a higher LTX segment number appears under `gs://$SWAY_GCS_BUCKET_DB/$SWAY_LITESTREAM_PATH/ltx/` via `gcloud storage ls -r gs://$SWAY_GCS_BUCKET_DB/$SWAY_LITESTREAM_PATH/ltx/` and confirm the next `ReplicationLagCheckJob` run emits the info-level recovery event.
+   ```bash
+   (
+     set -eu
+     : "${SWAY_STORAGE_DIR:?}"
+     test "$(realpath -e -- "$SWAY_STORAGE_DIR")" = "$SWAY_STORAGE_DIR"
+     test "$SWAY_STORAGE_DIR" != /
+     meta="$SWAY_STORAGE_DIR/.production.sqlite3-litestream"
+     test -d "$meta"
+     test ! -L "$meta"
+     test "$(stat -c %d "$meta")" = "$(stat -c %d "$SWAY_STORAGE_DIR")"
+     test "$(docker inspect --format '{{.State.Status}}' litestream)" = exited
+     umask 077
+     archive=$(mktemp -d "$SWAY_STORAGE_DIR/.ltx-archive.XXXXXXXX")
+     printf '%s\n' "$archive"
+     mv -Tn -- "$meta" "$archive/metadata"
+     test -d "$archive/metadata"
+     test ! -e "$meta"
+     test ! -L "$meta"
+   )
+   ```
+
+8. **Start one writer.** Recheck scope emptiness and the mount. Request separate approval for container replacement, image pull and cleanup of superseded images. Stop if the reviewed digest cannot be enforced or the rollback image would be lost. From the deployment checkout run `SWAY_LITESTREAM_PATH="${NEW_PREFIX:?}" kamal accessory reboot litestream`. Kamal replaces the stopped container and uploads the rendered configuration during boot. Verify the effective mounted config before accepting any reading. Plain `kamal accessory boot litestream` can skip an existing container. Verify the new single writer, expected source and exact destination. Require a fresh remote snapshot with the current page size and advancing same-generation segments after a second unique commit.
+9. **Reconcile monitoring.** Keep checks paused under exclusive supervision. Confirm the new reader can see the same files. A generation-aware monitor must mark the changed target pending and observe a later advance. For legacy `ReplicationHeartbeat`, a restarted TXID of 1 can stay below the old high-water mark. Only after independent proof, explicit reset approval and checking the saved row against the sole production row, run this in the approved Rails console. Supply the recorded prior integer in `old_txid`. Abort on any unexpected schema, row or value. This write marks the baseline unhealthy until a new reading.
+
+   ```ruby
+   ReplicationHeartbeat.transaction do
+     row = ReplicationHeartbeat.find(1)
+     raise unless old_txid.is_a?(Integer) && row.last_replica_txid == old_txid
+     raise if row.has_attribute?(:replica_generation)
+     raise unless row.update_columns(last_replica_txid: nil, checked_at: Time.at(0).utc,
+       consecutive_stalls: 0, consecutive_read_failures: 0, consecutive_empty_listings: 0,
+       stalled_since: nil, updated_at: Time.current)
+   end
+   ```
+
+10. **Prove recovery.** With independent restore approval, use a separate protected machine and the scoped reader for the explicit new prefix. Require a fresh empty private folder, no sync or application mounts, and an unused output. For native GCS with validated variables run `litestream restore -o "${DRILL_DIR:?}/proof.sqlite3" "gs://${SWAY_GCS_BUCKET_DB:?}/${NEW_PREFIX:?}"`. For RustFS use its verified private restore configuration with the same isolated output. Run `sqlite3 -readonly "$DRILL_DIR/proof.sqlite3" 'PRAGMA integrity_check;'` and require only `ok`. Compare independently recorded counts and the exact marker row and value, including the second commit. Require two fresh advancing remote samples, the expected heartbeat progression and confirmed notification delivery before releasing maintenance. Preserve evidence.
+11. **Rollback.** On failure halt the new copier under stop approval, isolate both generations and keep the live database serving. Preserve new metadata separately. Restore prior settings and the saved heartbeat together only with rollback approval and monitors paused. Move the original metadata back only to a verified vacant original path with the writer stopped. Never restart or fall back to a known incompatible generation. If compatibility or a safe fallback cannot be proved, leave replication stopped, raise the outage and maintain independent verified safety copies.
 
 ### The cron monitor — the one piece of this that lives only in Sentry
 
@@ -177,82 +216,45 @@ belongs to the S3 path this deliberately does not use — see the long note in
 
 ## The standby copy
 
-**A backup nobody has restored is a hypothesis.** An optional standby host
-keeps its own copy of production on its own disk, fetched from the cloud copy on a daily timer.
-Every run is also a live test of the recovery path, and it writes down how long
-the fetch took — which is the real recovery time.
+The standby host pulls a validated database copy onto its own disk on a daily systemd timer. A failed restore leaves the previous standby copy in place.
 
-The script is `scripts/standby-restore.sh`. It runs **on the standby host**, not on
-your workstation, and not under Kamal — the standby is not a deploy target and this must not depend
-on the deploy tooling. A systemd timer and the `litestream` container image are
-the whole thing.
+Run the standby script on the standby host. Each restore writes a scratch file, checks SQLite integrity and counts rows for `users`, `user_votes` and `bills`, then moves the validated file into place on the same SSD. Service mount requirements prevent an absent SSD from redirecting the restore to the boot disk.
 
-The standby pulls rather than the primary host pushing, because Litestream 0.5 takes exactly one
-destination per database and that slot holds the cloud copy. It is also the
-safer shape: a second replicator beside the live database is a second writer.
+The deployed Google schedule uses the earlier release of `scripts/standby-restore.sh`, its saved `gs://` replica URL and a Google reader key file mounted read-only. Use the previous installed executable for `status` while the candidate is being rehearsed.
 
-**First-time setup.** From your workstation:
+Run `/usr/local/sbin/sway-standby-restore status` on the standby to check the prior restore time and timer. The scheduled copy protects against losing the primary disk. It depends on its replica source. Keep a separate recovery copy for a failure of that source.
 
-```bash
-scripts/provision-litestream-key.sh $SWAY_STANDBY_HOST     # send the GCS keyfile to the standby host
-```
+### Rehearse standby recovery from RustFS
 
-Then copy `scripts/standby-restore.sh` to the standby machine and run it there.
+The RustFS standby reader can restore a selected S3 replica into a new private directory on the standby SSD. The existing Google timer continues while the rehearsal runs.
 
-**The script holds no values of its own** — it comes from a public repository,
-so it names no folder, no cloud bucket and no sign-in file. You pass them in
-once, and `install` writes them to `/etc/default/sway-standby-restore`, which
-is where the timer reads them from afterwards.
+1. Approve the test replica and cutoff. Use a dedicated read-only identity scoped to list and read the selected bucket and prefix. Put `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the service account's protected mode 0600 file and keep the CA chain in a separate trusted file that has no group or world write permission. Confirm the approved pinned Litestream image is already available locally. Before any switch, test the packaged client against the designated Tailscale IPv4 address and its certificate IP SAN. In a separately approved test with disposable credentials, require rejection of a wrong identity and an untrusted chain, with no cleartext fallback. Leave the writable replication and list-only monitoring identities with their respective processes.
+2. As the standby service account, `kamal` by default, open a shell with the approved settings below. Use canonical paths on the standby host. The private drill parent must already exist on the SSD, belong to the service account, have mode 0700 and sit outside both the scheduled restore directory and the RustFS object store.
 
-```bash
-sudo apt-get install -y sqlite3     # the image is distroless; the checks need it on the host
+   ```bash
+   export SWAY_STANDBY_MOUNT="$REVIEWED_STANDBY_MOUNT"
+   export SWAY_DRILL_PARENT="$REVIEWED_DRILL_PARENT"
+   export SWAY_STANDBY_DIR="$REVIEWED_SCHEDULED_DIR"
+   export SWAY_REPLICA_URL="$REVIEWED_S3_REPLICA_URL"
+   export SWAY_S3_ENDPOINT="$REVIEWED_RUSTFS_ENDPOINT"
+   export SWAY_S3_CREDENTIALS_FILE="$REVIEWED_READER_FILE"
+   export SWAY_S3_CA_FILE="$REVIEWED_CA_FILE"
+   bash scripts/standby-restore.sh drill
+   ```
 
-# Everything the script needs, in one place. Take the values from
-# deploy/config/sway.env on the machine you deploy from.
-export SWAY_STANDBY_DIR=...        # where the copy is kept
-export SWAY_STANDBY_MOUNT=...      # the data disk that folder sits on
-export SWAY_REPLICA_URL=gs://...   # $SWAY_GCS_BUCKET_DB/$SWAY_LITESTREAM_PATH
-export SWAY_GCS_KEY=...            # where provision-litestream-key.sh put the sign-in file
+   Supply the approved `s3://bucket/litestream/prefix` in `SWAY_REPLICA_URL` and `https://` followed by the designated Tailscale IPv4 and port 9000 in `SWAY_S3_ENDPOINT`. The drill ignores the installed defaults and uses the configured local Docker daemon and pinned image. The endpoint stays on HTTPS with the supplied trust chain. Docker receives the protected reader file through `--env-file`. Trusted Docker administrators can inspect container environment values, so keep daemon access restricted and keep those values out of commands and reports.
+3. Confirm the report in the new drill directory. Compare its exact bytes, SHA-256, `integrity_check` result and row counts with the trusted evidence. Verify the committed marker in the restored drill file with a separately approved read against the independently recorded cutoff. Compare the recovery point and elapsed time with the approved objectives. Keep the source, the downloaded database and the report. On a failed check or interrupted restore, retain that directory and start a separately approved fresh attempt after resolving the failure.
 
-./standby-restore.sh check         # says what it would do, writes nothing
-sudo -E ./standby-restore.sh install   # -E keeps the variables through sudo
-sudo -u kamal /usr/local/sbin/sway-standby-restore run
-/usr/local/sbin/sway-standby-restore status
-```
+### Change or roll back the standby schedule
 
-Leave one out and the run stops and names it. `sudo` without `-E` throws the
-variables away, so the install would stop and name all four.
+A separate approved maintenance window changes the standby timer and its saved configuration. Keep the Google release package and a recent recoverable copy available until the RustFS route has passed its checks.
 
-The first successful `run` is what proves the path, and every later run
-repeats it.
-
-**How it stays harmless when it fails.** The fetch goes to a scratch name, the
-copy is checked (`integrity_check`, plus row counts for `users`, `user_votes`
-and `bills`), and only then is it moved into place on the same disk. A fetch
-that dies halfway leaves the previous good copy exactly where it was. The unit
-carries `RequiresMountsFor`, so a run cannot start while the data disk is
-absent — without that, the copy lands on the boot disk, fills it, and reports
-success.
-
-**It holds no values of its own.** It used to carry copies of three settings
-that also live in the deploy config, and a test pinned the two against each
-other so they could not drift. Now there is nothing to drift: the values live
-on the machine, in `/etc/default/sway-standby-restore`, and
-`spec/config/standby_restore_spec.rb` fails if any address, cloud folder or
-disk path reappears in the script.
-
-The "no disk path" check allows a path to appear in the script only when it
-is the SAME on every machine that could run it. Three kinds qualify: where
-the script installs itself and where systemd keeps its units; the shebang
-and `/dev/null`, fixed by the operating system; and paths INSIDE the
-container, which the image decides rather than the host. Anything else
-describes one machine's disk and has to come from the settings file instead.
-
-**What it does not cover.** The standby's copy comes *from* the cloud copy, so
-it does not protect against the cloud copy being wrong. It protects against the
-primary host's disk
-dying, and against the cloud being slow or unreachable when it is needed. The
-6-hourly snapshots from `DatabaseBackupService` are the separate lineage.
+1. Record the current service and timer definitions, drop-ins, enabled and active states, resolved mount and last successful restore summary. Save `/usr/local/sbin/sway-standby-restore`, `/etc/default/sway-standby-restore`, and `sway-standby-restore.service` and `sway-standby-restore.timer` under `/etc/systemd/system` to a new protected rollback directory. Record and verify the original owners, modes and SHA-256 digests, and preserve the reader file.
+2. Approve the schedule change only after the RustFS drill passed. Separately approve `sudo systemctl disable --now sway-standby-restore.timer` and wait for any running `sway-standby-restore.service` to finish. Keep the previous executable, defaults and units available in the rollback directory. Check `systemctl show -p ActiveState -p SubState sway-standby-restore.service` and require `ActiveState=inactive` before changing files. The candidate installer refuses existing files or timer enablement links at its install paths. Move the prior files out of those paths under the approved change with the timer stopped. Leave the database, status, credentials and both replica histories in place. While the restore service is idle, preserve a separately approved protected copy of the last validated database and its matching status before any candidate scheduled-path restore. Record their byte counts and hashes in the rollback record.
+3. With separate approval for the write probe, run `bash scripts/standby-restore.sh check` with the approved mount, existing service-owned `SWAY_STANDBY_DIR`, replica URL, RustFS endpoint, reader file and trust chain. The candidate rejects incompatible Google defaults. After moving the approved prior files, run `sudo --preserve-env=SWAY_STANDBY_DIR,SWAY_STANDBY_MOUNT,SWAY_STANDBY_USER,SWAY_REPLICA_URL,SWAY_S3_ENDPOINT,SWAY_S3_CREDENTIALS_FILE,SWAY_S3_CA_FILE bash scripts/standby-restore.sh install` only after separate approval. The installer leaves the timer disabled and inactive. Verify the installed executable, defaults, service user, mount requirement and nightly timer definition. Check that the timer retains its original daily cadence with the configured delay and missed-run handling.
+4. Approve and run `sudo systemctl start sway-standby-restore.service` for the first scheduled-path restore. Verify the installed executable's `status`, the validated database and the advancing restore time. Confirm the database summary still reports bytes, row counts and restore duration before separately approving `sudo systemctl enable --now sway-standby-restore.timer`.
+5. To return to the previous schedule after approval, disable and stop the candidate timer with `sudo systemctl disable --now sway-standby-restore.timer` and wait for its restore service to finish. Preserve the candidate executable, defaults and units separately. Leave status and restored data in place. Restore the recorded executable, defaults and units to their previous paths. Confirm the saved and reinstated SHA-256 digests, owners and modes agree and verify that no candidate drop-ins or overrides apply. Run `sudo systemctl daemon-reload`, then reapply the recorded timer enablement and activity. If it was enabled and active, run `sudo systemctl enable --now sway-standby-restore.timer`.
+6. Verify the prior timer's next trigger, source and reader against the saved configuration. Verify the prior destination still contains the required recovery point before treating its restored copy as current. Keep both histories and the last validated database if that proof fails. Obtain a separate decision for any change to the primary replica or any replacement of the standby data.
 
 ## Verify the restore path by hand
 

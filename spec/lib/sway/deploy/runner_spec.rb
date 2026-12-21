@@ -22,6 +22,7 @@ RSpec.describe "Sway::Deploy::Runner" do
 
     values[name.strip] = raw.strip
   end #: Hash[String, String]
+  base_settings["SWAY_LITESTREAM_BACKEND"] = "gs"
   base_settings["SWAY_REGISTRY"] = "127.0.0.1:5000"
   base_settings["SWAY_HOST"] = "pi.example.internal"
   base_settings.delete("SWAY_TAILSCALE_IP")

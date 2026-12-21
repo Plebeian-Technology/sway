@@ -41,7 +41,7 @@ RSpec.describe Legislation::ArtifactBackupService do
     bucket_double
   end
 
-  let(:service) { described_class.new(bucket: fake_bucket, prefix: prefix) }
+  let(:service) { described_class.new(bucket: fake_bucket, prefix: prefix, retry_delay: 0.0) }
 
   around do |example|
     with_app_config(:legislation, **legislation_settings) { example.run }
@@ -391,11 +391,103 @@ RSpec.describe Legislation::ArtifactBackupService do
   end
 
   describe "an upload that fails" do
+    it "counts a recovered object once after two transient connection failures" do
+      path = write_artifact_file.call(artifact_root.join("law/charter.md"), "text")
+      expect(SwayLogging).not_to receive(:log_exception)
+      expect(service).not_to receive(:sleep)
+      attempts = 0
+      expect(fake_bucket).to receive(:upload).with(object_name: "#{prefix}law/charter.md", local_path: path).exactly(3).times do
+        attempts += 1
+        raise SocketError, "getaddrinfo(3): Try again" if attempts == 1
+        raise Errno::EADDRNOTAVAIL if attempts == 2
+      end
+
+      report = service.call
+
+      expect(report.uploaded_count).to eq(1)
+      expect(report.uploaded_bytes).to eq(path.size)
+      expect(report.failed).to be_empty
+    end
+
+    it "backs off for one and two seconds on wrapped DNS and TCP connection failures" do
+      write_artifact_file.call(artifact_root.join("law/charter.md"))
+      worker = described_class.new(bucket: fake_bucket, prefix: prefix)
+      expect(worker).to receive(:sleep).with(1.0).ordered
+      expect(worker).to receive(:sleep).with(2.0).ordered
+      attempts = 0
+      allow(fake_bucket).to receive(:upload) do
+        attempts += 1
+        raise Google::Cloud::Error, "Failed to open TCP connection to example.invalid:443 (getaddrinfo(3): Try again)" if attempts == 1
+        raise Google::Cloud::Error, "Failed to open TCP connection to example.invalid:443 (Address not available - connect(2))" if attempts == 2
+      end
+
+      expect(worker.call.uploaded_count).to eq(1)
+      expect(attempts).to eq(3)
+    end
+
+    it "records and logs exhaustion once, then uploads the next candidate" do
+      write_artifact_file.call(artifact_root.join("bills/raw/a.json"))
+      write_artifact_file.call(artifact_root.join("law/charter.md"), "next")
+      failed = "#{prefix}bills/raw/a.json"
+      worker = described_class.new(bucket: fake_bucket, prefix: prefix, retry_delay: 0.25)
+      expect(worker).to receive(:sleep).with(0.25).ordered
+      expect(worker).to receive(:sleep).with(0.5).ordered
+      expect(fake_bucket).to receive(:upload).with(object_name: failed, local_path: anything)
+        .exactly(3).times.and_raise(SocketError, "getaddrinfo: Try again")
+      expect(SwayLogging).to receive(:log_exception).with("legislation_artifact_backup.upload_failed",
+        exception: instance_of(SocketError), level: :warn, object_name: failed).once
+
+      report = worker.call
+
+      expect(report.failed).to eq(failed => "SocketError: getaddrinfo: Try again")
+      expect(report.uploaded_count).to eq(1)
+      expect(report.uploaded_bytes).to eq(4)
+      expect(uploads.map(&:first)).to eq(["#{prefix}law/charter.md"])
+      allow(described_class).to receive(:new).and_return(worker)
+      allow(worker).to receive(:call).and_return(report)
+      expect { BackupLegislationArtifactsJob.new.perform }.to raise_error(BackupLegislationArtifactsJob::BackupIncomplete, /1 failed/)
+    end
+
+    it "does not repeat an S3 upload after the SDK exhausts its network attempts" do
+      require "aws-sdk-s3"
+      write_artifact_file.call(artifact_root.join("law/charter.md"))
+      sdk = Aws::S3::Client.new(stub_responses: true, region: "us-east-1", access_key_id: "fixture", secret_access_key: "fixture")
+      sdk.stub_responses(:list_objects_v2, contents: [], is_truncated: false)
+      sdk.stub_responses(:put_object, Seahorse::Client::NetworkingError.new(SocketError.new("getaddrinfo(3): Try again")))
+      allow(SwayBackupStorage).to receive(:client).and_return(sdk)
+      expect(SwayLogging).to receive(:log_exception).once
+      bucket = Legislation::ArtifactBucket.new(bucket_name: "fixture")
+      worker = described_class.new(bucket: bucket, prefix: prefix)
+      expect(worker).not_to receive(:sleep)
+
+      report = worker.call
+
+      expect(sdk.api_requests.pluck(:operation_name)).to eq([:list_objects_v2, :put_object])
+      expect(report.failed.keys).to eq(["#{prefix}law/charter.md"])
+      expect(report.uploaded_count).to eq(0)
+    end
+
+    it "does not replay SDK-managed exceptions with a nested connection error" do
+      write_artifact_file.call(artifact_root.join("law/charter.md"))
+      allow(SwayLogging).to receive(:log_exception)
+      expect(fake_bucket).to receive(:upload).once do
+        raise StandardError, "network retries exhausted", cause: SocketError.new("getaddrinfo: Try again")
+      end
+      expect(service.call.failed.size).to eq(1)
+    end
+
+    it "does not replay an upload when recording its success fails" do
+      write_artifact_file.call(artifact_root.join("law/charter.md"))
+      expect(fake_bucket).to receive(:upload).once
+      allow_any_instance_of(Legislation::ArtifactBackupReport).to receive(:record_uploaded).and_raise(Errno::EADDRNOTAVAIL)
+      expect { service.call }.to raise_error(Errno::EADDRNOTAVAIL)
+    end
+
     it "is recorded, and the next file is still copied" do
       write_artifact_file.call(artifact_root.join("bills/raw/baltimore/25-0064/metadata.json"), "{}")
       write_artifact_file.call(artifact_root.join("bills/text/baltimore/25-0064.md"), "text")
       allow(SwayLogging).to receive(:log_exception)
-      allow(fake_bucket).to receive(:upload) do |object_name:, local_path:|
+      expect(fake_bucket).to receive(:upload).twice do |object_name:, local_path:|
         raise IOError, "unreadable" if object_name.include?("bills/raw")
 
         uploads << [object_name, local_path.to_s]

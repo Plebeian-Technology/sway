@@ -198,7 +198,7 @@ production:
         class: ReplicationLagCheckJob
         queue: background
         args: []
-        schedule: "*/15 * * * *"
+        schedule: "* * * * *"
     # @lat: [[standby-restore#The standby copy of the production database#Why continuous replication and six-hourly copies both run]]
     backup_database:
         class: BackupDatabaseJob

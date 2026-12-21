@@ -9,6 +9,8 @@ lat:
 
 ## Import one bill without a pipeline run
 
+An explicit resolver and source revision enable [[bill-exchange#Public bill exchange#Import and reuse|verified exchange reuse]] before upstream discovery. Without a match, normal discovery continues.
+
 Single-bill pipeline runs require an existing Bill row, so importing a new bill populates that row first instead of changing every pipeline caller to accept a run without a bill.
 
 [[app/services/fetch_bills_service.rb#FetchBillsService#initialize|FetchBillsService#initialize]] accepts an optional `sway_locale:` keyword with `run:` defaulting to `nil`, allowing adapter selection and connection construction to resolve the caller's locale directly. Because [[app/services/fetch_bills_service.rb#FetchBillsService#import_bill|FetchBillsService.import_bill]] creates no `LegislationPipelineRun` or `PipelineRunBill` rows and writes no `metadata.json` or PDF files, an import that finds nothing leaves the database and artifact tree untouched. Metadata from upstream supplies the canonical `external_id` matched case-insensitively before [[app/services/fetch_bills_service.rb#FetchBillsService#upsert_metadata_bill|FetchBillsService#upsert_metadata_bill]] delegates to [[app/services/legislation_ingestion_service.rb#LegislationIngestionService#upsert_bill_payload|LegislationIngestionService#upsert_bill_payload]] so duplicate updates and archived-bill skips behave the same as full discovery.

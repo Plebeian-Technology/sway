@@ -23,6 +23,20 @@ as literal text, and replication then tries to write to a bucket whose name is
 the tag itself. Its bucket and folder are not written in the file for the same
 reason nothing else here is: they name an installation's cloud account.
 
+## Private Litestream replica selection
+
+[[lib/sway_deploy_config.rb|The deployment configuration]] selects one replica. The default remains the native Google client for existing installations. Explicit S3 mode requires HTTPS to the pinned Tailscale IPv4 on port 9000.
+
+The deployment file pins the address, bucket and prefix independently of the effective settings. The bucket and prefix must match the existing database bucket and Litestream path. [[config/litestream/litestream.yml.erb]] specifies path-style access, a single database and 30-second synchronization. A SHA-256 fingerprint of the endpoint, bucket and prefix ties the writer filename to that destination.
+
+[[lib/sway/deploy/litestream_writer.rb|The offline packager]] checks the entire template before filling the two placeholders. An owner-only staging directory holds a single-link 0600 writer identity and an exclusively created 0400 output file. No credential passes through the application, build, command arguments or Kamal secret extraction. Role and target checks prevent accidental file swaps. Only server-side policies establish effective permissions.
+
+The packager runs at the repository root against a separate, private 0700 staging directory. Its input, `writer.json`, has exactly four fields. The role is `litestream-writer`, the target is the destination fingerprint, the access-key-id begins with `lsw_` followed by 8–16 letters, digits, underscores or hyphens, and the secret-access-key contains 32–128 base64 or URL-safe characters. The package contains the writer secret. A failed staging attempt cannot be promoted or reused.
+
+[[config/deploy.yml]] mounts the package and private CA read-only in the pinned S3 accessory. The writer needs exclusive read access under its container UID. Missing sources block container creation. Certificate verification requires a trusted certificate with the configured IP as a subject alternative name. Proxies, metadata fallback and environment expansion are disabled.
+
+Native mode uses the previous client and key mount. Rollback requires a verified previous release and a current recovery point. A single writer protects the primary database. Lag monitoring and standby restore still target Google. A switch requires independent reader identities and verified progress and recovery at the new destination.
+
 ## Why the replication sync interval is 30 seconds
 
 Replication sets `sync-interval` to thirty seconds instead of Litestream's one-second default, trading up to thirty seconds of recoverable history for far fewer billed bucket writes.

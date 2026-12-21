@@ -14,6 +14,27 @@ RSpec.describe Sway::Deploy::LitestreamKey do
   include DeployEntryPointHelper
 
   describe "scripts/deploy/litestream_key.rb" do
+    it "skips the provisioning script for a validated private replica" do
+      result = run_deploy_entry_point(
+        "scripts/deploy/litestream_key.rb", "--script-path", "/usr/bin/false",
+        env: {SwayDeployConfig::FILE_VARIABLE => File.expand_path(SwayDeployConfig::TEST_FILE)}
+      )
+
+      expect(result.exit_status).to eq(0)
+      expect(result.stdout).to include("skipped: private replica")
+      expect(result.stderr).to eq("")
+    end
+
+    it "refuses a misconfigured private replica before provisioning" do
+      result = run_deploy_entry_point(
+        "scripts/deploy/litestream_key.rb", "--script-path", "/usr/bin/true",
+        settings: {"SWAY_LITESTREAM_BACKEND" => "s3"}
+      )
+
+      expect(result.exit_status).not_to eq(0)
+      expect(result.stderr).to include("SWAY_BACKUP_S3_ENDPOINT")
+    end
+
     it "runs the provisioning script once in production, preserves its output, and exits 0" do
       Dir.mktmpdir("sway-litestream-key-ok", deploy_tmp_dir) do |dir|
         runs_log = File.join(dir, "runs.log")
@@ -136,6 +157,7 @@ RSpec.describe Sway::Deploy::LitestreamKey do
 
     it "passes env and timeout to Command.run and returns 1 on timeout" do
       out = StringIO.new
+      allow(SwayDeployConfig).to receive(:litestream_s3_endpoint).and_return(nil)
       timed_out = Sway::Deploy::Command::Result.new(exit_status: nil, timed_out: true, output: "")
       allow(Sway::Deploy::Command).to receive(:run).and_return(timed_out)
 

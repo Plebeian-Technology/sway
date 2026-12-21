@@ -8,36 +8,12 @@
 #   ./standby-restore.sh check          # what it would do, and whether the run
 #                                       # account can write where it must
 #
-# Installing it, with the values named inline and the full path given to sudo:
-#
-#   SWAY_STANDBY_DIR=... SWAY_STANDBY_MOUNT=... \
-#   SWAY_REPLICA_URL=... SWAY_GCS_KEY=... \
-#   sudo <the full path to this file> install
-#
-# @lat: [[standby-restore#Installing from an account that cannot sudo]]
-#
-# @lat: [[standby-restore#Why the standby fetches instead of the live machine sending]]
-
+#   ./standby-restore.sh drill          # isolated private restore
+set +x
 set -euo pipefail
-
-# --------------------------------------------------------------------------
-# Settings
-#
-# NOTHING IS BAKED IN. This script is copied onto the standby machine and left
-# there, and the repository it comes from is public — so it names no address, no
-# disk and no cloud account of its own.
-#
-# A value is looked for in this order:
-#
-#   1. the environment
-#   2. /etc/default/sway-standby-restore, which `install` writes and which the
-#      timer reads back
-#   3. nothing — the run stops and names what is missing
-#
-# There is no fourth step on purpose. A guessed folder writes the copy to the
-# memory card and fills it. A guessed cloud folder fetches something nobody
-# writes to any more. Both of those report success.
-# --------------------------------------------------------------------------
+umask 077
+unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH
+export DOCKER_HOST=unix:///var/run/docker.sock
 
 SERVICE_NAME="sway-standby-restore"
 INSTALLED_AT="/usr/local/sbin/${SERVICE_NAME}"
@@ -54,12 +30,16 @@ this_file() { readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "$0"; }
 
 # Read the defaults file, but never let it beat something already set, so a
 # single run can still be pointed somewhere else without editing anything.
-if [[ -r "$DEFAULTS_FILE" ]]; then
+if [[ "${1:-}" != drill && "${1:-}" != install && -r "$DEFAULTS_FILE" ]]; then
     while IFS= read -r line || [[ -n "$line" ]]; do
         line="${line#"${line%%[![:space:]]*}"}"
         case "$line" in "" | "#"*) continue ;; esac
         name="${line%%=*}"
         [[ "$name" == "$line" ]] && continue
+        case "$name" in
+            SWAY_STANDBY_DIR|SWAY_STANDBY_MOUNT|SWAY_STANDBY_USER|SWAY_REPLICA_URL|SWAY_S3_ENDPOINT|SWAY_S3_CA_FILE|SWAY_S3_CREDENTIALS_FILE) ;;
+            *) fail "unsupported installed settings; preserve the current installation" ;;
+        esac
         [[ -z "${!name:-}" ]] && export "$name=${line#*=}"
     done < "$DEFAULTS_FILE"
 fi
@@ -85,7 +65,7 @@ need() {
         echo "'install' writes that file from whatever is set when you run it:"
         echo
         echo "    SWAY_STANDBY_DIR=... SWAY_STANDBY_MOUNT=... \\"
-        echo "    SWAY_REPLICA_URL=... SWAY_GCS_KEY=... \\"
+        echo "    SWAY_REPLICA_URL=... SWAY_S3_CREDENTIALS_FILE=... SWAY_S3_CA_FILE=... SWAY_S3_ENDPOINT=... \\"
         echo "    sudo $(this_file) install"
         echo
         echo "Naming the values inline, and giving sudo the full path, works from"
@@ -102,7 +82,10 @@ need() {
 # Usage text must still print for someone who has set nothing at all.
 case "${1:-}" in
     run | status | check | install)
-        need SWAY_STANDBY_DIR SWAY_STANDBY_MOUNT SWAY_REPLICA_URL SWAY_GCS_KEY
+        need SWAY_STANDBY_DIR SWAY_STANDBY_MOUNT SWAY_REPLICA_URL SWAY_S3_CREDENTIALS_FILE SWAY_S3_CA_FILE SWAY_S3_ENDPOINT
+        ;;
+    drill)
+        need SWAY_DRILL_PARENT SWAY_STANDBY_MOUNT SWAY_REPLICA_URL SWAY_S3_CREDENTIALS_FILE SWAY_S3_CA_FILE SWAY_S3_ENDPOINT
         ;;
 esac
 
@@ -112,36 +95,34 @@ STANDBY_DIR="${SWAY_STANDBY_DIR:-}"
 # @lat: [[standby-restore#Why the fetch refuses to run without its disk]]
 STANDBY_MOUNT="${SWAY_STANDBY_MOUNT:-}"
 
-# The cloud copy to fetch. It has to be the folder production writes to, which
-# is set in config/litestream/litestream.yml. Both now read the same value out
-# of deploy/config/sway.env, so they can no longer drift apart by being edited
-# separately — which is what spec/config/standby_restore_spec.rb used to guard
-# by pinning the two against each other.
 REPLICA_URL="${SWAY_REPLICA_URL:-}"
-
-# The Google sign-in file. scripts/provision-litestream-key.sh puts it here;
-# run that from the machine you deploy from, naming this machine, before the
-# first fetch. Same path config/deploy.yml mounts on the serving machine.
-GCS_KEY="${SWAY_GCS_KEY:-}"
-
-# Pinned on purpose, same as everywhere else this program appears. 0.5.x reads
-# and writes a different storage layout from 0.3.x, so a silent jump to the
-# newest build could change what a restore even means. Bump deliberately.
-#
-# This one IS written here, unlike the values above: a version number is the
-# same on everybody's machine and gives nothing away.
-LITESTREAM_IMAGE="${SWAY_LITESTREAM_IMAGE:-litestream/litestream:0.5.15}"
-
-# The account the timer runs the fetch as, which is routinely not the account
-# that installs it. Every readiness answer 'check' prints is about this account.
+S3_ENDPOINT="${SWAY_S3_ENDPOINT:-}"
+S3_CREDENTIALS_FILE="${SWAY_S3_CREDENTIALS_FILE:-}"
+S3_CA_FILE="${SWAY_S3_CA_FILE:-}"
+LITESTREAM_IMAGE="litestream/litestream:0.5.15@sha256:f45ca298a567bef6edd23d43429b5f80721473a9a9719e467f11d7888999403e"
 STANDBY_USER="${SWAY_STANDBY_USER:-kamal}"
 
-# Tables counted after every fetch. A copy that restores cleanly but holds no
-# rows is not a copy of anything.
+validate_settings() {
+    local path
+    [[ "$STANDBY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || fail "invalid standby account"
+    [[ "$S3_ENDPOINT" =~ ^https://100\.([1-9][0-9]{1,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2}):9000$ ]] || fail "invalid private endpoint"
+    (( BASH_REMATCH[1] >= 64 && BASH_REMATCH[1] <= 127 && BASH_REMATCH[2] <= 255 && BASH_REMATCH[3] <= 255 )) || fail "outside private address range"
+    [[ "$REPLICA_URL" =~ ^s3://([a-z0-9][a-z0-9-]{1,61}[a-z0-9])/(litestream(/[a-zA-Z0-9_-]+)+)$ ]] || fail "invalid replica scope"
+    BUCKET="${BASH_REMATCH[1]}"
+    PREFIX="${BASH_REMATCH[2]}"
+    for path in "$STANDBY_MOUNT" "$S3_CREDENTIALS_FILE" "$S3_CA_FILE" "${STANDBY_DIR:-${SWAY_DRILL_PARENT:-}}"; do
+        valid_path "$path"
+    done
+    [[ "$S3_CA_FILE" != "$S3_CREDENTIALS_FILE" ]] || fail "CA and reader must differ"
+}
+
+valid_path() {
+    [[ "$1" =~ ^(/[A-Za-z0-9_.-]+)+$ && "$1/" != */../* && "$1/" != */./* ]] || fail "invalid absolute path"
+}
+
 COUNTED_TABLES=(users user_votes bills)
 
 LIVE="${STANDBY_DIR}/production.sqlite3"
-SCRATCH="${STANDBY_DIR}/restore-in-progress.sqlite3"
 STATUS_FILE="${STANDBY_DIR}/status.json"
 
 # --------------------------------------------------------------------------
@@ -158,44 +139,54 @@ require_tools() {
         || fail "sqlite3 is missing. Install it with: sudo apt-get install -y sqlite3"
 
     docker info >/dev/null 2>&1 \
-        || fail "this account cannot talk to docker. Add it to the docker group: sudo usermod -aG docker $(id -un), then log out and back in"
+        || fail "local Docker unavailable to the service account"
 }
 
 require_disk() {
-    mountpoint -q "$STANDBY_MOUNT" \
-        || fail "$STANDBY_MOUNT is not a mounted disk. Refusing to write, because a copy written to the memory card instead would fill it and still look like a success"
-
-    mkdir -p "$STANDBY_DIR"
-    [[ -w "$STANDBY_DIR" ]] || fail "cannot write to $STANDBY_DIR"
+    mountpoint -q "$STANDBY_MOUNT" || fail "standby disk is not mounted"
+    [[ "$(realpath "$STANDBY_MOUNT")" == "$STANDBY_MOUNT" ]] || fail "unexpected mount path"
+    [[ "$1" == "$STANDBY_MOUNT"/* && -d "$1" && "$(realpath "$1")" == "$1" ]] || fail "require a canonical directory on standby disk"
+    [[ "$(stat -c %d "$1")" == "$(stat -c %d "$STANDBY_MOUNT")" ]] || fail "wrong filesystem"
+    [[ "$(stat -c %d "$1")" != "$(stat -c %d /)" ]] || fail "boot storage refused"
+    [[ "$(findmnt -n -o TARGET -T "$1")" == "$STANDBY_MOUNT" ]] || fail "unexpected nested mount"
+    [[ "$(findmnt -n -o FSROOT -T "$1")" == / ]] || fail "unexpected bind mount"
+    [[ -w "$1" && "$(stat -c %u "$1")" == "$(id -u "$STANDBY_USER")" ]] || fail "standby directory must belong to run account"
+    for file in "$S3_CREDENTIALS_FILE" "$S3_CA_FILE"; do
+        [[ "$file" != "$1/"* ]] || fail "protected inputs must be outside the restore directory"
+    done
 }
 
 require_credential() {
-    [[ -r "$GCS_KEY" ]] || fail "cannot read the Google sign-in file at $GCS_KEY. Send it from your workstation with: scripts/provision-litestream-key.sh <this machine's address>"
+    local file
+    for file in "$S3_CREDENTIALS_FILE" "$S3_CA_FILE"; do
+        [[ -s "$file" && -f "$file" && -r "$file" && "$(realpath "$file")" == "$file" ]] || fail "invalid protected file"
+        [[ "$(stat -c %h "$file")" == 1 ]] || fail "shared protected file"
+    done
+    [[ "$(stat -c %u "$S3_CREDENTIALS_FILE")" == "$(id -u "$STANDBY_USER")" && "$(stat -c %a "$S3_CREDENTIALS_FILE")" == 600 ]] || fail "reader needs run account and mode 0600"
+    [[ "$(stat -c %u "$S3_CA_FILE")" == 0 || "$(stat -c %u "$S3_CA_FILE")" == "$(id -u "$STANDBY_USER")" ]] || fail "invalid CA owner"
+    [[ "$(stat -c %a "$S3_CA_FILE")" =~ ^[46][04][04]$ ]] || fail "unsafe CA permissions"
+    LC_ALL=C awk '
+        /^AWS_ACCESS_KEY_ID=[a-zA-Z0-9_+=.\/-]+$/ { id++; next }
+        /^AWS_SECRET_ACCESS_KEY=[a-zA-Z0-9_+=.\/-]+$/ { secret++; next }
+        { bad=1 }
+        END { exit !(id==1 && secret==1 && !bad) }
+    ' "$S3_CREDENTIALS_FILE" || fail "invalid reader fields"
 }
 
-# --------------------------------------------------------------------------
-# Reading the copy
-#
-# Every database question goes through here so the read is done ONE way. The
-# file is opened normally rather than read-only on purpose: this database
-# records that it uses a write-ahead log, and SQLite cannot open such a file
-# read-only without being allowed to create a small companion file beside it.
-# Asking for read-only therefore fails with "attempt to write a readonly
-# database", which reads like a damaged file and is not one. The companion files
-# are deleted before the copy is put in place.
-# --------------------------------------------------------------------------
+check_companions() {
+    local companion
+    for companion in "$1-wal" "$1-shm" "$1-journal"; do
+        [[ ! -e "$companion" && ! -L "$companion" ]] || fail "unexpected SQLite companions"
+    done
+}
 
 ask_database() {
-    sqlite3 "$1" "$2"
+    sqlite3 -init /dev/null -readonly "file:$1?immutable=1" "$2"
 }
 
 count_rows() {
     local db="$1" table="$2"
     ask_database "$db" "SELECT COUNT(*) FROM ${table};" 2>/dev/null || echo "-1"
-}
-
-drop_companion_files() {
-    rm -f "$1-wal" "$1-shm"
 }
 
 previous_count() {
@@ -212,54 +203,73 @@ previous_count() {
 # --------------------------------------------------------------------------
 
 cmd_run() {
-    require_tools
-    require_disk
+    [[ "$(id -un)" == "$STANDBY_USER" ]] || fail "wrong run account"
     require_credential
-
-    step "fetching the cloud copy"
-    say "from:  $REPLICA_URL"
-    say "to:    $SCRATCH"
-
-    # Into a scratch name first. A fetch that dies halfway must never replace a
-    # good copy, and this is the whole reason the good copy survives a bad night.
-    rm -f "$SCRATCH"
-    drop_companion_files "$SCRATCH"
-
-    local started ended elapsed
+    require_tools
+    if [[ "$1" == drill ]]; then
+        valid_path "$SWAY_DRILL_PARENT"
+        require_disk "$SWAY_DRILL_PARENT"
+        [[ "$(stat -c %a "$SWAY_DRILL_PARENT")" == 700 ]] || fail "drill parent needs mode 0700"
+        if [[ -n "$STANDBY_DIR" ]]; then
+            [[ "$STANDBY_DIR/" != "$SWAY_DRILL_PARENT/"* && "$SWAY_DRILL_PARENT/" != "$STANDBY_DIR/"* ]] || fail "overlapping directories"
+        fi
+        STANDBY_DIR="$(mktemp -d "$SWAY_DRILL_PARENT/drill.XXXXXXXX")"
+        LIVE="$STANDBY_DIR/production.sqlite3"
+        STATUS_FILE="$STANDBY_DIR/status.json"
+    fi
+    require_disk "$STANDBY_DIR"
+    exec 9<"$STANDBY_DIR"
+    flock -n 9 || fail "restore already active"
+    local work config started elapsed integrity size digest container file
+    for file in "$LIVE" "$STATUS_FILE"; do
+        [[ ! -L "$file" && ( ! -e "$file" || -f "$file" ) ]] || fail "unsafe prior output"
+    done
+    work="$(mktemp -d "$STANDBY_DIR/.restore.XXXXXXXX")"
+    mkdir "$work/output"
+    SCRATCH="$work/output/restore-in-progress.sqlite3"
+    config="$work/litestream.yml"
+    cat > "$config" <<YAML
+dbs:
+  - path: /data/production.sqlite3
+    replica:
+      type: s3
+      bucket: "$BUCKET"
+      path: "$PREFIX"
+      endpoint: "$S3_ENDPOINT"
+      force-path-style: true
+      region: us-east-1
+      access-key-id: "\${AWS_ACCESS_KEY_ID}"
+      secret-access-key: "\${AWS_SECRET_ACCESS_KEY}"
+YAML
     started="$(date +%s)"
-
-    # --user makes the fetched file belong to whoever runs this rather than to
-    # root. Files inside this container are otherwise root-owned, and a
-    # root-owned companion file beside a database locks its owner out of it
-    # afterwards — a trap already paid for when the standby moved to new hardware.
-    if ! docker run --rm \
+    mkdir "$work/client"
+    export DOCKER_CONFIG="$work/client"
+    container="sway-restore-${work##*.}"
+    if ! timeout -k 10s 1500s docker run --name "$container" --cidfile "$work/container.cid" --rm --pull=never --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+        --env AWS_EC2_METADATA_DISABLED=true --env HTTP_PROXY= --env HTTPS_PROXY= --env ALL_PROXY= \
+        --env http_proxy= --env https_proxy= --env all_proxy= \
         --user "$(id -u):$(id -g)" \
-        -v "${STANDBY_DIR}:/standby" \
-        -v "${GCS_KEY}:/etc/litestream/gcs-key.json:ro" \
-        -e GOOGLE_APPLICATION_CREDENTIALS=/etc/litestream/gcs-key.json \
+        --mount "type=bind,src=$work/output,dst=/standby" \
+        --mount "type=bind,src=$config,dst=/etc/litestream.yml,readonly" \
+        --mount "type=bind,src=$S3_CA_FILE,dst=/etc/litestream/ca.pem,readonly" \
+        --env SSL_CERT_FILE=/etc/litestream/ca.pem \
+        --env-file "$S3_CREDENTIALS_FILE" \
         "$LITESTREAM_IMAGE" \
-        restore -o "/standby/$(basename "$SCRATCH")" "$REPLICA_URL"
+        restore -config /etc/litestream.yml -integrity-check full -o "/standby/$(basename "$SCRATCH")" /data/production.sqlite3 >/dev/null 2>&1
     then
-        rm -f "$SCRATCH"
-        drop_companion_files "$SCRATCH"
-        fail "the fetch failed. The previous copy at $LIVE is untouched"
+        if [[ -s "$work/container.cid" ]]; then
+            local cid
+            cid="$(cat "$work/container.cid")"
+            [[ "$cid" =~ ^[0-9a-f]{64}$ ]] || fail "inspect the isolated restore container before retry"
+            timeout -k 5s 20s docker stop --time 10 "$cid" >/dev/null 2>&1 || fail "inspect the isolated restore container before retry"
+        fi
+        fail "restore failed; previous copy preserved"
     fi
-
-    ended="$(date +%s)"
-    elapsed=$((ended - started))
-    say "fetched in ${elapsed}s"
-
-    [[ -s "$SCRATCH" ]] || { rm -f "$SCRATCH"; fail "the fetch produced an empty file"; }
-
-    step "checking what arrived"
-
-    local integrity
-    integrity="$(ask_database "$SCRATCH" "PRAGMA integrity_check;" 2>&1 | head -n1 || true)"
-    say "integrity_check: ${integrity}"
-    if [[ "$integrity" != "ok" ]]; then
-        rm -f "$SCRATCH"; drop_companion_files "$SCRATCH"
-        fail "the copy did not pass its own integrity check. The previous copy at $LIVE is untouched"
-    fi
+    [[ -s "$SCRATCH" && -f "$SCRATCH" && ! -L "$SCRATCH" ]] || fail "missing restore file"
+    check_companions "$SCRATCH"
+    integrity="$(ask_database "$SCRATCH" "PRAGMA integrity_check;" 2>/dev/null)" || fail "integrity check failed"
+    [[ "$integrity" == ok ]] || fail "corrupt database"
+    say "integrity_check: ok"
 
     local table n prev counts_json="" warned=0
     for table in "${COUNTED_TABLES[@]}"; do
@@ -267,11 +277,9 @@ cmd_run() {
         prev="$(previous_count "$table")"
 
         if [[ "$n" -lt 0 ]]; then
-            rm -f "$SCRATCH"; drop_companion_files "$SCRATCH"
             fail "could not count ${table} — the copy is readable but does not hold the expected tables"
         fi
         if [[ "$n" -eq 0 ]]; then
-            rm -f "$SCRATCH"; drop_companion_files "$SCRATCH"
             fail "${table} has no rows. A copy that restores cleanly but holds nothing is not a copy of anything. The previous copy at $LIVE is untouched"
         fi
 
@@ -289,23 +297,23 @@ cmd_run() {
         counts_json="${counts_json}${counts_json:+, }\"${table}\": ${n}"
     done
 
-    step "putting it in place"
-
-    # Delete the companion files the checks above created, so what gets promoted
-    # is one self-contained file.
-    drop_companion_files "$SCRATCH"
-
-    # Same disk, so this swap either happens or does not — there is no moment
-    # where the copy is half replaced.
-    mv -f "$SCRATCH" "$LIVE"
-    drop_companion_files "$LIVE"
-    chmod 640 "$LIVE"
-
-    local size
-    size="$(stat -c %s "$LIVE")"
-
-    cat > "$STATUS_FILE" <<JSON
+    require_disk "$STANDBY_DIR"
+    for file in "$LIVE" "$STATUS_FILE"; do
+        [[ ! -L "$file" && ( ! -e "$file" || -f "$file" ) ]] || fail "unsafe promotion target"
+    done
+    for file in "$LIVE" "$SCRATCH"; do
+        check_companions "$file"
+    done
+    chmod 0600 "$SCRATCH"
+    size="$(stat -c %s "$SCRATCH")"
+    digest="$(sha256sum "$SCRATCH")"
+    digest="${digest%% *}"
+    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || fail "checksum failed"
+    elapsed=$(( $(date +%s) - started ))
+    (( elapsed >= 0 )) || fail "clock regressed"
+    cat > "$work/status.json" <<JSON
 {
+  "sha256": "${digest}",
   "last_success_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "restore_seconds": ${elapsed},
   "bytes": ${size},
@@ -317,6 +325,19 @@ cmd_run() {
 }
 JSON
 
+    if [[ -f "$LIVE" ]]; then
+        ln "$LIVE" "$work/prior"
+    fi
+    mv -f "$SCRATCH" "$LIVE"
+    if ! mv -f "$work/status.json" "$STATUS_FILE"; then
+        mv -f "$LIVE" "$SCRATCH"
+        if [[ -f "$work/prior" ]]; then
+            mv -f "$work/prior" "$LIVE"
+        fi
+        fail "status publication failed; previous copy preserved"
+    fi
+    rm -f "$work/prior" "$config" "$work/container.cid"
+    rmdir "$work/client" "$work/output" "$work"
     say "copy is at $LIVE (${size} bytes)"
     say "took ${elapsed}s — that is the real recovery time"
 }
@@ -327,6 +348,10 @@ JSON
 
 cmd_status() {
     if [[ -r "$STATUS_FILE" ]]; then
+        local digest
+        [[ -f "$LIVE" && ! -L "$LIVE" && -f "$STATUS_FILE" && ! -L "$STATUS_FILE" ]] || fail "missing or unsafe copy"
+        digest="$(sha256sum "$LIVE")"
+        grep -Fxq "  \"sha256\": \"${digest%% *}\"," "$STATUS_FILE" || fail "status checksum does not match the database"
         cat "$STATUS_FILE"
     else
         say "no copy has been fetched yet (nothing at $STATUS_FILE)"
@@ -369,18 +394,20 @@ report_as_run_user() {
     esac
 }
 
-# Creates a file where the fetch would create one, then removes it. When the
-# folder is not there yet the parent is tried instead, because that is what the
-# run's own mkdir needs.
 probe_write() {
-    local target
-    if [[ -d "$STANDBY_DIR" ]]; then
-        target="$STANDBY_DIR"
-    else
-        target="$(dirname "$STANDBY_DIR")"
-    fi
-
-    report_as_run_user "can write there:" ": > '${target}/.sway-write-probe.$$' && rm -f '${target}/.sway-write-probe.$$'"
+    report_as_run_user "can write there:" "
+        set -eu
+        dir='$STANDBY_DIR'
+        mount='$STANDBY_MOUNT'
+        case \$dir in \$mount/*) ;; *) exit 1 ;; esac
+        mountpoint -q \"\$mount\"
+        test \"\$(realpath \"\$dir\")\" = \"\$dir\"
+        test \"\$(findmnt -n -o TARGET -T \"\$dir\")\" = \"\$mount\"
+        test \"\$(findmnt -n -o FSROOT -T \"\$dir\")\" = /
+        test \"\$(stat -c %d \"\$dir\")\" != \"\$(stat -c %d /)\"
+        probe=\$(mktemp \"\$dir/.sway-write-probe.XXXXXXXX\")
+        rm -f \"\$probe\"
+    "
 }
 
 cmd_check() {
@@ -388,7 +415,7 @@ cmd_check() {
     me="$(id -un)"
 
     say "would fetch:      $REPLICA_URL"
-    say "using sign-in:    $GCS_KEY"
+
     say "with program:     $LITESTREAM_IMAGE"
     say "into folder:      $STANDBY_DIR"
     say "on disk:          $STANDBY_MOUNT"
@@ -404,56 +431,38 @@ cmd_check() {
     fi
 
     report_as_run_user "disk mounted:" "mountpoint -q '$STANDBY_MOUNT'"
-    report_as_run_user "sign-in readable:" "[ -r '$GCS_KEY' ]"
+    report_as_run_user "reader readable:" "[ -r '$S3_CREDENTIALS_FILE' ] && [ -r '$S3_CA_FILE' ]"
     report_as_run_user "sqlite3 present:" "command -v sqlite3"
     report_as_run_user "docker usable:" "docker info"
     probe_write
 }
 
 # --------------------------------------------------------------------------
-# install — copy this script into place and start the daily timer
+# install — stage the daily timer without activating it
 # --------------------------------------------------------------------------
 
 cmd_install() {
     [[ "$(id -u)" -eq 0 ]] || fail "install needs root: sudo $(this_file) install"
 
     local run_as="$STANDBY_USER"
-    id "$run_as" >/dev/null 2>&1 || fail "there is no account called '$run_as' on this machine. Set SWAY_STANDBY_USER to the account that owns $GCS_KEY"
-
-    # Copy itself into place — unless it IS the copy in place. Re-running
-    # install from /usr/local/sbin is the normal way to put the timer back after
-    # someone turns it off, and `install` refuses a file onto itself with "are
-    # the same file". Under `set -e` that ends the run before the timer is
-    # touched, which is the opposite of what the person asked for.
-    if [[ "$(readlink -f "${BASH_SOURCE[0]}")" == "$(readlink -f "$INSTALLED_AT" 2>/dev/null || true)" ]]; then
-        say "already running from $INSTALLED_AT — leaving the file as it is"
-    else
-        install -m 0755 "${BASH_SOURCE[0]}" "$INSTALLED_AT"
-        say "installed $INSTALLED_AT"
-    fi
-
-    # The timer runs with an empty environment, so this file is the only thing
-    # that tells it where anything is. It is written from whatever was set when
-    # install ran. An existing file is left alone — it may have been edited by
-    # hand, and overwriting that silently is how a careful change disappears.
-    if [[ -e "$DEFAULTS_FILE" ]]; then
-        say "$DEFAULTS_FILE already exists — leaving it alone"
-    else
-        cat > "$DEFAULTS_FILE" <<DEFAULTS
-# Settings for ${SERVICE_NAME}, written by '$0 install'.
-#
-# The script itself holds no addresses, disks or account names — it comes from
-# a public repository. This file is where they live on this machine. Edit here
-# rather than editing the script, so replacing the script keeps the settings.
+    local file
+    for file in "$UNIT_DIR/timers.target.wants/$SERVICE_NAME.timer" "$DEFAULTS_FILE" "$INSTALLED_AT" "$UNIT_DIR/$SERVICE_NAME.service" "$UNIT_DIR/$SERVICE_NAME.timer"; do
+        [[ ! -e "$file" && ! -L "$file" ]] || fail "refusing to replace incumbent installation"
+    done
+    require_credential
+    require_disk "$STANDBY_DIR"
+    install -m 0755 "${BASH_SOURCE[0]}" "$INSTALLED_AT"
+    cat > "$DEFAULTS_FILE" <<DEFAULTS
 SWAY_STANDBY_DIR=${STANDBY_DIR}
 SWAY_STANDBY_MOUNT=${STANDBY_MOUNT}
 SWAY_REPLICA_URL=${REPLICA_URL}
-SWAY_GCS_KEY=${GCS_KEY}
-SWAY_LITESTREAM_IMAGE=${LITESTREAM_IMAGE}
+SWAY_S3_CREDENTIALS_FILE=${S3_CREDENTIALS_FILE}
+SWAY_S3_CA_FILE=${S3_CA_FILE}
+SWAY_S3_ENDPOINT=${S3_ENDPOINT}
+SWAY_STANDBY_USER=${STANDBY_USER}
 DEFAULTS
-        chmod 0644 "$DEFAULTS_FILE"
-        say "wrote $DEFAULTS_FILE"
-    fi
+    chmod 0644 "$DEFAULTS_FILE"
+    umask 022
 
     # RequiresMountsFor is the important line. Without it, a run that starts
     # while the removable disk is absent writes the copy to the memory card,
@@ -470,7 +479,7 @@ After=network-online.target docker.service
 [Service]
 Type=oneshot
 User=${run_as}
-EnvironmentFile=-${DEFAULTS_FILE}
+EnvironmentFile=${DEFAULTS_FILE}
 ExecStart=${INSTALLED_AT} run
 TimeoutStartSec=1800
 # This machine also runs other people's applications. Take the leftovers:
@@ -497,25 +506,18 @@ WantedBy=timers.target
 UNIT
 
     systemctl daemon-reload
-    systemctl enable --now "${SERVICE_NAME}.timer"
-
-    say "timer enabled. Next runs:"
-    systemctl list-timers "${SERVICE_NAME}.timer" --no-pager || true
-
-    step "fetch one copy now to prove it works"
-    say "  sudo -u ${run_as} ${INSTALLED_AT} run"
-    say "  ${INSTALLED_AT} status"
+    say "installed; timer left disabled and inactive"
 }
 
 # --------------------------------------------------------------------------
 
 case "${1:-}" in
-    run)     cmd_run ;;
-    status)  cmd_status ;;
-    check)   cmd_check ;;
-    install) cmd_install ;;
+    run|drill) validate_settings; cmd_run "$1" ;;
+    status)  validate_settings; cmd_status ;;
+    check)   validate_settings; cmd_check ;;
+    install) validate_settings; cmd_install ;;
     *)
-        say "usage: $0 {install|run|status|check}"
+        say "usage: $0 {install|run|drill|status|check}"
         say ""
         say "  install   put this on a daily timer (needs root)"
         say "  run       fetch a copy now"

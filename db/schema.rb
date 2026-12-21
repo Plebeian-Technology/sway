@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_000004) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_000001) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -156,6 +156,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000004) do
     t.datetime "updated_at", null: false
     t.index ["bill_id"], name: "index_bill_cosponsors_on_bill_id"
     t.index ["legislator_id"], name: "index_bill_cosponsors_on_legislator_id"
+  end
+
+  create_table "bill_exchange_entries", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "external_id", null: false
+    t.integer "legislative_session_id", null: false
+    t.text "payload", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "verified_at", null: false
+    t.index ["legislative_session_id", "external_id"], name: "idx_bill_exchange_session_number", unique: true
   end
 
   create_table "bill_interesting_scores", force: :cascade do |t|
@@ -998,6 +1008,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000004) do
     t.datetime "stalled_since"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "replica_generation"
     t.check_constraint "id = 1", name: "replication_heartbeats_single_row"
   end
 
@@ -1329,6 +1340,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_000004) do
   add_foreign_key "bill_categories", "categories"
   add_foreign_key "bill_cosponsors", "bills"
   add_foreign_key "bill_cosponsors", "legislators"
+  add_foreign_key "bill_exchange_entries", "legislative_sessions"
   add_foreign_key "bill_interesting_scores", "bills"
   add_foreign_key "bill_llm_provisionings", "bills"
   add_foreign_key "bill_news_articles", "bills", on_delete: :cascade

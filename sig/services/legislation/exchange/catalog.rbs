@@ -1,0 +1,25 @@
+module Legislation
+  module Exchange
+    class Catalog
+      class Conflict < StandardError
+      end
+
+      type entry = Hash[String, untyped]
+      attr_reader locale: SwayLocale
+      attr_reader session: LegislativeSession
+      @bills: untyped
+      @records: untyped
+
+      def initialize: (locale: SwayLocale, session: LegislativeSession, ?bills: untyped, ?records: untyped) -> void
+      def apply: (Array[entry], ?dry_run: bool) -> Hash[Symbol, Integer]
+      def lookup: (String) -> entry?
+      private
+      def check_scope: (entry) -> void
+      def find: (String) -> untyped
+      def normalized: (Hash[String, String]) -> Hash[String, String]
+      def encode: (entry) -> String
+      def decode: (untyped) -> entry
+      def classify: (entry?, entry) -> (:created | :unchanged | :revised)
+    end
+  end
+end

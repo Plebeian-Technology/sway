@@ -11,6 +11,10 @@ module OwnInstallationValues
     SWAY_STORAGE_DIR
     SWAY_REGISTRY
     SWAY_GCP_PROJECT_ID
+    SWAY_BACKUP_S3_ENDPOINT
+    SWAY_LITESTREAM_TAILSCALE_IP
+    SWAY_LITESTREAM_BUCKET
+    SWAY_LITESTREAM_PREFIX
     SWAY_GCS_BUCKET_DB
     SWAY_GCS_BUCKET_ASSETS
     SWAY_KEYFILE_PATH
@@ -87,6 +91,10 @@ RSpec.describe "values belonging to one installation" do
       ENV.replace(original)
       SwayDeployConfig.reload!
     end
+  end
+
+  it "protects the private replica endpoint" do
+    expect(OwnInstallationValues::KEYS).to include("SWAY_BACKUP_S3_ENDPOINT", "SWAY_LITESTREAM_TAILSCALE_IP", "SWAY_LITESTREAM_BUCKET", "SWAY_LITESTREAM_PREFIX")
   end
 
   it "protects SWAY_TAILSCALE_IP from leaking into git" do

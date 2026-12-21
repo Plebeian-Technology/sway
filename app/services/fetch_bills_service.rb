@@ -20,7 +20,15 @@ class FetchBillsService
   private_constant :DOWNLOAD_BUDGET_SECONDS
 
   # @lat: [[import-bill-by-external-id#Import one bill without a pipeline run]]
-  def self.import_bill(external_id:, sway_locale:, faraday_conn: nil)
+  def self.import_bill(external_id:, sway_locale:, faraday_conn: nil, exchange: nil, revision: nil)
+    if exchange && revision
+      number = external_id.to_s.strip
+      return nil unless Legislation::Paths.external_id_segment(number)
+
+      covered = exchange.covered_bill(sway_locale, number, revision)
+      return covered if covered
+    end
+
     new(sway_locale: sway_locale, faraday_conn: faraday_conn).import_bill(external_id)
   end
 

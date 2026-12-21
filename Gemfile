@@ -108,6 +108,7 @@ gem "sqlite3", force_ruby_platform: true
 
 # gcp storage for get/put org icons, etc.
 gem "google-cloud-storage"
+gem "aws-sdk-s3", require: false
 
 # shorten invite urls
 # https://github.com/jpmcgrath/shortener
