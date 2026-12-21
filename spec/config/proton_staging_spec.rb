@@ -15,6 +15,13 @@ RSpec.describe "Encrypted snapshot mounts" do
     YAML.safe_load(ERB.new(template).result, aliases: true)
   end
 
+  it "packages the CMS executable in the final worker image" do
+    recipe = File.read(File.join(SwayDeployConfig.root, "docker/dockerfiles/production.alpine.dockerfile"))
+    runtime = recipe.split(/^FROM base$/).fetch(1)
+    expect(runtime).to match(/^ +openssl +\\$/)
+    expect(runtime).to include("openssl cms -help")
+  end
+
   it "keeps staging disabled without an explicit selection" do
     with_env("SWAY_PROTON_STAGING" => nil) do
       expect(deploy_config.to_s).not_to include("/proton")

@@ -226,10 +226,12 @@ RUN --mount=type=cache,target=/var/cache/apk,sharing=locked \
     apk --cache-dir=/var/cache/apk -U add \
         bash \
         ca-certificates \
+        openssl \
         # @lat: [[production-image#Why the allocator is replaced, and how that can be undone silently]]
         jemalloc \
         libstdc++ \
         tzdata && \
+    openssl cms -help >/dev/null 2>&1 && \
     addgroup -S rails && \
     adduser -S -G rails -h /home/rails rails
 
