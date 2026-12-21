@@ -20,13 +20,13 @@ RSpec.describe ReplicationLagCheckJob do
     travel_to(start + seconds) { described_class.new.perform }
   end
 
-  def page(position, token = nil)
+  def replica_page(position, token = nil)
     objects = position ? [double(key: "#{prefix}0/1-#{position}.ltx", size: 4, last_modified: nil, etag: nil)] : []
     double(contents: objects, is_truncated: !token.nil?, next_continuation_token: token)
   end
 
   it "missing objects trigger a distinct alarm" do
-    allow(client).to receive(:list_objects_v2).and_return(page(nil))
+    allow(client).to receive(:list_objects_v2).and_return(replica_page(nil))
     tick(0)
     tick(60)
     expect(events.map(&:first)).to eq([described_class::EMPTY_LISTING_ALARM])
@@ -39,7 +39,7 @@ RSpec.describe ReplicationLagCheckJob do
   end
 
   it "stalled writer alert is delivered within budget and resumed progress clears it" do
-    allow(client).to receive(:list_objects_v2).and_return(page(1), page(1), page(1), page(2))
+    allow(client).to receive(:list_objects_v2).and_return(replica_page(1), replica_page(1), replica_page(1), replica_page(2))
     tick(0)
     expect(ReplicationHeartbeat.singleton.checked_at).to eq(start)
     tick(60)
@@ -52,7 +52,7 @@ RSpec.describe ReplicationLagCheckJob do
   end
 
   it "idle application uses committed heartbeat writes and paginated progress" do
-    allow(client).to receive(:list_objects_v2).and_return(page(1), page(1, "more"), page(2))
+    allow(client).to receive(:list_objects_v2).and_return(replica_page(1), replica_page(1, "more"), replica_page(2))
     tick(0)
     tick(60)
     expect(ReplicationHeartbeat.singleton.last_replica_txid).to eq(2)
@@ -60,7 +60,7 @@ RSpec.describe ReplicationLagCheckJob do
   end
 
   it "rollback to another generation alarms and requires fresh forward progress" do
-    allow(client).to receive(:list_objects_v2).and_return(page(9), page(1), page(1), page(1), page(2))
+    allow(client).to receive(:list_objects_v2).and_return(replica_page(9), replica_page(1), replica_page(1), replica_page(1), replica_page(2))
     tick(0)
     old = ReplicationHeartbeat.singleton.replica_generation
     allow(SwayDeployConfig).to receive(:backup_s3_endpoint).and_return("https://fixture.invalid")
@@ -75,7 +75,7 @@ RSpec.describe ReplicationLagCheckJob do
   end
 
   it "reports a stale baseline and retains the high water mark on regression" do
-    allow(client).to receive(:list_objects_v2).and_return(page(9), page(1), page(2))
+    allow(client).to receive(:list_objects_v2).and_return(replica_page(9), replica_page(1), replica_page(2))
     tick(0)
     tick(181)
     expect(events.first.first).to eq(described_class::BASELINE_ALARM)
@@ -85,7 +85,7 @@ RSpec.describe ReplicationLagCheckJob do
   end
 
   it "requires another advance after a stale reading even when the listing moved" do
-    allow(client).to receive(:list_objects_v2).and_return(page(1), page(1), page(2), page(3))
+    allow(client).to receive(:list_objects_v2).and_return(replica_page(1), replica_page(1), replica_page(2), replica_page(3))
     tick(0)
     tick(60)
     tick(300)
@@ -97,7 +97,7 @@ RSpec.describe ReplicationLagCheckJob do
 
   it "refuses to count a legacy position as proof for a different backend" do
     ReplicationHeartbeat.singleton.update_columns(last_replica_txid: 99)
-    allow(client).to receive(:list_objects_v2).and_return(page(2))
+    allow(client).to receive(:list_objects_v2).and_return(replica_page(2))
     tick(0)
     expect(events.map(&:first)).to eq([described_class::BASELINE_ALARM])
     expect(ReplicationHeartbeat.singleton.last_replica_txid).to eq(2)
@@ -105,7 +105,7 @@ RSpec.describe ReplicationLagCheckJob do
   end
 
   it "fails the check-in if the commit signal was lost" do
-    allow(client).to receive(:list_objects_v2).and_return(page(1))
+    allow(client).to receive(:list_objects_v2).and_return(replica_page(1))
     row = ReplicationHeartbeat.singleton
     allow(ReplicationHeartbeat).to receive(:singleton).and_return(row)
     allow(row).to receive(:update_columns).and_return(false)

@@ -1,0 +1,18 @@
+module Aws
+  module S3
+    class Client
+      def self.new: (stub_responses: true, region: String, access_key_id: String, secret_access_key: String) -> Client
+        | ...
+      def stub_responses: (:list_objects_v2, contents: Array[untyped], is_truncated: bool) -> void
+        | (:put_object, StandardError) -> void
+    end
+  end
+end
+
+module Seahorse
+  module Client
+    class NetworkingError < StandardError
+      def initialize: (Exception) -> void
+    end
+  end
+end

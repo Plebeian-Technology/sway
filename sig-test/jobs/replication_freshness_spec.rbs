@@ -1,0 +1,6 @@
+class Object
+  def start: () -> Time
+  def events: () -> Array[[String, Time]]
+  def tick: (Integer seconds) -> void
+  def replica_page: (Integer? position, ?String? token) -> Aws::S3::_ObjectPage
+end
