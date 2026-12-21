@@ -558,7 +558,7 @@ module Llm
           metadata = error_obj["metadata"]
           provider = metadata["provider_name"] if metadata.is_a?(Hash)
           parts = [code, msg, provider ? "provider=#{provider}" : nil].compact
-          return parts.join(" - ")[0, 400]
+          return parts.join(" - ")[0, 400] #: String
         end
       end
 

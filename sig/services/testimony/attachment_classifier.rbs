@@ -135,7 +135,7 @@ module Testimony
     # is_a?(::Array) and #apply_one_classification re-checks every field.
     def apply_classifications: (
       Array[content_candidate] candidates,
-      Array[Hash[String, (Integer | String)]]? classifications,
+      Array[Hash[String, (Integer | String | nil)]]? classifications,
       (Llm::ClaudeAdapter | Llm::LlamacppAdapter | Llm::OpenRouterAdapter | _DecisionAdapter) adapter,
       sway_locale_id: Integer,
     ) -> Hash[Integer, bool]
@@ -146,7 +146,7 @@ module Testimony
     def apply_one_classification: (
       Hash[Integer, bool] verdicts,
       Array[content_candidate] candidates,
-      Hash[String, (Integer | String)]? entry,
+      Hash[String, (Integer | String | nil)]? entry,
       (Llm::ClaudeAdapter | Llm::LlamacppAdapter | Llm::OpenRouterAdapter | _DecisionAdapter) adapter,
       sway_locale_id: Integer,
     ) -> void

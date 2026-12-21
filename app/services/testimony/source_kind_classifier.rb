@@ -178,7 +178,7 @@ module Testimony
 
         probs = answer["probabilities"] || answer[:probabilities]
         choice_prob = probs.is_a?(Hash) ? (probs[choice] || probs[choice.to_sym]) : nil
-        raw_conf = answer["confidence"] || answer[:confidence] || choice_prob
+        raw_conf = answer["confidence"] || answer[:confidence] || choice_prob #: Integer | Float | String | bool | nil | Array[Object?] | Hash[String, Object?]
 
         next unless raw_conf.is_a?(Numeric) && raw_conf.to_f.finite? && raw_conf.to_f >= MIN_DECISION_CONFIDENCE
 
