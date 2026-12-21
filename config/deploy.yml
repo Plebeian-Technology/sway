@@ -79,6 +79,11 @@ servers:
                 - "type=bind,source=/etc/sway/snapshot.json,target=/etc/sway/snapshot.json,readonly"
                 - "type=bind,source=/etc/sway/legislation.json,target=/etc/sway/legislation.json,readonly"
                 - "type=bind,source=/etc/sway/monitor.json,target=/etc/sway/monitor.json,readonly"
+                # @lat: [[proton-staging-mounts#Encrypted snapshot mounts]]
+                # <% if SwayDeployConfig["SWAY_PROTON_STAGING"] == "enabled" %>
+                - "type=bind,source=/etc/sway/proton,target=/run/sway/proton,readonly"
+                - "type=bind,source=/var/lib/sway/proton-stage,target=/sway/proton-stage"
+                # <% end %>
             # <% end %>
             cap-drop: ["ALL"]
             security-opt: ["no-new-privileges:true"]
