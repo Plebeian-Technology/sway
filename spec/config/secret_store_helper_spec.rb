@@ -11,21 +11,21 @@ RSpec.describe "scripts/lib/secrets.sh" do
   let(:bin_dir) { Dir.mktmpdir("sway-secrets-bin", Rails.root.join("tmp").tap(&:mkpath)) }
   let(:log) { File.join(bin_dir, "calls.log") }
 
-  def write_fake(name, body)
+  def write_fake_secret_command(name, body)
     path = File.join(bin_dir, name)
     File.write(path, "#!/usr/bin/env bash\n#{body}")
     File.chmod(0o755, path)
   end
 
   before do
-    write_fake("kamal", <<~SH)
+    write_fake_secret_command("kamal", <<~SH)
       printf 'kamal %s\\n' "$*" >> "#{log}"
       case "$1 $2" in
         "secrets fetch") printf '{"ITEM":"fetched"}\\n' ;;
         "secrets extract") printf 'extracted-%s\\n' "$3" ;;
       esac
     SH
-    write_fake("bw", <<~SH)
+    write_fake_secret_command("bw", <<~SH)
       printf 'bw %s session=%s\\n' "$*" "${BW_SESSION:-}" >> "#{log}"
       case "$1" in
         status) printf '{"status":"%s"}\\n' "${FAKE_BW_STATUS:-locked}" ;;
