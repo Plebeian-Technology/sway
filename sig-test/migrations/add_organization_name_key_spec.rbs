@@ -1,0 +1,13 @@
+class AllowGlobalOrganizations < ActiveRecord::Migration
+end
+
+class AddOrganizationNameKey < ActiveRecord::Migration
+end
+
+class OrganizationNameKeyMigrationRecord < ApplicationRecord
+end
+
+class Object
+  def migrate: (ActiveRecord::Migration migration, :up | :down direction) -> void
+  def insert_organization: (id: Integer, name: String, ?sway_locale_id: Integer?) -> void
+end

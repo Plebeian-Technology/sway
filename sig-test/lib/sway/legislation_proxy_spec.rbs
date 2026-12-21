@@ -1,0 +1,13 @@
+module Faraday
+  class ProxyOptions
+    attr_reader uri: URI::Generic
+  end
+
+  class Connection
+    attr_reader proxy: ProxyOptions?
+  end
+end
+
+class Object
+  def proxy: () -> String?
+end

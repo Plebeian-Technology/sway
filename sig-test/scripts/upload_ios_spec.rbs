@@ -1,0 +1,6 @@
+class Object
+  def run_upload: (altool_output: String, ?altool_exit: Integer) -> [String, String, Process::Status]
+  def write_executable: (String path, String content) -> Integer
+  def resume_error: () -> String
+  def success_banner: () -> String
+end

@@ -35,7 +35,7 @@ class Object
   # nil when the guarded write_summary call is not found in the script.
   def final_guard: () -> String?
 
-  def docker_available?: () -> bool
+  def docker_available?: () -> bool?
 
   # Empty when the arrays could not be expanded, the same signal as
   # declared_lane_names.
