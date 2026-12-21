@@ -35,7 +35,7 @@ The packager runs at the repository root against a separate, private 0700 stagin
 
 [[config/deploy.yml]] mounts the package and private CA read-only in the pinned S3 accessory. The writer needs exclusive read access under its container UID. Missing sources block container creation. Certificate verification requires a trusted certificate with the configured IP as a subject alternative name. Proxies, metadata fallback and environment expansion are disabled.
 
-Native mode uses the previous client and key mount. Rollback requires a verified previous release and a current recovery point. A single writer protects the primary database. Lag monitoring and standby restore still target Google. A switch requires independent reader identities and verified progress and recovery at the new destination.
+Native mode uses the previous client and key mount. Rollback requires a verified previous release and a current recovery point. A single writer protects the primary database. The private release uses a list-only monitor and an independent standby reader. Switching the replica setting alone cannot restore the prior Rails storage client. A switch requires independent reader identities and verified progress and recovery at the new destination.
 
 ## Why the replication sync interval is 30 seconds
 
