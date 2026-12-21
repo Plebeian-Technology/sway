@@ -68,13 +68,9 @@ This connection mounts `follow_redirects` (github.com sends the archive on to co
 
 A gzip bomb can be a tiny download that expands to gigabytes, so the compressed-size cap in `#download_tarball` does not cover this — the two caps guard different points on the same path.
 
-## Why extract_tarball needs two narrow Steep suppressions
+## Checking archive entry types
 
-`#extract_tarball` carries two `# steep:ignore` comments for gaps in the standard-library type signatures, with the typed destination check living in `#safe_destination` instead:
-
-- `GzipReader.wrap` is declared to take `::IO` — `StringIO` behaves like an
-  IO at runtime but is not an `::IO` subtype in RBS.
-- `rubygems` (`Gem::Package::TarReader`) ships no RBS signatures at all.
+The bundled signatures cover opening a tar archive. [[sig/shims/rubygems_tar_reader.rbs]] supplies iteration and entry methods so Steep can check the byte count and destination lookup in [[app/services/fetch_law_corpus_service.rb#FetchLawCorpusService#extract_tarball]].
 
 ## Why unchanged? and persist_commit_sha both rescue SystemCallError/IOError
 

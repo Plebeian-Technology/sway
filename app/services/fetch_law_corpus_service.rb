@@ -182,11 +182,11 @@ class FetchLawCorpusService
   def extract_tarball(bytes)
     extracted_bytes = 0
 
-    # @lat: [[fetch-law-corpus-service#Why extract_tarball needs two narrow Steep suppressions]]
-    Zlib::GzipReader.wrap(StringIO.new(bytes)) do |gz| # steep:ignore
-      Gem::Package::TarReader.new(gz) do |tar| # steep:ignore
+    # @lat: [[fetch-law-corpus-service#Checking archive entry types]]
+    Zlib::GzipReader.wrap(StringIO.new(bytes)) do |gz|
+      Gem::Package::TarReader.new(gz) do |tar|
         tar.each do |entry|
-          entry_size = entry.size #: Integer
+          entry_size = entry.size
           extracted_bytes += entry_size
           if extracted_bytes > MAX_EXTRACTED_BYTES
             raise TooLarge, "extracted corpus exceeds #{MAX_EXTRACTED_BYTES} bytes"
