@@ -7,6 +7,7 @@ require "tmpdir"
 
 # @lat: [[proton-snapshot-export#Twice-daily snapshot staging]]
 RSpec.describe ProtonSnapshotExport do
+  # @type self: ProtonSnapshotExportSpecContext
   let(:root) { Pathname(Dir.mktmpdir).realpath }
   let(:stage) { root.join("private").tap { |dir| dir.mkdir(0o700) } }
   let(:sync) { root.join("sync").tap { |dir| dir.mkdir(0o700) } }
@@ -22,11 +23,54 @@ RSpec.describe ProtonSnapshotExport do
     cert.public_key = key.public_key
     cert.not_before = Time.now.utc - 60
     cert.not_after = Time.now.utc + 3600
-    cert.sign(key, OpenSSL::Digest.new("SHA256"))
+    cert.sign(key, "SHA256")
     root.join("recipient.pem").tap { |path| path.write(cert.to_pem) }
   end
   let(:options) { {stage: stage, sync_root: sync, recipient: recipient, online: -> { true }, clock: -> { now }} }
   let(:exporter) { described_class.new(**options, expiry_verified: true) }
+
+  let(:receipt) do
+    result = exporter.call(source: source, scheduled_at: slot)
+    raise "Missing receipt" unless result.is_a?(ProtonSnapshotExport::Receipt)
+
+    result
+  end
+
+  it "schedules production alone and requires explicit manual retention outside sync" do
+    config = YAML.load_file(Rails.root.join("config", "recurring.yml"))
+    expect(config.fetch("production").fetch("proton_snapshot")).to include(
+      "class" => "ProtonSnapshotJob", "schedule" => described_class::SCHEDULE, "queue" => "background"
+    )
+    expect(config.fetch("development")).not_to have_key("proton_snapshot")
+    stub_const("ProtonSnapshotJob::CONFIG", root)
+    stub_const("ProtonSnapshotJob::STAGE", stage)
+    job = ProtonSnapshotJob.new
+    expect(job.perform).to eq(:disabled)
+    settings = root.join("status.json")
+    settings.write(JSON.generate(enabled: true, outside_sync: true))
+    expect(job.perform).to eq(:disabled)
+    settings.write(JSON.generate(enabled: true, manual_expiry_acknowledged: true))
+    expect(job.perform).to eq(:disabled)
+    settings.write(JSON.generate(enabled: true, outside_sync: true, manual_expiry_acknowledged: true))
+    allow(job).to receive(:enqueued_at).and_return(now)
+    allow(Time).to receive(:now).and_return(now)
+    allow(job).to receive(:source_path).and_return(source)
+    recipient
+    SQLite3::Database.new(source.to_s) { |db| db.execute("CREATE TABLE sample(id INTEGER)") }
+    expect(job.perform.path.dirname).to eq(stage)
+    expect(job.perform.expires_at).to eq(now + 336 * 3600)
+    allow(Time).to receive(:now).and_return(now + 12 * 3600)
+    expect { job.perform }.to raise_error(described_class::Blocked)
+  end
+
+  it "blocks further staging at the original deadline until manual removal" do
+    SQLite3::Database.new(source.to_s) { |db| db.execute("CREATE TABLE sample(id INTEGER)") }
+    deadline = receipt.expires_at
+    expect(JSON.parse(stage.join("#{slot.to_i}.json").read).fetch("expires_at")).to eq(deadline.to_i)
+    later = described_class.new(**options, expiry_verified: true, clock: -> { receipt.expires_at })
+    expect { later.call(source: source, scheduled_at: slot + 336 * 3600) }.to raise_error(described_class::Blocked)
+    expect(stage.children.size).to eq(2)
+  end
 
   it "stays disabled without expiry proof and has two UTC slots" do
     expect(described_class::SCHEDULE).to eq("0 0,12 * * *")
@@ -41,7 +85,7 @@ RSpec.describe ProtonSnapshotExport do
       db.execute("INSERT INTO sample VALUES ('committed')")
       db.execute("BEGIN")
       db.execute("INSERT INTO sample VALUES ('uncommitted')")
-      receipt = exporter.call(source: source, scheduled_at: slot)
+
       expect(receipt.created_at).to eq(now)
       expect(receipt.expires_at).to eq(now + 336 * 3600)
       expect(receipt.path.dirname).to eq(stage)

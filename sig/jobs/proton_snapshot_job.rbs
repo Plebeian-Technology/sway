@@ -1,0 +1,8 @@
+class ProtonSnapshotJob < ApplicationJob
+  CONFIG: Pathname
+  STAGE: Pathname
+  def perform: () -> (ProtonSnapshotExport::Receipt | :disabled)
+  def enqueued_at: () -> Time?
+  private
+  def source_path: () -> Pathname
+end

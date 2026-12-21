@@ -1,0 +1,13 @@
+class ProtonSnapshotExportSpecContext < Object
+  def root: () -> Pathname
+  def stage: () -> Pathname
+  def sync: () -> Pathname
+  def source: () -> Pathname
+  def slot: () -> Time
+  def now: () -> Time
+  def key: () -> OpenSSL::PKey::RSA
+  def recipient: () -> Pathname
+  def options: () -> {stage: Pathname, sync_root: Pathname, recipient: Pathname, online: ^() -> bool, clock: ^() -> Time}
+  def receipt: () -> ProtonSnapshotExport::Receipt
+  def exporter: () -> ProtonSnapshotExport
+end
