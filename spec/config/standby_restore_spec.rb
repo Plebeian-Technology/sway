@@ -44,7 +44,7 @@ RSpec.describe "scripts/standby-restore.sh" do
       expect(standby_script).to include("need SWAY_STANDBY_DIR SWAY_STANDBY_MOUNT SWAY_REPLICA_URL SWAY_S3_CREDENTIALS_FILE")
     end
 
-    it "lets the environment beat the settings file, so one run can go elsewhere" do
+    it "accepts environment overrides for ordinary settings" do
       expect(standby_script).to include('[[ -z "${!name:-}" ]] && export "$name=${line#*=}"')
     end
   end
@@ -54,7 +54,7 @@ RSpec.describe "scripts/standby-restore.sh" do
       # The timer runs with an empty environment. Without this the installed job
       # knows nothing, and the first anyone hears of it is a fetch that never
       # happened.
-      %w[SWAY_STANDBY_DIR SWAY_STANDBY_MOUNT SWAY_REPLICA_URL SWAY_S3_CREDENTIALS_FILE SWAY_S3_CA_FILE SWAY_S3_ENDPOINT SWAY_STANDBY_USER].each do |name|
+      %w[SWAY_STANDBY_DIR SWAY_STANDBY_MOUNT SWAY_REPLICA_URL SWAY_S3_CREDENTIALS_FILE SWAY_S3_CA_FILE SWAY_S3_ENDPOINT SWAY_LITESTREAM_TARGET_ID SWAY_STANDBY_USER].each do |name|
         expect(standby_script).to match(/^#{name}=\$\{[A-Z0-9_]+\}$/),
           "install must write #{name} into /etc/default/sway-standby-restore"
       end
@@ -175,11 +175,37 @@ RSpec.describe "scripts/standby-restore.sh" do
       "SWAY_STANDBY_MOUNT" => tmp,
       "SWAY_REPLICA_URL" => "s3://example-bucket/litestream/fixture",
       "SWAY_S3_ENDPOINT" => "https://100.70.1.2:9000",
+      "SWAY_LITESTREAM_TARGET_ID" => Digest::SHA256.hexdigest(["https://100.70.1.2:9000", "example-bucket", "litestream/fixture"].join("\n")),
       "SWAY_S3_CA_FILE" => ca,
       "SWAY_S3_CREDENTIALS_FILE" => key,
       "FIXTURE" => File.join(tmp, "input")
     }
     Open3.capture3(env.merge(overrides), "bash", File.join(tmp, "restore.sh"), action, unsetenv_others: true)
+  end
+
+  it "rejects missing or mismatched writer targets before creating a drill" do
+    Dir.mktmpdir do |tmp|
+      dir = File.join(tmp, "drills")
+      Dir.mkdir(dir, 0o700)
+      [{"SWAY_LITESTREAM_TARGET_ID" => ""},
+        {"SWAY_S3_ENDPOINT" => "https://100.70.1.3:9000"},
+        {"SWAY_REPLICA_URL" => "s3://other-bucket/litestream/fixture"},
+        {"SWAY_REPLICA_URL" => "s3://example-bucket/litestream/other"}].each do |values|
+        _, stderr, result = standby_fixture(tmp, "drill", values)
+        expect(result.success?).to be(false)
+        expect(stderr).to include("SWAY_LITESTREAM_TARGET_ID")
+        expect(Dir.children(dir)).to be_empty
+      end
+    end
+  end
+
+  it "keeps the installed writer target when the environment changes" do
+    Dir.mktmpdir do |tmp|
+      File.write(File.join(tmp, "defaults"), "SWAY_LITESTREAM_TARGET_ID=#{Digest::SHA256.hexdigest("different")}\n")
+      _, stderr, result = standby_fixture(tmp, "check")
+      expect(result.success?).to be(false)
+      expect(stderr).to include("replica does not match")
+    end
   end
 
   it "binds only a protected S3 reader and a pinned image" do
@@ -209,7 +235,7 @@ RSpec.describe "scripts/standby-restore.sh" do
         expect(status.fetch("counts").values).to eq([1, 1, 1])
         expect(status.fetch("restore_seconds")).to be >= 0
       end
-      expect(File).not_to exist(File.join(tmp, "scheduled"))
+      expect(File.exist?(File.join(tmp, "scheduled"))).to be(false)
     end
   end
 

@@ -60,7 +60,7 @@ RSpec.describe "docs/litestream-restore.md" do
     heading = "### Rehearse standby recovery from RustFS"
     rehearsal = doc.split(heading).fetch(1).split("\n### ").first.to_s.strip
     expect(lat).to include(rehearsal)
-    expect(rehearsal).to include("SWAY_REPLICA_URL", "SWAY_S3_ENDPOINT", "SWAY_S3_CA_FILE", "SWAY_S3_CREDENTIALS_FILE",
+    expect(rehearsal).to include("SWAY_LITESTREAM_TARGET_ID", "SWAY_REPLICA_URL", "SWAY_S3_ENDPOINT", "SWAY_S3_CA_FILE", "SWAY_S3_CREDENTIALS_FILE",
       "0600", "read-only", "integrity_check", "committed marker", "standby-restore.sh drill")
 
     schedule = doc.split("### Change or roll back the standby schedule").fetch(1).split("\n## ").first.to_s.strip

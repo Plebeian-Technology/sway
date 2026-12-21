@@ -28,16 +28,16 @@ fail() { printf '%s: %s\n' "$SERVICE_NAME" "$*" >&2; exit 1; }
 # @lat: [[standby-restore#Installing from an account that cannot sudo]]
 this_file() { readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "$0"; }
 
-# Read the defaults file, but never let it beat something already set, so a
-# single run can still be pointed somewhere else without editing anything.
+# The installed writer target takes precedence.
 if [[ "${1:-}" != drill && "${1:-}" != install && -r "$DEFAULTS_FILE" ]]; then
+    unset SWAY_LITESTREAM_TARGET_ID
     while IFS= read -r line || [[ -n "$line" ]]; do
         line="${line#"${line%%[![:space:]]*}"}"
         case "$line" in "" | "#"*) continue ;; esac
         name="${line%%=*}"
         [[ "$name" == "$line" ]] && continue
         case "$name" in
-            SWAY_STANDBY_DIR|SWAY_STANDBY_MOUNT|SWAY_STANDBY_USER|SWAY_REPLICA_URL|SWAY_S3_ENDPOINT|SWAY_S3_CA_FILE|SWAY_S3_CREDENTIALS_FILE) ;;
+            SWAY_STANDBY_DIR|SWAY_STANDBY_MOUNT|SWAY_STANDBY_USER|SWAY_REPLICA_URL|SWAY_LITESTREAM_TARGET_ID|SWAY_S3_ENDPOINT|SWAY_S3_CA_FILE|SWAY_S3_CREDENTIALS_FILE) ;;
             *) fail "unsupported installed settings; preserve the current installation" ;;
         esac
         [[ -z "${!name:-}" ]] && export "$name=${line#*=}"
@@ -65,7 +65,7 @@ need() {
         echo "'install' writes that file from whatever is set when you run it:"
         echo
         echo "    SWAY_STANDBY_DIR=... SWAY_STANDBY_MOUNT=... \\"
-        echo "    SWAY_REPLICA_URL=... SWAY_S3_CREDENTIALS_FILE=... SWAY_S3_CA_FILE=... SWAY_S3_ENDPOINT=... \\"
+        echo "    SWAY_REPLICA_URL=... SWAY_S3_CREDENTIALS_FILE=... SWAY_S3_CA_FILE=... SWAY_S3_ENDPOINT=... SWAY_LITESTREAM_TARGET_ID=... \\"
         echo "    sudo $(this_file) install"
         echo
         echo "Naming the values inline, and giving sudo the full path, works from"
@@ -82,10 +82,10 @@ need() {
 # Usage text must still print for someone who has set nothing at all.
 case "${1:-}" in
     run | status | check | install)
-        need SWAY_STANDBY_DIR SWAY_STANDBY_MOUNT SWAY_REPLICA_URL SWAY_S3_CREDENTIALS_FILE SWAY_S3_CA_FILE SWAY_S3_ENDPOINT
+        need SWAY_STANDBY_DIR SWAY_STANDBY_MOUNT SWAY_REPLICA_URL SWAY_S3_CREDENTIALS_FILE SWAY_S3_CA_FILE SWAY_S3_ENDPOINT SWAY_LITESTREAM_TARGET_ID
         ;;
     drill)
-        need SWAY_DRILL_PARENT SWAY_STANDBY_MOUNT SWAY_REPLICA_URL SWAY_S3_CREDENTIALS_FILE SWAY_S3_CA_FILE SWAY_S3_ENDPOINT
+        need SWAY_DRILL_PARENT SWAY_STANDBY_MOUNT SWAY_REPLICA_URL SWAY_S3_CREDENTIALS_FILE SWAY_S3_CA_FILE SWAY_S3_ENDPOINT SWAY_LITESTREAM_TARGET_ID
         ;;
 esac
 
@@ -110,6 +110,10 @@ validate_settings() {
     [[ "$REPLICA_URL" =~ ^s3://([a-z0-9][a-z0-9-]{1,61}[a-z0-9])/(litestream(/[a-zA-Z0-9_-]+)+)$ ]] || fail "invalid replica scope"
     BUCKET="${BASH_REMATCH[1]}"
     PREFIX="${BASH_REMATCH[2]}"
+    # @lat: [[litestream-restore#Rehearse standby recovery from RustFS]]
+    local target
+    target="$(printf '%s\n%s\n%s' "$S3_ENDPOINT" "$BUCKET" "$PREFIX" | sha256sum)"
+    [[ "${target%% *}" == "$SWAY_LITESTREAM_TARGET_ID" ]] || fail "replica does not match SWAY_LITESTREAM_TARGET_ID"
     for path in "$STANDBY_MOUNT" "$S3_CREDENTIALS_FILE" "$S3_CA_FILE" "${STANDBY_DIR:-${SWAY_DRILL_PARENT:-}}"; do
         valid_path "$path"
     done
@@ -459,6 +463,7 @@ SWAY_REPLICA_URL=${REPLICA_URL}
 SWAY_S3_CREDENTIALS_FILE=${S3_CREDENTIALS_FILE}
 SWAY_S3_CA_FILE=${S3_CA_FILE}
 SWAY_S3_ENDPOINT=${S3_ENDPOINT}
+SWAY_LITESTREAM_TARGET_ID=${SWAY_LITESTREAM_TARGET_ID}
 SWAY_STANDBY_USER=${STANDBY_USER}
 DEFAULTS
     chmod 0644 "$DEFAULTS_FILE"
