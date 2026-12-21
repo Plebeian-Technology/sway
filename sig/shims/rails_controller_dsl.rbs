@@ -75,3 +75,7 @@ module Rails
         end
     end
 end
+
+module ActionDispatch::Routing::RouteSet::RouteSet_AnonymousModule
+  def self.rails_storage_proxy_path: (ActiveStorage::Attached::One attachment, ?host: String) -> String
+end

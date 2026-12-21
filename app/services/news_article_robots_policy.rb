@@ -401,7 +401,8 @@ class NewsArticleRobotsPolicy
       return "" if str.nil?
 
       normalized = str.to_s.gsub(/%([0-9a-fA-F]{2})/) do |match|
-        byte = Regexp.last_match(1).to_i(16)
+        hex = Regexp.last_match(1) #: String
+        byte = hex.to_i(16)
         if byte.between?(0x30, 0x39) ||
             byte.between?(0x41, 0x5A) ||
             byte.between?(0x61, 0x7A) ||

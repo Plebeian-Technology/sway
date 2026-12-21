@@ -7,7 +7,7 @@ module PdfSubprocessRunner
     *command,
     label: nil,
     target: nil,
-    error_class: self.class::ExtractionFailed,
+    error_class: self.class.const_get(:ExtractionFailed),
     &block
   )
     label ||= command.first
