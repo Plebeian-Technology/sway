@@ -95,8 +95,8 @@ class ProtonSnapshotExport
 
   def create(source, slot, path, manifest, identity)
     created_at = check_window(slot)
-    Tempfile.create(".sealed-", @stage) do |sealed|
-      Tempfile.create(".snapshot-", @stage) do |plain|
+    Tempfile.create(".sealed-", @stage.to_s) do |sealed|
+      Tempfile.create(".snapshot-", @stage.to_s) do |plain|
         plain.close
         DatabaseBackupService.snapshot(source.to_s, plain.path)
         check_window(slot)

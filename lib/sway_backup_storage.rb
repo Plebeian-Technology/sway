@@ -99,7 +99,7 @@ module SwayBackupStorage
     client = backup_client(bucket_name)
     path = Pathname(local_file_path)
     path.dirname.mkpath
-    Tempfile.create(".download-", path.dirname, binmode: true) do |file|
+    Tempfile.create(".download-", path.dirname.to_s, binmode: true) do |file|
       client.get_object(bucket: bucket_name, key: bucket_file_path, response_target: file)
       file.close
       File.rename(file.path, path)

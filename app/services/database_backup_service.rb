@@ -99,7 +99,7 @@ class DatabaseBackupService
   # @lat: [[database-backup-service-design#Why pruning only happens after a successful upload]]
   def backup_and_upload
     backup_file_name = "#{db_name}_#{Time.current.strftime("%Y-%m-%d_%H-%M-%S_%Z")}.sqlite3"
-    Tempfile.create("snapshot-", Rails.root.join("tmp")) do |target|
+    Tempfile.create("snapshot-", Rails.root.join("tmp").to_s) do |target|
       target.close
       local_backup_path = target.path
       self.class.snapshot(local_db_path, local_backup_path)

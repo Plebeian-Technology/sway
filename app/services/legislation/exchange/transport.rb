@@ -29,7 +29,7 @@ module Legislation
           unless stat.file? && stat.owned? && stat.nlink == 1 && (stat.mode & 0o777) == 0o600 && stat.size.between?(1, 4096)
             raise ArgumentError, "Unsafe exchange identity file"
           end
-          JSON.parse(file.read(4097))
+          JSON.parse(file.read(4097).to_s)
         end
         unless identity.is_a?(Hash) && identity.keys.sort == %w[access_key_id role secret_access_key] &&
             identity["role"] == role && identity.values.all? { |item| item.is_a?(String) && !item.strip.empty? }
