@@ -73,7 +73,7 @@ RSpec.describe SwayBackupStorage do
       allow(client).to receive(:list_objects_v2).and_return(double(contents: [], is_truncated: false))
       expect(Aws::S3::Client).to receive(:new).with(hash_including(access_key_id: "mon_test_only_001", max_attempts: 1)).and_return(client)
       expect(Aws::S3::Client).to receive(:new).with(hash_including(access_key_id: "leg_test_only_001", max_attempts: 3)).and_return(client)
-      storage.list_files(bucket_name: bucket, prefix: "litestream/test/ltx/", monitor: true)
+      storage.list_files(bucket_name: bucket, prefix: "litestream/test/", monitor: true)
       storage.list_files(bucket_name: SwayDeployConfig.fetch("SWAY_GCS_BUCKET_LEGISLATION"), prefix: "legislation/")
     end
 

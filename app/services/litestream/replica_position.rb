@@ -12,7 +12,7 @@ module Litestream
     private :list_files
 
     # @lat: [[replication-lag-check-internals-design#ReplicaPosition: reading the replica's position without downloading it#Why SEGMENT_NAME_PATTERN is anchored on the tail]]
-    SEGMENT_NAME_PATTERN = %r{\A(.+)/ltx/\d+/([0-9a-fA-F]{1,16})-([0-9a-fA-F]{1,16})\.ltx\z}
+    SEGMENT_NAME_PATTERN = %r{\A(.+)/[0-9a-f]{4}/([0-9a-fA-F]{1,16})-([0-9a-fA-F]{1,16})\.ltx\z}
 
     def generation
       Digest::SHA256.hexdigest(["s3", SwayDeployConfig.backup_s3_endpoint, bucket_name, path].join("\0"))
@@ -51,7 +51,7 @@ module Litestream
 
     # @lat: [[replication-lag-check-internals-design#ReplicaPosition: reading the replica's position without downloading it#Why object_names has no rescue of its own]]
     def object_names(bucket_name:, path:)
-      list_files(bucket_name: bucket_name, prefix: "#{path}/ltx/", monitor: true).map(&:name)
+      list_files(bucket_name: bucket_name, prefix: "#{path}/", monitor: true).map(&:name)
     end
 
     # @lat: [[replication-lag-check-internals-design#ReplicaPosition: reading the replica's position without downloading it#Why parse_position returns nil instead of raising]]

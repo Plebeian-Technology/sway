@@ -34,14 +34,14 @@ RSpec.describe ReplicationLagCheckJob do
     allow(Sentry).to receive(:capture_message)
     allow(Sentry).to receive(:capture_exception)
     bucket = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB")
-    prefix = "#{SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH")}/ltx/"
+    prefix = "#{SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH")}/"
     positions = [1, 2, 2, 2, 3]
     denied = IOError.new("listing denied")
     expect(client).to receive(:list_objects_v2).with(bucket: bucket, prefix: prefix).exactly(7).times do
       position = positions.shift
       raise denied unless position
 
-      object = double(key: "#{prefix}0/1-#{position}.ltx", size: 4, last_modified: Time.current, etag: nil)
+      object = double(key: "#{prefix}0000/1-#{position}.ltx", size: 4, last_modified: Time.current, etag: nil)
       double(contents: [object], is_truncated: false)
     end
 
@@ -61,8 +61,8 @@ RSpec.describe ReplicationLagCheckJob do
   it "stores the highest segment number, even when it lives at a higher level than anything at level 0" do
     stub_object_names(
       [
-        "litestream/test/ltx/0/0000000000000001-000000000000000a.ltx",
-        "litestream/test/ltx/1/000000000000000b-0000000000000014.ltx"
+        "litestream/test/0000/0000000000000001-000000000000000a.ltx",
+        "litestream/test/0001/000000000000000b-0000000000000014.ltx"
       ]
     )
 
@@ -74,8 +74,8 @@ RSpec.describe ReplicationLagCheckJob do
   it "ignores an object name that does not match the expected shape, without raising" do
     stub_object_names(
       [
-        "litestream/test/ltx/0/not-a-segment.txt",
-        "litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"
+        "litestream/test/0000/not-a-segment.txt",
+        "litestream/test/0000/0000000000000001-0000000000000005.ltx"
       ]
     )
 
@@ -107,7 +107,7 @@ RSpec.describe ReplicationLagCheckJob do
 
   it "records the number it read on the very first run ever, with nothing stored yet" do
     expect(ReplicationHeartbeat.singleton.last_replica_txid).to be_nil
-    stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000003.ltx"])
+    stub_object_names(["litestream/test/0000/0000000000000001-0000000000000003.ltx"])
 
     described_class.new.perform
 
@@ -116,7 +116,7 @@ RSpec.describe ReplicationLagCheckJob do
 
   it "issues an UPDATE on every run, even when nothing else changed" do
     ReplicationHeartbeat.singleton # the row must exist before time is frozen
-    stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000003.ltx"])
+    stub_object_names(["litestream/test/0000/0000000000000001-0000000000000003.ltx"])
 
     travel_to Time.zone.parse("2026-08-13 12:00:00") do
       statements = [] #: Array[String]
@@ -137,7 +137,7 @@ RSpec.describe ReplicationLagCheckJob do
   describe "the decision's full write onto the heartbeat row" do
     it "writes all six behaviour columns onto the heartbeat after a stalled run" do
       ReplicationHeartbeat.singleton.update_columns(replica_generation: Litestream::ReplicaPosition.new.generation, last_replica_txid: 5)
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       travel_to Time.zone.parse("2026-08-13 12:00:00") do
         ReplicationHeartbeat.singleton.update_columns(checked_at: Time.current - 60)
@@ -184,7 +184,7 @@ RSpec.describe ReplicationLagCheckJob do
         consecutive_stalls: 2,
         stalled_since: stalled_since
       )
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000006.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000006.ltx"])
 
       described_class.new.perform
 
@@ -203,7 +203,7 @@ RSpec.describe ReplicationLagCheckJob do
     end
 
     it "sends nothing to Sentry on the very first run ever" do
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       described_class.new.perform
 
@@ -212,7 +212,7 @@ RSpec.describe ReplicationLagCheckJob do
 
     it "sends nothing to Sentry on an ordinary healthy run" do
       ReplicationHeartbeat.singleton.update_columns(replica_generation: Litestream::ReplicaPosition.new.generation, last_replica_txid: 5)
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000006.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000006.ltx"])
 
       described_class.new.perform
 
@@ -221,7 +221,7 @@ RSpec.describe ReplicationLagCheckJob do
 
     it "sends nothing on the first stall — one is forgiven" do
       ReplicationHeartbeat.singleton.update_columns(replica_generation: Litestream::ReplicaPosition.new.generation, last_replica_txid: 5)
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       described_class.new.perform
 
@@ -235,7 +235,7 @@ RSpec.describe ReplicationLagCheckJob do
         consecutive_stalls: 1,
         stalled_since: Time.zone.parse("2026-08-13 11:45:00")
       )
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       described_class.new.perform
 
@@ -250,7 +250,7 @@ RSpec.describe ReplicationLagCheckJob do
         consecutive_stalls: 2,
         stalled_since: Time.zone.parse("2026-08-13 11:30:00")
       )
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       described_class.new.perform
 
@@ -266,7 +266,7 @@ RSpec.describe ReplicationLagCheckJob do
         consecutive_stalls: 3,
         stalled_since: stalled_since
       )
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000006.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000006.ltx"])
 
       travel_to Time.zone.parse("2026-08-13 12:00:00") do
         ReplicationHeartbeat.singleton.update_columns(checked_at: Time.current - 60)
@@ -285,10 +285,10 @@ RSpec.describe ReplicationLagCheckJob do
         consecutive_stalls: 3,
         stalled_since: stalled_since
       )
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000006.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000006.ltx"])
       described_class.new.perform # recovery
 
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000007.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000007.ltx"])
       described_class.new.perform # ordinary healthy run
 
       expect(Sentry).to have_received(:capture_message).once
@@ -432,13 +432,13 @@ RSpec.describe ReplicationLagCheckJob do
     it "walks stall, read failure, stall and sends the stall alarm once at the end with no read-failure capture" do
       ReplicationHeartbeat.singleton.update_columns(replica_generation: Litestream::ReplicaPosition.new.generation, last_replica_txid: 5)
 
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
       described_class.new.perform # stall 1, forgiven
 
       stub_object_names_raising(StandardError.new("blip"))
       described_class.new.perform # read failure 1, forgiven
 
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
       described_class.new.perform # stall 2, alarms
 
       expect(Sentry).to have_received(:capture_message)
@@ -486,7 +486,7 @@ RSpec.describe ReplicationLagCheckJob do
     end
 
     it "sends an in-progress check-in and then a successful check-in on a healthy run, both against the monitor slug" do
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       described_class.perform_now
 

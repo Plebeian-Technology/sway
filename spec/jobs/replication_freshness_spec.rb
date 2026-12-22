@@ -8,7 +8,7 @@ RSpec.describe ReplicationLagCheckJob do
   let(:start) { Time.zone.parse("2030-01-01 00:00:00") }
   let(:events) { [] }
   let(:client) { double("list only") }
-  let(:prefix) { "#{SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH")}/ltx/" }
+  let(:prefix) { "#{SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH")}/" }
 
   before do
     allow(SwayBackupStorage).to receive(:client).with(monitor: true).and_return(client)
@@ -21,7 +21,7 @@ RSpec.describe ReplicationLagCheckJob do
   end
 
   def replica_page(position, token = nil)
-    objects = position ? [double(key: "#{prefix}0/1-#{position}.ltx", size: 4, last_modified: nil, etag: nil)] : []
+    objects = position ? [double(key: "#{prefix}0000/1-#{position}.ltx", size: 4, last_modified: nil, etag: nil)] : []
     double(contents: objects, is_truncated: !token.nil?, next_continuation_token: token)
   end
 

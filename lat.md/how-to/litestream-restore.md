@@ -45,7 +45,7 @@ The job distinguishes stalled replication, unreadable storage and a readable pat
 
 **"Litestream has stopped copying the database. Go to the litestream accessory on the machine serving Sway. Recovery steps: lat.md/how-to/litestream-restore.md"** The copy's position did not move after a committed heartbeat. Go to the litestream accessory on the machine serving Sway. Start with `kamal accessory logs litestream -f` and the authentication note below.
 
-**"Sway cannot list the Litestream segments. Check the monitor's list-only access and private TLS endpoint. Recovery steps: lat.md/how-to/litestream-restore.md"** After two failed reads, verify the monitor can reach the private endpoint, authenticate its TLS certificate and list the exact configured prefix ending in `/ltx/`. Keep the writer identity separate.
+**"Sway cannot list the Litestream segments. Check the monitor's list-only access and private TLS endpoint. Recovery steps: lat.md/how-to/litestream-restore.md"** After two failed reads, verify the monitor can reach the private endpoint, authenticate its TLS certificate and list the exact configured S3 prefix followed by a single slash. Keep the writer identity separate.
 
 **"Sway found no Litestream segment files under the path it was given. Go to SWAY_LITESTREAM_PATH in the deploy config. Recovery steps: lat.md/how-to/litestream-restore.md"** The bucket answered, but nothing was under the folder, twice in a row. Go to `SWAY_LITESTREAM_PATH` in the deploy config, not to the copier — the value is probably wrong, or the copier is writing somewhere else.
 

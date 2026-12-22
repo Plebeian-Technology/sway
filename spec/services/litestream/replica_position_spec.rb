@@ -10,9 +10,9 @@ RSpec.describe Litestream::ReplicaPosition do
     service = described_class.new
     expect(service.public_methods & %i[upload_file download_file delete_file]).to be_empty
     path = SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH")
-    listed = SwayBackupStorage::ListedFile.new(name: "#{path}/ltx/0/01-ff.ltx", size: 32, created_at: nil)
+    listed = SwayBackupStorage::ListedFile.new(name: "#{path}/0000/01-ff.ltx", size: 32, created_at: nil)
     expect(service).to receive(:list_files)
-      .with(bucket_name: SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB"), prefix: "#{path}/ltx/", monitor: true)
+      .with(bucket_name: SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB"), prefix: "#{path}/", monitor: true)
       .and_return([listed])
     expect(service.call.position).to eq(255)
   end
@@ -37,11 +37,15 @@ RSpec.describe Litestream::ReplicaPosition do
   it "ignores foreign prefixes, nested decoys, reversed ranges and overflowing IDs" do
     service = described_class.new
     allow(service).to receive(:object_names).and_return(%w[
-      other/ltx/0/01-ff.ltx
-      litestream/test/nested/ltx/0/01-ff.ltx
-      litestream/test/ltx/0/ff-10.ltx
-      litestream/test/ltx/0/01-ffffffffffffffff.ltx
-      litestream/test/ltx/0/01-02.ltx
+      other/0000/01-ff.ltx
+      litestream/test/nested/0000/01-ff.ltx
+      litestream/test/0000/ff-10.ltx
+      litestream/test/0000/01-ffffffffffffffff.ltx
+      litestream/test/ltx/0000/01-ff.ltx
+      litestream/test/0/01-ff.ltx
+      litestream/test/00000/01-ff.ltx
+      litestream/test/000A/01-ff.ltx
+      litestream/test/000a/01-02.ltx
     ])
     expect(service.call.position).to eq(2)
   end
@@ -49,9 +53,9 @@ RSpec.describe Litestream::ReplicaPosition do
   it "follows continuation tokens within the monitor budget" do
     client = double("monitor")
     expect(SwayBackupStorage).to receive(:client).with(monitor: true).and_return(client)
-    prefix = "litestream/test/ltx/"
+    prefix = "litestream/test/"
     bucket = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB")
-    file = double(key: "#{prefix}0/01-07.ltx", size: 32, last_modified: nil, etag: nil)
+    file = double(key: "#{prefix}0000/01-07.ltx", size: 32, last_modified: nil, etag: nil)
     expect(client).to receive(:list_objects_v2).with(bucket: bucket, prefix: prefix)
       .and_return(double(contents: [], is_truncated: true, next_continuation_token: "next"))
     expect(client).to receive(:list_objects_v2).with(bucket: bucket, prefix: prefix, continuation_token: "next")
@@ -62,7 +66,7 @@ RSpec.describe Litestream::ReplicaPosition do
   it "discards partial results when the fourth page is truncated" do
     client = double("monitor")
     allow(SwayBackupStorage).to receive(:client).and_return(client)
-    file = double(key: "litestream/test/ltx/0/01-ff.ltx", size: 32, last_modified: nil, etag: nil)
+    file = double(key: "litestream/test/0000/01-ff.ltx", size: 32, last_modified: nil, etag: nil)
     expect(client).to receive(:list_objects_v2).exactly(4).times do
       double(contents: [file], is_truncated: true, next_continuation_token: SecureRandom.hex)
     end
@@ -79,8 +83,8 @@ RSpec.describe Litestream::ReplicaPosition do
       service = described_class.new
       allow(service).to receive(:object_names).and_return(
         [
-          "litestream/test/ltx/1/0000000000000005-000000000000000a.ltx",
-          "litestream/test/ltx/2/0000000000000001-0000000000000003.ltx"
+          "litestream/test/0001/0000000000000005-000000000000000a.ltx",
+          "litestream/test/0002/0000000000000001-0000000000000003.ltx"
         ]
       )
 
@@ -94,9 +98,9 @@ RSpec.describe Litestream::ReplicaPosition do
       service = described_class.new
       allow(service).to receive(:object_names).and_return(
         [
-          "litestream/test/ltx/0/0000000000000001-0000000000000002.ltx",
-          "litestream/test/ltx/0/0000000000000003-0000000000000004.ltx",
-          "litestream/test/ltx/2/0000000000000005-00000000000003e8.ltx"
+          "litestream/test/0000/0000000000000001-0000000000000002.ltx",
+          "litestream/test/0000/0000000000000003-0000000000000004.ltx",
+          "litestream/test/0002/0000000000000005-00000000000003e8.ltx"
         ]
       )
 
@@ -110,8 +114,8 @@ RSpec.describe Litestream::ReplicaPosition do
       service = described_class.new
       allow(service).to receive(:object_names).and_return(
         [
-          "litestream/test/ltx/0/0000000000000001-0000000000000009",
-          "litestream/test/ltx/0/0000000000000001-0000000000000009.ltx"
+          "litestream/test/0000/0000000000000001-0000000000000009",
+          "litestream/test/0000/0000000000000001-0000000000000009.ltx"
         ]
       )
 
@@ -125,9 +129,9 @@ RSpec.describe Litestream::ReplicaPosition do
       service = described_class.new
       allow(service).to receive(:object_names).and_return(
         [
-          "litestream/test/ltx/0/", # a folder marker, not a file
-          "litestream/test/ltx/0/not-a-segment", # no extension
-          "litestream/test/ltx/0/zzzzzzzzzzzzzzzz-zzzzzzzzzzzzzzzz.ltx" # letters where the numbers belong
+          "litestream/test/0000/", # a folder marker, not a file
+          "litestream/test/0000/not-a-segment", # no extension
+          "litestream/test/0000/zzzzzzzzzzzzzzzz-zzzzzzzzzzzzzzzz.ltx" # letters where the numbers belong
         ]
       )
 
@@ -144,9 +148,9 @@ RSpec.describe Litestream::ReplicaPosition do
           # 16-digit padding. A pattern hard-coded to this one width would
           # match this line, silently drop the 8-digit line below, and
           # answer with the wrong (lower) number.
-          "litestream/test/ltx/1/0000000000000000-00000000f0000000.ltx",
+          "litestream/test/0001/0000000000000000-00000000f0000000.ltx",
           # 8-digit padding — the true highest value in this listing.
-          "litestream/test/ltx/3/00000000-ffffffff.ltx"
+          "litestream/test/0003/00000000-ffffffff.ltx"
         ]
       )
 

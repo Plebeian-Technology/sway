@@ -73,7 +73,7 @@ An empty listing is not a stall: a mistyped `SWAY_LITESTREAM_PATH` would otherwi
 
 The reader uses separate monitor credentials and requires the pinned S3 configuration. It accepts at most four pages within ten seconds, with one SDK attempt per page. Incomplete results count as unreadable. At one poll per minute the ceiling is 5,760 list requests per day before backoff. Its interface excludes upload, download and delete operations. A list-only identity keeps the monitor independent of the writer and restore credentials.
 
-Litestream 0.5's LTX layout, confirmed against the pinned 0.5.15 binary, is `<path>/ltx/<level>/<min>-<max>.ltx` — one folder per compaction level, min/max zero-padded hex transaction IDs (`docs/litestream-restore.md`'s `-txid` flag restores to "a specific hex transaction ID"). Retention prunes level 0 over time, so a segment can only be missing from level 0 — never absent from every level at once while the replica is healthy. `#call` therefore scans every level and keeps the highest max found anywhere, not just the one in the lowest-numbered folder.
+Litestream 0.5.15 stores S3 segments at `<path>/<level>/<min>-<max>.ltx`. Each level uses four lowercase hexadecimal digits directly under the configured prefix. Retention prunes level zero, so the reader compares hexadecimal transaction IDs across every level.
 
 ### Why SEGMENT_NAME_PATTERN is anchored on the tail
 
