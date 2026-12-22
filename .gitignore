@@ -230,3 +230,4 @@ deploy/config/sway.env
 
 # Local git worktrees
 /worktrees/
+.mcp.json
