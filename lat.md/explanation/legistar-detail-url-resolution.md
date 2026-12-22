@@ -45,6 +45,12 @@ The resolver incorporates `:head` into its retry methods (`RETRY_METHODS` and `R
 
 Under the absent-link architecture documented in [[unlinked-bill-presentation#Unlinked bill presentation]], returning `nil` ensures that unresolvable bills store null in the database rather than a misleading generic search URL, triggering clean fallback presentation across web and mobile readers.
 
+## Sharing public Gateway redirects
+
+The [[app/services/legistar/detail_url_resolver.rb#DetailUrlResolver]] uses the [[shared-bill-assets#Sharing public bill downloads|shared bill asset cache]] for 24 hours after a successful public Gateway redirect.
+
+Matter IDs are local to a Gateway host, so the cache key includes the host and matter ID. Shared reads and writes require the same host over HTTPS on port 443, the public detail page path, and a query containing only a positive numeric `ID` and a canonical `GUID`. This keeps credentials, extra query parameters and fragments out of shared storage. Failed resolutions stay eligible for another request. Disabled sharing and caller-supplied HTTP connections use the normal per-instance resolution path.
+
 ## Ingestion pipeline integration and fallback elimination
 
 During legislation ingestion, the pipeline resolves each matter's public detail URL before database records are created or updated, eliminating generic search fallbacks.

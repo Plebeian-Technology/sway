@@ -1,0 +1,6 @@
+class DetailUrlResolverSharedCacheSpecContext < Object
+  def assets: () -> singleton(Legislation::SharedBillAssets)
+  def host: () -> String
+  def path: () -> String
+  def public_url: () -> String
+end

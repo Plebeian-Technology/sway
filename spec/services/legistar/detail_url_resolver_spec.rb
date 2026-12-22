@@ -114,6 +114,84 @@ RSpec.describe Legistar::DetailUrlResolver do
       end
     end
 
+    context "with a shared public Gateway cache" do
+      # @type self: DetailUrlResolverSharedCacheSpecContext
+      let(:assets) { Legislation::SharedBillAssets }
+      let(:host) { "baltimore.legistar.com" }
+      let(:path) { "/LegislationDetail.aspx?ID=8135417&GUID=44D47DEC-EC78-4AD0-86B9-B02879001570" }
+      let(:public_url) { "https://#{host}#{path}" }
+
+      before do
+        allow(assets).to receive(:enabled?).and_return(true)
+        client = Aws::S3::Client.new(stub_responses: true, region: "us-east-1", access_key_id: "fixture", secret_access_key: "fixture")
+        stored = {} #: Hash[String, Hash[Symbol, String]]
+        allow(Legislation::SharedAssetStore).to receive(:open).and_return(Legislation::SharedAssetStore.new(client, "shared-test"))
+        allow(assets).to receive(:fetch).and_call_original
+        client.stub_responses(:get_object, ->(context) { stored.fetch(context.params.fetch(:key), "NoSuchKey") })
+        client.stub_responses(:put_object, lambda do |context|
+          params = context.params
+          key = params.fetch(:key)
+          entry = stored[key]
+          matches = entry ? params[:if_match] == entry.fetch(:etag) : params[:if_none_match] == "*"
+          if matches
+            etag = SecureRandom.hex
+            stored[key] = {etag: etag, body: params.fetch(:body)}
+            {etag: etag} #: Hash[Symbol, String]
+          else
+            "PreconditionFailed"
+          end
+        end)
+      end
+
+      it "reuses a public redirect across instances and scopes it to the Gateway tenant and matter" do
+        request = stub_request(:head, "https://#{host}/Gateway.aspx")
+          .with(query: {"M" => "L", "ID" => "10599"})
+          .to_return(status: 302, headers: {"Location" => path})
+        other_url = "https://seattle.legistar.com#{path}"
+        stub_request(:head, "https://seattle.legistar.com/Gateway.aspx")
+          .with(query: {"M" => "L", "ID" => "10599"})
+          .to_return(status: 302, headers: {"Location" => path})
+        stub_request(:head, "https://#{host}/Gateway.aspx")
+          .with(query: {"M" => "L", "ID" => "10600"})
+          .to_return(status: 404)
+
+        expect(described_class.resolve(10599)).to eq(public_url)
+        expect(described_class.resolve("10599", http_method: :get)).to eq(public_url)
+        expect(described_class.resolve(10599, host: "seattle.legistar.com")).to eq(other_url)
+        expect(described_class.resolve(10600)).to be_nil
+        expect(request).to have_been_requested.once
+        expect(assets).to have_received(:fetch).with(
+          kind: "legistar", provider: "legistar", key: "gateway-detail-url:#{host}:10599", ttl: 86_400,
+          max_bytes: anything, validate: anything
+        ).twice
+      end
+
+      it "only shares the canonical public URL and retries failures" do
+        request = stub_request(:head, "https://#{host}/Gateway.aspx")
+          .with(query: {"M" => "L", "ID" => "10599"})
+          .to_return(status: 404)
+          .then.to_return(status: 302, headers: {"Location" => "#{path}&token=private"})
+          .then.to_return(status: 302, headers: {"Location" => path})
+
+        expect(described_class.resolve(10599)).to be_nil
+        expect(described_class.resolve(10599)).to eq("#{public_url}&token=private")
+        expect(described_class.resolve(10599)).to eq(public_url)
+        expect(described_class.resolve(10599)).to eq(public_url)
+        expect(request).to have_been_requested.times(3)
+      end
+
+      it "bypasses the shared store for an injected connection or with sharing disabled" do
+        stub_request(:head, "https://#{host}/Gateway.aspx")
+          .with(query: {"M" => "L", "ID" => "10599"})
+          .to_return(status: 302, headers: {"Location" => path})
+
+        expect(described_class.resolve(10599, connection: Faraday.new("https://#{host}"))).to eq(public_url)
+        allow(assets).to receive(:enabled?).and_return(false)
+        expect(described_class.resolve(10599)).to eq(public_url)
+        expect(assets).not_to have_received(:fetch)
+      end
+    end
+
     context "when response is non-redirect (failure modes)" do
       it "returns nil and logs info on HTTP 200 OK (unavailable record)" do
         host = "baltimore.legistar.com"

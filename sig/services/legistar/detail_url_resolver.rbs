@@ -5,11 +5,14 @@ module Legistar
     DEFAULT_HOST: String
     GATEWAY_PATH: String
     REDIRECT_STATUSES: Array[Integer]
+    SHARED_URL_TTL: Integer
+    SHARED_URL_MAX_BYTES: Integer
     ID_MAX: Integer
     RETRY_METHODS: Array[Symbol]
     RETRY_OPTIONS: Sway::FaradayStack::retry_options
 
     @host: String
+    @injected_connection: bool
     @connection: Faraday::Connection
     @http_method: Symbol
     @cache: Hash[Integer, String]
@@ -22,10 +25,12 @@ module Legistar
 
     private
 
+    def resolve_with_cache: (Integer coerced_id) -> String?
     def execute_resolution: (Integer coerced_id) -> String?
     def coerce_id: (matter_id_input value) -> Integer?
     def valid_host?: (String host) -> bool
     def valid_destination_host?: (String? host) -> bool
+    def shareable_detail_url?: (String url) -> bool
     def valid_detail_url?: (String url) -> bool
   end
 end
