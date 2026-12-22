@@ -1,0 +1,29 @@
+module Legislation
+  class SharedBillAssets
+    KINDS: Array[String]
+    LEASE_SECONDS: Integer
+    HEADER_LIMIT: Integer
+    type validator = ^(String) -> boolish
+    @client: Aws::S3::Client
+    @location: {bucket: String, key: String}
+    @ttl: Integer
+    @limit: Integer
+    @validate: validator
+    @claim: String?
+    attr_reader checked_at: Integer
+    def self.enabled?: () -> bool
+    def self.fetch: (kind: String, key: String, ttl: Integer, provider: String, validate: validator, max_bytes: Integer, ?force: boolish, ?on_hit: (^(Integer) -> void)?) { () -> String? } -> String?
+    def self.connect: () -> SharedAssetStore?
+    def initialize: (SharedAssetStore, String, String, Integer, Integer, validator) -> void
+    def acquire: (boolish) -> String?
+    def populate: () { () -> String? } -> String?
+    private
+    def read: () -> [String, String?]
+    def pending?: (String, Integer) -> bool?
+    def unpack: (String, Integer) -> String?
+    def valid?: (String) -> boolish
+    def publish: (String?) -> void
+    def put: (String, String?) -> String?
+    def warn_failure: (StandardError) -> void
+  end
+end

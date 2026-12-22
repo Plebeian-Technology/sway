@@ -5,6 +5,7 @@ module Aws
         | ...
       def stub_responses: (:list_objects_v2, contents: Array[untyped], is_truncated: bool) -> void
         | (:put_object, StandardError) -> void
+        | (:put_object | :get_object, ^(untyped) -> (String | Hash[Symbol, String])) -> void
         | (:put_object | :get_object, *(String | Hash[Symbol, String])) -> void
       def api_requests: () -> Array[Hash[Symbol, untyped]]
     end

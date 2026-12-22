@@ -1,0 +1,6 @@
+class SharedBillAssetsSpecContext < Object
+  def objects: () -> Hash[String, Hash[Symbol, String]]
+  def client: () -> Aws::S3::Client
+  def store: () -> Legislation::SharedAssetStore
+  def options: () -> {kind: String, key: String, ttl: Integer, provider: String, max_bytes: Integer, validate: Legislation::SharedBillAssets::validator}
+end

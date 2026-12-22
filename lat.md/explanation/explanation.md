@@ -371,6 +371,7 @@ Why Sway is built the way it is. These pages carry every why-comment's reasoning
 - [Shared Inertia page props](inertia-page-props.md) — The global page-props type mirrors data that Rails shares with every Inertia page.
 - [Shared request error parameters](shared-error-params.md) — The shared \`params\` prop exposes only the locale id needed by the page, not arbitrary request values.
 - [Shared stylesheet entrypoint](shared-stylesheet-entrypoint.md) — The application stylesheet is its own Vite entrypoint rather than an import inside a JavaScript entrypoint, because a stylesheet imported by two JS entrypoints stops being linked on any page at all.
+- [Sharing public bill downloads](shared-bill-assets.md) — Development and production reuse validated provider results through a dedicated RustFS bucket.
 - [Shingle matching alongside physical-line matching](campaign-draft-shingle-matching.md) — \`Testimony::CampaignDraftFinder\` matched reused text at one grain only: the normalized PHYSICAL LINE.
 - [Signup address search browser tests](signup-address-search-browser-tests.md) — Browser tests assert address autocomplete error messaging, recovery, strict-box fallback, and submission when upstream Nominatim lookups fail.
 - [Signup passkey failure browser tests](signup-passkey-failure-browser-tests.md) — Browser examples verify passkey prompt dismissal retry, enrollment callback failure recovery, and unfinished account sign-in routing.
