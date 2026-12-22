@@ -3,6 +3,10 @@ version: "7.1"
 compose:
     files:
         - .dockerdev/compose.yml
+        # @lat: [[configure-shared-bill-assets#Enable in development]]
+        # <% unless ENV["SWAY_SHARED_BILL_ASSETS_DEV_DIR"].to_s.empty? %>
+        - .dockerdev/compose.shared-bill-assets.yml
+        # <% end %>
     project_name: sway
 
 interaction:

@@ -1,0 +1,15 @@
+x-shared-bill-assets: &shared-bill-assets
+    environment:
+        SHARED_BILL_ASSETS_DIRECTORY: /etc/sway/shared-bill-assets
+    volumes:
+        - type: bind
+          source: ${SWAY_SHARED_BILL_ASSETS_DEV_DIR:?Set the shared bill assets configuration directory}
+          target: /etc/sway/shared-bill-assets
+          read_only: true
+          bind:
+              create_host_path: false
+
+services:
+    rails: *shared-bill-assets
+    web: *shared-bill-assets
+    jobs: *shared-bill-assets

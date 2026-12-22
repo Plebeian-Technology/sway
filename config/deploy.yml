@@ -31,6 +31,8 @@
 # <% sway_gcs_bucket_legislation = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_LEGISLATION") %>
 # @lat: [[deploy-configuration#Private Litestream replica selection]]
 # <% sway_replica_target = SwayDeployConfig.litestream_s3_endpoint && SwayDeployConfig.litestream_target_id %>
+# @lat: [[configure-shared-bill-assets#Enable in production]]
+# <% sway_shared_bill_assets = SwayDeployConfig["SWAY_SHARED_BILL_ASSETS"] == "enabled" %>
 # <% sway_litestream_path = SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH") %>
 # <% rails_allowed_hosts = SwayDeployConfig.fetch("RAILS_ALLOWED_HOSTS") %>
 # @lat: [[well-known-controller-notes#Why the served hosts are configuration]]
@@ -52,11 +54,16 @@ servers:
         options:
             cpus: "2.0"
             # @lat: [[backup-storage#Role files]]
-            # <% if sway_replica_target %>
+            # <% if sway_replica_target || sway_shared_bill_assets %>
             mount:
+                # <% if sway_shared_bill_assets %>
+                - "type=bind,source=/etc/sway/shared-bill-assets,target=/etc/sway/shared-bill-assets,readonly"
+                # <% end %>
+                # <% if sway_replica_target %>
                 - "type=bind,source=/etc/sway/replica-ca.pem,target=/etc/sway/replica-ca.pem,readonly"
                 - "type=bind,source=/etc/sway/backup-target.env,target=/etc/sway/backup-target.env,readonly"
                 - "type=bind,source=/etc/sway/snapshot.json,target=/etc/sway/snapshot.json,readonly"
+                # <% end %>
             # <% end %>
             cap-drop: ["ALL"]
             security-opt: ["no-new-privileges:true"]
@@ -72,8 +79,12 @@ servers:
         options:
             cpus: "1.0"
             # @lat: [[backup-storage#Role files]]
-            # <% if sway_replica_target %>
+            # <% if sway_replica_target || sway_shared_bill_assets %>
             mount:
+                # <% if sway_shared_bill_assets %>
+                - "type=bind,source=/etc/sway/shared-bill-assets,target=/etc/sway/shared-bill-assets,readonly"
+                # <% end %>
+                # <% if sway_replica_target %>
                 - "type=bind,source=/etc/sway/replica-ca.pem,target=/etc/sway/replica-ca.pem,readonly"
                 - "type=bind,source=/etc/sway/backup-target.env,target=/etc/sway/backup-target.env,readonly"
                 - "type=bind,source=/etc/sway/snapshot.json,target=/etc/sway/snapshot.json,readonly"
@@ -83,6 +94,7 @@ servers:
                 # <% if SwayDeployConfig["SWAY_PROTON_STAGING"] == "enabled" %>
                 - "type=bind,source=/etc/sway/proton,target=/run/sway/proton,readonly"
                 - "type=bind,source=/var/lib/sway/proton-stage,target=/sway/proton-stage"
+                # <% end %>
                 # <% end %>
             # <% end %>
             cap-drop: ["ALL"]
@@ -180,6 +192,9 @@ x-rails-pulse-shared-env: &rails_pulse_shared_env
 env:
     clear:
         <<: *rails_pulse_shared_env
+        # <% if sway_shared_bill_assets %>
+        SHARED_BILL_ASSETS_DIRECTORY: "/etc/sway/shared-bill-assets"
+        # <% end %>
         # <% if sway_replica_target %>
         SWAY_DEPLOY_CONFIG_FILE: "/etc/sway/backup-target.env"
         SWAY_LITESTREAM_TARGET_ID: "<%= sway_replica_target %>"

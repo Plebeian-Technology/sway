@@ -13,6 +13,9 @@ module Sway
       attr_config legislation_http_proxy: nil
       coerce_types legislation_http_proxy: :string
 
+      attr_config shared_bill_assets_directory: nil
+      coerce_types shared_bill_assets_directory: :string
+
       attr_config legislation_root: nil
       coerce_types legislation_root: :string
 

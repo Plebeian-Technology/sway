@@ -1,0 +1,5 @@
+class SharedBillAssetsMountsSpecContext < Object
+  def directory: () -> String
+  def deploy: () -> Hash[String, untyped]
+  def dip: () -> Hash[String, untyped]
+end

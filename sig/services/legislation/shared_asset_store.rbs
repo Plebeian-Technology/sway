@@ -1,0 +1,25 @@
+module Legislation
+  class SharedAssetStore
+    CONFIG_KEYS: Array[String]
+    RESERVED_BUCKET_SETTINGS: Array[String]
+    TAILNET_RANGE: IPAddr
+    CLIENT_LOCK: Mutex
+
+    self.@settings: Sway::Settings::Legislation?
+    self.@store: SharedAssetStore?
+
+    attr_reader client: Aws::S3::Client
+    attr_reader bucket: String
+
+    def self.enabled?: () -> bool
+    def self.open: () -> SharedAssetStore?
+    def initialize: (Aws::S3::Client, String) -> void
+
+    private
+
+    def self.build: (String) -> SharedAssetStore
+    def self.read_config: (String) -> Hash[String, String]
+    def self.private_endpoint?: (String) -> bool
+    def self.dedicated_bucket?: (String) -> bool
+  end
+end

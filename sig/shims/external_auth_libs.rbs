@@ -367,11 +367,22 @@ end
 
 # @lat: [[rbs-signatures#Why a shim stops being a shim when the collection grows]]
 module Aws
+  class Credentials
+    def initialize: (String, String) -> void
+  end
+
   module S3
     module Errors
       class ServiceError < StandardError
         def code: () -> String
       end
+
+      class NoSuchKey < ServiceError
+      end
+    end
+
+    interface _ObjectResponse
+      def etag: () -> String?
     end
 
     interface _ListedObject
@@ -390,10 +401,11 @@ module Aws
     class Client
       def initialize: (endpoint: String, region: String, access_key_id: String, secret_access_key: String, force_path_style: bool, ssl_verify_peer: bool, retry_mode: String, max_attempts: Integer) -> void
         | (endpoint: String, region: String, access_key_id: String, secret_access_key: String, force_path_style: bool, ssl_verify_peer: bool, ssl_ca_bundle: String, retry_mode: String, max_attempts: Integer, http_open_timeout: Integer, http_read_timeout: Integer) -> void
+        | (endpoint: String, region: String, credentials: Aws::Credentials, force_path_style: bool, ssl_verify_peer: bool, ssl_ca_bundle: String, retry_mode: String, max_attempts: Integer, http_open_timeout: Integer, http_read_timeout: Integer) -> void
       def put_object: (bucket: String, key: String, body: IO, ?cache_control: String?) -> Object
-        | (bucket: String, key: String, body: String, if_none_match: String) -> Object
+        | (bucket: String, key: String, body: String, ?if_match: String, ?if_none_match: String) -> _ObjectResponse
       def get_object: (bucket: String, key: String, response_target: IO) -> Object
-        | (bucket: String, key: String) { (String) -> void } -> Object
+        | (bucket: String, key: String) { (String) -> void } -> _ObjectResponse
       def list_objects_v2: (bucket: String, prefix: String, ?continuation_token: String?) -> _ObjectPage
       def delete_object: (bucket: String, key: String) -> Object
     end

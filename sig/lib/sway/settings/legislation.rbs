@@ -8,6 +8,8 @@ module Sway::Settings
     def legistar_enabled?: () -> bool?
     def legislation_http_proxy: () -> String?
     def legislation_http_proxy=: (String) -> void
+    def shared_bill_assets_directory: () -> String?
+    def shared_bill_assets_directory=: (String) -> void
     def legislation_root: () -> String?
     def legislation_root=: (String) -> void
     def legislation_bills_raw_root: () -> String?

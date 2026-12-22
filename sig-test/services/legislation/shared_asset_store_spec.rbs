@@ -1,0 +1,6 @@
+class SharedAssetStoreSpecContext < Object
+  def directory: () -> String
+  def config_path: () -> String
+  def ca_path: () -> String
+  def configuration: () -> Hash[String, String]
+end
