@@ -12,5 +12,6 @@ module Legislation
 
     def check_access!: () -> void
     def save_reader: (String number, Integer id) -> bool
+    def download_reader: (String url) -> String
   end
 end

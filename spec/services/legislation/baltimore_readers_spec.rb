@@ -49,4 +49,44 @@ RSpec.describe Legislation::BaltimoreReaders do
       end
     end
   end
+
+  it "reuses matching shared extraction only for a PDF staged by the API collector" do
+    locale = create(:sway_locale, :baltimore)
+    bill = create(:bill, sway_locale: locale, external_id: "26-0277", extracted_text: nil)
+    shared = class_double("Legislation::SharedBillAssets").as_stubbed_const
+    Dir.mktmpdir do |root|
+      with_app_config(:legislation, legislation_root: root) do
+        dir = Pathname(root)
+        pdf = dir.join("26-0277.pdf")
+        pdf.write("%PDF-1.4")
+        digest = Digest::SHA256.file(pdf.to_s).hexdigest
+        provenance = dir.join("26-0277.api.sha256")
+        provenance.write(Digest::SHA256.hexdigest("another file"))
+        reader = described_class.new(dir)
+        text = "CITY OF BALTIMORE\nCOUNCIL BILL 26-0277\n(Second Reader)\nSECTION 1. BE IT ORDAINED, café permits"
+        extractor = instance_double(MupdfExtractor, call: text.sub("0277", "0278"))
+        allow(MupdfExtractor).to receive(:new).with(pdf.to_s).and_return(extractor)
+        expect(reader.import).to eq({"26-0277" => "unrecognized reader"})
+
+        provenance.write(digest)
+        expect(shared).to receive(:fetch).with(
+          kind: "text",
+          key: "baltimore/26-0277/#{digest}",
+          ttl: 30.days.to_i,
+          provider: "legistar",
+          validate: anything,
+          max_bytes: Legistar::AttachmentFetch::MAX_ATTACHMENT_BYTES
+        ) do |validate:, **|
+          expect(validate.call(text.sub("0277", "0278").b)).to be false
+          expect(validate.call(text.b + MupdfExtractor::OCR_PAGE_TRUNCATION_NOTICE)).to be false
+          expect(validate.call(text.b + "\xff".b)).to be false
+          expect(validate.call(text.b)).to be true
+          text.b
+        end
+        expect(reader.import).to eq({"26-0277" => "imported"})
+        expect(bill.reload.extracted_text).to eq(text)
+        expect(extractor).to have_received(:call).once
+      end
+    end
+  end
 end

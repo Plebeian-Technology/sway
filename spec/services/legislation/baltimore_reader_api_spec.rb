@@ -28,6 +28,31 @@ RSpec.describe Legislation::BaltimoreReaderApi do
     expect(@dir.join("26-0271.pdf").binread).to eq("%PDF-1.4")
     expect(list).to have_been_requested.once
     expect(file).to have_been_requested.once
+    expect(@dir.join("26-0271.api.sha256").read).to eq(Digest::SHA256.hexdigest("%PDF-1.4"))
+  end
+
+  it "stages a shared copy of the highest unambiguous reader after checking its official link" do
+    shared = class_double("Legislation::SharedBillAssets").as_stubbed_const
+    second_reader = pdf.sub("abc.pdf", "def.pdf")
+    stub_request(:get, endpoint).to_return(body: [
+      {"MatterAttachmentName" => "26-0271~1st Reader", "MatterAttachmentHyperlink" => pdf},
+      {"MatterAttachmentName" => "26-0271~2nd Reader", "MatterAttachmentHyperlink" => second_reader}
+    ].to_json)
+    expect(shared).to receive(:fetch).with(
+      kind: "reader",
+      key: second_reader,
+      ttl: 24.hours.to_i,
+      provider: "legistar",
+      validate: anything,
+      max_bytes: Legistar::AttachmentFetch::MAX_ATTACHMENT_BYTES
+    ) do |validate:, **|
+      expect(validate.call("<html>denied</html>")).to be false
+      expect(validate.call("%PDF-1.7")).to be true
+      "%PDF-1.7"
+    end
+
+    expect(api.fetch(missing)).to eq({})
+    expect(@dir.join("26-0271.pdf").binread).to eq("%PDF-1.7")
   end
 
   it "keeps the API token off attachment requests and stops on a download denial" do
@@ -59,6 +84,16 @@ RSpec.describe Legislation::BaltimoreReaderApi do
   it "sends missing reader links to the browser" do
     stub_request(:get, endpoint).to_return(body: "[]")
     expect(api.fetch(missing)).to eq(missing)
+  end
+
+  it "leaves invalid downloads for the browser without marking their provenance" do
+    stub_request(:get, endpoint).to_return(body: [
+      {"MatterAttachmentName" => "26-0271~1st Reader", "MatterAttachmentHyperlink" => pdf}
+    ].to_json)
+    stub_request(:get, pdf).to_return(body: "<html>Unavailable</html>")
+
+    expect(api.fetch(missing)).to eq(missing)
+    expect(@dir.children).to be_empty
   end
 
   [401, 403, 429].each do |status|

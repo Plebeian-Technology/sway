@@ -11,5 +11,8 @@ module Legislation
 
     def candidates: () -> Array[Bill]
     def import_reader: (Bill bill, String number, Pathname pdf) -> String
+    def extract_reader_text: (String number, Pathname pdf) -> String
+    def api_pdf_digest: (Pathname pdf) -> String?
+    def reader_error: (String text, String number) -> String?
   end
 end

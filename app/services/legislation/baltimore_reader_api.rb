@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "digest"
+
 module Legislation
   # @lat: [[baltimore-readers#Recover Baltimore bill text]]
   class BaltimoreReaderApi
@@ -65,15 +67,31 @@ module Legislation
       rank = links.keys.max
       return false unless rank && links.fetch(rank).size == 1
 
-      response = @download.call(links.fetch(rank).first.to_s)
+      url = links.fetch(rank).first.to_s
+      valid_pdf = ->(bytes) { bytes.start_with?("%PDF-") }
+      bytes = SharedBillAssets.fetch(
+        kind: "reader",
+        key: url,
+        ttl: 24.hours.to_i,
+        provider: "legistar",
+        validate: valid_pdf,
+        max_bytes: Legistar::AttachmentFetch::MAX_ATTACHMENT_BYTES
+      ) { download_reader(url) }
+      return false unless bytes && valid_pdf.call(bytes)
+
+      pdf = @directory.join("#{number}.pdf")
+      AtomicWrite.write(pdf) { |path| path.binwrite(bytes) }
+      AtomicWrite.write(pdf.sub_ext(".api.sha256")) { |path| path.write(Digest::SHA256.hexdigest(bytes)) }
+      true
+    end
+
+    def download_reader(url)
+      response = @download.call(url)
       unless response.status == 200
         raise Legistar::Client::HttpError.new(status: response.status, path: "reader PDF")
       end
-      bytes = response.body.to_s
-      return false unless bytes.start_with?("%PDF-")
 
-      AtomicWrite.write(@directory.join("#{number}.pdf")) { |path| path.binwrite(bytes) }
-      true
+      response.body.to_s
     end
   end
 end
