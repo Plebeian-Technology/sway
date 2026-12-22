@@ -15,6 +15,87 @@ RSpec.describe Legistar::Client do
     stub.to_return(status: status, body: body, headers: {"Content-Type" => "application/json"})
   end
 
+  describe "shared public discovery metadata" do
+    # @type self: LegistarClientSharedMetadataSpecContext
+    before { allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true) }
+
+    let(:matter) do
+      {"MatterId" => 1, "MatterFile" => "26-001", "MatterTitle" => "An ordinance",
+       "MatterTypeName" => "Ordinance", "MatterStatusName" => "In Committee", "MatterIntroDate" => "2026-01-02"}
+    end
+
+    it "reuses a validated Matters page only for the same discovery query" do
+      entries = {}
+      allow(Legislation::SharedBillAssets).to receive(:fetch) do |key:, validate:, **, &source|
+        # @type var source: ^() -> String
+        entries[key] ||= source.call.tap { |bytes| expect(validate.call(bytes)).to be(true) }
+      end
+      query = {"$filter" => "MatterTypeName eq 'Ordinance'", "$orderby" => "MatterId desc", "$top" => "10"}
+      source = stub_legistar("Matters", query: query, body: [matter].to_json)
+      other_source = stub_legistar("Matters", query: query.merge("$top" => "5"), body: [matter].to_json)
+
+      expect(client.matters(shared: true, filter: query.fetch("$filter"), orderby: "MatterId desc", top: 10)).to eq([matter])
+      expect(client.matters(shared: true, top: 10, orderby: "MatterId desc", filter: query.fetch("$filter"))).to eq([matter])
+      expect(client.matters(shared: true, filter: query.fetch("$filter"), orderby: "MatterId desc", top: 5)).to eq([matter])
+      expect(source).to have_been_requested.once
+      expect(other_source).to have_been_requested.once
+      expect(entries.size).to eq(2)
+    end
+
+    it "never shares authenticated requests, disabled Legistar requests, or default exact reads" do
+      expect(Legislation::SharedBillAssets).not_to receive(:fetch)
+      stub_legistar("Matters", body: [matter].to_json)
+      expect(client.matters).to eq([matter])
+
+      with_env("BALTIMORE_LEGISTAR_TOKEN" => "token") do
+        stub_legistar("Matters", query: {"token" => "token"}, body: [matter].to_json)
+        expect(client.matters(shared: true)).to eq([matter])
+      end
+
+      conn = Faraday.new("https://webapi.legistar.com", headers: {"Authorization" => "Bearer token"})
+      expect(described_class.new(connection: conn).matters(shared: true)).to eq([matter])
+
+      allow(Sway::Settings.legislation).to receive(:legistar_enabled).and_return(false)
+      expect { client.matters(shared: true) }.to raise_error(Legistar::Client::Error, /Legislation::ProviderGate::Deferred/)
+    end
+
+    it "shares only non-empty attachment rows for the requested matter at their source timestamp" do
+      attachment = {"MatterAttachmentId" => 3, "MatterAttachmentMatterId" => 1,
+                    "MatterAttachmentFileName" => "bill.pdf", "MatterAttachmentHyperlink" => "https://baltimore.legistar1.com/bill.pdf"}
+      checked_at = nil
+      expect(Legislation::SharedBillAssets).to receive(:fetch) do |validate:, on_hit:, ttl:, **|
+        expect(ttl).to eq(1.day.to_i)
+        expect(validate.call("[]")).to be(false)
+        expect(validate.call([attachment.merge("MatterAttachmentMatterId" => 2)].to_json)).to be(false)
+        expect(validate.call([attachment].to_json)).to be(true)
+        on_hit.call(123)
+        [attachment].to_json
+      end
+
+      Legislation::Traffic.track do
+        mark_checked_at = ->(value) { checked_at = value }
+        expect(client.matter_attachments(1, matter_fingerprint: "matter-version", on_shared_hit: mark_checked_at)).to eq([attachment])
+        expect(checked_at).to eq(123)
+
+        hearing_client = described_class.new
+        expect(hearing_client.matter_attachments(1)).to eq([attachment])
+        checked_at = nil
+        expect(hearing_client.matter_attachments(1, matter_fingerprint: "matter-version", on_shared_hit: mark_checked_at)).to eq([attachment])
+        expect(checked_at).to eq(123)
+      end
+    end
+
+    it "keeps a run-local attachment read out of the shared store" do
+      stub_legistar("Matters/1/Attachments", body: "[]")
+      expect(Legislation::SharedBillAssets).not_to receive(:fetch)
+
+      Legislation::Traffic.track do
+        expect(client.matter_attachments(1)).to eq([])
+        expect(client.matter_attachments(1, matter_fingerprint: "matter-version")).to eq([])
+      end
+    end
+  end
+
   describe "Baltimore access" do
     around { |example| with_env("BALTIMORE_LEGISTAR_TOKEN" => " test+token ") { example.run } }
 

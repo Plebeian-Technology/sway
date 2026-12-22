@@ -27,6 +27,50 @@ RSpec.describe Legislation::DocketCity do
     end
   end
 
+  it "shares a complete catalog without extending the source's expiry" do
+    allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true)
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    source = stub_request(:get, "#{url}?limit=200&page=1").to_return(body: {results: [row]}.to_json)
+    entries = {}
+    allow(Legislation::SharedBillAssets).to receive(:fetch) do |key:, ttl:, validate:, on_hit:, **, &load|
+      # @type var load: ^() -> String
+      bytes, checked_at = entries[key]
+      if bytes && Time.current.to_i - checked_at < ttl && validate.call(bytes)
+        on_hit.call(checked_at)
+        bytes
+      else
+        load.call.tap { |data| entries[key] = [data, Time.current.to_i] if validate.call(data) }
+      end
+    end
+
+    expected = client.matters
+    travel 50.minutes do
+      Rails.cache.clear
+      expect(client.matters).to eq(expected)
+      expect(source).to have_been_requested.once
+    end
+    travel 61.minutes do
+      expect(client.matters).to eq(expected)
+      expect(source).to have_been_requested.twice
+    end
+  end
+
+  it "rejects shared catalog rows with mismatched tenants or invalid identities and dates" do
+    allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true)
+    expect(Legislation::SharedBillAssets).to receive(:fetch) do |validate:, **, &load|
+      # @type var load: ^() -> String
+      [[], [row.merge("source_url" => gateway.sub("baltimore", "annapolismd") + "10757")],
+        [row.merge("title" => "")], [row.merge("intro_date" => "2026-02-30")],
+        [row, row.merge("source_url" => "#{gateway}10756")]].each do |rows|
+        expect(validate.call(rows.to_json)).to be(false)
+      end
+      load.call
+    end
+    stub_request(:get, "#{url}?limit=200&page=1").to_return(body: {results: [row]}.to_json)
+
+    expect(client.matters.first.fetch("MatterId")).to eq(10757)
+  end
+
   it "isolates catalogs by jurisdiction and configured Gateway client" do
     allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
     annapolis = described_class.new(jurisdiction: "md/annapolis", client: "annapolismd")

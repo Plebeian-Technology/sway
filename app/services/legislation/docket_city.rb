@@ -7,6 +7,8 @@ module Legislation
 
     PAGE_SIZE = 200
     MAX_PAGES = 20
+    CATALOG_TTL = 3600
+    CATALOG_FIELDS = %w[file_no title type status intro_date source_url slug passed_date].freeze
     SLUG = /\A[a-z0-9][a-z0-9_-]{0,199}\z/
 
     def self.direct?(config)
@@ -49,8 +51,13 @@ module Legislation
         return cached
       end
 
-      catalog = fetch_catalog(&deadline)
-      Rails.cache.write(@cache_key, catalog, expires_in: 1.hour)
+      catalog, checked_at = if SharedBillAssets.enabled?
+        shared_matters(&deadline)
+      else
+        [fetch_catalog(&deadline), nil]
+      end
+      ttl = checked_at ? CATALOG_TTL - (Time.current.to_f - checked_at) : CATALOG_TTL
+      Rails.cache.write(@cache_key, catalog, expires_in: ttl) if ttl.positive?
       catalog
     end
 
@@ -67,29 +74,64 @@ module Legislation
 
     private
 
-    def fetch_catalog
+    def shared_matters(&deadline)
+      catalog = nil #: Array[matter]?
+      checked_at = nil #: Integer?
+      payload = SharedBillAssets.fetch(
+        kind: "catalog", key: @cache_key, provider: "docket_city", ttl: CATALOG_TTL,
+        validate: ->(bytes) { !shared_catalog(bytes).nil? }, max_bytes: Traffic::MAX_CACHE_BYTES,
+        on_hit: ->(timestamp) { checked_at = timestamp }
+      ) do
+        rows = [] #: Array[Hash[String, String]]
+        catalog = fetch_catalog(source_rows: rows, &deadline)
+        JSON.generate(rows)
+      end
+      parsed = catalog || (shared_catalog(payload) if payload)
+      return [parsed, checked_at] if parsed
+
+      raise Error, "Invalid shared DocketCity catalog"
+    end
+
+    def fetch_catalog(source_rows: nil)
       records = {} #: Hash[Integer, matter]
       files = Set.new #: Set[String]
       1.upto(MAX_PAGES) do |page|
         yield if block_given?
         rows = fetch_page(page)
-        rows.each do |row|
-          next if row["file_no"].nil? || row["file_no"] == ""
-
-          id = matter_id(row["source_url"])
-          raise Error, "Duplicate DocketCity matter #{id}" if records.key?(id)
-
-          record = matter(row, id)
-          raise Error, "Duplicate DocketCity file number" unless files.add?(record.fetch("MatterFile").to_s)
-
-          records[id] = record
-        end
+        add_matters(rows, records, files, source_rows: source_rows)
         next if rows.size == PAGE_SIZE
         raise Error, "No numbered DocketCity matters" if records.empty?
 
         return records.values
       end
       raise Error, "DocketCity page limit exceeded"
+    end
+
+    def shared_catalog(bytes)
+      rows = JSON.parse(bytes)
+      return unless rows.is_a?(Array) && rows.size.between?(1, PAGE_SIZE * MAX_PAGES - 1)
+      return unless rows.all? { |row| row.is_a?(Hash) }
+
+      records = {} #: Hash[Integer, matter]
+      add_matters(rows, records, Set.new)
+      records.values if records.size == rows.size
+    rescue Error, JSON::ParserError
+      nil
+    end
+
+    def add_matters(rows, records, files, source_rows: nil)
+      rows.each do |row|
+        next if row["file_no"].nil? || row["file_no"] == ""
+
+        id = matter_id(row["source_url"])
+        raise Error, "Duplicate DocketCity matter #{id}" if records.key?(id)
+
+        record = matter(row, id)
+        raise Error, "Duplicate DocketCity file number" unless files.add?(record.fetch("MatterFile").to_s)
+
+        records[id] = record
+        source_rows&.push(row.slice(*CATALOG_FIELDS))
+      end
     end
 
     def fetch_page(page)

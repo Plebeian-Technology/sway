@@ -5,6 +5,8 @@ module Legislation
 
     PAGE_SIZE: Integer
     MAX_PAGES: Integer
+    CATALOG_TTL: Integer
+    CATALOG_FIELDS: Array[String]
     SLUG: Regexp
 
     type matter = Hash[String, Integer | String]
@@ -21,7 +23,10 @@ module Legislation
 
     private
 
-    def fetch_catalog: () ?{ () -> void } -> Array[matter]
+    def shared_matters: () ?{ () -> void } -> [Array[matter], Integer?]
+    def fetch_catalog: (?source_rows: Array[Hash[String, String]]?) ?{ () -> void } -> Array[matter]
+    def shared_catalog: (String bytes) -> Array[matter]?
+    def add_matters: (Array[Hash[String, String]] rows, Hash[Integer, matter] records, Set[String] files, ?source_rows: Array[Hash[String, String]]?) -> void
     def fetch_page: (Integer page) -> Array[Hash[String, String]]
     def matter_id: (Object? source) -> Integer
     def matter: (Hash[String, String] row, Integer id) -> matter

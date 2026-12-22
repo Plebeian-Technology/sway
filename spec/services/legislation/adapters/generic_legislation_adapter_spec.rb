@@ -500,11 +500,8 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
       dir = @tmp_root.join("HB0001")
       partial = "%PDF-1.4 incomplete bytes"
       stub_request(:get, url).to_return(body: partial)
-      expect(Legislation::SharedBillAssets).to receive(:fetch).with(hash_including(kind: "pdf")) do |validate:, **, &source|
-        expect(validate.call(partial)).to be(false)
-        expect(source.call).to be_nil
-        nil
-      end
+      expect(Legislation::BillPdfCache.shareable?(partial)).to be(false)
+      expect(Legislation::SharedBillAssets).to receive(:fetch).with(hash_including(kind: "pdf")).and_call_original
 
       adapter.download_pdf(dir, url, "hb0001f.pdf")
 

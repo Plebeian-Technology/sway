@@ -7,6 +7,9 @@ require "json"
 module Legistar
   class Client
     DEFAULT_CLIENT = "baltimore"
+    API_ORIGIN = "https://webapi.legistar.com"
+    MATTERS_TTL = 3600
+    MATTER_FIELDS = %w[MatterFile MatterTitle MatterTypeName MatterStatusName MatterIntroDate].freeze
 
     # @lat: [[hearing-attachment-discovery-internals#matter_id: why it is coerced strictly, twice]]
     ID_MAX = (2**31) - 1 #: Integer
@@ -46,13 +49,7 @@ module Legistar
       params = odata_params(odata_hash)
       token = baltimore_token
       params["token"] = token if token
-      traffic = Legislation::Traffic.current
-      event = resource.match?(%r{\AEvents/[0-9]+\z})
-      if traffic && (event || resource.end_with?("/Attachments", "/EventItems", "/Histories"))
-        key = Digest::SHA256.hexdigest([@conn.url_prefix.to_s, path, params.sort].to_json)
-        return traffic.legistar_read(key, expected: event ? Hash : Array) { request_json(path, params, token) }
-      end
-      request_json(path, params, token)
+      with_run_cache(resource, path, params) { request_json(path, params, token) }
     end
 
     def request_json(path, params, token)
@@ -90,9 +87,21 @@ module Legistar
 
     # @lat: [[legistar-client-design#Why only wrappers with real callers are kept]]
 
-    def matters(**odata) = get("Matters", **odata)
+    def matters(shared: false, **odata)
+      return get("Matters", **odata) unless shared
 
-    def matter_attachments(matter_id, **odata) = get("Matters/#{coerce_id!(matter_id)}/Attachments", **odata)
+      shared_collection("Matters", odata, ttl: MATTERS_TTL, validate: ->(rows) { valid_shared_matters?(rows, odata) })
+    end
+
+    def matter_attachments(matter_id, matter_fingerprint: nil, on_shared_hit: nil, **odata)
+      id = coerce_id!(matter_id)
+      resource = "Matters/#{id}/Attachments"
+      return get(resource, **odata) unless matter_fingerprint
+
+      shared_collection(resource, odata, ttl: Legislation::LegistarBillCache::DISCOVERY_MAX_AGE.to_i,
+        revision: matter_fingerprint, on_hit: on_shared_hit,
+        validate: ->(rows) { valid_shared_attachments?(rows, id) })
+    end
 
     def matter_histories(matter_id, **odata) = get("Matters/#{coerce_id!(matter_id)}/Histories", **odata)
 
@@ -105,12 +114,96 @@ module Legistar
 
     private
 
+    def with_run_cache(resource, path, params, on_hit: nil)
+      traffic = Legislation::Traffic.current
+      event = resource.match?(%r{\AEvents/[0-9]+\z})
+      if traffic && (event || resource.end_with?("/Attachments", "/EventItems", "/Histories"))
+        key = Digest::SHA256.hexdigest([@conn.url_prefix.to_s, path, params.sort].to_json)
+        return traffic.legistar_read(key, expected: event ? Hash : Array, on_hit: on_hit) do |remember_checked_at|
+          yield remember_checked_at
+        end
+      end
+      yield nil
+    end
+
+    # @lat: [[pipeline-request-traffic#Reusing public records]]
+    def shared_collection(resource, odata, ttl:, validate:, revision: nil, on_hit: nil)
+      unless Legislation::SharedBillAssets.enabled? && public_discovery_connection?(odata)
+        return get_raw(resource, odata)
+      end
+
+      path = "/v1/#{@client}/#{resource}"
+      params = odata_params(odata)
+      key = [API_ORIGIN, path, params.sort, revision].to_json
+      with_run_cache(resource, path, params, on_hit: on_hit) do |remember_checked_at|
+        shared_hit = ->(timestamp) do
+          remember_checked_at&.call(timestamp)
+          on_hit&.call(timestamp)
+        end
+        bytes = Legislation::SharedBillAssets.fetch(
+          kind: "legistar", key: key, ttl: ttl, provider: "legistar", max_bytes: Legislation::Traffic::MAX_CACHE_BYTES,
+          validate: ->(payload) { validate.call(JSON.parse(payload)) }, on_hit: shared_hit
+        ) do
+          JSON.generate(request_json(path, params, nil))
+        end
+        bytes ? JSON.parse(bytes) : raise(ParseError, "Missing shared Legistar response")
+      end
+    end
+
+    def public_discovery_connection?(odata)
+      return false unless Sway::Settings.legislation.legistar_enabled && @conn.url_prefix.origin == API_ORIGIN
+      return false if baltimore_token || @conn.url_prefix.userinfo || @conn.url_prefix.query || !@conn.params.empty?
+      return false unless @client.match?(/\A[a-z0-9][a-z0-9-]{0,62}\z/)
+      return false unless odata.keys.all? { |key| %i[filter orderby top].include?(key) }
+      return false if @conn.headers.keys.any? { |key| !%w[Accept Accept-Encoding User-Agent].any? { |header| header.casecmp?(key) } }
+
+      @conn.builder.handlers.all? do |handler|
+        [Faraday::Retry::Middleware, Legislation::TrafficMiddleware].include?(handler.klass)
+      end
+    end
+
+    def valid_shared_matters?(rows, odata)
+      return false unless distinct_records?(rows, "MatterId")
+      top = odata[:top]
+      return false if top.is_a?(Integer) && rows.size > top
+
+      ids = rows.pluck("MatterId")
+      upper_id = odata[:filter].to_s[/\AMatterId lt (\d+) and /, 1]
+      return false if upper_id && ids.any? { |id| id >= upper_id.to_i }
+      return false unless ids.each_cons(2).all? { |first, second| first > second }
+
+      return false unless rows.all? do |row|
+        MATTER_FIELDS.all? { |key| row[key].is_a?(String) && row[key].present? } &&
+          Legislation::Paths.external_id_segment(row["MatterFile"]) &&
+          Date.iso8601(row["MatterIntroDate"][0, 10])
+      end
+
+      rows.map { |row| row["MatterFile"].strip.upcase(:ascii) }.uniq.size == rows.size
+    rescue ArgumentError
+      false
+    end
+
+    def valid_shared_attachments?(rows, matter_id)
+      distinct_records?(rows, "MatterAttachmentId") && rows.all? do |row|
+        (!row.key?("MatterAttachmentMatterId") || row["MatterAttachmentMatterId"] == matter_id) &&
+          Legislation::Paths.upstream_file_name(row["MatterAttachmentFileName"]) &&
+          AttachmentUrl.allowed?(row["MatterAttachmentHyperlink"])
+      end
+    end
+
+    def distinct_records?(rows, id_key)
+      return false unless rows.is_a?(Array) && rows.any? && rows.all? { |row| row.is_a?(Hash) }
+
+      ids = rows.pluck(id_key)
+      ids.all? { |id| id.is_a?(Integer) && id.between?(1, ID_MAX) } && ids.uniq.size == ids.size
+    end
+
     # @lat: [[legistar-client-design#Baltimore API access]]
     def baltimore_token
       return unless @client == DEFAULT_CLIENT
 
       token = EnvSecret.read("BALTIMORE_LEGISTAR_TOKEN")
-      return unless token && @conn.url_prefix.origin == "https://webapi.legistar.com"
+      return unless token && @conn.url_prefix.origin == API_ORIGIN
 
       token
     end

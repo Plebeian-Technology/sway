@@ -99,6 +99,26 @@ RSpec.describe FetchBillsService do
       expect(a_request(:get, incremental_pdf_url)).to have_been_made.once
     end
 
+    it "preserves the source timestamp of a shared attachment result" do
+      source_checked_at = 30.minutes.ago.to_i
+      allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true)
+      allow(Legislation::SharedBillAssets).to receive(:fetch) do |kind:, key:, on_hit: nil, **, &source|
+        # @type var source: ^() -> String?
+        if kind == "legistar" && key.include?("/Matters/901/Attachments")
+          on_hit.call(source_checked_at)
+          [incremental_attachment].to_json
+        else
+          source.call
+        end
+      end
+
+      with_env("BALTIMORE_LEGISTAR_TOKEN" => nil) do
+        metadata = described_class.new(run: run).call.first
+        expect(metadata.dig(:legistar_discovery, :checked_at)).to eq(source_checked_at)
+      end
+      expect(a_request(:get, incremental_attachments_request)).not_to have_been_made
+    end
+
     it "finishes fetching the bill when its progress update fails" do
       stage = create(:pipeline_run_stage, :running, legislation_pipeline_run: run, stage_name: "fetch_bills")
       scope = {id: stage.id, status: "running"}

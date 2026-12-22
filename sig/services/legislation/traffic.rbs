@@ -4,7 +4,7 @@ module Legislation
     type counter = :requests | :cache_hits | :deferred_downloads | :blocked_requests
     MAX_CACHE_BYTES: Integer
     @run_id: Integer?
-    @cache: Hash[String, String]
+    @cache: Hash[String, [String, Integer]]
     @bytes: Integer
     attr_accessor stage: String
     def self.track: [T] (?LegislationPipelineRun?) { (Traffic) -> T } -> T
@@ -15,6 +15,6 @@ module Legislation
     def self.rows: (LegislationPipelineRun) -> Array[row]
     def initialize: (LegislationPipelineRun?) -> void
     def record: (String, counter) -> void
-    def legistar_read: (String, expected: Class) { () -> Legistar::Client::response } -> Legistar::Client::response
+    def legistar_read: (String, expected: Class, ?on_hit: (^(Integer) -> void)?) { (^(Integer) -> void) -> Legistar::Client::response } -> Legistar::Client::response
   end
 end

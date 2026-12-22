@@ -19,6 +19,9 @@ module Legistar
     type odata_options = Hash[Symbol | String, odata_value?]
 
     DEFAULT_CLIENT: String
+    API_ORIGIN: String
+    MATTERS_TTL: Integer
+    MATTER_FIELDS: Array[String]
     ID_MAX: Integer
 
     class Error < StandardError
@@ -55,8 +58,8 @@ module Legistar
     def get_raw: (String resource, odata_options odata) -> response
 
     # WS5.26: only the wrappers with real callers are kept.
-    def matters: (**odata_value? odata) -> response
-    def matter_attachments: (Integer | String matter_id, **odata_value? odata) -> response
+    def matters: (?shared: bool, **odata_value? odata) -> response
+    def matter_attachments: (Integer | String matter_id, ?matter_fingerprint: String?, ?on_shared_hit: (^(Integer) -> void)?, **odata_value? odata) -> response
     def matter_histories: (Integer | String matter_id, **odata_value? odata) -> response
     # A single-resource fetch by id (unlike the list/collection wrappers
     # above): #get's own contract says a single resource always parses to a
@@ -67,6 +70,12 @@ module Legistar
     private
 
     def request_json: (String, Hash[String, odata_value], String?) -> response
+    def with_run_cache: (String resource, String path, Hash[String, odata_value] params, ?on_hit: (^(Integer) -> void)?) { ((^(Integer) -> void)?) -> response } -> response
+    def shared_collection: (String resource, odata_options odata, ttl: Integer, validate: ^(untyped) -> boolish, ?revision: String?, ?on_hit: (^(Integer) -> void)?) -> response
+    def public_discovery_connection?: (odata_options odata) -> bool
+    def valid_shared_matters?: (untyped rows, odata_options odata) -> bool
+    def valid_shared_attachments?: (untyped rows, Integer matter_id) -> bool
+    def distinct_records?: (untyped rows, String id_key) -> bool
     def baltimore_token: () -> String?
 
     def odata_params: (odata_options odata) -> Hash[String, odata_value]

@@ -1,0 +1,3 @@
+class LegistarClientSharedMetadataSpecContext
+  def matter: () -> Hash[String, Integer | String]
+end
