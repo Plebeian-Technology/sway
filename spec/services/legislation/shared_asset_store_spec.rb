@@ -27,9 +27,16 @@ RSpec.describe Legislation::SharedAssetStore do
   end
 
   before do
+    allow(Rails.env).to receive(:test?).and_return(false)
     File.write(config_path, JSON.generate(configuration), perm: 0o600)
     FileUtils.cp(OpenSSL::X509::DEFAULT_CERT_FILE, ca_path)
     File.chmod(0o644, ca_path)
+  end
+
+  it "keeps test fixtures out of a mounted development bucket" do
+    allow(Rails.env).to receive(:test?).and_call_original
+    expect(described_class.enabled?).to be(false)
+    expect(described_class.open).to be_nil
   end
 
   it "disables sharing when the directory is unset" do

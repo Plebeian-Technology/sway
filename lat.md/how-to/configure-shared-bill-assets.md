@@ -23,7 +23,7 @@ Give each participating installation its own identity for the same dedicated buc
 
 ## Enable in development
 
-The optional [[.dockerdev/compose.shared-bill-assets.yml|Compose overlay]] mounts the configuration into the web and jobs services and one-off Rails commands.
+The optional [[.dockerdev/compose.shared-bill-assets.yml|Compose overlay]] mounts the configuration into the web and jobs services and one-off Rails commands. Rails ignores the mount in the test environment.
 
 1. Export `SWAY_SHARED_BILL_ASSETS_DEV_DIR` with the absolute host path to the configuration directory and run `dip run dev`. Keep the variable in the same shell for `dip run rails` commands and service restarts.
 2. Run the connection check below. To disable sharing, unset `SWAY_SHARED_BILL_ASSETS_DEV_DIR` and recreate the stack with `dip run dev`.

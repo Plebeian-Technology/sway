@@ -15,10 +15,12 @@ module Legislation
     attr_reader :client, :bucket
 
     def self.enabled?
-      !Sway::Settings.legislation.shared_bill_assets_directory.nil?
+      !Rails.env.test? && !Sway::Settings.legislation.shared_bill_assets_directory.nil?
     end
 
     def self.open
+      return if Rails.env.test?
+
       settings = Sway::Settings.legislation
       directory = settings.shared_bill_assets_directory
       return unless directory
