@@ -422,7 +422,7 @@ accessories:
     # @lat: [[deploy-configuration#What the deploy file decides#Why the monitoring accessories are capped and bound to private addresses]]
     beszel:
         service: beszel
-        image: henrygd/beszel:0.21.0
+        image: henrygd/beszel
         host: <%= sway_host %>
         volumes:
             - <%= sway_storage_dir %>/beszel:/beszel_data
