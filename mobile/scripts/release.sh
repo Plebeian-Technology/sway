@@ -23,6 +23,10 @@ fail() {
     exit 1
 }
 
+if ! $skip_build; then
+    bash "$here/check-assets.sh"
+fi
+
 step "Checking the working tree"
 if [ -n "$(git -C "$mobile" status --porcelain 2>/dev/null)" ]; then
     echo "working tree is dirty; the build fingerprint will not name a commit"

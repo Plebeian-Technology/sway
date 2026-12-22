@@ -9,6 +9,14 @@ This is a separate pnpm workspace. Run every command below from the repository r
 - The Rails backend running locally — see [Development](../README.md#development) in the root README. The app defaults to `https://localhost:3333`, which is the Caddy address the dev stack serves.
 - Xcode (iOS) or Android Studio (Android) for native builds. `expo start` alone needs neither.
 
+## Local artwork
+
+1. Before updating an older checkout, back up `mobile/assets/` outside the repository. Git can remove formerly tracked files when switching revisions. Restore the existing Sway artwork from that backup into the same paths on each build machine. Keep the font licenses with the fonts.
+2. Run `pnpm --dir mobile assets:check` to check the four Expo icon and splash inputs, logo, Baltimore flag and six fonts. Tests use fixtures and need no local artwork.
+3. Back up any hand edits to the native projects. From the root, run `pnpm --dir mobile run prebuild` to regenerate both platforms’ icons and splashes from the existing PNGs. Avoid clean prebuild on a modified project.
+4. For custom native artwork, restore the entire `mobile/ios/Sway/Images.xcassets/` catalog including each `Contents.json` and colorset. Restore Android resource folders under `mobile/android/app/src/main/res/` (`drawable*`, `mipmap*`, `raw*`, `font*`) and launcher background XML, including `drawable/ic_launcher_background.xml`. Merge custom files after prebuild and before compiling. Preserve strings, themes and file-sharing configuration. Expo generates these projects from tracked config and plugins. Local EAS builds regenerate them from the inputs selected by [the archive rules](../.easignore).
+5. Restore store artwork, source layouts and captures separately under `mobile/assets/store/`. Keep listing and review text in `mobile/store/`. Web previews in `public/images/mobile/` serve the public download page. Use `pnpm --dir mobile screenshots:render --skip-web` to leave web previews alone when rendering store screenshots. Back up existing captures first.
+
 ## Running
 
 ```zsh

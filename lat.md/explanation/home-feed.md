@@ -62,7 +62,7 @@ The web feed renders a Bill of the Month summary as formatted markdown, and both
 
 [[app/frontend/components/feed/FeedAvatar.tsx#FeedAvatar]] loads `/images/flags/<slug>.svg` for a locale item, using the `slug` that [[app/serializers/feed_item_resource.rb#FeedItemResource]] adds beside the short display `name`. That file is the locale's icon: each locale's `icon_url` points at it. Both feeds fall back to the text abbreviation when a locale has no flag file, as [[locale-flag-not-seal-design#Where flag files live]] allows.
 
-The mobile [[mobile/src/components/feed/FeedAvatar.tsx#FeedAvatar]] uses a [[mobile/assets/flags/baltimore-maryland-united_states.png|bundled raster copy]] of the [[public/images/flags/baltimore-maryland-united_states.svg|Baltimore City flag]] because the native SVG renderer can display the original as a black square. Other locale flags still load with `SvgUri` from the API host.
+The mobile [[mobile/src/components/feed/FeedAvatar.tsx#FeedAvatar]] uses a locally supplied raster copy of the [[public/images/flags/baltimore-maryland-united_states.svg|Baltimore City flag]] because the native SVG renderer can display the original as a black square. Other locale flags still load with `SvgUri` from the API host.
 
 ## Live feed updates
 

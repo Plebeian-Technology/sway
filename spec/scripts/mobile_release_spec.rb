@@ -59,6 +59,7 @@ RSpec.describe "mobile/scripts/release.sh" do
     stub_script("bin/security", "printf 'Zml4dHVyZQ=='")
     stub_script("bin/plutil", "cat")
     stub_script("bin/openssl", 'cat >/dev/null; printf "SHA1 Fingerprint=AA:BB\n"')
+    stub_script("mobile/scripts/check-assets.sh", "exit 0")
     stub_script("mobile/scripts/write-credentials-json.sh", "exit 0")
     stub_script("mobile/scripts/with-vault-env.sh", <<~SH)
       while [ "$1" != "--" ]; do shift; done
@@ -104,6 +105,14 @@ RSpec.describe "mobile/scripts/release.sh" do
     SH
     File.write(File.join(@repo, "other.txt"), "staged\n")
     git("add", "other.txt")
+  end
+
+  it "stops before signing when local artwork is missing" do
+    FileUtils.cp(Rails.root.join("mobile", "scripts", "check-assets.sh"), File.join(@repo, "mobile/scripts"))
+    output, status = release("ios")
+    expect(status).not_to be_success
+    expect(output).to include("Restore local artwork", "splash-icon.png")
+    expect(output).not_to include("Writing credentials")
   end
 
   it "commits the formatted iOS build number and preserves other staged paths" do

@@ -68,6 +68,14 @@ Push to phones runs on two Apple keys and one Firebase service account. Nothing 
 
 A waiver covers one finding: what it is, why the release ships without it, and where the remediation is tracked. A blanket waiver is not a waiver.
 
+## Restore local artwork
+
+A fresh checkout includes the Expo configuration. Build machines also need the local artwork listed in [[mobile/scripts/check-assets.sh]].
+
+1. Follow “Local artwork” in [[mobile/README.md]] to restore the original assets and regenerate native icons and splashes before building. [[.easignore]] selects runtime files for the local build archive.
+2. Restore the store icon and screenshots under `mobile/assets/store/`. Keep the product page header and search results PNGs in its `product-page/` folder. Preview each placement in App Store Connect.
+3. Check the steps in `mobile/store/app-store/app-review-information.txt` against the release build. Test the review account on a new device before entering its access details in App Store Connect. [[low-friction-voting#Web and mobile preview destinations|Preview Sway]] covers only signed-out features.
+
 ## Build and upload
 
 Builds compile and upload from the machine doing the release, and the binary reaches each store directly rather than through Expo's hosted submit service — [[local-store-uploads#Why the binary never passes through Expo]].
