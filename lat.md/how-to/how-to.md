@@ -39,3 +39,4 @@ Each guide is self-contained; this is only the order to approach an unfamiliar o
 1. Read the guide's opening paragraph for the constraint it works around.
 2. Follow the numbered steps without reordering them — several depend on the step before.
 3. Run the check the guide names at the end before treating the task as done.
+- [[collect-proton-snapshots]] — Schedule encrypted snapshot collection on a Mac.
