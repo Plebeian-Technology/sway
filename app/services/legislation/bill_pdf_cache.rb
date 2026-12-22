@@ -24,12 +24,16 @@ module Legislation
       checked_at = receipt&.[](:checked_at)
       return unless checked_at.is_a?(Integer) && checked_at <= Time.current.to_i
 
-      return unless path.binread(4) == FetchBillsService::PDF_MAGIC_BYTES
-      return unless Digest::SHA256.file(path.to_s).hexdigest == receipt&.[](:sha256)
+      checked_at if verified_digest(path, receipt)
+    end
 
-      checked_at
-    rescue SystemCallError, IOError
-      nil
+    def self.public_pdf_identity(path)
+      receipt = matching_receipt(path, nil, public_only: true)
+      provider = receipt&.[](:public_provider)
+      return unless provider.is_a?(String)
+
+      digest = verified_digest(path, receipt)
+      [provider, digest] if digest
     end
 
     def self.fresh?(checked_at)
@@ -40,23 +44,33 @@ module Legislation
       !matching_receipt(path, key).nil?
     end
 
-    def self.record(dir, key, bytes, stat)
+    def self.record(dir, key, bytes, stat, checked_at: Time.current.to_i, public_provider: nil)
       receipt = {
-        version: VERSION, checked_at: Time.current.to_i, key: key,
+        version: VERSION, checked_at: checked_at, key: key,
         size: stat.size, inode: stat.ino, mtime: stat.mtime.to_r.to_s,
         sha256: Digest::SHA256.hexdigest(bytes)
       }
+      receipt[:public_provider] = public_provider if public_provider
       AtomicWrite.write(dir.join(".bill-pdf.json")) { |tmp| tmp.write(JSON.generate(receipt)) }
     end
 
-    def self.matching_receipt(path, key)
-      return if key.nil?
+    def self.verified_digest(path, receipt)
+      expected = receipt&.[](:sha256)
+      return unless expected.is_a?(String) && path.binread(4) == FetchBillsService::PDF_MAGIC_BYTES
+
+      expected if Digest::SHA256.file(path.to_s).hexdigest == expected
+    rescue SystemCallError, IOError
+      nil
+    end
+
+    def self.matching_receipt(path, key, public_only: false)
+      return unless key || public_only
 
       stored = read_receipt(path.dirname)
       return unless stored
 
       receipt, recorded_at = stored
-      return unless receipt[:version] == VERSION && receipt[:key] == key
+      return unless receipt[:version] == VERSION && (public_only ? receipt[:public_provider] : receipt[:key] == key)
 
       stat = path.lstat
       return unless stat.file? && stat.size == receipt[:size]
@@ -80,6 +94,6 @@ module Legislation
     rescue JSON::ParserError, SystemCallError, IOError
       nil
     end
-    private_class_method :matching_receipt, :read_receipt
+    private_class_method :matching_receipt, :read_receipt, :verified_digest
   end
 end

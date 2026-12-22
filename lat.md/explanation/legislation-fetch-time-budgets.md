@@ -32,6 +32,18 @@ A cached PDF is reusable while the selected attachment and local file both match
 
 Maryland metadata records the selected PDF's cache key. Baltimore's successful attachment reconciliation records the selected attachment's fingerprint or the absence of a primary. [[app/services/legislation/paths.rb#Paths#preferred_bill_pdf|The PDF reader]] checks the receipt and file attributes for these selections, so deferred or failed downloads cannot expose earlier bytes under the same filename. An expired receipt can still establish the selected file's identity. Older receipts recorded the size and were written after the PDF, so a matching older receipt remains usable while the file modification time is at or before the receipt's. Legacy metadata can still name a local file, and the directory lookup supplies a PDF when legacy metadata has no valid filename.
 
+### Sharing verified upstream PDFs
+
+Configured workers share verified Baltimore, Maryland and Congress PDFs. A shared hit retains its original upstream check time, so copying a PDF between workers leaves the recheck deadline intact.
+
+[[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#download_pdf]] checks the public attachment URL before looking in the shared store. Baltimore keys include the attachment fingerprint and use the same protected fetch as a local download. Maryland and Congress key on the public PDF URL. Congress may try multiple official versions, so each successful download is stored under its own candidate URL. When a single-bill run needs a download, it reads upstream and refreshes the shared copy.
+
+### Sharing extracted bill text
+
+The pipeline shares complete extracted text only when the source PDF matches a download receipt from a public provider. Manual uploads and text supplied directly to the bill creator stay local.
+
+[[app/services/legislation/bill_text_cache.rb#BillTextCache#extract]] keys the output on the PDF digest and [[app/services/mupdf_extractor.rb#MupdfExtractor#TEXT_CACHE_VERSION|extractor version]]. The version changes when the expected output changes, so older results cannot mask the new behavior. The stage still writes the bill row and text artifact on a shared hit. A replacement PDF breaks its receipt match, and the stage extracts its text locally.
+
 ## Maryland bill PDF download order
 
 Maryland uses the session-specific PDF URL as its identity. Expired receipts still establish which PDFs were previously verified for that URL.

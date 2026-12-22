@@ -1,0 +1,9 @@
+module Legislation
+  module BillTextCache
+    MAX_AGE: ActiveSupport::Duration
+    MAX_BYTES: Integer
+
+    def self.extract: (Pathname pdf_path, ?force: bool) -> String
+    def self.shareable_text?: (String bytes) -> bool
+  end
+end

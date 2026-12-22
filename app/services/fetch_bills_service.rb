@@ -200,7 +200,7 @@ class FetchBillsService
         undiscovered << [bill.external_id, bill.sway_locale&.name]
       end
     elsif !pdf_present
-      adapter_for(bill.sway_locale).backfill_bill(bill, ready: ready, undiscovered: undiscovered, service: self)
+      adapter_for(bill.sway_locale).backfill_bill(bill, ready: ready, undiscovered: undiscovered, service: self, force: run.bill_id.present?)
     end
   end
 
@@ -476,7 +476,8 @@ class FetchBillsService
     filename = Legislation::Paths.upstream_file_name(metadata[:pdf_filename])
     return unless pdf_url.is_a?(String) && pdf_url.present? && filename
 
-    force_refresh = retrieval == :legistar && @run&.bill_id && sway_locale_name == Legislation::LegistarBillCache::LOCALE
+    explicit_bill = @run&.bill_id.present?
+    force_refresh = explicit_bill && retrieval == :legistar && sway_locale_name == Legislation::LegistarBillCache::LOCALE
     checked_at ||= Legislation::BillPdfCache.verified_at(dir, filename, cache_key) unless force_refresh
     if !force_refresh && Legislation::BillPdfCache.fresh?(checked_at)
       host = (retrieval == :legistar) ? "legistar" : URI.parse(pdf_url).host
@@ -485,7 +486,7 @@ class FetchBillsService
     end
 
     if download
-      adapter.download_pdf(dir, pdf_url, filename, connection: conn, cache_key: cache_key)
+      adapter.download_pdf(dir, pdf_url, filename, connection: conn, cache_key: cache_key, force: explicit_bill)
     else
       host = URI.parse(pdf_url).host
       Legislation::Traffic.defer_download(host) if host

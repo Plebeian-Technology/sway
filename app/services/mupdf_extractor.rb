@@ -9,6 +9,9 @@ require "uri"
 class MupdfExtractor
   include PdfSubprocessRunner
 
+  # @lat: [[legislation-fetch-time-budgets#Verified reuse of bill PDFs#Sharing extracted bill text]]
+  TEXT_CACHE_VERSION = 1
+
   # @lat: [[mupdf-preflight-tessdata-check#Why it moved out of the constructor]]
   class MissingTessdataError < RuntimeError
   end

@@ -17,6 +17,7 @@ class MupdfExtractor
   end
 
   MIN_NATIVE_CHARS: Integer
+  TEXT_CACHE_VERSION: Integer
   OCR_DPI: Integer
   OCR_DISABLED_SIGNATURE: String
 

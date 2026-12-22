@@ -676,7 +676,7 @@ class RunLegislationPipelineJob < ApplicationJob
     pdf_path = locate_pdf(bill)
 
     if pdf_path
-      text = MupdfExtractor.new(pdf_path.to_s).call
+      text = Legislation::BillTextCache.extract(pdf_path, force: bill_run.legislation_pipeline_run&.bill_id.present?)
       bill.update!(extracted_text: text)
       Legislation::ArtifactWriter.write(out_path, text, stage: "extract_text")
       nil #: Symbol?

@@ -935,6 +935,37 @@ RSpec.describe RunLegislationPipelineJob do
       end
     end
 
+    it "reuses extracted text only while the PDF matches a public download receipt" do
+      with_tmp_legislation_roots("shared-bill-text") do |raw_root, _text_root|
+        bill = create(:bill, external_id: "119-hr-42")
+        run = create(:legislation_pipeline_run, sway_locale: bill.sway_locale)
+        bill_run = create(:pipeline_run_bill, legislation_pipeline_run: run, bill_external_id: bill.external_id)
+        dir = Pathname.new(raw_root).join(bill.sway_locale.name, bill.external_id)
+        FileUtils.mkdir_p(dir)
+        pdf_path = dir.join("bill.pdf")
+        pdf = "%PDF-1.4 public PDF"
+        pdf_path.binwrite(pdf)
+        Legislation::BillPdfCache.record(dir, "public-download", pdf, pdf_path.lstat, public_provider: "www.govinfo.gov")
+        allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true)
+        expect(Legislation::SharedBillAssets).to receive(:fetch).with(hash_including(
+          kind: "text", key: "mupdf/1/#{Digest::SHA256.hexdigest(pdf)}", provider: "www.govinfo.gov"
+        )).once.and_return("Shared bill text".b)
+        extractor = instance_double(MupdfExtractor, call: "Text from the replacement PDF")
+        expect(MupdfExtractor).to receive(:new).with(pdf_path.to_s).once.and_return(extractor)
+
+        job = described_class.new
+        job.send(:execute_extract_text, bill_run)
+
+        expect(bill.reload.extracted_text).to eq("Shared bill text")
+        expect(Legislation::Paths.bill_text_file(bill.external_id, sway_locale: bill.sway_locale.name).read).to eq("Shared bill text")
+
+        pdf_path.binwrite("%PDF-1.4 private replacement")
+        job.send(:execute_extract_text, bill_run)
+
+        expect(bill.reload.extracted_text).to eq("Text from the replacement PDF")
+      end
+    end
+
     it "supplies usable text when extracted_text is already present on the bill record" do
       with_tmp_legislation_roots("wr-e-02") do |_raw_root, _text_root|
         bill = create(:bill, external_id: "PRESET-TEXT-1", extracted_text: "Pre-existing text from bill creator.")

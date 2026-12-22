@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
+require "digest"
 require "faraday"
 require "json"
 require "fileutils"
+require "uri"
 require "zlib"
 require "nokogiri"
 
@@ -14,6 +16,7 @@ module Legislation
 
       DEFAULT_MATTER_TYPE = "Ordinance"
       PAGE_SIZE = 1000
+      MAX_SHARED_PDF_BYTES = 32 * 1024 * 1024
       READER_NAME_PATTERN = /\b(\d+)(?:st|nd|rd|th)\s+reader\b/i
       FALLBACK_CLASSIFICATION_PREFERENCE = %i[bill_text undecided procedural ambiguous_bill_text testimony].freeze
 
@@ -223,7 +226,7 @@ module Legislation
         end
       end
 
-      def backfill_bill(bill, ready: nil, undiscovered: nil, service: nil)
+      def backfill_bill(bill, ready: nil, undiscovered: nil, service: nil, force: false)
         return if Legislation::DocketCity.direct?(@config)
 
         svc = service || @service
@@ -268,7 +271,7 @@ module Legislation
           pdf_filename = metadata[:pdf_filename].presence || "#{bill.external_id.downcase}.pdf"
           conn = @connection || (svc.respond_to?(:conn, true) ? svc.send(:conn) : nil) || default_connection
           cache_key = BillPdfCache.key(metadata, @retrieval)
-          download_pdf(dir, pdf_url, pdf_filename, connection: conn, cache_key: cache_key)
+          download_pdf(dir, pdf_url, pdf_filename, connection: conn, cache_key: cache_key, force: force)
           return
         end
 
@@ -313,7 +316,7 @@ module Legislation
         pdf_filename = metadata[:pdf_filename].presence || "#{bill.external_id.downcase}.pdf"
 
         begin
-          download_pdf(dir, pdf_url, pdf_filename, connection: conn, cache_key: cache_key)
+          download_pdf(dir, pdf_url, pdf_filename, connection: conn, cache_key: cache_key, force: force)
         rescue BillProcessingError => e
           SwayLogging.warn(
             "fetch_bills.backfill_bill_processing_error",
@@ -344,28 +347,18 @@ module Legislation
         end
       end
 
-      def download_pdf(dir, pdf_url, pdf_filename, connection: nil, cache_key: nil)
+      # @lat: [[legislation-fetch-time-budgets#Verified reuse of bill PDFs#Sharing verified upstream PDFs]]
+      def download_pdf(dir, pdf_url, pdf_filename, connection: nil, cache_key: nil, force: false)
         sanitized_name = Legislation::Paths.upstream_file_name(pdf_filename)
         return nil if sanitized_name.nil?
 
         FileUtils.mkdir_p(dir)
         path = dir.join(sanitized_name)
         conn = connection || @connection || Sway::FaradayStack.plain
-        response =
-          begin
-            if @retrieval == :legistar
-              Legistar::AttachmentFetch.new(connection: conn).call(pdf_url)
-            elsif pdf_url.present?
-              conn.get(pdf_url)
-            end
-          rescue Faraday::Error, Legistar::AttachmentFetch::Rejected => e
-            SwayLogging.warn("[GenericLegislationAdapter] refusing bill PDF download: #{e.message}")
-            nil
-          end
-
         chosen_url = pdf_url
+        bytes, status, provider, checked_at = fetch_pdf_candidate(conn, pdf_url, cache_key: cache_key, force: force)
 
-        unless pdf_response?(response)
+        unless bytes
           match = dir.basename.to_s.match(/\A(\d+)-([a-zA-Z]+)-(\d+)\z/) ||
             sanitized_name.match(/\A(\d+)-([a-zA-Z]+)-(\d+)\.pdf\z/)
           if match
@@ -376,45 +369,110 @@ module Legislation
             candidates = published_pdf_urls(conn, congress, type, number)
             candidates << self.class.introduced_pdf_url(congress, type, number)
             candidates.uniq.reject { |u| u == pdf_url }.each do |url|
-              res = begin
-                conn.get(url)
-              rescue Faraday::Error
-                nil
-              end
-              next unless pdf_response?(res)
+              bytes, _, provider, checked_at = fetch_pdf_candidate(conn, url, cache_key: nil, force: force)
+              next unless bytes
 
-              response = res
               chosen_url = url
               break
             end
 
-            unless pdf_response?(response)
-              reason = response ? "HTTP #{response.status} without usable PDF bytes" : "network request failed"
+            unless bytes
+              reason = status ? "HTTP #{status} without usable PDF bytes" : "network request failed"
               raise BillProcessingError, "fetch_bills: no usable Congress PDF for #{external_id} (#{reason})"
             end
           end
         end
 
-        return nil unless pdf_response?(response)
+        return nil unless bytes
 
-        bytes = response.body.to_s
-        written = if @retrieval == :legistar || cache_key
-          stat = nil #: File::Stat?
-          Legislation::AtomicWrite.write(path) do |tmp|
-            tmp.binwrite(bytes)
-            stat = tmp.lstat if cache_key
-          end
-          if cache_key && chosen_url == pdf_url && stat.is_a?(File::Stat)
-            BillPdfCache.record(dir, cache_key, bytes, stat)
-          end
-          bytes.bytesize
-        else
-          File.binwrite(path, bytes)
+        receipt_key = cache_key if chosen_url == pdf_url
+        receipt_key ||= Digest::SHA256.hexdigest(chosen_url) if provider && chosen_url
+        stat = nil #: File::Stat?
+        Legislation::AtomicWrite.write(path) do |tmp|
+          tmp.binwrite(bytes)
+          stat = tmp.lstat if receipt_key
+        end
+        if receipt_key && stat.is_a?(File::Stat)
+          BillPdfCache.record(dir, receipt_key, bytes, stat, checked_at: checked_at, public_provider: provider)
         end
 
-        update_metadata_pdf_url(dir, chosen_url) if chosen_url != pdf_url
-        written
+        update_metadata_pdf_url(dir, chosen_url) if chosen_url && chosen_url != pdf_url
+        bytes.bytesize
       end
+
+      def fetch_pdf_candidate(conn, url, cache_key:, force:)
+        return [nil, nil, nil, Time.current.to_i] if url.nil?
+
+        provider = public_pdf_provider(url)
+        key = (@retrieval == :legistar) ? cache_key : Digest::SHA256.hexdigest(url) if provider
+        response = nil #: Faraday::Response?
+        if provider && key
+          checked_at = nil #: Integer?
+          bytes = SharedBillAssets.fetch(
+            kind: "pdf", key: key, ttl: BillPdfCache::MAX_AGE.to_i, provider: provider, max_bytes: MAX_SHARED_PDF_BYTES,
+            validate: ->(body) { shareable_pdf?(body) }, force: force,
+            on_hit: ->(timestamp) { checked_at = timestamp }
+          ) do
+            response = request_pdf(conn, url)
+            if response && pdf_response?(response) && public_pdf_provider(response.env.url.to_s) == provider && shareable_pdf?(response.body.to_s)
+              response.body.to_s
+            end
+          end
+          return [bytes, nil, provider, checked_at || Time.current.to_i] if bytes
+        else
+          response = request_pdf(conn, url)
+        end
+
+        local_bytes = response.body.to_s if response && pdf_response?(response)
+        [local_bytes, response&.status, nil, Time.current.to_i]
+      end
+
+      def shareable_pdf?(body)
+        return false if body.bytesize > MAX_SHARED_PDF_BYTES || !body.byteslice(0, 9).to_s.b.match?(/\A%PDF-\d\.\d\b/)
+
+        tail = body.byteslice(-[1024, body.bytesize].min, 1024).to_s.b
+        tail.match?(/%%EOF[\x00\t\n\f\r ]*\z/)
+      end
+
+      def request_pdf(conn, url)
+        if @retrieval == :legistar
+          Legistar::AttachmentFetch.new(connection: conn).call(url)
+        elsif url.present?
+          conn.get(url)
+        end
+      rescue Faraday::Error, Legistar::AttachmentFetch::Rejected => e
+        SwayLogging.warn("[GenericLegislationAdapter] refusing bill PDF download: #{e.message}")
+        nil
+      end
+
+      def public_pdf_provider(url)
+        uri = URI.parse(url)
+        return unless uri.is_a?(URI::HTTPS) && uri.port == 443 && uri.userinfo.nil? && uri.fragment.nil?
+
+        host = uri.host.to_s.downcase
+        path = uri.path
+        return unless path
+
+        if @retrieval == :legistar && %w[baltimore.legistar.com baltimore.legistar1.com].include?(host)
+          public_attachment = path.casecmp?("/View.ashx") && uri.query&.match?(/\A(?:M=F&ID=\d+|ID=\d+&M=F)\z/i)
+          return "legistar" if public_attachment || (uri.query.nil? && path.end_with?(".pdf"))
+        end
+        return unless uri.query.nil?
+
+        case @retrieval
+        when :generic_html
+          host if host == "mgaleg.maryland.gov" && path.match?(%r{\A/[a-z0-9]+/bills/[a-z]{2}/[a-z0-9]+\.pdf\z}i)
+        when :congress_dot_gov, :congress
+          if host == "www.govinfo.gov" && path.match?(%r{\A/content/pkg/(BILLS-[a-z0-9]+)/pdf/\1\.pdf\z}i)
+            host
+          elsif host == "www.congress.gov" && path.match?(%r{\A/\d+/bills/[a-z0-9]+/BILLS-[a-z0-9]+\.pdf\z}i)
+            host
+          end
+        end
+      rescue URI::Error
+        nil
+      end
+      private :fetch_pdf_candidate, :request_pdf, :public_pdf_provider, :shareable_pdf?
 
       def pdf_response?(response)
         return false if response.nil?
@@ -620,10 +678,12 @@ module Legislation
         end
 
         metadatas = begin
-          matters = fetch_all_legistar_matters(conn, sway_locale)
+          bulk = target_id.nil?
+          shared = bulk && SharedBillAssets.enabled?
+          matters = fetch_all_legistar_matters(conn, sway_locale, shared: shared)
           matters = with_stored_file_numbers(matters, sway_locale, target_id: target_id)
           ordered = Legislation::BillOrdering.sort_legistar_matters_newest_first(matters)
-          build_legistar_metadatas_within_budget(ordered, sway_locale, start_time, budget_seconds, bulk: target_id.nil?)
+          build_legistar_metadatas_within_budget(ordered, sway_locale, start_time, budget_seconds, bulk: bulk, shared: shared)
         rescue Legistar::Client::Error => e
           docket_city_metadata(sway_locale, error: e, external_id: target_id, start_time: start_time, budget_seconds: budget_seconds)
         end
@@ -700,14 +760,15 @@ module Legislation
         selected.one? ? selected : []
       end
 
-      def legistar_matters(sway_locale, **options)
-        rows = legistar_client(sway_locale).get("Matters", **options)
+      def legistar_matters(sway_locale, shared: false, **options)
+        client = legistar_client(sway_locale)
+        rows = shared ? client.matters(shared: true, **options) : client.get("Matters", **options)
         return rows if rows.is_a?(Array)
 
         raise Legistar::Client::ParseError, "Expected a Legistar Matters array"
       end
 
-      def fetch_all_legistar_matters(conn, sway_locale)
+      def fetch_all_legistar_matters(conn, sway_locale, shared: false)
         years = [Time.current.year - 1, Time.current.year]
         min_year = years.min
         max_year = years.max + 1
@@ -725,7 +786,7 @@ module Legislation
         last_id = nil #: Integer?
         loop do
           page_filter = last_id ? "MatterId lt #{last_id} and #{filter_str}" : filter_str
-          page = legistar_matters(sway_locale, filter: page_filter, orderby: "MatterId desc", top: PAGE_SIZE)
+          page = legistar_matters(sway_locale, shared: shared, filter: page_filter, orderby: "MatterId desc", top: PAGE_SIZE)
           break if page.empty?
 
           rows = page.select { |row| row.is_a?(Hash) }
@@ -740,7 +801,7 @@ module Legislation
         matters
       end
 
-      def build_legistar_metadatas_within_budget(matters, sway_locale, start_time, budget_seconds, bulk:)
+      def build_legistar_metadatas_within_budget(matters, sway_locale, start_time, budget_seconds, bulk:, shared: false)
         budget_spent = false
         baltimore = sway_locale&.name == Legislation::LegistarBillCache::LOCALE
         reconcile = baltimore && bulk
@@ -773,13 +834,19 @@ module Legislation
             next
           end
 
-          results[index] = build_legistar_metadata(matter, sway_locale, cache_discovery: baltimore, previous: previous)
+          results[index] = build_legistar_metadata(matter, sway_locale, cache_discovery: baltimore,
+            share_attachments: shared, previous: previous)
         end
         results.compact
       end
 
-      def legistar_attachments(matter_id, sway_locale)
-        parsed = legistar_client(sway_locale).matter_attachments(matter_id)
+      def legistar_attachments(matter_id, sway_locale, matter_fingerprint: nil, &on_shared_hit)
+        client = legistar_client(sway_locale)
+        parsed = if matter_fingerprint
+          client.matter_attachments(matter_id, matter_fingerprint: matter_fingerprint, on_shared_hit: on_shared_hit)
+        else
+          client.matter_attachments(matter_id)
+        end
         return unless parsed.is_a?(Array)
 
         attachments = parsed.select { |raw| raw.is_a?(::Hash) }
@@ -789,7 +856,7 @@ module Legislation
         nil
       end
 
-      def build_legistar_metadata(matter, sway_locale, source: nil, cache_discovery: false, previous: nil)
+      def build_legistar_metadata(matter, sway_locale, source: nil, cache_discovery: false, share_attachments: false, previous: nil)
         matter_type = matter["MatterTypeName"].to_s
         types = accepted_matter_types(sway_locale)
         return nil if types.present? && !types.include?(matter_type)
@@ -800,7 +867,13 @@ module Legislation
         return nil if external_id.nil?
         return nil unless matter_id_raw.is_a?(Integer)
 
-        attachments = legistar_attachments(matter_id_raw, sway_locale) unless source
+        shared_checked_at = nil #: Integer?
+        unless source
+          fingerprint = Legislation::LegistarBillCache.fingerprint(matter) if share_attachments
+          attachments = legistar_attachments(matter_id_raw, sway_locale, matter_fingerprint: fingerprint) do |checked_at|
+            shared_checked_at = checked_at
+          end
+        end
         primary = select_primary_attachment(attachments || [], sway_locale)
 
         pdf_url_raw = attachments ? primary&.[]("MatterAttachmentHyperlink") : previous&.[](:pdf_url)
@@ -829,7 +902,9 @@ module Legislation
         passed_date = matter["DocketCityPassedDate"]
         metadata[:docket_city_passed_date] = passed_date if source == "docket_city" && passed_date.is_a?(String)
         if cache_discovery && attachments
-          metadata[:legistar_discovery] = Legislation::LegistarBillCache.discovery(matter, primary)
+          discovery = Legislation::LegistarBillCache.discovery(matter, primary)
+          discovery[:checked_at] = shared_checked_at if shared_checked_at
+          metadata[:legistar_discovery] = discovery
         elsif attachments.nil? && previous&.[](:legistar_discovery)
           metadata[:legistar_discovery] = previous[:legistar_discovery]
         end

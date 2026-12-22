@@ -433,6 +433,99 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
   end
 
   describe "#download_pdf" do
+    it "writes a shared Maryland PDF with the original upstream check time" do
+      url = "https://mgaleg.maryland.gov/2026RS/bills/hb/hb0001f.pdf"
+      adapter = described_class.new({retrieval: :generic_html})
+      dir = @tmp_root.join("HB0001")
+      key = Legislation::BillPdfCache.key({pdf_url: url}, :generic_html)
+      checked_at = 3.days.ago.to_i
+      expect(Legislation::SharedBillAssets).to receive(:fetch).with(
+        kind: "pdf", key: key, provider: "mgaleg.maryland.gov",
+        ttl: Legislation::BillPdfCache::MAX_AGE.to_i, max_bytes: kind_of(Integer),
+        validate: kind_of(Proc), on_hit: kind_of(Proc), force: false
+      ) do |on_hit:, **|
+        on_hit.call(checked_at)
+        pdf_fixture
+      end
+
+      adapter.download_pdf(dir, url, "hb0001f.pdf", cache_key: key)
+
+      expect(dir.join("hb0001f.pdf").binread).to eq(pdf_fixture)
+      expect(Legislation::BillPdfCache.verified_at(dir, "hb0001f.pdf", key)).to eq(checked_at)
+      expect(a_request(:get, url)).not_to have_been_made
+    end
+
+    it "keys a repaired Congress PDF on the published URL and forwards force refresh" do
+      first = "https://www.govinfo.gov/content/pkg/BILLS-119hr11234ih/pdf/BILLS-119hr11234ih.pdf"
+      published = "https://www.govinfo.gov/content/pkg/BILLS-119hr11234eh/pdf/BILLS-119hr11234eh.pdf"
+      conn = Faraday.new("https://api.congress.gov/v3")
+      adapter = described_class.new({retrieval: :congress_dot_gov}, connection: conn)
+      dir = @tmp_root.join("119-hr-11234")
+      FileUtils.mkdir_p(dir)
+      File.write(dir.join("metadata.json"), JSON.generate(pdf_url: first, title: "An example bill"))
+      stub_request(:get, first).to_return(status: 404)
+      stub_request(:get, "https://api.congress.gov/v3/bill/119/hr/11234/text?format=json").to_return(
+        body: JSON.generate(textVersions: [{formats: [{type: "PDF", url: published}]}])
+      )
+      stub_request(:get, published).to_return(body: pdf_fixture)
+      expect(Legislation::SharedBillAssets).to receive(:fetch).with(
+        hash_including(kind: "pdf", key: Digest::SHA256.hexdigest(first), provider: "www.govinfo.gov", force: true)
+      ).ordered.and_yield
+      expect(Legislation::SharedBillAssets).to receive(:fetch).with(
+        hash_including(kind: "pdf", key: Digest::SHA256.hexdigest(published), provider: "www.govinfo.gov", force: true)
+      ).ordered.and_yield
+
+      adapter.download_pdf(dir, first, "119-hr-11234.pdf", force: true)
+
+      expect(dir.join("119-hr-11234.pdf").binread).to eq(pdf_fixture)
+      expect(JSON.parse(dir.join("metadata.json").read)).to eq("pdf_url" => published, "title" => "An example bill")
+    end
+
+    it "keeps PDFs with signed URLs local" do
+      url = "https://mgaleg.maryland.gov/2026RS/bills/hb/hb0001f.pdf?token=example"
+      adapter = described_class.new({retrieval: :generic_html})
+      dir = @tmp_root.join("HB0001")
+      stub_request(:get, url).to_return(body: pdf_fixture)
+      expect(Legislation::SharedBillAssets).not_to receive(:fetch)
+
+      adapter.download_pdf(dir, url, "hb0001f.pdf")
+
+      expect(dir.join("hb0001f.pdf").binread).to eq(pdf_fixture)
+      expect(Legislation::BillPdfCache.public_pdf_identity(dir.join("hb0001f.pdf"))).to be_nil
+    end
+
+    it "keeps an incomplete official PDF local" do
+      url = "https://mgaleg.maryland.gov/2026RS/bills/hb/hb0001f.pdf"
+      adapter = described_class.new({retrieval: :generic_html})
+      dir = @tmp_root.join("HB0001")
+      partial = "%PDF-1.4 incomplete bytes"
+      stub_request(:get, url).to_return(body: partial)
+      expect(Legislation::SharedBillAssets).to receive(:fetch).with(hash_including(kind: "pdf")) do |validate:, **, &source|
+        expect(validate.call(partial)).to be(false)
+        expect(source.call).to be_nil
+        nil
+      end
+
+      adapter.download_pdf(dir, url, "hb0001f.pdf")
+
+      expect(dir.join("hb0001f.pdf").binread).to eq(partial)
+      expect(Legislation::BillPdfCache.public_pdf_identity(dir.join("hb0001f.pdf"))).to be_nil
+    end
+
+    it "reuses a Baltimore primary attachment by its discovery fingerprint" do
+      url = "https://baltimore.legistar1.com/View.ashx?M=F&ID=1234"
+      adapter = described_class.new({retrieval: :legistar})
+      dir = @tmp_root.join("26-0001")
+      key = Legislation::BillPdfCache.key({external_id: "26-0001", pdf_url: url, legistar_discovery: {attachment: "version"}}, :legistar)
+      expect(Legislation::SharedBillAssets).to receive(:fetch).with(hash_including(kind: "pdf", provider: "legistar", key: key))
+        .and_return(pdf_fixture)
+
+      adapter.download_pdf(dir, url, "reader.pdf", cache_key: key)
+
+      expect(dir.join("reader.pdf").binread).to eq(pdf_fixture)
+      expect(a_request(:get, url)).not_to have_been_made
+    end
+
     it "raises BillProcessingError with status diagnostic when no Congress PDF candidate succeeds" do
       congress_locale = create(:sway_locale, :congress)
       stubs = Faraday::Adapter::Test::Stubs.new
