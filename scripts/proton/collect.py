@@ -84,8 +84,9 @@ def sync_root():
     root = (Path.home() / "ProtonDrive").resolve(strict=True)
     require(root.parent == Path.home() / "Library/CloudStorage" and root.name.startswith("ProtonDrive-"))
     folder(root)
-    require(os.access(root, os.R_OK | os.W_OK | os.X_OK))
     with os.scandir(root):
+        if not os.access(root, os.R_OK | os.W_OK | os.X_OK):
+            raise PermissionError()
         return root
 
 
