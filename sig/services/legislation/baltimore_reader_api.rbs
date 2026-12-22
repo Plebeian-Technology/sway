@@ -10,6 +10,7 @@ module Legislation
 
     private
 
+    def staged?: (String number) -> bool
     def check_access!: () -> void
     def save_reader: (String number, Integer id) -> bool
     def download_reader: (String url) -> String

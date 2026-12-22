@@ -15,7 +15,6 @@ module Legislation
 
       DEFAULT_MATTER_TYPE: String
       PAGE_SIZE: Integer
-      MAX_SHARED_PDF_BYTES: Integer
       READER_NAME_PATTERN: Regexp
       FALLBACK_CLASSIFICATION_PREFERENCE: Array[Symbol]
 
@@ -85,7 +84,6 @@ module Legislation
       def fetch_pdf_candidate: (Faraday::Connection conn, String? url, cache_key: String?, force: bool) -> [String?, Integer?, String?, Integer]
       def request_pdf: (Faraday::Connection conn, String url) -> Faraday::Response?
       def public_pdf_provider: (String url) -> String?
-      def shareable_pdf?: (String body) -> bool
       def extract_config: (untyped input) -> Hash[Symbol, untyped]
       def default_connection: () -> Faraday::Connection
       def budget_exceeded?: ((Float | Time)? start_time, (Integer | Float)? budget_seconds) -> bool

@@ -18,7 +18,7 @@ module Legislation
     end
 
     def fetch(missing)
-      pending = missing.reject { |number, _| @directory.join("#{number}.pdf").exist? }
+      pending = missing.reject { |number, _| staged?(number) }
       batch = pending.first(BATCH_LIMIT).to_h
       browser = {} #: Hash[String, Integer]
       offline = false
@@ -41,6 +41,18 @@ module Legislation
     end
 
     private
+
+    def staged?(number)
+      path = @directory.join("#{number}.pdf")
+      return false unless path.exist?
+
+      receipt = path.sub_ext(".api.sha256")
+      return true unless path.file? && receipt.file? && !path.symlink? && !receipt.symlink?
+      return true if path.size > BillPdfCache::MAX_SHARED_PDF_BYTES
+
+      bytes = path.binread
+      BillPdfCache.shareable?(bytes) || receipt.binread(65) != Digest::SHA256.hexdigest(bytes)
+    end
 
     def check_access!
       status = ProviderGate.status("legistar")
@@ -68,7 +80,7 @@ module Legislation
       return false unless rank && links.fetch(rank).size == 1
 
       url = links.fetch(rank).first.to_s
-      valid_pdf = ->(bytes) { bytes.start_with?("%PDF-") }
+      valid_pdf = ->(body) { BillPdfCache.shareable?(body) }
       bytes = SharedBillAssets.fetch(
         kind: "reader",
         key: url,

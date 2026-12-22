@@ -16,7 +16,6 @@ module Legislation
 
       DEFAULT_MATTER_TYPE = "Ordinance"
       PAGE_SIZE = 1000
-      MAX_SHARED_PDF_BYTES = 32 * 1024 * 1024
       READER_NAME_PATTERN = /\b(\d+)(?:st|nd|rd|th)\s+reader\b/i
       FALLBACK_CLASSIFICATION_PREFERENCE = %i[bill_text undecided procedural ambiguous_bill_text testimony].freeze
 
@@ -409,12 +408,12 @@ module Legislation
         if provider && key
           checked_at = nil #: Integer?
           bytes = SharedBillAssets.fetch(
-            kind: "pdf", key: key, ttl: BillPdfCache::MAX_AGE.to_i, provider: provider, max_bytes: MAX_SHARED_PDF_BYTES,
-            validate: ->(body) { shareable_pdf?(body) }, force: force,
+            kind: "pdf", key: key, ttl: BillPdfCache::MAX_AGE.to_i, provider: provider, max_bytes: BillPdfCache::MAX_SHARED_PDF_BYTES,
+            validate: ->(body) { BillPdfCache.shareable?(body) }, force: force,
             on_hit: ->(timestamp) { checked_at = timestamp }
           ) do
             response = request_pdf(conn, url)
-            if response && pdf_response?(response) && public_pdf_provider(response.env.url.to_s) == provider && shareable_pdf?(response.body.to_s)
+            if response && pdf_response?(response) && public_pdf_provider(response.env.url.to_s) == provider && BillPdfCache.shareable?(response.body.to_s)
               response.body.to_s
             end
           end
@@ -425,13 +424,6 @@ module Legislation
 
         local_bytes = response.body.to_s if response && pdf_response?(response)
         [local_bytes, response&.status, nil, Time.current.to_i]
-      end
-
-      def shareable_pdf?(body)
-        return false if body.bytesize > MAX_SHARED_PDF_BYTES || !body.byteslice(0, 9).to_s.b.match?(/\A%PDF-\d\.\d\b/)
-
-        tail = body.byteslice(-[1024, body.bytesize].min, 1024).to_s.b
-        tail.match?(/%%EOF[\x00\t\n\f\r ]*\z/)
       end
 
       def request_pdf(conn, url)
@@ -472,7 +464,7 @@ module Legislation
       rescue URI::Error
         nil
       end
-      private :fetch_pdf_candidate, :request_pdf, :public_pdf_provider, :shareable_pdf?
+      private :fetch_pdf_candidate, :request_pdf, :public_pdf_provider
 
       def pdf_response?(response)
         return false if response.nil?

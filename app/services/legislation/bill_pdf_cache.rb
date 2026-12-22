@@ -9,6 +9,15 @@ module Legislation
     VERSION = 1
     MAX_AGE = 7.days
 
+    MAX_SHARED_PDF_BYTES = 32 * 1024 * 1024
+
+    def self.shareable?(body)
+      return false if body.bytesize > MAX_SHARED_PDF_BYTES || !body.byteslice(0, 9).to_s.b.match?(/\A%PDF-\d\.\d\b/)
+
+      tail = body.byteslice(-[1024, body.bytesize].min, 1024).to_s.b
+      tail.match?(/%%EOF[\x00\t\n\f\r ]*\z/)
+    end
+
     def self.key(metadata, retrieval)
       if retrieval == :generic_html
         url = metadata[:pdf_url]

@@ -3,6 +3,8 @@ module Legislation
     VERSION: Integer
     MAX_AGE: ActiveSupport::Duration
 
+    MAX_SHARED_PDF_BYTES: Integer
+    def self.shareable?: (String body) -> bool
     def self.key: (FetchBillsService::metadata | Hash[Symbol, LegistarBillCache::json_value] metadata, Symbol retrieval) -> String?
     def self.verified_at: (Pathname dir, String filename, String? key) -> Integer?
     def self.public_pdf_identity: (Pathname path) -> [String, String]?

@@ -23,12 +23,12 @@ RSpec.describe Legislation::BaltimoreReaderApi do
       {"MatterAttachmentName" => "26-0271~1st Reader", "MatterAttachmentHyperlink" => pdf},
       {"MatterAttachmentName" => "26-0272~2nd Reader", "MatterAttachmentHyperlink" => "#{pdf}?different"}
     ].to_json)
-    file = stub_request(:get, pdf).to_return(body: "%PDF-1.4")
+    file = stub_request(:get, pdf).to_return(body: "%PDF-1.4\n%%EOF")
     2.times { expect(api.fetch(missing)).to eq({}) }
-    expect(@dir.join("26-0271.pdf").binread).to eq("%PDF-1.4")
+    expect(@dir.join("26-0271.pdf").binread).to eq("%PDF-1.4\n%%EOF")
     expect(list).to have_been_requested.once
     expect(file).to have_been_requested.once
-    expect(@dir.join("26-0271.api.sha256").read).to eq(Digest::SHA256.hexdigest("%PDF-1.4"))
+    expect(@dir.join("26-0271.api.sha256").read).to eq(Digest::SHA256.hexdigest("%PDF-1.4\n%%EOF"))
   end
 
   it "stages a shared copy of the highest unambiguous reader after checking its official link" do
@@ -47,12 +47,13 @@ RSpec.describe Legislation::BaltimoreReaderApi do
       max_bytes: Legistar::AttachmentFetch::MAX_ATTACHMENT_BYTES
     ) do |validate:, **|
       expect(validate.call("<html>denied</html>")).to be false
-      expect(validate.call("%PDF-1.7")).to be true
-      "%PDF-1.7"
+      expect(validate.call("%PDF-1.7")).to be false
+      expect(validate.call("%PDF-1.7\n%%EOF")).to be true
+      "%PDF-1.7\n%%EOF"
     end
 
     expect(api.fetch(missing)).to eq({})
-    expect(@dir.join("26-0271.pdf").binread).to eq("%PDF-1.7")
+    expect(@dir.join("26-0271.pdf").binread).to eq("%PDF-1.7\n%%EOF")
   end
 
   it "keeps the API token off attachment requests and stops on a download denial" do
@@ -84,6 +85,19 @@ RSpec.describe Legislation::BaltimoreReaderApi do
   it "sends missing reader links to the browser" do
     stub_request(:get, endpoint).to_return(body: "[]")
     expect(api.fetch(missing)).to eq(missing)
+  end
+
+  it "retries truncated API downloads without replacing existing manual inputs" do
+    path = @dir.join("26-0271.pdf")
+    path.binwrite("%PDF-1.7")
+    expect(api.fetch(missing)).to be_empty
+    @dir.join("26-0271.api.sha256").write(Digest::SHA256.hexdigest(path.binread))
+    stub_request(:get, endpoint).to_return(body: [
+      {"MatterAttachmentName" => "26-0271~1st Reader", "MatterAttachmentHyperlink" => pdf}
+    ].to_json)
+    stub_request(:get, pdf).to_return(body: "%PDF-1.7\n%%EOF")
+    expect(api.fetch(missing)).to be_empty
+    expect(path.binread).to eq("%PDF-1.7\n%%EOF")
   end
 
   it "leaves invalid downloads for the browser without marking their provenance" do
