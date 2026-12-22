@@ -83,9 +83,9 @@ class BillSummaryRevision < ApplicationRecord
       return if bill.bill_summary_revisions.exists?
 
       has_public = bill.summary.present? && bill.summary.to_s.strip != Bill::SUMMARY_PLACEHOLDER
-      has_draft = provisioning.present? && provisioning.llm_summary.present?
+      draft = provisioning if provisioning.present? && provisioning.llm_summary.present?
 
-      if has_public && has_draft && bill.summary != provisioning.llm_summary
+      if has_public && draft && bill.summary != draft.llm_summary
         create!(
           bill: bill,
           summary_markdown: bill.summary,
@@ -96,19 +96,19 @@ class BillSummaryRevision < ApplicationRecord
           created_at: bill.updated_at || Time.current
         )
 
-        draft_origin = (provisioning.llm_provider == BillLlmProvisioning::OPERATOR_PASTE_PROVIDER) ? "operator_paste" : "model_generation"
-        draft_review = (provisioning.llm_provider == BillLlmProvisioning::OPERATOR_PASTE_PROVIDER) ? "unknown" : "unreviewed"
+        draft_origin = (draft.llm_provider == BillLlmProvisioning::OPERATOR_PASTE_PROVIDER) ? "operator_paste" : "model_generation"
+        draft_review = (draft.llm_provider == BillLlmProvisioning::OPERATOR_PASTE_PROVIDER) ? "unknown" : "unreviewed"
 
         create!(
           bill: bill,
-          summary_markdown: provisioning.llm_summary,
+          summary_markdown: draft.llm_summary,
           origin: draft_origin,
           publication_role: "draft",
           review_state: draft_review,
           actor: nil,
-          llm_provider: provisioning.llm_provider,
-          llm_model: provisioning.llm_model,
-          created_at: provisioning.llm_generated_at || provisioning.updated_at || bill.updated_at || Time.current
+          llm_provider: draft.llm_provider,
+          llm_model: draft.llm_model,
+          created_at: draft.llm_generated_at || draft.updated_at || bill.updated_at || Time.current
         )
       elsif has_public
         create!(
@@ -118,24 +118,24 @@ class BillSummaryRevision < ApplicationRecord
           publication_role: "published",
           review_state: "unknown",
           actor: nil,
-          llm_provider: (has_draft && bill.summary == provisioning.llm_summary) ? provisioning.llm_provider : nil,
-          llm_model: (has_draft && bill.summary == provisioning.llm_summary) ? provisioning.llm_model : nil,
-          created_at: (has_draft && bill.summary == provisioning.llm_summary && provisioning.llm_generated_at) ? provisioning.llm_generated_at : (bill.updated_at || Time.current)
+          llm_provider: (draft && bill.summary == draft.llm_summary) ? draft.llm_provider : nil,
+          llm_model: (draft && bill.summary == draft.llm_summary) ? draft.llm_model : nil,
+          created_at: (draft && bill.summary == draft.llm_summary && draft.llm_generated_at) ? draft.llm_generated_at : (bill.updated_at || Time.current)
         )
-      elsif has_draft
-        draft_origin = (provisioning.llm_provider == BillLlmProvisioning::OPERATOR_PASTE_PROVIDER) ? "operator_paste" : "model_generation"
-        draft_review = (provisioning.llm_provider == BillLlmProvisioning::OPERATOR_PASTE_PROVIDER) ? "unknown" : "unreviewed"
+      elsif draft
+        draft_origin = (draft.llm_provider == BillLlmProvisioning::OPERATOR_PASTE_PROVIDER) ? "operator_paste" : "model_generation"
+        draft_review = (draft.llm_provider == BillLlmProvisioning::OPERATOR_PASTE_PROVIDER) ? "unknown" : "unreviewed"
 
         create!(
           bill: bill,
-          summary_markdown: provisioning.llm_summary,
+          summary_markdown: draft.llm_summary,
           origin: draft_origin,
           publication_role: "draft",
           review_state: draft_review,
           actor: nil,
-          llm_provider: provisioning.llm_provider,
-          llm_model: provisioning.llm_model,
-          created_at: provisioning.llm_generated_at || provisioning.updated_at || bill.updated_at || Time.current
+          llm_provider: draft.llm_provider,
+          llm_model: draft.llm_model,
+          created_at: draft.llm_generated_at || draft.updated_at || bill.updated_at || Time.current
         )
       end
     end

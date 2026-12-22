@@ -1,0 +1,35 @@
+class ProtonSnapshotExport
+  SCHEDULE: String
+  INTERVAL: Integer
+  MAX_AGE: Integer
+
+  class Blocked < StandardError
+  end
+
+  class Receipt
+    attr_reader path: Pathname
+    attr_reader created_at: Time
+    attr_reader expires_at: Time
+    attr_reader sha256: String
+    def self.new: (Pathname, Time, Time, String) -> Receipt
+  end
+
+  @stage: Pathname
+  @remote_stage: bool
+  @sync_root: Pathname?
+  @recipient: Pathname
+  @online: (^() -> bool)?
+  @expiry_verified: bool
+  @clock: ^() -> Time
+
+  def initialize: (stage: Pathname, recipient: Pathname, ?sync_root: Pathname, ?remote_stage: bool, ?online: ^() -> bool, ?expiry_verified: bool, ?clock: ^() -> Time) -> void
+  def call: (source: Pathname, scheduled_at: Time) -> (Receipt | :disabled)
+  private
+  def check_directory: () -> void
+  def check_expiry: () -> void
+  def check_window: (Integer slot) -> Time
+  def identity_for: (Pathname source) -> String
+  def create: (Pathname source, Integer slot, Pathname path, Pathname manifest, String identity) -> Receipt
+  def read_receipt: (Pathname manifest, Integer slot) -> Hash[String, untyped]
+  def existing: (Pathname path, Pathname manifest, Integer slot, String identity) -> Receipt
+end

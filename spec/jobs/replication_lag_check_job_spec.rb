@@ -28,11 +28,41 @@ RSpec.describe ReplicationLagCheckJob do
     ReplicationHeartbeat.delete_all
   end
 
+  it "tracks progress, a stall, recovery and denied access through the list-only S3 client" do
+    client = double("S3 listing client")
+    allow(SwayBackupStorage).to receive(:client).and_return(client)
+    allow(Sentry).to receive(:capture_message)
+    allow(Sentry).to receive(:capture_exception)
+    bucket = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB")
+    prefix = "#{SwayDeployConfig.fetch("SWAY_LITESTREAM_PATH")}/"
+    positions = [1, 2, 2, 2, 3]
+    denied = IOError.new("listing denied")
+    expect(client).to receive(:list_objects_v2).with(bucket: bucket, prefix: prefix).exactly(7).times do
+      position = positions.shift
+      raise denied unless position
+
+      object = double(key: "#{prefix}0000/1-#{position}.ltx", size: 4, last_modified: Time.current, etag: nil)
+      double(contents: [object], is_truncated: false)
+    end
+
+    2.times { described_class.new.perform }
+    expect(ReplicationHeartbeat.singleton.last_replica_txid).to eq(2)
+    expect(Sentry).not_to have_received(:capture_message)
+    2.times { described_class.new.perform }
+    expect(Sentry).to have_received(:capture_message).with(described_class::STALL_ALARM, anything).once
+    described_class.new.perform
+    expect(Sentry).to have_received(:capture_message).with(described_class::RECOVERY_MESSAGE, anything).once
+    2.times { described_class.new.perform }
+    expect(ReplicationHeartbeat.singleton.last_replica_txid).to eq(3)
+    expect(Sentry).to have_received(:capture_exception).with(denied, hash_including(extra: hash_including(alarm: described_class::READ_FAILURE_ALARM))).once
+    expect(described_class::READ_FAILURE_ALARM).to include("list-only")
+  end
+
   it "stores the highest segment number, even when it lives at a higher level than anything at level 0" do
     stub_object_names(
       [
-        "litestream/test/ltx/0/0000000000000001-000000000000000a.ltx",
-        "litestream/test/ltx/1/000000000000000b-0000000000000014.ltx"
+        "litestream/test/0000/0000000000000001-000000000000000a.ltx",
+        "litestream/test/0001/000000000000000b-0000000000000014.ltx"
       ]
     )
 
@@ -44,8 +74,8 @@ RSpec.describe ReplicationLagCheckJob do
   it "ignores an object name that does not match the expected shape, without raising" do
     stub_object_names(
       [
-        "litestream/test/ltx/0/not-a-segment.txt",
-        "litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"
+        "litestream/test/0000/not-a-segment.txt",
+        "litestream/test/0000/0000000000000001-0000000000000005.ltx"
       ]
     )
 
@@ -54,7 +84,7 @@ RSpec.describe ReplicationLagCheckJob do
   end
 
   it "leaves the stored number alone when the listing comes back empty, and marks the reading empty rather than stalled" do
-    ReplicationHeartbeat.singleton.update_columns(last_replica_txid: 7)
+    ReplicationHeartbeat.singleton.update_columns(replica_generation: Litestream::ReplicaPosition.new.generation, last_replica_txid: 7)
     reader = stub_object_names([])
 
     described_class.new.perform
@@ -64,7 +94,7 @@ RSpec.describe ReplicationLagCheckJob do
   end
 
   it "leaves the stored number alone when the listing cannot be read, and carries the real error" do
-    ReplicationHeartbeat.singleton.update_columns(last_replica_txid: 7)
+    ReplicationHeartbeat.singleton.update_columns(replica_generation: Litestream::ReplicaPosition.new.generation, last_replica_txid: 7)
     error = StandardError.new("listing failed")
     reader = stub_object_names_raising(error)
 
@@ -77,7 +107,7 @@ RSpec.describe ReplicationLagCheckJob do
 
   it "records the number it read on the very first run ever, with nothing stored yet" do
     expect(ReplicationHeartbeat.singleton.last_replica_txid).to be_nil
-    stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000003.ltx"])
+    stub_object_names(["litestream/test/0000/0000000000000001-0000000000000003.ltx"])
 
     described_class.new.perform
 
@@ -86,7 +116,7 @@ RSpec.describe ReplicationLagCheckJob do
 
   it "issues an UPDATE on every run, even when nothing else changed" do
     ReplicationHeartbeat.singleton # the row must exist before time is frozen
-    stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000003.ltx"])
+    stub_object_names(["litestream/test/0000/0000000000000001-0000000000000003.ltx"])
 
     travel_to Time.zone.parse("2026-08-13 12:00:00") do
       statements = [] #: Array[String]
@@ -106,10 +136,11 @@ RSpec.describe ReplicationLagCheckJob do
   # @lat: [[replication-lag-check-job-design#Reader, decision, sender]]
   describe "the decision's full write onto the heartbeat row" do
     it "writes all six behaviour columns onto the heartbeat after a stalled run" do
-      ReplicationHeartbeat.singleton.update_columns(last_replica_txid: 5)
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      ReplicationHeartbeat.singleton.update_columns(replica_generation: Litestream::ReplicaPosition.new.generation, last_replica_txid: 5)
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       travel_to Time.zone.parse("2026-08-13 12:00:00") do
+        ReplicationHeartbeat.singleton.update_columns(checked_at: Time.current - 60)
         described_class.new.perform
       end
 
@@ -125,6 +156,7 @@ RSpec.describe ReplicationLagCheckJob do
     it "leaves the stored number, the stall count and the stalled-since time unchanged on a read failure, while checked_at still moves" do
       stalled_since = Time.zone.parse("2026-08-13 11:00:00")
       ReplicationHeartbeat.singleton.update_columns(
+        replica_generation: Litestream::ReplicaPosition.new.generation,
         last_replica_txid: 5,
         consecutive_stalls: 1,
         stalled_since: stalled_since
@@ -132,6 +164,7 @@ RSpec.describe ReplicationLagCheckJob do
       stub_object_names_raising(StandardError.new("listing failed"))
 
       travel_to Time.zone.parse("2026-08-13 12:00:00") do
+        ReplicationHeartbeat.singleton.update_columns(checked_at: Time.current - 60)
         described_class.new.perform
       end
 
@@ -146,11 +179,12 @@ RSpec.describe ReplicationLagCheckJob do
     it "clears the stalled-since time on the run where the copy starts moving again" do
       stalled_since = Time.zone.parse("2026-08-13 11:00:00")
       ReplicationHeartbeat.singleton.update_columns(
+        replica_generation: Litestream::ReplicaPosition.new.generation,
         last_replica_txid: 5,
         consecutive_stalls: 2,
         stalled_since: stalled_since
       )
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000006.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000006.ltx"])
 
       described_class.new.perform
 
@@ -169,7 +203,7 @@ RSpec.describe ReplicationLagCheckJob do
     end
 
     it "sends nothing to Sentry on the very first run ever" do
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       described_class.new.perform
 
@@ -177,8 +211,8 @@ RSpec.describe ReplicationLagCheckJob do
     end
 
     it "sends nothing to Sentry on an ordinary healthy run" do
-      ReplicationHeartbeat.singleton.update_columns(last_replica_txid: 5)
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000006.ltx"])
+      ReplicationHeartbeat.singleton.update_columns(replica_generation: Litestream::ReplicaPosition.new.generation, last_replica_txid: 5)
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000006.ltx"])
 
       described_class.new.perform
 
@@ -186,8 +220,8 @@ RSpec.describe ReplicationLagCheckJob do
     end
 
     it "sends nothing on the first stall — one is forgiven" do
-      ReplicationHeartbeat.singleton.update_columns(last_replica_txid: 5)
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      ReplicationHeartbeat.singleton.update_columns(replica_generation: Litestream::ReplicaPosition.new.generation, last_replica_txid: 5)
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       described_class.new.perform
 
@@ -196,11 +230,12 @@ RSpec.describe ReplicationLagCheckJob do
 
     it "sends the exact stall constant at error level on the second consecutive stall" do
       ReplicationHeartbeat.singleton.update_columns(
+        replica_generation: Litestream::ReplicaPosition.new.generation,
         last_replica_txid: 5,
         consecutive_stalls: 1,
         stalled_since: Time.zone.parse("2026-08-13 11:45:00")
       )
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       described_class.new.perform
 
@@ -210,11 +245,12 @@ RSpec.describe ReplicationLagCheckJob do
 
     it "sends the same stall text again on the third consecutive stall, so Sentry folds them into one issue" do
       ReplicationHeartbeat.singleton.update_columns(
+        replica_generation: Litestream::ReplicaPosition.new.generation,
         last_replica_txid: 5,
         consecutive_stalls: 2,
         stalled_since: Time.zone.parse("2026-08-13 11:30:00")
       )
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       described_class.new.perform
 
@@ -225,13 +261,15 @@ RSpec.describe ReplicationLagCheckJob do
     it "sends one info-level recovery message with the outage length when the copy starts moving again" do
       stalled_since = Time.zone.parse("2026-08-13 11:00:00")
       ReplicationHeartbeat.singleton.update_columns(
+        replica_generation: Litestream::ReplicaPosition.new.generation,
         last_replica_txid: 5,
         consecutive_stalls: 3,
         stalled_since: stalled_since
       )
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000006.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000006.ltx"])
 
       travel_to Time.zone.parse("2026-08-13 12:00:00") do
+        ReplicationHeartbeat.singleton.update_columns(checked_at: Time.current - 60)
         described_class.new.perform
       end
 
@@ -242,14 +280,15 @@ RSpec.describe ReplicationLagCheckJob do
     it "sends nothing on the ordinary healthy run right after a recovery" do
       stalled_since = Time.zone.parse("2026-08-13 11:00:00")
       ReplicationHeartbeat.singleton.update_columns(
+        replica_generation: Litestream::ReplicaPosition.new.generation,
         last_replica_txid: 5,
         consecutive_stalls: 3,
         stalled_since: stalled_since
       )
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000006.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000006.ltx"])
       described_class.new.perform # recovery
 
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000007.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000007.ltx"])
       described_class.new.perform # ordinary healthy run
 
       expect(Sentry).to have_received(:capture_message).once
@@ -258,7 +297,7 @@ RSpec.describe ReplicationLagCheckJob do
     it "keeps the stall constant and the recovery constant frozen and naming the restore document" do
       expect(described_class::STALL_ALARM).to be_frozen
       expect(described_class::RECOVERY_MESSAGE).to be_frozen
-      expect(described_class::STALL_ALARM).to include("docs/litestream-restore.md")
+      expect(described_class::STALL_ALARM).to include("lat.md/how-to/litestream-restore.md")
     end
 
     # frozen_string_literal freezes a plain literal but NOT one with #{...} —
@@ -391,15 +430,15 @@ RSpec.describe ReplicationLagCheckJob do
     end
 
     it "walks stall, read failure, stall and sends the stall alarm once at the end with no read-failure capture" do
-      ReplicationHeartbeat.singleton.update_columns(last_replica_txid: 5)
+      ReplicationHeartbeat.singleton.update_columns(replica_generation: Litestream::ReplicaPosition.new.generation, last_replica_txid: 5)
 
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
       described_class.new.perform # stall 1, forgiven
 
       stub_object_names_raising(StandardError.new("blip"))
       described_class.new.perform # read failure 1, forgiven
 
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
       described_class.new.perform # stall 2, alarms
 
       expect(Sentry).to have_received(:capture_message)
@@ -434,8 +473,9 @@ RSpec.describe ReplicationLagCheckJob do
       expect(described_class.sentry_monitor_slug.length).to be <= 50
     end
 
-    it "sets the missed-check-in margin to 30 minutes" do
-      expect(described_class.sentry_monitor_config.checkin_margin).to eq(30)
+    it "limits missed and unfinished check-ins to one minute" do
+      expect(described_class.sentry_monitor_config.checkin_margin).to eq(1)
+      expect(described_class.sentry_monitor_config.max_runtime).to eq(1)
     end
 
     it "sets the monitor's crontab to the same schedule as config/recurring.yml's production entry" do
@@ -446,7 +486,7 @@ RSpec.describe ReplicationLagCheckJob do
     end
 
     it "sends an in-progress check-in and then a successful check-in on a healthy run, both against the monitor slug" do
-      stub_object_names(["litestream/test/ltx/0/0000000000000001-0000000000000005.ltx"])
+      stub_object_names(["litestream/test/0000/0000000000000001-0000000000000005.ltx"])
 
       described_class.perform_now
 

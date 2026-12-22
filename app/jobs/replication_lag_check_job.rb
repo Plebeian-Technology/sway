@@ -9,13 +9,15 @@ class ReplicationLagCheckJob < ApplicationJob
   # @lat: [[replication-lag-check-job-design#The monitor slug is set by hand]]
   MONITOR_SLUG = "replication-lag-check"
   # @lat: [[replication-lag-check-job-design#The crontab constant must match config/recurring.yml exactly]]
-  MONITOR_CRONTAB = "*/15 * * * *"
+  MONITOR_CRONTAB = "* * * * *"
   # @lat: [[replication-lag-check-job-design#The check-in margin is minutes, not slots or runs]]
-  MONITOR_CHECKIN_MARGIN_MINUTES = 30
+  MONITOR_CHECKIN_MARGIN_MINUTES = 1
+  MONITOR_MAX_RUNTIME_MINUTES = 1
 
   MONITOR_CONFIG = Sentry::Cron::MonitorConfig.from_crontab(
     MONITOR_CRONTAB,
-    checkin_margin: MONITOR_CHECKIN_MARGIN_MINUTES
+    checkin_margin: MONITOR_CHECKIN_MARGIN_MINUTES,
+    max_runtime: MONITOR_MAX_RUNTIME_MINUTES
   )
 
   sentry_monitor_check_ins(
@@ -26,19 +28,40 @@ class ReplicationLagCheckJob < ApplicationJob
   # @lat: [[replication-lag-check-job-design#Why there is no retry_on]]
 
   # @lat: [[replication-lag-check-job-design#Every alarm string is a frozen constant with no interpolated value]]
-  STALL_ALARM = "Litestream has stopped copying the database. Go to the litestream accessory on the machine serving Sway. Recovery steps: docs/litestream-restore.md"
-  READ_FAILURE_ALARM = "Sway cannot list the Litestream folder in the cloud bucket. Go to Sway's own Google credentials, not to the copier. Recovery steps: docs/litestream-restore.md"
-  EMPTY_LISTING_ALARM = "Sway found no Litestream segment files under the path it was given. Go to SWAY_LITESTREAM_PATH in the deploy config. Recovery steps: docs/litestream-restore.md"
+  BASELINE_ALARM = "Replica baseline changed or expired. Verify the target and fresh segment progress."
+  STALL_ALARM = "Litestream has stopped copying the database. Go to the litestream accessory on the machine serving Sway. Recovery steps: lat.md/how-to/litestream-restore.md"
+  READ_FAILURE_ALARM = "Sway cannot list the Litestream segments. Check the monitor's list-only access and private TLS endpoint. Recovery steps: lat.md/how-to/litestream-restore.md"
+  EMPTY_LISTING_ALARM = "Sway found no Litestream segment files under the path it was given. Go to SWAY_LITESTREAM_PATH in the deploy config. Recovery steps: lat.md/how-to/litestream-restore.md"
   RECOVERY_MESSAGE = "Litestream is copying the database again. How long it was stopped is on this event. Nothing to do."
 
   def perform
     now = Time.zone.now
-    reading = Litestream::ReplicaPosition.new.call
     heartbeat = ReplicationHeartbeat.singleton
-    previous_stalled_since = heartbeat.stalled_since
+    reader = Litestream::ReplicaPosition.new
+    previous = heartbeat.replica_generation
+    generation = begin
+      reader.generation
+    rescue ArgumentError, SwayDeployConfig::MissingValue
+      previous&.delete_prefix("pending/") || "invalid"
+    end
+    changed = previous.present? && previous != generation && previous != "pending/#{generation}"
+    changed ||= previous.nil? && !heartbeat.last_replica_txid.nil?
+    elapsed = heartbeat.checked_at && now - heartbeat.checked_at
+    stale = previous.present? && (!elapsed || !elapsed.between?(0, 120))
+    if changed || stale
+      Sentry.capture_message(BASELINE_ALARM, level: :error)
+    elsif heartbeat.consecutive_read_failures >= 2 && elapsed&.between?(0, 109)
+      return
+    end
 
+    reading = reader.call
+    previous_stalled_since = heartbeat.stalled_since
+    advanced = reading.position && reading.position.to_i > heartbeat.last_replica_txid.to_i
+    heartbeat.last_replica_txid = nil if changed || (stale && advanced)
     decision = build_decision(reading: reading, heartbeat: heartbeat, now: now)
-    write_heartbeat(heartbeat: heartbeat, decision: decision, checked_at: now)
+    confirmed = [:healthy, :recovered].include?(decision.outcome)
+    marker = confirmed ? generation : "pending/#{generation}"
+    write_heartbeat(heartbeat: heartbeat, decision: decision, checked_at: now, marker: marker)
     report(decision: decision, reading: reading, previous_stalled_since: previous_stalled_since)
   end
 
@@ -58,8 +81,9 @@ class ReplicationLagCheckJob < ApplicationJob
   end
 
   # @lat: [[replication-lag-check-job-design#write_heartbeat uses update_columns, never update! or save]]
-  def write_heartbeat(heartbeat:, decision:, checked_at:)
-    heartbeat.update_columns(
+  def write_heartbeat(heartbeat:, decision:, checked_at:, marker:)
+    written = heartbeat.update_columns(
+      replica_generation: marker,
       checked_at: checked_at,
       updated_at: checked_at,
       last_replica_txid: decision.last_replica_txid,
@@ -68,6 +92,7 @@ class ReplicationLagCheckJob < ApplicationJob
       consecutive_empty_listings: decision.consecutive_empty_listings,
       stalled_since: decision.stalled_since
     )
+    raise IOError, "Replication heartbeat write failed" unless written
   end
 
   # @lat: [[replication-lag-check-job-design#The three alarms route to three different machines]]

@@ -1,8 +1,6 @@
 module Legislation
-  # Upload-and-read face of the legislation artifact bucket. It has no delete:
-  # the service account holds object create and object view only.
   class ArtifactBucket
-    include SwayGoogleCloudStorage
+    include SwayBackupStorage
 
     @bucket_name: String?
 

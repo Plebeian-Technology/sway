@@ -93,7 +93,7 @@ A module that `class Object` includes cannot declare `: ::Object` as its self ty
 
 The rule that upstream signatures win has an inverse. A shim is sometimes kept because the published signature is narrower than the language itself, and adopting it would reject working code.
 
-`Open3` is that case. RBS's own `core/io.rbs` describes `IO#external_encoding` in prose and never declares it, and `stdlib/open3` declares `popen3` as taking `(*String, ...)` — modelling neither the `[executable, argv0]` pair that Ruby's spawn family accepts in place of an argv string, nor `capture3`'s leading environment hash, nor its `chdir:` keyword.
+`Open3` is that case. RBS 4.3 declares `IO#external_encoding`. [[sig/shims/io_encoding.rbs]] extends that declaration for toolchains with older core types. The `stdlib/open3` signature declares `popen3` as taking `(*String, ...)` — modelling neither the `[executable, argv0]` pair that Ruby's spawn family accepts in place of an argv string, nor `capture3`'s leading environment hash, nor its `chdir:` keyword.
 
 Sway depends on all three. `Sway::Subprocess.argv` rewrites a lone command into `[[binary, binary]]` so a hung child carries a recognisable argv0; `spec/config/uncommitted_digest_spec.rb` passes `chdir:` to `capture3` about fifteen times; `spec/config/kamal_vault_account_spec.rb` passes an environment hash first. Declaring `library "open3"` would have swapped a signature that admits these for one that does not, and turned each site into a reported call-site bug.
 
@@ -261,4 +261,4 @@ The redirect helper supplies a Referer unless the caller supplied one. Inertia r
 
 [[scripts/ci/validate-rbs]] validates the dependency collection in a temporary copy because the RBS standard library and the upstream CGI and Active Support signatures both declare the same methods.
 
-RBS subtract removes overlapping declarations for CGI escaping and IP address JSON serialization from the copied files. The standard library supplies those methods. [[sig/shims/down_http.rbs]] supplies names that Down references from its optional HTTP backend. Neither the installed signatures nor the collection lockfile changes. Project signatures have a separate check in [[scripts/dip/verify.sh]].
+RBS subtract removes overlapping declarations for CGI escaping and IP address JSON serialization from the copied files. The standard library supplies those methods. [[sig/shims/down_http.rbs]] supplies names that Down references from its optional HTTP backend. Neither the installed signatures nor the collection lockfile changes. The project mode uses the same temporary copy and loads both project signature trees. [[scripts/dip/verify.sh]] and [[lib/tasks/type.rake]] run that mode. [[spec/scripts/validate_rbs_spec.rb]] checks the arguments and failure status for each mode.

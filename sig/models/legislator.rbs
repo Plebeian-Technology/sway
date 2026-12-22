@@ -15,6 +15,10 @@ class Legislator < ApplicationRecord
     def serving?: -> bool
     def historical_score_explanations: -> untyped
     def self.with_term_history: () -> ::Legislator::ActiveRecord_Relation
+    class ActiveRecord_Relation
+        def with_term_history: () -> ::Legislator::ActiveRecord_Relation
+    end
+
     alias terms legislator_terms
 
     private

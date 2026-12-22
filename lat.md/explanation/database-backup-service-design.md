@@ -5,18 +5,11 @@ lat:
 
 # Why DatabaseBackupService is built the way it is
 
-`DatabaseBackupService` copies one SQLite database to Google Cloud Storage (GCS) and deletes copies older than the retention window.
+[[app/services/database_backup_service.rb|The snapshot uploader]] copies one SQLite database through [[backup-storage#Private backup objects|the private S3 client]]. Boot and scheduled backups share the uploader.
 
-This is a stopgap until full Litestream streaming backups arrive. Two callers share it: `SwayTask#backup_db` at boot, and the scheduled `BackupDatabaseJob` (`config/recurring.yml`).
+A read-only source and SQLite's online backup API capture committed WAL data. A unique owner-only staging file avoids collisions. The copy returns to delete journal mode and passes an integrity check before both SQLite handles close. Upload starts only after closure.
 
-It uses SQLite's online backup API (`SQLite3::Backup`), which produces a consistent copy even while the database is in WAL mode (SQLite's write-ahead log) and taking writes. A raw file copy could capture a half-written database, so the service never does that. The copy reads through a separate read-only connection, so the live database is never touched.
-
-`#call` returns one of three symbols:
-
-- `:skipped` — the source DB file does not exist (e.g. volume still mounting)
-- `:refused` — the backup looked like a freshly seeded database; NOTHING was
-  uploaded and NOTHING was pruned
-- `:ok` — backup uploaded and old backups pruned
+Missing sources return `:skipped`, unusable or undersized snapshots return `:refused`, and a successful upload returns `:ok`. Listing and transfer errors propagate to the caller.
 
 ## Why BUCKET_NAME is not written down here
 
@@ -26,7 +19,9 @@ A WRONG value is the dangerous kind: every upload would report success into a bu
 
 ## Why pruning only happens after a successful upload
 
-Pruning must not run unconditionally, because any sustained upload failure — bad credentials, a GCS outage, a full tmp dir — silently deleted every backup older than `RETENTION_DAYS` while the job looked healthy every six hours.
+An uploader cannot remove earlier copies. A separate, unscheduled retention operation requires an explicitly supplied list-and-delete client and a nonempty copy within the retention window.
+
+An outage that leaves only old copies therefore cannot empty the backup set.
 
 ## The size-regression refusal guard
 
@@ -44,12 +39,12 @@ Comparing size against the most recent backup calibrates itself and assumes noth
 
 Sentry's `breadcrumbs_logger` attaches log lines to events that are already being sent; it never creates an event on its own. A refusal means production is probably serving a database it should not be, so it must surface somewhere people actually watch — hence the explicit `Sentry.capture_message` call, made only in production.
 
-## Why backups_for_this_db anchors its regex on the timestamp
+## Why matching anchors its regex on the timestamp
 
 All databases share the same `db/<env>/` folder, and `"production"` is a prefix of `"production_queue"`.
 
 Anchoring the regex on the timestamp's year digits keeps each database matching only its own backups. The size floor and the prune both go through this method, so that guarantee lives in one place.
 
-## Why the backup listing is fetched once and cached
+## Why the backup listing is fetched once per operation
 
-`#backups` is fetched once and cached: the size floor and the prune both need this list, and building it costs a network round-trip to GCS.
+The size guard and the retention operation each need a fresh environment-scoped listing. A failed listing cannot establish that a database lacks previous copies, so the failure interrupts the operation.

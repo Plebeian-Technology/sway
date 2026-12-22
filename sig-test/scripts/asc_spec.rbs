@@ -1,0 +1,6 @@
+module AscClient
+end
+
+class Object
+  def markdown: () -> String
+end

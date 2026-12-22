@@ -147,17 +147,16 @@ RSpec.describe Sway::Deploy::Command do
     it "escalates to KILL when the process group ignores TERM" do
       Dir.mktmpdir("sway-deploy-cmd-kill") do |dir|
         pid_file = File.join(dir, "child.pid")
-        child_script = <<~RUBY
-          Signal.trap("TERM", "IGNORE")
-          $stdout.sync = true
-          File.write(ARGV[0], Process.pid.to_s)
-          puts "stubborn"
-          sleep 30
-        RUBY
+        child_script = <<~SH
+          trap '' TERM
+          echo "$$" > "$1"
+          echo stubborn
+          exec sleep 30
+        SH
 
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         result = described_class.run(
-          [RbConfig.ruby, "-e", child_script, pid_file],
+          ["/bin/sh", "-c", child_script, "stubborn", pid_file],
           timeout: 0.4
         )
         elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started

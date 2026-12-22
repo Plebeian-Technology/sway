@@ -4,3 +4,10 @@ class Object
 
   def backup_source_path: () -> String
 end
+
+class Object
+  def retention_client: () -> Aws::S3::Client
+  def retention: () -> DatabaseBackupService::Retention
+  def old_name: () -> String
+  def expired: () -> SwayGoogleCloudStorage::ListedFile
+end

@@ -1,0 +1,3 @@
+module Faraday::Utils
+  def self.parse_query: (String?) -> Hash[String, String | true | Array[String | true]]?
+end

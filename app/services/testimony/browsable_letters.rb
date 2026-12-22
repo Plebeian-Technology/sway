@@ -190,7 +190,8 @@ module Testimony
 
     def build_draft_id_by_position(campaign_drafts)
       mapping = {}
-      Array(campaign_drafts).each do |draft|
+      drafts = Array(campaign_drafts) #: Array[Object?]
+      drafts.each do |draft|
         next unless draft.is_a?(Hash)
 
         draft_id = draft["id"].to_s.strip

@@ -5,7 +5,7 @@ lat:
 
 # Why ReplicationLagCheckJob is structured the way it is
 
-`ReplicationLagCheckJob` checks that Litestream's continuous copy of the primary database is still moving. It runs every 15 minutes, production only (`config/recurring.yml`, `replication_lag_check`).
+`ReplicationLagCheckJob` checks that Litestream's continuous copy of the primary database is still moving. It runs every minute, production only (`config/recurring.yml`, `replication_lag_check`).
 
 There's no Rails-environment guard in the class itself. The schedule file alone is what makes this production-only, which has a second benefit: it keeps `#perform` directly callable from a spec without an environment check getting in the way.
 
@@ -37,7 +37,7 @@ Nothing in the library checks that for you, and a mismatch would make the monito
 
 `MONITOR_CHECKIN_MARGIN_MINUTES` is minutes, not slots or runs — the gem's own doc comment on `MonitorConfig#checkin_margin` says so.
 
-Last good check-in at T-15, next expected at T, marked missed at T+30: 45 minutes after the last completed run. That is its own bound, separate from the stall alarm, the read-failure alarm and the empty-listing alarm, which alert 30 minutes after the last good run (`Litestream::ReplicationLagCheck::FORGIVENESS_THRESHOLD`).
+The next run is due one minute after the previous scheduled slot. A further minute without a check-in exhausts the margin. A started run also has a one-minute runtime limit. These limits leave time for notification delivery within five minutes. Actual delivery requires separate evidence.
 
 ## Why there is no retry_on
 
@@ -55,13 +55,13 @@ Everything that changes rides in the structured `extra:` field instead. `# froze
 
 Both `update!` and `save` skip the SQL entirely when every attribute already matches the database (activerecord-8.1.3.1 persistence.rb:931-940).
 
-Both `update!` and `save` skip the SQL entirely when every attribute already matches the database (activerecord-8.1.3.1 persistence.rb:931-940), and a heartbeat that wrote nothing would make the NEXT run report a stall against its own missing write, every 15 minutes, forever. `update_columns` has no dirty check, so a run always issues an UPDATE — that is the property this method depends on, not a property of the values it happens to write. It also skips validations, callbacks and the automatic timestamp, which is why `updated_at` is set by hand.
+Both `update!` and `save` skip the SQL entirely when every attribute already matches the database (activerecord-8.1.3.1 persistence.rb:931-940), and a heartbeat that wrote nothing would make the NEXT run report a stall against its own missing write, every minute, forever. `update_columns` has no dirty check, so a run always issues an UPDATE — that is the property this method depends on, not a property of the values it happens to write. It also skips validations, callbacks and the automatic timestamp, which is why `updated_at` is set by hand.
 
 ## The three alarms route to three different machines
 
-A stall alarm points at the copier, a read-failure alarm points at Sway's own Google credentials for an unreadable bucket, and an empty-listing alarm points at the deploy config.
+A stall alarm points at the copier, a read-failure alarm points at the monitor's list-only S3 identity and TLS connection, and an empty-listing alarm points at the deploy config.
 
-Collapsing any two would send somebody to the wrong machine. `:first_run` and `:healthy` send nothing.
+A fixture exercises the job through a simulated S3 listing and checks progression, stall, recovery and denied reads. Collapsing any two alarms would send somebody to the wrong machine. `:first_run` and `:healthy` send nothing.
 
 ## The recovery message's duration lives in extra:, not the text
 

@@ -1,0 +1,3 @@
+class Resolv
+  def self.getaddress: (String) -> String
+end

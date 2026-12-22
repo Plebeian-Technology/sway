@@ -5,36 +5,35 @@ lat:
 
 # The standby copy of the production database
 
-`scripts/standby-restore.sh` lives on a second machine and fetches Sway's production database out of the cloud copy every night. Two of its rough edges came from the accounts involved rather than from the fetch itself.
+`scripts/standby-restore.sh` fetches Sway's production database from the replica into an isolated or nightly standby copy. Restore and installation use different privileges.
 
 ## Installing from an account that cannot sudo
 
-The account that owns the sign-in file, the standby folder and the docker membership is the one the timer runs as, and that account is deliberately not a sudoer.
+The standby service account owns the restore directory and the protected reader file. The restore addresses the local Docker daemon.
 
-The obvious install line, `sudo ./standby-restore.sh install`, therefore fails twice over where the owning account is not a sudoer. That account cannot sudo at all, and an account that can sudo cannot read the script when the owner's home directory is mode `0700`. Root can read it, so naming the full path to the file is what makes the command work from either account.
+Installation needs a separately authorized administrator. That account needs the reviewed script at a known absolute path when the service account's home directory cannot be traversed.
 
-`sudo -E` was the other half of the same trap. It carries the caller's environment only where sudoers allows it, and where it does not the four settings vanish and the run stops with all four reported missing. Values named inline, in front of `sudo`, do not depend on that permission, which is why the header and the missing-values message both show that form.
+The administrator's preserved settings contain paths and deployment configuration. The restore receives its credentials from the separate reader file. The installer rejects an existing installation and leaves the service and timer inactive so configuration review can finish before a scheduled-path restore.
 
 ## Why the standby fetches instead of the live machine sending
 
 The obvious arrangement — have the replicator on the serving machine send to two places at once — is not available, so the standby pulls a copy down for itself.
 
 The pinned version accepts exactly one destination per database, and that slot
-holds the cloud copy. Measured against it directly rather than read from a
+holds the replica. Measured against it directly rather than read from a
 manual: a settings file listing two destinations is refused outright, and the
 command-line help still advertises a list, so the help is wrong. Pulling is the
 better shape anyway — nothing on the live machine changes, and no second copying
 program sits beside the live database, which is the arrangement that damages
 both.
 
-What this protects against is the serving machine's disk dying, and the cloud
-being slow or unreachable on the day it is needed. It does not protect against
-the cloud copy itself being wrong, because that is where this copy comes from;
-the separate scheduled copies to a different prefix are what covers that.
+The locally materialized standby copy helps when the serving machine or replica
+source is unavailable. A corrupt replica can still invalidate this recovery
+route. The scheduled snapshots provide a separate lineage.
 
-Every run is also a test of the recovery path, which is half the point: a cloud copy that
-nobody has restored is a hypothesis rather than a backup. Each run proves it again and records how long it took,
-which is the real recovery time.
+Each successful run validates SQLite integrity and row counts and records the
+restore duration. The isolated rehearsal also supports a comparison to a known
+committed marker under the recovery runbook.
 
 The directory it writes to is deliberately not the one the old live database
 sat in, because the change that removes that directory must not touch this copy.
@@ -84,3 +83,19 @@ Both halves of that mismatch were measured on the first machine. The standby fol
 The account is the other half. The install is done by a sudoer and the fetch is done by the service account, and those are routinely different people. Answers are therefore produced by running each test as the service account, and where that is impossible from the current account the line reads `unknown` rather than borrowing the caller's own answer.
 
 The write test creates a file where the fetch would create one and removes it again, which is why `check` is no longer described as touching nothing.
+
+## RustFS mount guard
+
+[[scripts/standby-rustfs.sh]] keeps object data in a dedicated directory below the mounted disk. A directory left on the boot card can look like the SSD after an unplug, so existence alone cannot establish readiness.
+
+The disk identity comes from the required SWAY_STANDBY_UUID setting. The exact mount must be an ext4 filesystem root on a USB block device matching its UUID link, separate from the boot filesystem. The data path allows neither symlinks nor intervening or descendant mounts. UID 10001 owns it with the service account’s primary group and mode 0770. The probe repeats these checks inside the directory and writes as the service account.
+
+Installation refuses existing files, units, overrides and named containers. Each file is published without replacement after another disk check. The root-owned unit is 0644 and defaults are 0640 for the service group even with umask 077. Neither contains key material. A partial installation blocks a retry so an operator can inspect it. Reloading systemd leaves the unit disabled and inactive. Starting and enabling it are separate decisions.
+
+Startup requires Docker and Tailscale. The service account compares the rendered unit and defaults to the installed files and checks ownership and permissions. A missing address on tailscale0 blocks the probe and startup. The API binds to the selected Tailscale IPv4 address with the console disabled. The local Docker socket uses the pinned Linux ARM64 RustFS 1.1.0 image without pulling. An explicit bind mount prevents Docker from creating a missing source on the boot card.
+
+The HTTPS configuration supplies a protected certificate directory and a separate trusted CA file. The startup check verifies the certificate chain, the private address in the certificate SAN and the matching key before the container opens its listener. RustFS reads the leaf certificate and key through a read-only mount outside object storage. The CA signing key stays with the certificate issuer.
+
+The administrator file belongs to the service account and its primary group with mode 0600 and contains only the administrator key pair. Docker access confers host privileges. Litestream and restore clients need separate credentials scoped to their own operations and bucket prefixes.
+
+Objects and the restored database share one failure domain. Free space has to cover retained objects, growth and the next scratch restore alongside the existing database. A second independent copy remains necessary for disk loss.

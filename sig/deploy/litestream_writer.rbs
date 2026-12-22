@@ -1,0 +1,9 @@
+module Sway
+  module Deploy
+    module LitestreamWriter
+      def self.package: (String directory) -> String
+      private
+      def self.read_identity: (String path, String target) -> Hash[String, String]
+    end
+  end
+end

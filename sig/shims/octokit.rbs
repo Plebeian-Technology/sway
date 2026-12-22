@@ -24,7 +24,4 @@ module Octokit
 
   class UnprocessableEntity < ClientError
   end
-
-  class TooManyRequests < ClientError
-  end
 end

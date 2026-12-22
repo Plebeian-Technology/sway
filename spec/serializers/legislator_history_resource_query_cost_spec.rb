@@ -5,6 +5,7 @@ require "rails_helper"
 # @lat: [[legislator-history-serialization#Why database reads are bounded during history serialization]]
 RSpec.describe LegislatorHistoryResource do
   it "executes a bounded and constant number of SELECT queries regardless of representative or score count" do
+    # @type var count_queries: ^() { () -> void } -> Array[String]
     count_queries = lambda do |&block|
       queries = [] #: Array[String]
       counter = ->(_name, _start, _finish, _id, payload) {

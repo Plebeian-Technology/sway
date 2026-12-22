@@ -1,0 +1,26 @@
+module SwayBackupStorage
+  extend ActiveSupport::Concern
+
+  ListedFile: singleton(SwayGoogleCloudStorage::ListedFile)
+
+  MONITOR_PAGE_LIMIT: Integer
+
+  DIRECTORY: String
+  ROLE_PREFIXES: Hash[String, String]
+
+  def self.client: (?bucket_name: String?, ?monitor: bool) -> Aws::S3::Client
+  def self.bucket_role: (String? bucket_name) -> String
+  def self.trusted_ca: () -> String
+  def self.read_identity: (String role, String target) -> Hash[String, String]
+
+  def upload_file: (bucket_name: String?, bucket_file_path: String?, local_file_path: (String | Pathname)?, ?cache_control: String?) -> Object?
+  def download_file: (bucket_name: String?, bucket_file_path: String?, local_file_path: (String | Pathname)?) -> Pathname?
+  def list_files: (bucket_name: String?, prefix: String?, ?monitor: bool) -> Array[SwayGoogleCloudStorage::ListedFile]
+  def delete_file: (bucket_name: String?, file_name: String?) -> Object?
+
+  private
+
+  def monitor_client: (String bucket_name) -> Aws::S3::Client
+  def backup_client: (String bucket_name) -> Aws::S3::Client
+  def object_md5: (String? etag) -> String?
+end

@@ -1,0 +1,24 @@
+module Legislation
+  module Exchange
+    module Transport
+      BUCKET: String
+      KEY: Regexp
+
+      def self.writer: (credentials_file: String, ca_file: String) -> Writer
+      def self.reader: (credentials_file: String, ca_file: String) -> Reader
+      def self.client: (String, String, String) -> Aws::S3::Client
+
+      class Writer
+        @client: Aws::S3::Client
+        def initialize: (Aws::S3::Client) -> void
+        def create: (String, String) -> (:created | :exists)
+      end
+
+      class Reader
+        @client: Aws::S3::Client
+        def initialize: (Aws::S3::Client) -> void
+        def read: (String, Integer) -> String
+      end
+    end
+  end
+end

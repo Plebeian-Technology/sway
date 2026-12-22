@@ -50,6 +50,7 @@ class SwayLocale
         @source_rules = deep_freeze(@data.fetch("source_rules").transform_keys(&:to_sym)) if @data.key?("source_rules")
         @term_rules = deep_freeze(@data.fetch("term_rules").transform_keys(&:to_sym)) if @data.key?("term_rules")
         @legislative_sessions = Array(@data["legislative_sessions"]).map do |s|
+          # @type var s: SwayLocale::DocumentReader::_SessionData
           start_d = s["start_date"].is_a?(Date) ? s["start_date"] : Date.iso8601(s["start_date"].to_s)
           end_d = s["end_date"].is_a?(Date) ? s["end_date"] : Date.iso8601(s["end_date"].to_s)
           LegislativeSessionDefinition.new(
@@ -62,6 +63,7 @@ class SwayLocale
         end.freeze
         @news_sources = deep_freeze(
           Array(@data["news_sources"]).map do |s|
+            # @type var s: Hash[String, String]
             {
               "url" => DocumentReader.normalize_news_source_url(s["url"]),
               "path_policy" => s["path_policy"]
@@ -613,7 +615,7 @@ class SwayLocale
 
         entries = paths.map do |path|
           st = File.stat(path)
-          [path, st.mtime.to_i, st.mtime.nsec, st.size]
+          [path, st.mtime.to_i, st.mtime.nsec, st.size] #: [String, Integer, Integer, Integer]
         end
         [directory.to_s, entries]
       rescue SystemCallError

@@ -1,0 +1,5 @@
+module Litestream
+  class HeartbeatHealth
+    def self.call: (ReplicationHeartbeat heartbeat, generation: String, now: ActiveSupport::TimeWithZone, minutes: Integer) -> String
+  end
+end

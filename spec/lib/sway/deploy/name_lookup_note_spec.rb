@@ -6,6 +6,7 @@ require_relative "../../../support/deploy_entry_point_helper"
 require_relative "../../../../lib/sway/deploy/name_lookup_note"
 
 RSpec.describe Sway::Deploy::NameLookupNote do
+  # @type self: DeployEntryPointSpecContext
   include DeployEntryPointHelper
 
   describe "scripts/deploy/name_lookup_note.rb" do

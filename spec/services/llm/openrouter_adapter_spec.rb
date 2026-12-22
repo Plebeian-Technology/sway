@@ -478,6 +478,7 @@ RSpec.describe Llm::OpenRouterAdapter do
       conn = instance_double(Faraday::Connection)
       expect(conn).to receive(:request).with(:retry, Sway::FaradayStack::OPENROUTER_DEFAULTS)
       allow(OpenAI::Client).to receive(:new) do |**kwargs, &block|
+        # @type var block: (^(Faraday::Connection) -> void)?
         block&.call(conn)
         openai_double
       end

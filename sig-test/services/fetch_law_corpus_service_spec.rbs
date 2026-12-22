@@ -35,5 +35,5 @@ module FetchLawCorpusServiceSpecHelpers
     ?status: Integer,
     ?headers: Hash[String, String],
     ?chunk_size: Integer
-  ) -> Proc
+  ) -> ^(String) ?{ (StubRequest) -> void } -> Faraday::Response
 end

@@ -32,6 +32,7 @@ end
 class LegislatorResource < ApplicationResource
   @display_term_by_id: Hash[Integer, LegislatorTerm?]?
 
+  def class: () -> singleton(LegislatorResource)
   def display_term: (Legislator legislator) -> LegislatorTerm?
 
   # Class-level helper delegated to by #display_term.

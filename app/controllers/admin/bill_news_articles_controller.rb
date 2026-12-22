@@ -79,8 +79,10 @@ module Admin
       return nil unless receipt&.status == "failed" && receipt.respond_to?(:diagnostics)
 
       Array(receipt.diagnostics).reverse_each do |entry|
+        # @type var entry: Object
         next unless entry.is_a?(Hash)
 
+        # @type var entry: Hash[String | Symbol, Object]
         err = (entry["error"] || entry[:error]).to_s.strip
         return err if err.present?
       end

@@ -1,0 +1,35 @@
+module Legislation
+  module Exchange
+    class Batch
+      type entry = Hash[String, untyped]
+      FORMAT: String
+      DERIVED: Array[String]
+      KINDS: Array[String]
+      FIELDS: Array[String]
+      DIGEST: Regexp
+      TOKEN: Regexp
+      MAX_MANIFEST: Integer
+      MAX_BATCH: Integer
+      MAX_FILE: Integer
+      @scope: Hash[String, String]
+      @sources: Array[String]
+      @versions: Hash[String, String]
+      @publisher: String
+
+      def initialize: (jurisdiction: String, session: String, sources: Array[String], versions: Hash[String, String], publisher: String) -> void
+      def self.descriptor: (entry) -> entry
+      def self.approval: (entry) -> String
+      def self.input_digest: (entry, String) -> String
+      def publish: (Array[entry], writer: Transport::Writer, signing_key: untyped, approved: Array[String], ?created_at: Time) -> String
+      def import: (String, reader: Transport::Reader, public_key: untyped, catalog: Catalog, ?dry_run: bool, ?now: Time) -> Hash[Symbol, Integer]
+      def verify: (String, reader: Transport::Reader, public_key: untyped, ?now: Time, ?timestamp: bool) -> Array[entry]
+      private
+      def public_only?: (untyped) -> bool
+      def check: (untyped) -> void
+      def put: (Transport::Writer, String, String) -> true
+      def validate: (Array[entry]) -> void
+      def validate_content: (String, String) -> void
+      def eligible: (entry, Hash[String, String]) -> entry
+    end
+  end
+end

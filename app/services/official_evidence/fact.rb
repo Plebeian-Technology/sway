@@ -142,7 +142,8 @@ class OfficialEvidence
       return false unless evidence.parsed_values.is_a?(Hash)
 
       values = evidence.parsed_values.deep_stringify_keys
-      Array(values["facts"]).any? do |retained|
+      facts = Array(values["facts"]) #: Array[Object?]
+      facts.any? do |retained|
         next false unless retained.is_a?(Hash)
 
         retained_values = retained.deep_stringify_keys

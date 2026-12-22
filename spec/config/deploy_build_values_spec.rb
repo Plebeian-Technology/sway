@@ -57,6 +57,16 @@ RSpec.describe "deploy values reaching the build and the container" do
       .uniq
   end
 
+  it "keeps replica routing and writer credentials out of the app and build" do
+    names = %w[SWAY_LITESTREAM_BACKEND SWAY_BACKUP_S3_ENDPOINT SWAY_LITESTREAM_WRITER_ACCESS_KEY_ID SWAY_LITESTREAM_WRITER_SECRET_ACCESS_KEY]
+    %w[ARG ENV].each do |instruction|
+      expect(build_stage_names(instruction) & names).to be_empty
+    end
+    expect(deploy_config.dig("builder", "args").keys & names).to be_empty
+    expect(deploy_config.dig("env", "clear").keys & names).to be_empty
+    expect(deploy_config.dig("env", "secret") & names).to be_empty
+  end
+
   it "declares an ARG and an ENV in the build stage for every value production asks for at boot" do
     args = build_stage_names("ARG")
     envs = build_stage_names("ENV")

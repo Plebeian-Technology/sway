@@ -9,8 +9,6 @@ class BillsController < ApplicationController
     BILL_PICKER_PROPS: Array[Symbol]
     STALE_SUMMARY_RESTORE_ALERT: String
 
-    @meta_title: String
-
     @bill: Bill
 
     @requested_legislative_session: LegislativeSession?

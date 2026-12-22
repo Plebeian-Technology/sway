@@ -6,6 +6,19 @@ RSpec.describe Legislation::ArtifactBucket do
   # @lat: [[legislation-artifact-backup#Why the bucket name is resolved on use rather than on load]]
   let(:bucket) { described_class.new(bucket_name: "artifact-bucket-under-test") }
 
+  it "uses the private backup client and preserves listed metadata" do
+    expect(described_class.ancestors).to include(SwayBackupStorage)
+    expect(described_class.ancestors).not_to include(SwayGoogleCloudStorage)
+    client = double("private storage")
+    object = double(key: "legislation/test/example", size: 42, last_modified: nil, etag: nil)
+    allow(SwayBackupStorage).to receive(:client).and_return(client)
+    expect(client).to receive(:list_objects_v2).with(bucket: bucket.bucket_name, prefix: "legislation/test/")
+      .and_return(double(contents: [object], is_truncated: false))
+    expect(bucket.list(prefix: "legislation/test/")).to eq([
+      SwayBackupStorage::ListedFile.new(name: object.key, size: 42, created_at: nil)
+    ])
+  end
+
   describe "#bucket_name" do
     it "keeps the name it was built with" do
       expect(bucket.bucket_name).to eq("artifact-bucket-under-test")
@@ -26,6 +39,18 @@ RSpec.describe Legislation::ArtifactBucket do
   end
 
   describe "#upload" do
+    it "streams the exact artifact bytes through the private storage client" do
+      client = double("artifact writer")
+      allow(SwayBackupStorage).to receive(:client).and_return(client)
+      key = "legislation/test/bills/text/example.md"
+      expect(client).to receive(:put_object) do |params|
+        expect(params.fetch(:bucket)).to eq(bucket.bucket_name)
+        expect(params.fetch(:key)).to eq(key)
+        expect(params.fetch(:body).read).to eq(File.binread(__FILE__))
+      end
+      bucket.upload(object_name: key, local_path: Pathname.new(__FILE__))
+    end
+
     it "sends the local file to the object name it was given" do
       captured = {} #: Hash[Symbol, untyped]
       allow(bucket).to receive(:upload_file) { |**kwargs| captured.merge!(kwargs) }
@@ -71,11 +96,11 @@ RSpec.describe Legislation::ArtifactBucket do
   describe "deletion" do
     it "is not part of the adapter" do
       expect(bucket).not_to respond_to(:delete)
-      expect(described_class.instance_methods(false)).not_to include(:delete, :delete_file)
+      expect(bucket).not_to respond_to(:delete_file)
     end
 
     it "is left alone in the shared storage module for its other callers" do
-      expect(SwayGoogleCloudStorage.instance_methods).to include(:delete_file)
+      expect(SwayBackupStorage.instance_methods).to include(:delete_file)
     end
   end
 end

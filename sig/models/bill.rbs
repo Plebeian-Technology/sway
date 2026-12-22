@@ -13,6 +13,7 @@ class Bill < ApplicationRecord
   def sponsor_provisional=: (bool) -> bool
   def sponsor: () -> Legislator?
   def sponsor_id: () -> Integer?
+  def introduced_date_time_utc=: (Time | ActiveSupport::TimeWithZone) -> (Time | ActiveSupport::TimeWithZone)
   def archived_at: () -> ActiveSupport::TimeWithZone?
   def archived_at=: (Time | ActiveSupport::TimeWithZone?) -> (Time | ActiveSupport::TimeWithZone?)
   def require_visible_record: () -> void

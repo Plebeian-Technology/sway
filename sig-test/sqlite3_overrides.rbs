@@ -8,6 +8,7 @@ module SQLite3
     def self.open: [T] (String file, **untyped) { (Database[result_as_array]) -> T } -> T
                  | (String file, **untyped) -> Database[result_as_array]
 
+    def execute_batch: (String sql) -> void
     def get_first_value: (String sql, *untyped) -> row_value_type
   end
 end

@@ -20,6 +20,7 @@ class ExecutiveTitleFillService
 
       [[identity.source, identity.value], fact]
     end
+    # @type var fact_pairs: Array[[[String, String], OfficialEvidence::Fact]]
     facts_by_identity = fact_pairs.group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
     identities_by_key = LegislatorIdentifier
       .includes(legislator: [:legislator_identifiers, {legislator_terms: [:district, :seat]}])

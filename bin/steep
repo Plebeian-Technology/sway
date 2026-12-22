@@ -11,6 +11,10 @@ case "$(uname -s)" in
 esac
 
 if [ -n "$local_build" ] && [ -x "$local_build" ]; then
+    if [ -z "${GEM_HOME:-}" ]; then
+        GEM_HOME="$(gem env home)"
+        export GEM_HOME
+    fi
     exec "$local_build" "$@"
 fi
 

@@ -409,6 +409,7 @@ RSpec.describe LegislatorTerm, type: :model do
     end
 
     it "resolves .current_for in a constant number of SQL queries as legislator count grows" do
+      # @type var count_selects: ^() { () -> void } -> Integer
       count_selects = lambda do |&blk|
         selects = 0
         sub = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|

@@ -1,0 +1,4 @@
+class Object
+  def now: () -> Time
+  def heartbeat_status: (**untyped overrides) -> String
+end

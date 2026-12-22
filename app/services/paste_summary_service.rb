@@ -191,8 +191,10 @@ class PasteSummaryService
 
     snapshot = nil
     if body["news_usage"] == "cited"
-      bna_ids = Array(body["source_uses"]).map { |u| u["bill_news_article_id"] || u[:bill_news_article_id] }.compact.uniq
-      draft_bna_ids = Array(body["draft_org_positions"]).filter_map do |d|
+      source_uses = Array(body["source_uses"]) #: Array[Hash[String | Symbol, Object?]]
+      bna_ids = source_uses.map { |u| u["bill_news_article_id"] || u[:bill_news_article_id] }.compact.uniq
+      drafts = Array(body["draft_org_positions"]) #: Array[Object?]
+      draft_bna_ids = drafts.filter_map do |d|
         d["bill_news_article_id"] || d[:bill_news_article_id] if d.is_a?(Hash)
       end.uniq
       prose_urls = SummaryCitationValidator.extract_prose_urls(body["summary_markdown"].to_s)

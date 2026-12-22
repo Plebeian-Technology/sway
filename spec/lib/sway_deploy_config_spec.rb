@@ -71,6 +71,69 @@ RSpec.describe SwayDeployConfig do
     end
   end
 
+  it "keeps Google active until S3 is explicitly selected and requires its endpoint" do
+    ENV.delete("SWAY_LITESTREAM_BACKEND")
+    ENV.delete("SWAY_BACKUP_S3_ENDPOINT")
+    write_deploy_config("SWAY_BACKUP_S3_ENDPOINT=http://100.80.1.2:9000\n")
+    expect(described_class.litestream_s3_endpoint).to be_nil
+
+    write_deploy_config("SWAY_LITESTREAM_BACKEND=s3\n")
+    expect { described_class.litestream_s3_endpoint }.to raise_error(described_class::MissingValue, /SWAY_BACKUP_S3_ENDPOINT/)
+  end
+
+  describe "private replica pins" do
+    let(:fixture) { Rails.root.join(described_class::TEST_FILE).read }
+
+    before do
+      ENV.delete_if { |key, _| key.start_with?("SWAY_LITESTREAM_", "SWAY_BACKUP_S3_") || key == "SWAY_GCS_BUCKET_DB" }
+      write_deploy_config(fixture)
+    end
+
+    it "binds the writer package to the exact target" do
+      require "digest/sha2"
+      expected = Digest::SHA256.hexdigest("https://100.100.100.101:9000\nsway-test-sqlite\nlitestream/test")
+      expect(described_class.litestream_target_id).to eq(expected)
+      ENV["SWAY_LITESTREAM_BACKEND"] = "gs"
+      expect { described_class.litestream_target_id }.to raise_error(ArgumentError)
+    end
+
+    it "rejects a different peer, port, bucket or prefix even with matching shell pins" do
+      {
+        "SWAY_BACKUP_S3_ENDPOINT" => ["http://100.100.100.101:9000", "https://100.100.100.102:9000", "https://100.100.100.101:9001"],
+        "SWAY_GCS_BUCKET_DB" => ["other-bucket"],
+        "SWAY_LITESTREAM_PATH" => ["litestream/other"]
+      }.each do |key, values|
+        values.each do |value|
+          ENV[key] = value
+          expect { described_class.litestream_s3_endpoint }.to raise_error(ArgumentError)
+          ENV.delete(key)
+        end
+      end
+      ENV["SWAY_LITESTREAM_PREFIX"] = ENV["SWAY_LITESTREAM_PATH"] = "litestream/other"
+      expect { described_class.litestream_s3_endpoint }.to raise_error(ArgumentError)
+    end
+
+    it "rejects malformed targets even when both settings agree" do
+      {
+        "100.100.100.101" => ["192.0.2.1", "100.64.1.256", "100.64.01.2", "100.64.0.1/32"],
+        "sway-test-sqlite" => ["-bucket", "bucket/other", "ab"],
+        "litestream/test" => ["litestream/", "litestream/../other", "other/test", "litestream/test/*"]
+      }.each do |valid, invalid|
+        invalid.each do |value|
+          write_deploy_config(fixture.gsub(valid, value))
+          expect { described_class.litestream_s3_endpoint }.to raise_error(ArgumentError)
+        end
+      end
+    end
+
+    it "requires every independent pin in the deployment file" do
+      %w[SWAY_LITESTREAM_TAILSCALE_IP SWAY_LITESTREAM_BUCKET SWAY_LITESTREAM_PREFIX].each do |key|
+        write_deploy_config(fixture.lines.reject { |line| line.start_with?("#{key}=") }.join)
+        expect { described_class.litestream_s3_endpoint }.to raise_error(described_class::MissingValue)
+      end
+    end
+  end
+
   describe "refusing to guess" do
     it "stops rather than inventing a value" do
       write_deploy_config("")

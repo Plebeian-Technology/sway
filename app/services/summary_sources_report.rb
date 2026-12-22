@@ -139,7 +139,8 @@ class SummarySourcesReport
   end
 
   def stored_news_articles(value)
-    Array(value).filter_map do |article|
+    articles = Array(value) #: Array[Object?]
+    articles.filter_map do |article|
       next unless article.is_a?(Hash)
 
       row = article.transform_keys(&:to_s)

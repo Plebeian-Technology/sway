@@ -2,10 +2,16 @@
 set -euo pipefail
 
 # @lat: [[rbs-signatures#Collection validation in CI]]
+case "${1:-collection}" in
+    collection) signatures=(-I sig/shims/down_http.rbs) ;;
+    project) signatures=(-I sig -I sig-test) ;;
+    *) echo "Expected collection or project" >&2; exit 2 ;;
+esac
+
 workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
 cp -R .gem_rbs_collection rbs_collection.yaml rbs_collection.lock.yaml Gemfile.lock "$workdir/"
 stdlib="$(bundle show rbs)/stdlib"
 bundle exec rbs subtract --write "$workdir"/.gem_rbs_collection/cgi/*/core.rbs "$stdlib/cgi-escape/0/escape.rbs"
 bundle exec rbs subtract --write "$workdir"/.gem_rbs_collection/activesupport/*/activesupport-generated.rbs "$stdlib/ipaddr/0/ipaddr.rbs"
-bundle exec rbs --collection "$workdir/rbs_collection.yaml" -I sig/shims/down_http.rbs validate
+bundle exec rbs --collection "$workdir/rbs_collection.yaml" "${signatures[@]}" validate

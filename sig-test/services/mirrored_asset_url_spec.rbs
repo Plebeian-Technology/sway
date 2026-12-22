@@ -1,0 +1,3 @@
+class Current
+  def self.set: [T] (request: ActionDispatch::Request) { () -> T } -> T
+end

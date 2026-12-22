@@ -1,0 +1,31 @@
+module Etc
+  interface _RustfsAccount
+    def uid: () -> Integer
+    def gid: () -> Integer
+    def name: () -> String
+  end
+
+  def self.getpwuid: (Integer) -> _RustfsAccount
+end
+
+class Object
+  @rustfs_account: Etc::_RustfsAccount
+
+  def rustfs_script: () -> Pathname
+  def rustfs_uuid: () -> String
+  def rustfs_config_dir: () -> String
+  def rustfs_tls_dir: () -> String
+  def rustfs_tls_options: () -> Hash[String, String]
+  def rustfs_certificate_path: () -> String
+  def rustfs_key_path: () -> String
+  def rustfs_issuer_path: () -> String
+  def rustfs_issuer_key: () -> OpenSSL::PKey::RSA
+  def rustfs_issuer: () -> OpenSSL::X509::Certificate
+  def rustfs_leaf_key: () -> OpenSSL::PKey::RSA
+  def rustfs_settings: () -> Hash[String, String]
+
+  def stub_command: (String name, String body) -> Integer
+  def rustfs_run: (?String action, ?Hash[String, String] overrides) -> [String, Process::Status]
+  def fixture_certificate: (OpenSSL::PKey::RSA key, OpenSSL::X509::Certificate? ca, OpenSSL::PKey::RSA issuer_key, String? address) -> OpenSSL::X509::Certificate
+  def startup_check: (?Hash[String, String] overrides) -> [String, Process::Status]
+end

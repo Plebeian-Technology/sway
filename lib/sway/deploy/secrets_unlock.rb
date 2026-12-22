@@ -66,7 +66,7 @@ module Sway
       def run
         Dir.mktmpdir("sway-secrets-unlock") do |dir|
           session_file = File.join(dir, "session")
-          File.open(session_file, File::CREAT | File::EXCL | File::WRONLY, 0o600) {}
+          File.new(session_file, File::CREAT | File::EXCL | File::WRONLY, 0o600).close
 
           argv = ["bash", "-c", UNLOCK_SCRIPT, "bash", @secrets_helper_path, session_file]
           argv << "--sync" if @sync

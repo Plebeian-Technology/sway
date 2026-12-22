@@ -704,19 +704,7 @@ module FactoryBot
     module Syntax
         module Default
             class DSL
-                def factory:
-                    (*untyped args, **untyped kwargs) -> untyped
-                    | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
-                def trait:
-                    (*untyped args, **untyped kwargs) -> untyped
-                    | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
                 def association: (*untyped args, **untyped kwargs) -> untyped
-                def initialize_with:
-                    (*untyped args, **untyped kwargs) -> untyped
-                    | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
-                def sequence:
-                    (*untyped args, **untyped kwargs) -> untyped
-                    | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
                 def transient:
                     (*untyped args, **untyped kwargs) -> untyped
                     | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
@@ -729,26 +717,7 @@ module FactoryBot
     end
 
     class DefinitionProxy
-        def factory:
-            (*untyped args, **untyped kwargs) -> untyped
-            | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
-        def trait:
-            (*untyped args, **untyped kwargs) -> untyped
-            | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
-        def association: (*untyped args, **untyped kwargs) -> untyped
-        def initialize_with:
-            (*untyped args, **untyped kwargs) -> untyped
-            | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
-        def sequence:
-            (*untyped args, **untyped kwargs) -> untyped
-            | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
-        def transient:
-            (*untyped args, **untyped kwargs) -> untyped
-            | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
         def new: (*untyped args, **untyped kwargs) -> untyped
-        def add_attribute:
-            (*untyped args, **untyped kwargs) -> untyped
-            | (*untyped args, **untyped kwargs) { (*untyped args) -> untyped } -> untyped
         def active: -> untyped | { (*untyped args) -> untyped } -> untyped
         def against: -> untyped | { (*untyped args) -> untyped } -> untyped
         def approved_by_id: -> untyped | { (*untyped args) -> untyped } -> untyped

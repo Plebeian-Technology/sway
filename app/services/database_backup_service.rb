@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
-# @lat: [[database-backup-service-design#Why backups_for_this_db anchors its regex on the timestamp]]
+# @lat: [[database-backup-service-design#Why matching anchors its regex on the timestamp]]
 class DatabaseBackupService
-  include SwayGoogleCloudStorage
+  include SwayBackupStorage
+
+  undef_method :delete_file, :download_file
 
   # @lat: [[database-backup-service-design#Why BUCKET_NAME is not written down here]]
   BUCKET_NAME = SwayDeployConfig.fetch("SWAY_GCS_BUCKET_DB")
@@ -11,9 +13,70 @@ class DatabaseBackupService
   # @lat: [[database-backup-service-design#The size-regression refusal guard]]
   MINIMUM_SIZE_RATIO = 0.5
 
-  def initialize(db_name:, retention_days: RETENTION_DAYS)
+  # @lat: [[database-backup-service-design#Why pruning only happens after a successful upload]]
+  class Retention
+    include SwayBackupStorage
+
+    private :delete_file, :list_files
+    undef_method :upload_file, :download_file
+
+    def initialize(db_name:, client:)
+      @db_name = db_name
+      @client = client
+    end
+
+    def call
+      copies = DatabaseBackupService.matching(list_files(bucket_name: BUCKET_NAME, prefix: "db/#{Rails.env}/"), @db_name)
+      now = Time.now.utc
+      cutoff = now - RETENTION_DAYS.days
+      return unless copies.any? { |file| file.created_at&.between?(cutoff, now) && file.size.positive? }
+
+      copies.each do |file|
+        created = file.created_at
+        delete_file(bucket_name: BUCKET_NAME, file_name: file.name) if created && created < cutoff
+      end
+    end
+
+    private
+
+    def backup_client(bucket_name)
+      raise ArgumentError unless bucket_name == BUCKET_NAME && bucket_name != SwayGoogleCloudStorage::BUCKETS.fetch(:ASSETS)
+
+      @client
+    end
+  end
+
+  def self.matching(files, db_name)
+    raise ArgumentError unless /\A[a-zA-Z0-9_-]+\z/.match?(db_name)
+
+    prefix = Regexp.escape("db/#{Rails.env}/#{db_name}_")
+    pattern = /\A#{prefix}\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_\w+\.sqlite3\z/
+    files.select { |file| pattern.match?(file.name) }
+  end
+
+  def self.snapshot(source_path, dest_path)
+    stat = File.lstat(dest_path)
+    raise ArgumentError unless stat.file? && stat.owned? && stat.nlink == 1 && stat.zero? && (stat.mode & 0o7777) == 0o600
+
+    SQLite3::Database.new(source_path.to_s, readonly: true) do |source|
+      SQLite3::Database.new(dest_path.to_s) do |copy|
+        backup = SQLite3::Backup.new(copy, "main", source, "main")
+        begin
+          result = backup.step(-1)
+          raise IOError, "Incomplete SQLite snapshot" unless SQLite3::Constants::ErrorCode::DONE.eql?(result)
+        ensure
+          backup.finish
+        end
+        raise IOError, "Snapshot requires sidecars" unless copy.get_first_value("PRAGMA journal_mode=DELETE") == "delete"
+        raise IOError, "Invalid SQLite snapshot" unless copy.get_first_value("PRAGMA integrity_check") == "ok"
+      end
+    end
+  end
+
+  def initialize(db_name:)
+    raise ArgumentError unless /\A[a-zA-Z0-9_-]+\z/.match?(db_name)
+
     @db_name = db_name
-    @retention_days = retention_days
   end
 
   def call
@@ -22,13 +85,12 @@ class DatabaseBackupService
     # @lat: [[database-backup-service-design#Why pruning only happens after a successful upload]]
     return :refused unless backup_and_upload
 
-    prune_old_backups
     :ok
   end
 
   private
 
-  attr_reader :db_name, :retention_days
+  attr_reader :db_name
 
   def local_db_path
     Rails.root.join("storage", "#{db_name}.sqlite3").to_s
@@ -37,10 +99,10 @@ class DatabaseBackupService
   # @lat: [[database-backup-service-design#Why pruning only happens after a successful upload]]
   def backup_and_upload
     backup_file_name = "#{db_name}_#{Time.current.strftime("%Y-%m-%d_%H-%M-%S_%Z")}.sqlite3"
-    local_backup_path = Rails.root.join("tmp", backup_file_name).to_s
-
-    begin
-      online_backup(local_db_path, local_backup_path)
+    Tempfile.create("snapshot-", Rails.root.join("tmp").to_s) do |target|
+      target.close
+      local_backup_path = target.path
+      self.class.snapshot(local_db_path, local_backup_path)
 
       unless File.exist?(local_backup_path) && !File.zero?(local_backup_path)
         SwayLogging.error("database_backup.empty_or_missing", db_name: db_name)
@@ -61,8 +123,6 @@ class DatabaseBackupService
         local_file_path: local_backup_path
       )
       true
-    ensure
-      File.delete(local_backup_path) if File.exist?(local_backup_path)
     end
   end
 
@@ -74,7 +134,7 @@ class DatabaseBackupService
   end
 
   def most_recent_backup_size
-    backups_for_this_db.max_by { |file| file.created_at || Time.zone.at(0) }&.size
+    self.class.matching(existing_backups, db_name).max_by { |file| file.created_at || Time.zone.at(0) }&.size
   end
 
   def report_refusal(new_size:, previous_size:)
@@ -95,45 +155,7 @@ class DatabaseBackupService
     )
   end
 
-  def online_backup(source_path, dest_path)
-    SQLite3::Database.new(source_path, readonly: true) do |source_db|
-      SQLite3::Database.new(dest_path) do |backup_db|
-        backup = SQLite3::Backup.new(backup_db, "main", source_db, "main")
-        begin
-          backup.step(5)
-        end while backup.remaining > 0 # rubocop:disable Lint/Loop
-        backup.finish
-      end
-    end
-  end
-
-  def prune_old_backups
-    cutoff = retention_days.days.ago.to_time
-
-    backups_for_this_db.each do |file|
-      created = file.created_at
-      next unless created && created < cutoff
-
-      delete_file(bucket_name: BUCKET_NAME, file_name: file.name)
-    end
-  end
-
-  # @lat: [[database-backup-service-design#Why backups_for_this_db anchors its regex on the timestamp]]
-  def backups_for_this_db
-    name_re = /\A#{Regexp.escape(db_name)}_\d{4}-\d{2}-\d{2}_/
-
-    backups.select { |file| File.basename(file.name.to_s).match?(name_re) }
-  end
-
-  # @lat: [[database-backup-service-design#Why backups_for_this_db anchors its regex on the timestamp]]
-  def backups
-    @backups ||= existing_backups
-  end
-
   def existing_backups
     list_files(bucket_name: BUCKET_NAME, prefix: "db/#{Rails.env}/")
-  rescue => e
-    SwayLogging.log_exception("database_backup.prune_list_failed", exception: e, level: :warn)
-    [] #: Array[untyped]
   end
 end

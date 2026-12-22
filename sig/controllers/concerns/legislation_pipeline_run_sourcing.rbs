@@ -19,7 +19,7 @@ module LegislationPipelineRunSourcing
 
   @pipeline_payloads: Hash[Integer, Hash[(String | Symbol), top]]?
   @pipeline_share_snapshot: pipeline_snapshot?
-  @bill: Bill?
+  @bill: Bill
 
   # The per-request snapshot the five lazy props read (IN-NEW3-03 consistency).
   #

@@ -51,7 +51,7 @@ module Legislation
 
       def build_official_evidence: (
         untyped payload,
-        ?retrieved_at: (Time | DateTime | ActiveSupport::TimeWithZone),
+        ?retrieved_at: (Time | ActiveSupport::TimeWithZone),
         ?fact_type: String,
         ?fact_presence: String,
         ?date_precision: String,

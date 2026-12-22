@@ -1,0 +1,18 @@
+module Legislation
+  module Exchange
+    class Resolution
+      @catalog: Catalog
+      @versions: Hash[String, String]
+      @clock: ^() -> Time
+
+      def initialize: (catalog: Catalog, versions: Hash[String, String], ?clock: ^() -> Time) -> void
+      def fetch: [T] (number: String, kind: String, revision: Integer, ?production: String?, ?input_digest: String?) { () -> T } -> (String | T)
+      def covered_bill: (SwayLocale, String, Integer) -> Bill?
+
+      private
+
+      def current: (String, Integer) -> Hash[String, untyped]?
+      def artifact: (Hash[String, untyped], String, String?) -> String?
+    end
+  end
+end

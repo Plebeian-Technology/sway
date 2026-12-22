@@ -5,7 +5,7 @@
 # Consolidated operational health check for Sway:
 # 1. /up endpoint HTTP status (200 OK)
 # 2. /version endpoint metadata (200 OK)
-# 3. Litestream replication heartbeat (ReplicationHeartbeat.singleton)
+# 3. Litestream replication heartbeat (read only)
 # 4. Solid Queue failed execution count (SolidQueue::FailedExecution.count)
 #
 # Usage:
@@ -26,9 +26,9 @@ if [[ ! "$MAX_FAILED_JOBS" =~ ^[0-9]+$ ]]; then
     MAX_FAILED_JOBS=0
 fi
 
-MAX_HEARTBEAT_STALENESS_MINUTES="${MAX_HEARTBEAT_STALENESS_MINUTES:-30}"
+MAX_HEARTBEAT_STALENESS_MINUTES="${MAX_HEARTBEAT_STALENESS_MINUTES:-2}"
 if [[ ! "$MAX_HEARTBEAT_STALENESS_MINUTES" =~ ^[0-9]+$ ]]; then
-    MAX_HEARTBEAT_STALENESS_MINUTES=30
+    MAX_HEARTBEAT_STALENESS_MINUTES=2
 fi
 
 # Query HTTP status code via curl, safely normalizing network failures/timeouts to integer 0
@@ -78,22 +78,15 @@ max_staleness_minutes = if arg1 =~ /^[0-9]+$/
 elsif env_stale =~ /^[0-9]+$/
   env_stale.to_i
 else
-  30
+  2
 end
 
 heartbeat_data = begin
-  hb = ReplicationHeartbeat.singleton
-  is_recent = hb.checked_at.present? && hb.checked_at >= max_staleness_minutes.minutes.ago
-  is_unstalled = hb.consecutive_stalls < 2 && hb.consecutive_read_failures < 5 && hb.consecutive_empty_listings < 2
-  hb_healthy = is_recent && is_unstalled
-
-  status_str = if hb_healthy
-    "ok"
-  elsif !is_recent
-    "stale"
-  else
-    "unhealthy"
-  end
+  hb = ReplicationHeartbeat.find_by!(id: ReplicationHeartbeat::SINGLETON_ID)
+  status_str = Litestream::HeartbeatHealth.call(
+    hb, generation: Litestream::ReplicaPosition.new.generation, now: Time.zone.now, minutes: max_staleness_minutes
+  )
+  hb_healthy = status_str == "ok"
 
   {
     status: status_str,

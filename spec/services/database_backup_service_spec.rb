@@ -2,12 +2,44 @@
 
 require "rails_helper"
 
-# Tests for SwayTask#backup_db — copies a live SQLite database
-# safely, uploads to GCS, prunes old backups. Cloud calls are faked; the
-# copy runs against a real throwaway file.
 RSpec.describe DatabaseBackupService do
   let(:backup_db_name) { "backup_spec_#{SecureRandom.hex(4)}" }
   let(:backup_source_path) { Rails.root.join("storage", "#{backup_db_name}.sqlite3").to_s }
+
+  it "uses private storage without exposing removal or download" do
+    expect(described_class.ancestors).to include(SwayBackupStorage)
+    expect(described_class.ancestors).not_to include(SwayGoogleCloudStorage)
+    service = described_class.new(db_name: backup_db_name)
+    expect(service).not_to respond_to(:delete_file)
+    expect(service).not_to respond_to(:download_file)
+  end
+
+  it "lists and sends a SQLite file through the private storage client" do
+    client = double("snapshot writer")
+    allow(SwayBackupStorage).to receive(:client).and_return(client)
+    expect(client).to receive(:list_objects_v2).with(bucket: described_class::BUCKET_NAME, prefix: "db/test/")
+      .and_return(double(contents: [], is_truncated: false))
+    expect(client).to receive(:put_object) do |params|
+      expect(params.fetch(:bucket)).to eq(described_class::BUCKET_NAME)
+      expect(params.fetch(:key)).to start_with("db/test/#{backup_db_name}_")
+      expect(params.fetch(:body).read(16)).to eq("SQLite format 3\0")
+    end
+    Tempfile.create do |source|
+      SQLite3::Database.new(source.path) { |db| db.execute("CREATE TABLE widgets (id INTEGER)") }
+      service = described_class.new(db_name: backup_db_name)
+      allow(service).to receive(:local_db_path).and_return(source.path)
+      expect(service.call).to eq(:ok)
+    end
+  end
+
+  it "rejects pre-existing snapshot data" do
+    Tempfile.create do |target|
+      target.write("previous")
+      target.close
+      expect { described_class.snapshot(backup_source_path, target.path) }.to raise_error(ArgumentError)
+      expect(File.read(target.path)).to eq("previous")
+    end
+  end
 
   it "returns :skipped when the source DB file does not exist" do
     service = described_class.new(db_name: "does_not_exist_#{SecureRandom.hex(4)}")
@@ -15,21 +47,30 @@ RSpec.describe DatabaseBackupService do
     expect(service.call).to eq(:skipped)
   end
 
-  it "performs an online backup and uploads a non-empty file to the env-scoped GCS path" do
+  it "uploads a standalone snapshot containing committed WAL rows only" do
     db = SQLite3::Database.new(backup_source_path)
+    db.execute("PRAGMA journal_mode=WAL")
     db.execute("CREATE TABLE widgets (id INTEGER PRIMARY KEY, name TEXT)")
     db.execute("INSERT INTO widgets (name) VALUES ('alpha')")
-    db.close
+    db.execute("BEGIN")
+    db.execute("INSERT INTO widgets (name) VALUES ('uncommitted')")
 
     service = described_class.new(db_name: backup_db_name)
     no_backups = [] #: Array[untyped]
-    allow(service).to receive(:existing_backups).and_return(no_backups) # no prune work
+    allow(service).to receive(:existing_backups).and_return(no_backups)
 
     captured = {} #: Hash[Symbol, untyped]
     allow(service).to receive(:upload_file) do |**kwargs|
       captured[:bucket_name] = kwargs[:bucket_name]
       captured[:bucket_file_path] = kwargs[:bucket_file_path]
-      captured[:size] = File.size(kwargs[:local_file_path])
+      path = kwargs.fetch(:local_file_path)
+      captured[:size] = File.size(path)
+      expect(File.stat(path).mode & 0o777).to eq(0o600)
+      SQLite3::Database.new(path, readonly: true) do |copy|
+        expect(copy.get_first_value("PRAGMA integrity_check")).to eq("ok")
+        expect(copy.get_first_value("PRAGMA journal_mode")).to eq("delete")
+        expect(copy.execute("SELECT name FROM widgets")).to eq([["alpha"]])
+      end
     end
 
     expect(service.call).to eq(:ok)
@@ -41,6 +82,7 @@ RSpec.describe DatabaseBackupService do
     )
     expect(captured[:size]).to be > 0
   ensure
+    db&.close
     File.delete(backup_source_path) if File.exist?(backup_source_path)
   end
 
@@ -63,14 +105,8 @@ RSpec.describe DatabaseBackupService do
 
     uploaded = false
     allow(service).to receive(:upload_file) { uploaded = true }
-    deleted = [] #: Array[untyped]
-    allow(service).to receive(:delete_file) do |**kwargs|
-      deleted << kwargs[:file_name]
-    end
-
     expect(service.call).to eq(:refused)
     expect(uploaded).to be(false)
-    expect(deleted).to be_empty
   ensure
     File.delete(backup_source_path) if File.exist?(backup_source_path)
   end
@@ -125,25 +161,28 @@ RSpec.describe DatabaseBackupService do
     File.delete(backup_source_path) if File.exist?(backup_source_path)
   end
 
-  it "prunes only this DB's backups older than the retention window" do
-    service = described_class.new(db_name: "production", retention_days: 14)
+  describe "separate retention" do
+    let(:retention_client) { double("retention") }
+    let(:retention) { described_class::Retention.new(db_name: "production", client: retention_client) }
+    let(:old_name) { "db/test/production_2020-01-01_00-00-00_UTC.sqlite3" }
+    let(:expired) { double(name: old_name, created_at: 100.days.ago, size: 1024) }
 
-    old_main = double("file", name: "db/test/production_2020-01-01_00-00-00_UTC.sqlite3", created_at: 100.days.ago)
-    recent_main = double("file", name: "db/test/production_2026-05-30_00-00-00_UTC.sqlite3", created_at: 1.day.ago)
-    # production_queue_* sits under the same db/test/ path but must NOT be
-    # pruned by the "production" run — the name pattern is anchored on the
-    # timestamp digits.
-    old_queue = double("file", name: "db/test/production_queue_2020-01-01_00-00-00_UTC.sqlite3", created_at: 100.days.ago)
-    allow(service).to receive(:existing_backups).and_return([old_main, recent_main, old_queue])
-
-    deleted = [] #: Array[untyped]
-    allow(service).to receive(:delete_file) do |**kwargs|
-      deleted << kwargs[:file_name]
+    it "requires a recent copy and never touches sibling or foreign keys" do
+      recent = double(name: "db/test/production_2026-01-01_00-00-00_UTC.sqlite3", created_at: 1.day.ago, size: 1024)
+      siblings = [old_name.sub("production", "production_queue"), old_name.sub("test", "production"),
+        old_name.sub("production", "nested/production"), "#{old_name}.tmp"].map do |name|
+        double(name: name, created_at: 100.days.ago, size: 1024)
+      end
+      allow(retention).to receive(:list_files).and_return([expired, recent, *siblings])
+      expect(retention_client).to receive(:delete_object).with(bucket: described_class::BUCKET_NAME, key: old_name).once
+      retention.call
     end
 
-    service.send(:prune_old_backups)
-
-    expect(deleted).to contain_exactly("db/test/production_2020-01-01_00-00-00_UTC.sqlite3")
+    it "keeps the last good copy when all backups are old" do
+      allow(retention).to receive(:list_files).and_return([expired])
+      expect(retention_client).not_to receive(:delete_object)
+      retention.call
+    end
   end
 
   describe "#existing_backups" do
@@ -159,17 +198,10 @@ RSpec.describe DatabaseBackupService do
       )
     end
 
-    it "rescues a listing failure, logs a warning, and returns an empty array" do
+    it "stops when the listing needed for the size guard fails" do
       service = described_class.new(db_name: "production")
       allow(service).to receive(:list_files).and_raise(StandardError, "boom")
-      allow(SwayLogging).to receive(:log_exception)
-
-      expect(service.send(:existing_backups)).to eq([])
-      expect(SwayLogging).to have_received(:log_exception).with(
-        "database_backup.prune_list_failed",
-        exception: an_instance_of(StandardError),
-        level: :warn
-      )
+      expect { service.send(:existing_backups) }.to raise_error(StandardError, "boom")
     end
   end
 

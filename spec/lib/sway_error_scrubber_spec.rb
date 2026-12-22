@@ -207,7 +207,7 @@ RSpec.describe SwayErrorScrubber do
     end
 
     it "sends no local variables, which is where testimony would ride" do
-      expect(Sentry.configuration.include_local_variables).to be(false)
+      expect(Sentry.configuration&.include_local_variables).to be(false)
     end
 
     # The scenario from the issue: saving testimony posts the whole text. The
@@ -228,12 +228,12 @@ RSpec.describe SwayErrorScrubber do
     end
 
     it "sends no personal information by default" do
-      expect(Sentry.configuration.send_default_pii).to be(false)
+      expect(Sentry.configuration&.send_default_pii).to be(false)
     end
 
     it "asks for no tracing or profiling, which the collector discards anyway" do
-      expect(Sentry.configuration.traces_sample_rate).to eq(0.0)
-      expect(Sentry.configuration.profiles_sample_rate).to eq(0.0)
+      expect(Sentry.configuration&.traces_sample_rate).to eq(0.0)
+      expect(Sentry.configuration&.profiles_sample_rate).to eq(0.0)
     end
   end
 

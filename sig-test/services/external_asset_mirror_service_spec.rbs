@@ -1,0 +1,3 @@
+class Resolv
+  def self.getaddresses: (String) -> Array[String]
+end

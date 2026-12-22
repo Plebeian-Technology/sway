@@ -1,0 +1,13 @@
+class Gem::Package::TarReader
+  def each: () { (Entry) -> void } -> nil
+          | () -> Enumerator[Entry, nil]
+
+  class Entry
+    def size: () -> Integer
+    def full_name: () -> String
+    def directory?: () -> bool
+    def file?: () -> bool
+    def read: () -> String
+            | (Integer? maxlen) -> String?
+  end
+end

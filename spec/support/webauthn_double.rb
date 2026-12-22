@@ -63,6 +63,7 @@ RSpec.shared_context "WebAuthnDouble" do
     ) do |_instance, _params, _challenge, user_verification:, &block|
       raise "Expected user verification" unless user_verification
 
+      # @type var block: ^(Object) -> Passkey
       stored_passkey = block.call(verified_authentication_double)
       # @lat: [[identity-and-access#Identity and access#The sign-in challenge says which ceremony to run#A missing stored passkey must stop verification before key access]]
       stored_passkey.public_key

@@ -579,6 +579,7 @@ RSpec.describe TestimonyTextExtractor do
       %i[debug info warn error fatal].each do |level|
         allow(Rails.logger).to receive(level).and_wrap_original do |original, *args, &blk|
           logged_lines << args.join(" ")
+          # @type var blk: (^() -> String)?
           logged_lines << blk.call.to_s if blk
           original.call(*args, &blk)
         end

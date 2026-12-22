@@ -6,6 +6,7 @@ class ReplicationHeartbeat < ApplicationRecord
 
   # Absent (nil) means no scheduled run has ever read a number (D-09).
   attr_accessor last_replica_txid: Integer?
+  attr_accessor replica_generation: String?
 
   attr_accessor consecutive_stalls: Integer
   attr_accessor consecutive_read_failures: Integer

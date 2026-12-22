@@ -3,7 +3,10 @@
 module Legislation
   # @lat: [[legislation-artifact-backup#Why the application's credentials cannot delete]]
   class ArtifactBucket
-    include SwayGoogleCloudStorage
+    include SwayBackupStorage
+
+    undef_method :delete_file
+    private :list_files, :upload_file, :download_file
 
     def initialize(bucket_name: nil)
       @bucket_name = bucket_name

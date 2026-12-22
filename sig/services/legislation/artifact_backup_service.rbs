@@ -17,6 +17,10 @@ module Legislation
 
     # How much of an upload failure's message the report keeps.
     FAILURE_REASON_LENGTH: Integer
+    UPLOAD_MAX_ATTEMPTS: Integer
+    UPLOAD_RETRY_BASE_DELAY_SECONDS: Float
+
+    @retry_delay: Float
 
     @bucket: Legislation::ArtifactBucket
     @prefix: String
@@ -25,11 +29,12 @@ module Legislation
     # A method rather than a constant, so Rails.env is not frozen at load time.
     def self.default_prefix: () -> String
 
-    def initialize: (?bucket: Legislation::ArtifactBucket, ?prefix: String) -> void
+    def initialize: (?bucket: Legislation::ArtifactBucket, ?prefix: String, ?retry_delay: Float) -> void
     def call: () -> Legislation::ArtifactBackupReport
 
     private
 
+    attr_reader retry_delay: Float
     attr_reader bucket: Legislation::ArtifactBucket
     attr_reader prefix: String
     attr_reader report: Legislation::ArtifactBackupReport
@@ -54,6 +59,8 @@ module Legislation
     def floor_met?: () -> bool
 
     def upload_candidates: (Array[candidate] candidates) -> void
+    def upload_candidate: (String object_name, Pathname path, Integer size) -> void
+    def transient_connection_failure?: (StandardError error) -> bool
     def finish: (Float started_at) -> Legislation::ArtifactBackupReport
   end
 end

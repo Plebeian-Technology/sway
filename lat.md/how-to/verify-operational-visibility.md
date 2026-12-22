@@ -20,7 +20,7 @@ The script evaluates four operational health signals:
 
 - Public health probe: validates HTTP 200 status from `/up`.
 - Deployment metadata: validates HTTP 200 and commit SHA metadata from `/version`.
-- Litestream replication: verifies `ReplicationHeartbeat.singleton` has checked in within 30 minutes (`checked_at >= 30.minutes.ago`), has zero persistent stalls (`consecutive_stalls < 2`), and no persistent read failures (`consecutive_read_failures < 5`).
+- Litestream replication checks the existing heartbeat for the configured destination and rejects stale or failing readings.
 - Background job processing: verifies `SolidQueue::FailedExecution.count` remains within bounded thresholds (`failed_executions_count <= max_allowed_failures`).
 
 The script emits structured JSON to stdout and exits with 0 on healthy and 1 on failure.
@@ -44,7 +44,7 @@ The JSON payload follows this top-level and component structure:
   - `url` (`string`): Full probe URL (`"${TARGET_URL}/version"`).
   - `metadata` (`object`): Serialized deployment payload (`sha`, `short_sha`, `version`, `deployed_at`), or `{}` on probe failure.
 - `checks.replication_heartbeat`:
-  - `status` (`string`): `"ok"` if recent check-in exists (`checked_at >= 30.minutes.ago`), `consecutive_stalls < 2`, and `consecutive_read_failures < 5`; `"stale"`, `"error"`, or `"unhealthy"` otherwise.
+  - `status` is `ok` for a current heartbeat with a matching generation, recorded position and no pending faults. Other outcomes are `stale`, `error` and `unhealthy`.
   - `checked_at` (`string|null`): ISO 8601 UTC timestamp of the last heartbeat check-in, or `null` if uninitialized or database unreachable.
   - `last_replica_txid` (`integer|null`): Most recent transaction ID written to the replica bucket, or `null`.
   - `consecutive_stalls` (`integer`): Count of consecutive checks where the replica transaction ID failed to advance while primary transactions occurred.
@@ -141,12 +141,10 @@ When an endpoint connection times out or the host is down, the script formats nu
 
 Replication monitoring evaluates recent check-in freshness, continuous transaction stream progress, and storage bucket read connectivity.
 
-The database replication monitoring architecture operates across two integrated layers:
-
-1. **Background Heartbeat Worker (`ReplicationLagCheckJob`)**: Scheduled via Solid Queue cron (`MONITOR_CRONTAB = "*/15 * * * *"`), this job runs every 15 minutes. It inspects Litestream's remote replica position against local transaction progress and updates the singleton `ReplicationHeartbeat` record with the current timestamp (`checked_at`).
-2. **Freshness & Staleness Threshold**: Because `ReplicationLagCheckJob` runs every 15 minutes, a check-in margin of 30 minutes (`MONITOR_CHECKIN_MARGIN_MINUTES = 30`) is enforced. If the background queue stalls, worker threads die, or SQLite locks prevent execution, `checked_at` stops advancing. The verification probe flags any `checked_at` older than 30 minutes as `"status": "stale"`, preventing dead replication watchdogs from silently reporting green.
-3. **External Cron Monitoring**: In production, `ReplicationLagCheckJob` is enrolled in Sentry Cron Monitors (`sentry_monitor_check_ins`). If a check-in ping is not received within the 30-minute threshold, Sentry fires an out-of-band notification to operators.
-4. **Error & Stall Alarms**: If the replica fails to advance across consecutive checks (`consecutive_stalls >= 2`) or cloud bucket listings fail repeatedly (`consecutive_read_failures >= 5`), `ReplicationLagCheckJob` emits Sentry alarms (`STALL_ALARM`, `READ_FAILURE_ALARM`), directing operators to recovery runbooks.
+1. Check that the production worker runs every minute. A successful job check-in confirms execution. Replica health also requires a readable, advancing listing.
+2. Check the existing heartbeat using [[scripts/verify-operations.sh]]. A missing record reports an error without creating a baseline. [[app/services/litestream/heartbeat_health.rb]] rejects future timestamps, ages over 120 seconds and any shorter configured limit. An old environment override cannot widen the window.
+3. Verify the Sentry cron monitor has a one-minute missed check-in margin and a one-minute runtime budget. Measure actual delivery separately.
+4. Follow [[litestream-restore#Health checks]] for stalled, unreadable and empty listings.
 
 ## Decoupled non-fate-sharing monitoring architecture
 
@@ -163,7 +161,7 @@ Sway's monitoring topology is deliberately decoupled into non-fate-sharing layer
 Follow these steps to verify operational health signals, inspect live telemetry dashboards, and configure external availability alerting.
 
 1. Run `scripts/verify-operations.sh` against the production deployment (`https://sway.vote`) and verify the output reports root status `"healthy"` with exit code 0.
-2. Verify that `replication_heartbeat.status` is `"ok"` and that `checked_at` is within the last 30 minutes.
+2. Verify that `replication_heartbeat.status` is `"ok"` and that `checked_at` is within the last two minutes.
 3. Inspect the New Relic APM dashboard for the production application to confirm active telemetry, response time percentiles, and throughput.
 4. Access the Cloudflare management console for the `sway.vote` domain and open the Traffic > Health Checks panel.
 5. Create a new Health Check targeting `https://sway.vote/up` using a 60-second probe interval and a 5-second timeout threshold.

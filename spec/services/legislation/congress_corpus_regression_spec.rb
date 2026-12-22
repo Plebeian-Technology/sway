@@ -260,6 +260,7 @@ RSpec.describe "Congress corpus acquisition regressions" do
   it "discards a partial response when a retry starts with a larger first chunk" do
     allow(http).to receive(:get).with(archive_url) do |_url, &configure|
       request = Faraday.new.send(:build_request, :get)
+      # @type var configure: ^(Faraday::Request) -> void
       configure.call(request)
       env = Faraday::Env.from({status: 200})
       callback = request.options.on_data

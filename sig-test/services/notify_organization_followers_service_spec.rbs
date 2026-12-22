@@ -1,4 +1,6 @@
 # @lat: [[rbs-signatures#Why a spec's helpers are invisible to Steep]]
 class Object
+  def create_local_user: () -> User
+  def create_follower: (cadence: Symbol, ?address: Address?) -> User
   def copy_for: (Array[Symbol] change_types) -> [String, String]
 end

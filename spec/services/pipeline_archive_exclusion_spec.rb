@@ -42,6 +42,7 @@ RSpec.describe "Pipeline and archive exclusion" do
     allow(PipelineLocaleLock).to receive(:with_locale).and_wrap_original do |original, *args, **kwargs, &operation|
       original.call(*args, **kwargs) do
         LegislationPipelineRun.find(run.id).mark_cancelled!
+        # @type var operation: ^() -> void
         operation.call
       end
     end

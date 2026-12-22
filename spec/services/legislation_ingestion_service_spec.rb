@@ -251,6 +251,7 @@ RSpec.describe LegislationIngestionService, :vcr do
       archive_reads = [] #: Array[String]
       result = nil #: Bill?
       subscriber = lambda do |*args|
+        # @type var args: [String, Time, Time, String, Hash[Symbol, Object?]]
         event = ActiveSupport::Notifications::Event.new(*args)
         sql = event.payload[:sql]
         next unless sql.match?(/SELECT 1 AS one FROM "bills"/) && sql.include?('"bills"."archived_at" IS NOT NULL')

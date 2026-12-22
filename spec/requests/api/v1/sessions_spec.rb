@@ -274,6 +274,7 @@ RSpec.describe "Api::V1::Sessions", type: :request do
       it "verifies using id alone when verified credential does not respond to raw_id" do
         cred_without_raw_id = double("WebAuthn::CredentialNoRawId", id: passkey.external_id, sign_count: 5)
         allow_any_instance_of(WebAuthn::RelyingParty).to receive(:verify_authentication) do |_instance, _params, _challenge, **_opts, &block|
+          # @type var block: ^(Object) -> Passkey
           stored = block.call(cred_without_raw_id)
           [cred_without_raw_id, stored]
         end
@@ -289,6 +290,7 @@ RSpec.describe "Api::V1::Sessions", type: :request do
       it "verifies using id alone when verified credential has nil raw_id" do
         cred_nil_raw_id = double("WebAuthn::CredentialNilRawId", id: passkey.external_id, raw_id: nil, sign_count: 6)
         allow_any_instance_of(WebAuthn::RelyingParty).to receive(:verify_authentication) do |_instance, _params, _challenge, **_opts, &block|
+          # @type var block: ^(Object) -> Passkey
           stored = block.call(cred_nil_raw_id)
           [cred_nil_raw_id, stored]
         end

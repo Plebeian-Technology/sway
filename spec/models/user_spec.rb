@@ -721,7 +721,7 @@ RSpec.describe User, type: :model do
       follow = create(:organization_follow, user: user, organization: org, notify_on_new_position: true)
 
       expect { user.cascade_org_pref_off!(:not_a_column) }.to raise_error(ArgumentError, /is not a cascadable follow column/)
-      expect { user.cascade_org_pref_off!(123) }.to raise_error(ArgumentError, /is not a cascadable follow column/) # steep:ignore
+      expect { user.cascade_org_pref_off!(123) }.to raise_error(ArgumentError, /is not a cascadable follow column/)
       expect(user.apply_org_notification_defaults!(full_name: "12345")).to be(false)
       user.reload
 
