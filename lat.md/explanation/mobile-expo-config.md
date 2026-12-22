@@ -41,6 +41,10 @@ missing interpreter, because the override is only checked for being empty.
 The mobile suite runs without a native bridge, so every library that reaches
 native code on import is replaced by a stub in one setup file.
 
+[[mobile/jest.config.js]] maps local logos, flags and fonts to a synthetic
+[[mobile/__mocks__/localAsset.js|asset]]. A clean checkout can render the
+same snapshots as a developer machine without the artwork.
+
 Each stub exists because the real module throws in that environment rather than
 because the test wants different behaviour: the animation runtime needs a
 native worklets module, the developer-menu module a newer platform version

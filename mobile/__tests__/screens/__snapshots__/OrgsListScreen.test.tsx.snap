@@ -71,7 +71,7 @@ exports[`OrgsListScreen (Phase 35 parity rebuild — RED) snapshot: empty state 
       resizeMode="cover"
       source={
         {
-          "testUri": "../../../../../../assets/sway-logo.png",
+          "testUri": "local-asset",
         }
       }
       style={

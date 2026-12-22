@@ -83,14 +83,16 @@ RSpec.describe AscClient do
   end
 
   describe ".png_info and .display_type_for_dimensions" do
-    it "reads dimensions and rejects alpha on generated iOS store screenshots" do
-      shots = Rails.root.glob("mobile/assets/store/ios-screenshots/*.png").sort
-      expect(shots).not_to be_empty
+    it "checks RGB and alpha screenshot headers without contacting App Store Connect" do
+      Dir.mktmpdir do |dir|
+        shot = File.join(dir, "01.png")
+        header = described_class::PNG_MAGIC + [13, "IHDR", 1290, 2796, 8].pack("Na4NNC")
+        File.binwrite(shot, header + [2].pack("C"))
+        upload = -> { described_class.run_upload_screenshots("vote.sway.app", dir, replace: false, dry_run: true) }
+        expect(&upload).to output(/APP_IPHONE_67.*01.png \(1290x2796/m).to_stdout
 
-      shots.each do |shot|
-        info = described_class.png_info(shot)
-        expect(info[:has_alpha]).to be(false)
-        expect(described_class.display_type_for_dimensions(info[:width], info[:height])).to eq("APP_IPHONE_67")
+        File.binwrite(shot, header + [6].pack("C"))
+        expect { expect(&upload).to raise_error(SystemExit) }.to output(/alpha channel/).to_stderr
       end
     end
 

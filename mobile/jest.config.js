@@ -39,6 +39,8 @@ module.exports = {
     // hardcoded absolute path here broke every suite on CI runners.
     modulePaths: ["<rootDir>/node_modules"],
     moduleNameMapper: {
+        "^(?:[.]{1,2}/)+assets/(?:sway-logo[.]png|flags/[^/]+[.]png|fonts/[^/]+[.]ttf)$":
+            "<rootDir>/__mocks__/localAsset.js",
         // NativeWind processes global.css at native build time via metro;
         // jest-runtime would otherwise try to parse it as JavaScript.
         "\\.css$": "<rootDir>/__mocks__/styleMock.js",

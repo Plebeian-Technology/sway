@@ -72,7 +72,7 @@ exports[`BillOfTheMonthScreen matches snapshot — empty state 1`] = `
       resizeMode="cover"
       source={
         {
-          "testUri": "../../../../../../assets/sway-logo.png",
+          "testUri": "local-asset",
         }
       }
       style={
