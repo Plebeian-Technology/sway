@@ -22,10 +22,7 @@ credentials.json
 .DS_Store
 
 # Local artwork and media
-/assets/*
-!/assets/fonts/
-/assets/fonts/*
-!/assets/fonts/*-OFL.txt
+/assets/
 /assets-source/
 /source-assets/
 /artwork/

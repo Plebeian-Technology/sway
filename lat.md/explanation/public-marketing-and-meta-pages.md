@@ -43,7 +43,7 @@ The `/download` endpoint is withheld from production until launch prerequisites 
 
 The mobile download landing page renders as plain ERB templates to remain accessible to web crawlers and clients without JavaScript.
 
-Rendering `/download` via server-rendered ERB ensures mobile store reviewers and search indexing crawlers access download badges and links without JavaScript execution. The template resides at `app/views/pages/mobile_download.html.erb` alongside other public views.
+Rendering `/download` via server-rendered ERB ensures mobile store reviewers and search indexing crawlers access download badges and links without JavaScript execution. [[app/views/pages/mobile_download.html.erb]] displays each local icon and screenshot only when present in `public/images/mobile/`. A fresh checkout still shows the store links and jurisdiction flags.
 
 ## Why the Apple App Store id is a placeholder
 

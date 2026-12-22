@@ -1,12 +1,15 @@
 <%# @lat: [[public-marketing-and-meta-pages#Why MarketingController.mobile_download renders plain ERB, not Inertia]] %>
 
+<% artwork = Rails.public_path.join("images/mobile") %>
 <section class="mx-auto max-w-5xl px-6 py-14 text-center">
   <div class="mx-auto flex flex-col items-center">
-    <%= image_tag "/images/mobile/app-icon.png",
-          alt: "Sway app icon",
-          width: 96,
-          height: 96,
-          class: "h-24 w-24 rounded-2xl shadow-md ring-1 ring-black/10" %>
+    <% if artwork.join("app-icon.png").file? %>
+      <%= image_tag "/images/mobile/app-icon.png",
+            alt: "Sway app icon",
+            width: 96,
+            height: 96,
+            class: "h-24 w-24 rounded-2xl shadow-md ring-1 ring-black/10" %>
+    <% end %>
 
     <h1 class="mt-6 text-4xl font-bold tracking-tight">Get Sway on your phone</h1>
 
@@ -46,47 +49,22 @@
     </div>
   </div>
 
-  <div class="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-    <figure class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <%= image_tag "/images/mobile/screenshot-01-feed.png",
-            alt: "Sway iOS civic feed showing Baltimore Bill of the Month and legislator votes",
-            loading: "lazy",
-            class: "w-full h-auto block" %>
-      <figcaption class="px-4 py-3 text-sm font-medium text-gray-700">
-        Follow legislation where you live
-      </figcaption>
-    </figure>
-
-    <figure class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <%= image_tag "/images/mobile/screenshot-02-bill-of-the-month.png",
-            alt: "Sway iOS Bill of the Month screen with summary and Support or Oppose voting",
-            loading: "lazy",
-            class: "w-full h-auto block" %>
-      <figcaption class="px-4 py-3 text-sm font-medium text-gray-700">
-        Vote on the Bill of the Month
-      </figcaption>
-    </figure>
-
-    <figure class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <%= image_tag "/images/mobile/screenshot-03-legislators.png",
-            alt: "Sway iOS Legislators screen showing representative alignment scores",
-            loading: "lazy",
-            class: "w-full h-auto block" %>
-      <figcaption class="px-4 py-3 text-sm font-medium text-gray-700">
-        Compare votes with your reps
-      </figcaption>
-    </figure>
-
-    <figure class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <%= image_tag "/images/mobile/screenshot-04-bills.png",
-            alt: "Sway iOS Bills screen across local, state, and federal jurisdictions",
-            loading: "lazy",
-            class: "w-full h-auto block" %>
-      <figcaption class="px-4 py-3 text-sm font-medium text-gray-700">
-        Browse every jurisdiction
-      </figcaption>
-    </figure>
-  </div>
+  <% screenshots = [
+    ["screenshot-01-feed.png", "Sway iOS civic feed showing Baltimore Bill of the Month and legislator votes", "Follow legislation where you live"],
+    ["screenshot-02-bill-of-the-month.png", "Sway iOS Bill of the Month screen with summary and Support or Oppose voting", "Vote on the Bill of the Month"],
+    ["screenshot-03-legislators.png", "Sway iOS Legislators screen showing representative alignment scores", "Compare votes with your reps"],
+    ["screenshot-04-bills.png", "Sway iOS Bills screen across local, state, and federal jurisdictions", "Browse every jurisdiction"],
+  ].select { |file, _, _| artwork.join(file).file? } %>
+  <% if screenshots.any? %>
+    <div class="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <% screenshots.each do |file, alt, caption| %>
+        <figure class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+          <%= image_tag "/images/mobile/#{file}", alt: alt, loading: "lazy", class: "w-full h-auto block" %>
+          <figcaption class="px-4 py-3 text-sm font-medium text-gray-700"><%= caption %></figcaption>
+        </figure>
+      <% end %>
+    </div>
+  <% end %>
 
   <p class="mt-10 text-sm text-gray-500">
     Sway is free, ad-free, and never sells your data.

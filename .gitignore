@@ -222,6 +222,7 @@ deploy/config/sway.env
 /mobile/google-services.json
 /mobile/GoogleService-Info.plist
 /mobile/store/
+/public/images/mobile/
 
 # Real testimony letters with private residents' details (local-only)
 /spec/fixtures/testimony/campaign_bundle.txt
@@ -229,3 +230,4 @@ deploy/config/sway.env
 
 # Local git worktrees
 /worktrees/
+.mcp.json

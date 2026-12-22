@@ -47,13 +47,21 @@ RSpec.describe "Marketing", type: :request do
         expect(response.body).to include("google-play-badge")
       end
 
-      it "displays the Sway mobile app icon and iOS app screenshots" do
-        get "/download"
-        expect(response.body).to include("/images/mobile/app-icon.png")
-        expect(response.body).to include("/images/mobile/screenshot-01-feed.png")
-        expect(response.body).to include("/images/mobile/screenshot-02-bill-of-the-month.png")
-        expect(response.body).to include("/images/mobile/screenshot-03-legislators.png")
-        expect(response.body).to include("/images/mobile/screenshot-04-bills.png")
+      it "shows only the mobile artwork installed on the server" do
+        Dir.mktmpdir do |dir|
+          root = Pathname(dir)
+          allow(Rails).to receive(:public_path).and_return(root)
+          get "/download"
+          expect(response.body).not_to include("/images/mobile/")
+          expect(response.body).to include("apple-app-store-badge", "google-play-badge")
+
+          artwork = root.join("images/mobile")
+          artwork.mkpath
+          %w[app-icon.png screenshot-01-feed.png].each { |file| artwork.join(file).write("fixture") }
+          get "/download"
+          expect(response.body).to include("/images/mobile/app-icon.png", "/images/mobile/screenshot-01-feed.png")
+          expect(response.body).not_to include("/images/mobile/screenshot-02")
+        end
       end
 
       it "includes a primary 'Get Sway' headline" do
