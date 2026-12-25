@@ -186,7 +186,7 @@ Run `/usr/local/sbin/sway-standby-restore status` on the standby to check the pr
 
 ### Rehearse standby recovery from RustFS
 
-The RustFS standby reader can restore a selected S3 replica into a new private directory on the standby SSD. During a planned migration, the legacy Google timer continues while the rehearsal runs. During stall recovery, keep scheduled pulls paused until the new target passes verification.
+The reader restores the RustFS replica to a fresh private directory on the standby SSD. The Google timer continues during a planned migration. During stall recovery, keep pulls paused until the new target passes verification.
 
 1. Approve the test replica and cutoff. Use a dedicated read-only identity scoped to list and read the selected bucket and prefix. Put `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the service account's protected mode 0600 file and keep the CA chain in a separate trusted file that has no group or world write permission. Confirm the approved pinned Litestream image is already available locally. Before any switch, test the packaged client against the designated Tailscale IPv4 address and its certificate IP SAN. In a separately approved test with disposable credentials, require rejection of a wrong identity and an untrusted chain, with no cleartext fallback. Leave the writable replication and list-only monitoring identities with their respective processes.
 2. As the standby service account, `kamal` by default, open a shell with the approved settings below. Use canonical paths on the standby host. The private drill parent must already exist on the SSD, belong to the service account, have mode 0700 and sit outside both the scheduled restore directory and the RustFS object store.
