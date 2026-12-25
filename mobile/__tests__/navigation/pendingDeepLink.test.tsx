@@ -167,6 +167,33 @@ describe("a link received before the main screens", () => {
         await waitFor(() => expect(navRef.current?.getCurrentOptions()).toMatchObject({ title: "Profile" }));
     });
 
+    it.each([
+        { destination: { screen: "ProfileHub" }, title: "Profile" },
+        { destination: { screen: "Address" }, title: "Address" },
+        { destination: { screen: "NotificationPrefs" }, title: "Notification Preferences" },
+        { destination: { screen: "PasskeyManagement" }, title: "Passkey Management" },
+        { destination: { screen: "DeleteAccount" }, title: "Delete Account" },
+        { destination: { screen: "MembershipsList" }, title: "Memberships" },
+        {
+            destination: { screen: "MembershipDetail", params: { orgId: 5, id: 12 } },
+            title: "Membership",
+        },
+        {
+            destination: { screen: "MembershipInviteConfirm", params: { orgId: 5, token: "signed-token" } },
+            title: "Invitation",
+        },
+    ] satisfies { destination: NonNullable<RootParamList["Profile"]>; title: string }[])(
+        "provides $title as the native title for $destination.screen",
+        async ({ destination, title }) => {
+            signedIn(true);
+            render(app());
+            await screen.findByTestId("feed-screen");
+
+            act(() => navRef.current?.navigate("Profile", destination));
+            await waitFor(() => expect(navRef.current?.getCurrentOptions()).toMatchObject({ title }));
+        },
+    );
+
     it("lets a memberships link use the preceding Address title", async () => {
         signedIn(true);
         render(app());

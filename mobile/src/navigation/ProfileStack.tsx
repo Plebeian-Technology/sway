@@ -31,13 +31,21 @@ export default function ProfileStack() {
                 component={AddressScreen}
                 options={{ ...fromPrevious, title: PARITY_COPY.profile.rows.address }}
             />
-            <Stack.Screen name="NotificationPrefs" component={NotificationPrefsScreen} options={fromProfile} />
+            <Stack.Screen
+                name="NotificationPrefs"
+                component={NotificationPrefsScreen}
+                options={{ ...fromProfile, title: PARITY_COPY.profile.rows.notificationPrefs }}
+            />
             <Stack.Screen
                 name="PasskeyManagement"
                 component={PasskeyManagementScreen}
                 options={{ ...fromPrevious, title: PARITY_COPY.profile.rows.passkeyManagement }}
             />
-            <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={fromProfile} />
+            <Stack.Screen
+                name="DeleteAccount"
+                component={DeleteAccountScreen}
+                options={{ ...fromProfile, title: PARITY_COPY.profile.rows.deleteAccount }}
+            />
             <Stack.Screen
                 name="MembershipsList"
                 component={MembershipsListScreen}
