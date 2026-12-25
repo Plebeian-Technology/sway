@@ -8,11 +8,12 @@ export interface NavigateWithParamsOptions {
     reset?: string[];
     errorTitle: string;
     onCancel?: () => void;
+    onNetworkError?: () => void;
 }
 
 export const navigateWithParams = (
     mutate: (params: URLSearchParams) => void,
-    { only, resetParams = [], reset, errorTitle, onCancel }: NavigateWithParamsOptions,
+    { only, resetParams = [], reset, errorTitle, onCancel, onNetworkError }: NavigateWithParamsOptions,
 ): void => {
     const params = new URLSearchParams(window.location.search);
     mutate(params);
@@ -32,6 +33,7 @@ export const navigateWithParams = (
             only,
             ...(reset ? { reset } : {}),
             ...(onCancel ? { onCancel } : {}),
+            ...(onNetworkError ? { onNetworkError } : {}),
             onError: () => notify({ level: "error", title: errorTitle }),
         },
     );

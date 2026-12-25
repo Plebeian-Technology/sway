@@ -116,7 +116,7 @@ const Organizations: React.FC<IProps> = ({
         only: DIRECTORY_PROPS,
         errorTitle: "Could not search the organizations.",
         paused: pendingSwayLocaleId !== undefined,
-        discardDraftOnCancel: true,
+        discardDraftOnFailure: true,
     });
     useDirectoryNavigation(discardQueuedDraft);
 

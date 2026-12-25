@@ -355,7 +355,27 @@ describe("Organizations — name search", () => {
         expect(screen.getByLabelText("Search organizations")).toHaveValue("");
     });
 
-    it("keeps newer input when a search visit is cancelled", () => {
+    it("restores the applied search when its visit fails on the network", () => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1&org_search=hous");
+        render(
+            <Organizations
+                organizations={[housingCoalition]}
+                applied_filters={{ ...appliedFilters, org_search: "hous" }}
+            />,
+        );
+
+        const search = screen.getByLabelText("Search organizations");
+        fireEvent.change(search, { target: { value: "transit" } });
+        vi.advanceTimersByTime(400);
+        const { options } = lastNavigation();
+
+        act(() => options.onNetworkError?.());
+
+        expect(search).toHaveValue("hous");
+    });
+
+    it.each(["onCancel", "onNetworkError"] as const)("keeps newer input when a search receives %s", (failure) => {
         vi.useFakeTimers();
         window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1");
         render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
@@ -366,7 +386,7 @@ describe("Organizations — name search", () => {
         const { options } = lastNavigation();
 
         fireEvent.change(search, { target: { value: "transit" } });
-        act(() => options.onCancel?.());
+        act(() => options[failure]?.());
         vi.advanceTimersByTime(400);
 
         expect(search).toHaveValue("transit");

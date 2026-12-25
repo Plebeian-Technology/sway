@@ -68,9 +68,9 @@ Inertia's before event drops a queued search so its timer cannot interrupt a
 foreground visit. This event also covers links that reuse a prefetched response.
 A locale switch takes the draft into its own request before the event fires.
 
-A cancelled search or a failed locale switch restores the search in the
-address if the request still holds the draft. A newer edit or a second locale
-switch keeps the text it carries.
+A cancelled search, search network failure, or failed locale switch restores
+the search in the address if the request still holds the draft. A newer edit
+or a second locale switch keeps the text it carries.
 
 Directory polls use the address they start with. The page cancels outstanding
 polls and skips poll ticks whenever a foreground directory visit starts, so

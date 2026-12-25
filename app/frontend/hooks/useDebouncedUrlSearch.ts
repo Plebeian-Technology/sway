@@ -12,7 +12,7 @@ interface IDebouncedUrlSearchConfig {
     legacyAliases?: string[];
     debounceMs?: number;
     paused?: boolean;
-    discardDraftOnCancel?: boolean;
+    discardDraftOnFailure?: boolean;
 }
 
 // @lat: [[query-parameter-navigation-carry#The cleared-on-purpose signal]]
@@ -28,7 +28,7 @@ export const useDebouncedUrlSearch = ({
     legacyAliases = [],
     debounceMs = DEFAULT_SEARCH_DEBOUNCE_MS,
     paused = false,
-    discardDraftOnCancel = false,
+    discardDraftOnFailure = false,
 }: IDebouncedUrlSearchConfig) => {
     const committed = (() => {
         if (typeof window === "undefined") return "";
@@ -121,13 +121,15 @@ export const useDebouncedUrlSearch = ({
             const owner = Symbol();
             draftOwner.current = owner;
             setDraft(term);
+            const restoreSearch = discardDraftOnFailure ? () => discardOwnedDraft(owner) : undefined;
             pendingVisitRef.current = () =>
                 navigateWithParams((params) => writeSearchParams(params, term), {
                     only,
                     resetParams,
                     reset,
                     errorTitle,
-                    onCancel: discardDraftOnCancel ? () => discardOwnedDraft(owner) : undefined,
+                    onCancel: restoreSearch,
+                    onNetworkError: restoreSearch,
                 });
             if (!paused) scheduleVisit();
         },
@@ -139,7 +141,7 @@ export const useDebouncedUrlSearch = ({
             errorTitle,
             paused,
             scheduleVisit,
-            discardDraftOnCancel,
+            discardDraftOnFailure,
             discardOwnedDraft,
         ],
     );
