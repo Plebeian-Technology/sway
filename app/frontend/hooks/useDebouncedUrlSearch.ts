@@ -123,5 +123,10 @@ export const useDebouncedUrlSearch = ({
         if (draft !== null) writeSearchParams(params, draft);
     };
 
-    return { value, onChange, applyDraftToParams, cancelPendingVisit };
+    const discardDraft = () => {
+        cancelPendingVisit();
+        setDraft(null);
+    };
+
+    return { value, onChange, applyDraftToParams, discardDraft };
 };

@@ -223,28 +223,62 @@ describe("Organizations — name search", () => {
         expect(searchUrl).toBe("/public/organizations?sway_locale_id=2&org_search=hous");
     });
 
-    it("drops the queued search visit when the locale visit is cancelled", async () => {
+    it.each(["before", "during"])(
+        "restores the committed search when a same-page visit cancels a switch with a draft typed %s it",
+        async (timing) => {
+            vi.useFakeTimers();
+            window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1&org_search=hous");
+            const filters = { ...appliedFilters, org_search: "hous" };
+            const { rerender } = render(<Organizations organizations={[housingCoalition]} applied_filters={filters} />);
+
+            const search = screen.getByLabelText("Search organizations");
+            if (timing === "before") fireEvent.change(search, { target: { value: "transit" } });
+            fireEvent.change(screen.getByLabelText("Locale"), { target: { value: "2" } });
+            const { options } = lastNavigation();
+            act(() => options.onStart?.());
+            if (timing === "during") fireEvent.change(search, { target: { value: "transit" } });
+
+            act(() => {
+                options.onCancel?.();
+                options.onFinish?.();
+            });
+            rerender(
+                <Organizations organizations={[housingCoalition]} applied_filters={filters} user_follows={{ 10: 4 }} />,
+            );
+            await act(async () => {
+                vi.advanceTimersByTime(400);
+            });
+
+            expect(routerGetMock).toHaveBeenCalledTimes(1);
+            expect(search).toHaveValue("hous");
+        },
+    );
+
+    it("keeps the search draft for a second locale visit that cancels the first", async () => {
         vi.useFakeTimers();
         window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1");
         render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
 
-        fireEvent.change(screen.getByLabelText("Locale"), { target: { value: "2" } });
+        const picker = screen.getByLabelText("Locale");
+        const search = screen.getByLabelText("Search organizations");
+        fireEvent.change(picker, { target: { value: "2" } });
         const { options } = lastNavigation();
         act(() => options.onStart?.());
-        fireEvent.change(screen.getByLabelText("Search organizations"), { target: { value: "hous" } });
+        fireEvent.change(search, { target: { value: "hous" } });
 
-        act(() => {
+        routerGetMock.mockImplementationOnce((_url, _data, nextOptions) => {
             options.onCancel?.();
             options.onFinish?.();
+            nextOptions.onStart?.();
         });
+        fireEvent.change(picker, { target: { value: "1" } });
         await act(async () => {
             vi.advanceTimersByTime(400);
         });
 
-        expect(routerGetMock).toHaveBeenCalledTimes(1);
-
-        fireEvent.change(screen.getByLabelText("Locale"), { target: { value: "2" } });
-        expect(routerGetMock.mock.calls[1][0]).toBe("/public/organizations?sway_locale_id=2&org_search=hous");
+        expect(routerGetMock).toHaveBeenCalledTimes(2);
+        expect(routerGetMock.mock.calls[1][0]).toBe("/public/organizations?sway_locale_id=1&org_search=hous");
+        expect(search).toHaveValue("hous");
     });
 
     it("writes org_search to the address after a pause, keeps the locale and reloads only the list props", () => {

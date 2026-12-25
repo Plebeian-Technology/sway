@@ -1,4 +1,5 @@
 import { usePage, usePoll } from "@inertiajs/react";
+import { useRef } from "react";
 
 import { useDebouncedUrlSearch } from "app/frontend/hooks/useDebouncedUrlSearch";
 import { useSwayLocale, useSwayLocales } from "app/frontend/hooks/useSwayLocales";
@@ -50,6 +51,7 @@ const Organizations: React.FC<IProps> = ({
     usePoll(15000, { only: POLLING_PROPS }, { background: "pause" });
     const { sway_locales, options } = useSwayLocales();
     const [swayLocale, getSwayLocale, pendingSwayLocaleId] = useSwayLocale();
+    const localeVisitSequence = useRef(0);
     // @lat: [[public-organizations-endpoint#What a signed-out reader is never sent]]
     const { props } = usePage<sway.IPageProps>();
     const isSignedIn = Boolean(props.user?.id);
@@ -58,13 +60,27 @@ const Organizations: React.FC<IProps> = ({
         value: searchValue,
         onChange: searchOrganizations,
         applyDraftToParams,
-        cancelPendingVisit,
+        discardDraft,
     } = useDebouncedUrlSearch({
         param: "org_search",
         only: SEARCH_RELOAD_PROPS,
         errorTitle: "Could not search the organizations.",
         paused: pendingSwayLocaleId !== undefined,
     });
+
+    // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
+    const switchSwayLocale = (id: number) => {
+        const visitId = localeVisitSequence.current + 1;
+        localeVisitSequence.current = visitId;
+        getSwayLocale(id, {
+            updateParams: applyDraftToParams,
+            preserveState: true,
+            onCancel: () => {
+                if (localeVisitSequence.current === visitId) discardDraft();
+            },
+        });
+    };
+
     const appliedSearch = applied_filters?.org_search;
     // @lat: [[public-organizations-endpoint#Why the web list defaults to the current locale and JSON does not]]
     const appliedSwayLocaleId = applied_filters?.sway_locale_id ?? applied_filters?.locale_id;
@@ -98,13 +114,7 @@ const Organizations: React.FC<IProps> = ({
                     id="organizations-locale"
                     options={pickerOptions}
                     value={pickerValue}
-                    onChange={(id) =>
-                        getSwayLocale(id, {
-                            updateParams: applyDraftToParams,
-                            preserveState: true,
-                            onCancel: cancelPendingVisit,
-                        })
-                    }
+                    onChange={switchSwayLocale}
                     className="min-w-0 flex-1"
                 />
             </div>
