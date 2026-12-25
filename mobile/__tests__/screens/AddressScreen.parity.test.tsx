@@ -112,6 +112,7 @@ const mockNavigation = {
     navigate: (...args: unknown[]) => mockNavigate(...args),
     goBack: () => mockGoBack(),
     canGoBack: () => mockCanGoBack(),
+    isFocused: () => true,
 };
 jest.mock("@react-navigation/native", () => ({
     useNavigation: () => mockNavigation,

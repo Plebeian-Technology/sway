@@ -69,6 +69,7 @@ const mockNavigation = {
     navigate: jest.fn(),
     goBack: jest.fn(),
     canGoBack: jest.fn(() => true),
+    isFocused: jest.fn(() => true),
 };
 jest.mock("@react-navigation/native", () => ({
     useNavigation: () => mockNavigation,
@@ -95,6 +96,7 @@ let openURLSpy: jest.SpyInstance;
 
 beforeEach(() => {
     jest.clearAllMocks();
+    mockNavigation.isFocused.mockReturnValue(true);
     mockPlacesKeys.googlePlacesApiKeyIOS = "test-key";
     mockPlacesKeys.googlePlacesApiKeyAndroid = "test-key-android";
     openURLSpy = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
@@ -757,6 +759,38 @@ describe("AddressScreen", () => {
                 }),
             );
         });
+
+        it.each(["loses focus", "unmounts"])(
+            "finishes refreshing without going back when the address editor %s",
+            async (screenChange) => {
+                const pendingRefresh = Promise.withResolvers<boolean>();
+                const refresh = jest.fn(() => pendingRefresh.promise);
+                mockUseUserProfile.mockReturnValue({
+                    user: {
+                        ...baseUser,
+                        is_registration_complete: true,
+                        address: { street: "123 Main St", city: "Baltimore", region_code: "MD", postal_code: "21201" },
+                    },
+                    loading: false,
+                    refresh,
+                });
+                const { unmount } = wrap(<AddressScreen />);
+
+                type("street1", "100 N Holliday St");
+                fireEvent.press(screen.getByTestId("address-submit-cta"));
+                await act(async () => {
+                    fireEvent.press(screen.getByTestId("address-confirm-deactivate-cta"));
+                });
+                expect(postedRegistration()).toMatchObject({ street: "100 N Holliday St" });
+                expect(refresh).toHaveBeenCalledTimes(1);
+
+                if (screenChange === "unmounts") unmount();
+                else mockNavigation.isFocused.mockReturnValue(false);
+                await act(async () => pendingRefresh.resolve(true));
+
+                expect(mockNavigation.goBack).not.toHaveBeenCalled();
+            },
+        );
 
         it("shows the not-located card and manual fields without refreshing or navigating when address_located is false", async () => {
             const refresh = jest.fn();

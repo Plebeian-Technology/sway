@@ -1,5 +1,5 @@
 // @lat: [[mobile-auth-and-onboarding-flow#AddressScreen]]
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Platform, ScrollView, View } from "react-native";
 import { Text } from "../components/ui/Text";
 import { useNavigation } from "@react-navigation/native";
@@ -84,6 +84,14 @@ export default function AddressScreen() {
 
     const prefilledRef = useRef(false);
     const [prefilled, setPrefilled] = useState(false);
+    const mounted = useRef(false);
+
+    useLayoutEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
 
     useEffect(() => {
         const a = user?.address;
@@ -124,7 +132,7 @@ export default function AddressScreen() {
             setSavedButNotLoaded(true);
             return;
         }
-        if (nav.canGoBack()) nav.goBack();
+        if (mounted.current && nav.isFocused() && nav.canGoBack()) nav.goBack();
     };
 
     const submitForm = async (toSubmit: AddressForm) => {
