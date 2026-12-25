@@ -113,6 +113,7 @@ RSpec.describe "Users::Passkeys", type: :request do
   # Adding another passkey on purpose: a signed-in user registers an extra
   # passkey after proving their phone again by SMS.
   describe "add a passkey" do
+    include_context "with in-memory Rails.cache"
     include_context "WebAuthnDouble"
     include_context "TwilioDouble"
 
@@ -282,6 +283,68 @@ RSpec.describe "Users::Passkeys", type: :request do
       expect(session_hash[:add_passkey_verified_at]).to be_nil
     end
 
+    it "refuses both options and callback from a session copied before an addition" do
+      _, user = setup
+      confirm_phone
+      confirmed = session_hash.dup
+      post add_options_users_passkeys_path
+      challenged = session_hash.dup
+      params = {publicKeyCredential: {id: fake_credential_id}}
+
+      expect {
+        post add_callback_users_passkeys_path, params: params
+      }.to change { user.passkeys.count }.by(1)
+
+      session_hash.replace(confirmed)
+      post add_options_users_passkeys_path
+      expect(response.parsed_body).to eq(
+        {"success" => false, "message" => "Confirm your phone number first."}
+      )
+      expect(session_hash[:add_passkey_registration]).to be_nil
+
+      session_hash.replace(challenged)
+      expect {
+        post add_callback_users_passkeys_path, params: params
+      }.not_to change { user.passkeys.count }
+      expect(response.parsed_body).to eq(
+        {"success" => false, "message" => "Add-a-passkey session expired. Please try again."}
+      )
+    end
+
+    it "keeps the SMS approval for another device prompt after verification fails" do
+      _, user = setup
+      confirm_phone
+      token = session_hash[:passkey_sms_token]
+      post add_options_users_passkeys_path
+      allow_any_instance_of(WebAuthn::RelyingParty).to receive(:verify_registration).and_raise(WebAuthn::Error)
+      params = {publicKeyCredential: {id: fake_credential_id}}
+
+      post add_callback_users_passkeys_path, params: params
+      expect(response.parsed_body["success"]).to be(false)
+      expect(SmsVerificationToken.peek(token)).to be_present
+
+      allow_any_instance_of(WebAuthn::RelyingParty).to receive(:verify_registration).and_return(verified_registration_double)
+      post add_options_users_passkeys_path
+      expect {
+        post add_callback_users_passkeys_path, params: params
+      }.to change { user.passkeys.count }.by(1)
+      expect(SmsVerificationToken.peek(token)).to be_nil
+    end
+
+    it "saves nothing if another request spends the SMS approval during verification" do
+      _, user = setup
+      confirm_phone
+      post add_options_users_passkeys_path
+      allow(SmsVerificationToken).to receive(:consume!).and_return(false)
+
+      expect {
+        post add_callback_users_passkeys_path, params: {publicKeyCredential: {id: fake_credential_id}}
+      }.not_to change { user.passkeys.count }
+      expect(response.parsed_body).to eq(
+        {"success" => false, "message" => "Add-a-passkey session expired. Please try again."}
+      )
+    end
+
     it "add_callback rejects a duplicate device label" do
       _, user = setup
       create(:passkey, user: user, label: "iPad")
@@ -295,6 +358,7 @@ RSpec.describe "Users::Passkeys", type: :request do
 
       expect(response.parsed_body["success"]).to eq(false)
       expect(response.parsed_body["message"]).to match(/already been taken/i)
+      expect(SmsVerificationToken.peek(session_hash[:passkey_sms_token])).to be_present
     end
 
     it "add_callback disambiguates default passkey labels when enrolling multiple unlabeled passkeys" do
