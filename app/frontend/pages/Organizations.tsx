@@ -1,5 +1,6 @@
-import { usePage, usePoll } from "@inertiajs/react";
-import { useRef } from "react";
+import type { CancelToken } from "@inertiajs/core";
+import { router, usePage, usePoll } from "@inertiajs/react";
+import { useEffect, useRef } from "react";
 
 import { useDebouncedUrlSearch } from "app/frontend/hooks/useDebouncedUrlSearch";
 import { useSwayLocale, useSwayLocales } from "app/frontend/hooks/useSwayLocales";
@@ -39,6 +40,53 @@ const POLLING_PROPS = [
 
 const SEARCH_RELOAD_PROPS = [...POLLING_PROPS, "applied_filters"];
 
+// @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
+const useDirectoryPolling = () => {
+    const filterVisitId = useRef<string | null>(null);
+    const activePolls = useRef(new Set<CancelToken>());
+
+    usePoll(
+        15000,
+        () => {
+            let cancelToken: CancelToken | undefined;
+            return {
+                only: POLLING_PROPS,
+                onBefore: () => filterVisitId.current === null,
+                onCancelToken: (token: CancelToken) => {
+                    cancelToken = token;
+                    activePolls.current.add(token);
+                },
+                onFinish: () => {
+                    if (cancelToken) activePolls.current.delete(cancelToken);
+                },
+            };
+        },
+        { background: "pause" },
+    );
+
+    useEffect(() => {
+        const polls = activePolls.current;
+        const cancelPolls = () => polls.forEach((token) => token.cancel());
+        const offStart = router.on("start", ({ detail: { visit } }) => {
+            if (visit.async || visit.prefetch || visit.method !== "get") return;
+            if (visit.url.pathname !== window.location.pathname || visit.url.origin !== window.location.origin) return;
+
+            filterVisitId.current = visit.id;
+            cancelPolls();
+        });
+        const offFinish = router.on("finish", ({ detail: { visit } }) => {
+            if (filterVisitId.current === visit.id) filterVisitId.current = null;
+        });
+
+        return () => {
+            offStart();
+            offFinish();
+            filterVisitId.current = null;
+            cancelPolls();
+        };
+    }, []);
+};
+
 const Organizations: React.FC<IProps> = ({
     organizations,
     applied_filters,
@@ -48,7 +96,7 @@ const Organizations: React.FC<IProps> = ({
     is_member_of_org_ids,
     org_position_taken = false,
 }) => {
-    usePoll(15000, { only: POLLING_PROPS }, { background: "pause" });
+    useDirectoryPolling();
     const { sway_locales, options } = useSwayLocales();
     const [swayLocale, getSwayLocale, pendingSwayLocaleId] = useSwayLocale();
     const localeVisitSequence = useRef(0);

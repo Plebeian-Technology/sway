@@ -12,7 +12,15 @@ interface IVisitOptions {
     onFinish?: () => void;
 }
 
+interface IPollRequest {
+    onBefore?: () => boolean;
+    onCancelToken?: (token: { cancel: () => void }) => void;
+    onFinish?: () => void;
+}
+
 const routerGetMock = vi.fn<(url: string, data: object, options: IVisitOptions) => void>();
+const pollMock =
+    vi.fn<(interval: number, request: IPollRequest | (() => IPollRequest), options: { background?: string }) => void>();
 
 vi.mock("@inertiajs/react", () => ({
     Link: ({ href, children }: React.ComponentProps<"a">) => <a href={href}>{children}</a>,
@@ -30,9 +38,20 @@ vi.mock("@inertiajs/react", () => ({
             ],
         },
     }),
-    // Named `function usePoll` so the rules-of-hooks linter treats the mock as a hook.
-    usePoll: function usePoll() {},
-    router: { get: (url: string, data: object, options: IVisitOptions) => routerGetMock(url, data, options) },
+    usePoll: function usePoll(
+        interval: number,
+        request: IPollRequest | (() => IPollRequest),
+        options: { background?: string },
+    ) {
+        pollMock(interval, request, options);
+    },
+    router: {
+        get: (url: string, data: object, options: IVisitOptions) => routerGetMock(url, data, options),
+        on: (name: string, callback: EventListener) => {
+            document.addEventListener(`inertia:${name}`, callback);
+            return () => document.removeEventListener(`inertia:${name}`, callback);
+        },
+    },
 }));
 
 vi.mock("app/frontend/components/organizations/OrganizationCard", () => ({
@@ -57,6 +76,7 @@ import { isQueryParamCleared, stripClearedQueryParams } from "app/frontend/sway_
 afterEach(() => {
     cleanup();
     routerGetMock.mockClear();
+    pollMock.mockClear();
     vi.useRealTimers();
     window.history.replaceState({}, "", "/");
 });
@@ -165,6 +185,35 @@ describe("Organizations — name search", () => {
         );
 
         expect((screen.getByLabelText("Search organizations") as HTMLInputElement).value).toBe("hous");
+    });
+
+    it("cancels a delayed directory poll during a search visit and permits polling after cancellation", () => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1");
+        render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
+
+        const [interval, request, options] = pollMock.mock.calls[0];
+        const pollRequest = () => (typeof request === "function" ? request() : request);
+        expect(interval).toBe(15000);
+        expect(options.background).toBe("pause");
+
+        const delayedPoll = pollRequest();
+        expect(delayedPoll.onBefore?.()).not.toBe(false);
+        const cancel = vi.fn<() => void>();
+        delayedPoll.onCancelToken?.({ cancel });
+
+        fireEvent.change(screen.getByLabelText("Search organizations"), { target: { value: "hous" } });
+        vi.advanceTimersByTime(400);
+        const { url } = lastNavigation();
+        const visit = { id: "search", method: "get", async: false, url: new URL(url, window.location.origin) };
+        document.dispatchEvent(new CustomEvent("inertia:start", { detail: { visit } }));
+
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(pollRequest().onBefore?.()).toBe(false);
+
+        document.dispatchEvent(new CustomEvent("inertia:finish", { detail: { visit: { ...visit, cancelled: true } } }));
+
+        expect(pollRequest().onBefore?.()).toBe(true);
     });
 
     it("carries a pending search into the locale visit without a second visit", () => {

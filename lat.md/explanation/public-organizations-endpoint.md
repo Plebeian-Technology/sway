@@ -68,6 +68,11 @@ When another page action cancels the locale switch, the directory drops the
 queued search request and restores the search in the address. A second locale
 selection carries the draft forward and takes ownership of its cancellation.
 
+Directory polls use the address they start with. The page cancels outstanding
+polls and skips poll ticks whenever a foreground directory visit starts, so
+old results cannot overwrite a new filter. Polling resumes when that visit
+finishes, including when it is cancelled.
+
 ## Why the web list defaults to the current locale and JSON does not
 
 The web page shows the reader's current locale, with the shared locale picker

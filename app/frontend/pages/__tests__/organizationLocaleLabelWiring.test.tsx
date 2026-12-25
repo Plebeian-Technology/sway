@@ -50,11 +50,9 @@ describe("localeLabelFor call sites still pass the organization's slug", () => {
     });
 });
 
-describe("usePoll call sites pause polling when browser tabs are hidden", () => {
-    it.each(CALL_SITES)("%s invokes usePoll with { background: 'pause' }", (file) => {
-        const source = readFileSync(file, "utf-8");
-        expect(source).toMatch(
-            /usePoll\(\s*15000\s*,\s*\{\s*only:\s*POLLING_PROPS\s*\}\s*,\s*\{\s*background:\s*["']pause["']\s*\}\s*\)/,
-        );
-    });
+it("pauses polling on organization details when the tab is hidden", () => {
+    const source = readFileSync("app/frontend/pages/Organization.tsx", "utf-8");
+    expect(source).toMatch(
+        /usePoll\(\s*15000\s*,\s*\{\s*only:\s*POLLING_PROPS\s*\}\s*,\s*\{\s*background:\s*["']pause["']\s*\}\s*\)/,
+    );
 });
