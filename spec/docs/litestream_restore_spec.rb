@@ -91,6 +91,14 @@ RSpec.describe "docs/litestream-restore.md" do
       expect(monitor).to match(/recreate the web and job containers.*SWAY_LITESTREAM_TARGET_ID.*start the job role under supervision/m)
     end
 
+    it "checks the rendered settings and deployed images before booting each role" do
+      monitor = procedure.split("9. **Reconcile monitoring.**").fetch(1).split("10. **Prove recovery.**").first.to_s
+      expect(monitor).to include("starts immediately", "config/deploy.yml", "env.clear", "servers.<role>.options.mount",
+        "docker image inspect", "{{.Id}}", "{{.Image}}")
+      expect(monitor).to match(/preflight.*kamal app boot --roles web --version .*WEB_VERSION.*kamal app boot --roles job --version .*JOB_VERSION/m)
+      expect(monitor).not_to include("Leave the job container stopped")
+    end
+
     it "requires cron and heartbeat evidence even when progress sends no recovery message" do
       proof = procedure.split("10. **Prove recovery.**").fetch(1).split("11. **Rollback.**").first.to_s
       expect(proof).to include("heartbeat progression", "successful cron check-in", ":healthy", ":recovered")
