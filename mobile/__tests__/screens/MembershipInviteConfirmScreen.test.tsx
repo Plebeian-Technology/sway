@@ -143,6 +143,63 @@ describe("MembershipInviteConfirmScreen", () => {
         expect(screen.queryByText("This invitation is no longer valid.")).toBeNull();
     });
 
+    it.each(["success", "failure"])(
+        "ignores an old accept %s while the new invitation is accepting",
+        async (result) => {
+            const firstAccept = Promise.withResolvers<unknown>();
+            const nextAccept = Promise.withResolvers<unknown>();
+            const nextConfirmation = { ...confirmation, inviter_name: "Second Inviter" };
+            mockGet.mockResolvedValueOnce(confirmation).mockResolvedValueOnce(nextConfirmation);
+            mockPost.mockReturnValueOnce(firstAccept.promise).mockReturnValueOnce(nextAccept.promise);
+
+            const { rerender } = open();
+            await screen.findByTestId("invite-confirm-accept");
+            await pressAccept();
+
+            rerender(screenFor({ orgId: 5, token: "second-token" }));
+            await screen.findByText("Invited by Second Inviter");
+            await pressAccept();
+
+            await act(async () => {
+                if (result === "success") firstAccept.resolve({ ok: true });
+                else firstAccept.reject(new Error("First invitation expired."));
+            });
+
+            expect(mockReplace).not.toHaveBeenCalled();
+            expect(screen.queryByText("First invitation expired.")).toBeNull();
+            expect(screen.getByTestId("invite-confirm-accept")).toBeDisabled();
+            expect(mockPost).toHaveBeenNthCalledWith(
+                2,
+                "/organizations/5/membership_invites/second-token/accept",
+                undefined,
+            );
+
+            await act(async () => {
+                nextAccept.resolve({ ok: true });
+            });
+
+            expect(mockReplace).toHaveBeenCalledTimes(1);
+            expect(mockReplace).toHaveBeenCalledWith("MembershipsList");
+        },
+    );
+
+    it("ignores a successful accept after the confirmation screen unmounts", async () => {
+        const pendingAccept = Promise.withResolvers<unknown>();
+        mockGet.mockResolvedValue(confirmation);
+        mockPost.mockReturnValue(pendingAccept.promise);
+
+        const { unmount } = open();
+        await screen.findByTestId("invite-confirm-accept");
+        await pressAccept();
+        unmount();
+
+        await act(async () => {
+            pendingAccept.resolve({ ok: true });
+        });
+
+        expect(mockReplace).not.toHaveBeenCalled();
+    });
+
     it("shows the server's message and keeps the button usable when accepting fails", async () => {
         mockGet.mockResolvedValue(confirmation);
         mockPost.mockRejectedValueOnce(

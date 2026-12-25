@@ -1,5 +1,5 @@
 // @lat: [[membership-invite-accept-flow#Mobile: MembershipInviteConfirmScreen, the confirm step for an emailed link]]
-import React, { useEffect, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { ScrollView } from "react-native";
 import { Text } from "../components/ui/Text";
 import { useNavigation } from "@react-navigation/native";
@@ -38,35 +38,42 @@ const MembershipInviteConfirmScreen: React.FC<IProps> = ({ route }) => {
     const [loadError, setLoadError] = useState<string | null>(isInviteLink ? null : NOT_FOUND_MESSAGE);
     const [acceptError, setAcceptError] = useState<string | null>(null);
     const [accepting, setAccepting] = useState(false);
+    const currentInvite = useRef<symbol | null>(null);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         setConfirmation(null);
         setLoadError(isInviteLink ? null : NOT_FOUND_MESSAGE);
         setAcceptError(null);
         setAccepting(false);
         if (!isInviteLink) return undefined;
 
-        let stillShowing = true;
+        const invite = Symbol();
+        currentInvite.current = invite;
         apiClient
             .get<InviteConfirmation>(Routes.confirmInvite(orgId, token))
             .then((loaded) => {
-                if (stillShowing) setConfirmation(loaded);
+                if (currentInvite.current === invite) setConfirmation(loaded);
             })
             .catch((error: unknown) => {
-                if (stillShowing) setLoadError(messageFrom(error));
+                if (currentInvite.current === invite) setLoadError(messageFrom(error));
             });
         return () => {
-            stillShowing = false;
+            currentInvite.current = null;
         };
     }, [isInviteLink, orgId, token]);
 
     const accept = async () => {
+        const invite = currentInvite.current;
+        if (invite === null) return;
+
         setAccepting(true);
         setAcceptError(null);
         try {
             await apiClient.post(Routes.acceptInvite(orgId, token), undefined);
-            navigation.replace("MembershipsList");
+            if (currentInvite.current === invite) navigation.replace("MembershipsList");
         } catch (error) {
+            if (currentInvite.current !== invite) return;
+
             setAcceptError(messageFrom(error));
             setAccepting(false);
         }
