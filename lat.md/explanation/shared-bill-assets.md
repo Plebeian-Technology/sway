@@ -10,4 +10,6 @@ Both writers are trusted. The digest detects accidental damage. Anyone with writ
 
 A conditional write reserves a missing or expired object for two minutes. A competing reader waits for the result. A crashed worker's reservation expires, and its successor replaces the reservation with a new one.
 
-Each reservation has a random value. Publication requires its exact ETag, so an expired writer cannot overwrite a successor. A failed download releases the reservation. A storage error or exhausted wait falls back to the caller's normal source path. A slow fetch that exceeds the reservation or a storage outage can therefore cause a duplicate request.
+Each reservation has a random value. Publication requires its exact ETag, so an expired writer cannot overwrite a successor. A failed download releases the reservation when storage is reachable. A storage error or exhausted wait falls back to the caller's normal source path. A slow fetch that exceeds the reservation or a storage outage can therefore cause a duplicate request.
+
+After a storage network error, [[app/services/legislation/shared_asset_store.rb#SharedAssetStore#defer_requests|the process pauses shared requests]] for that store so repeated connection attempts leave time for the source path. Missing keys, competing reservations and invalid objects follow the normal cache path.

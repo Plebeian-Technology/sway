@@ -4,7 +4,7 @@ module Legislation
     LEASE_SECONDS: Integer
     HEADER_LIMIT: Integer
     type validator = ^(String) -> boolish
-    @client: Aws::S3::Client
+    @store: SharedAssetStore
     @location: {bucket: String, key: String}
     @ttl: Integer
     @limit: Integer

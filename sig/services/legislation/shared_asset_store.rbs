@@ -4,6 +4,10 @@ module Legislation
     RESERVED_BUCKET_SETTINGS: Array[String]
     TAILNET_RANGE: IPAddr
     CLIENT_LOCK: Mutex
+    RETRY_DELAY_SECONDS: Integer
+
+    @retry_lock: Mutex
+    @retry_at: Float?
 
     self.@settings: Sway::Settings::Legislation?
     self.@store: SharedAssetStore?
@@ -14,6 +18,8 @@ module Legislation
     def self.enabled?: () -> bool
     def self.open: () -> SharedAssetStore?
     def initialize: (Aws::S3::Client, String) -> void
+    def available?: () -> bool
+    def defer_requests: () -> void
 
     private
 

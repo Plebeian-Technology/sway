@@ -121,4 +121,21 @@ RSpec.describe Legislation::SharedBillAssets do
     allow(Legislation::SharedAssetStore).to receive(:open).and_return(nil)
     expect(described_class.fetch(**options) { nil }).to be_nil
   end
+
+  it "bypasses shared storage after a network error and tries it again when the cooldown expires" do
+    now = 100.0
+    allow(Process).to receive(:clock_gettime).and_call_original
+    allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC) { now }
+    client.stub_responses(:get_object, ->(_) { raise Seahorse::Client::NetworkingError.new(Errno::ETIMEDOUT.new("test")) })
+    expect(described_class.fetch(**options) { "%PDFdirect" }).to eq("%PDFdirect")
+
+    client.stub_responses(:get_object, "NoSuchKey")
+    now += Legislation::SharedAssetStore::RETRY_DELAY_SECONDS - 1
+    expect(described_class.fetch(**options, key: "another") { "%PDFbypass" }).to eq("%PDFbypass")
+    expect(client.api_requests.pluck(:operation_name)).to eq([:get_object])
+
+    now += 1
+    expect(described_class.fetch(**options, key: "another") { "%PDFrecovered" }).to eq("%PDFrecovered")
+    expect(client.api_requests.pluck(:operation_name)).to eq(%i[get_object get_object put_object put_object])
+  end
 end

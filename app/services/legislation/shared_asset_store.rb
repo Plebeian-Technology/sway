@@ -11,6 +11,7 @@ module Legislation
     RESERVED_BUCKET_SETTINGS = %w[SWAY_GCS_BUCKET_ASSETS SWAY_GCS_BUCKET_DB SWAY_GCS_BUCKET_LEGISLATION SWAY_LITESTREAM_BUCKET].freeze
     TAILNET_RANGE = IPAddr.new("100.64.0.0/10")
     CLIENT_LOCK = Mutex.new
+    RETRY_DELAY_SECONDS = 30
 
     attr_reader :client, :bucket
 
@@ -37,6 +38,21 @@ module Legislation
     def initialize(client, bucket)
       @client = client
       @bucket = bucket.freeze
+      @retry_lock = Mutex.new
+      @retry_at = nil
+    end
+
+    def available?
+      @retry_lock.synchronize do
+        retry_at = @retry_at
+        retry_at.nil? || Process.clock_gettime(Process::CLOCK_MONOTONIC) >= retry_at
+      end
+    end
+
+    def defer_requests
+      @retry_lock.synchronize do
+        @retry_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) + RETRY_DELAY_SECONDS
+      end
     end
 
     def self.build(directory)

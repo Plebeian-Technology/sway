@@ -43,7 +43,7 @@ module Legislation
     attr_reader :checked_at
 
     def initialize(store, kind, key, ttl, limit, validate)
-      @client = store.client
+      @store = store
       @location = {bucket: store.bucket, key: "bill-assets/v1/#{kind}/#{Digest::SHA256.hexdigest(key)}"}
       @ttl = ttl
       @limit = limit
@@ -55,7 +55,7 @@ module Legislation
     def acquire(force)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + LEASE_SECONDS + 2
       delay = 0.1
-      loop do
+      while @store.available?
         body, etag = read
         now = Time.current.to_i
         unless pending?(body, now)
@@ -70,6 +70,7 @@ module Legislation
         sleep(delay)
         delay = [delay * 2, 2.0].min
       end
+      nil
     rescue => error
       warn_failure(error)
       nil
@@ -86,7 +87,7 @@ module Legislation
 
     def read
       body = +"".b
-      response = @client.get_object(**@location) do |chunk|
+      response = @store.client.get_object(**@location) do |chunk|
         raise IOError, "Bill asset exceeds limit" if body.bytesize + chunk.bytesize > @limit + HEADER_LIMIT
 
         body << chunk
@@ -96,6 +97,9 @@ module Legislation
       [body, response.etag]
     rescue Aws::S3::Errors::NoSuchKey
       ["", nil]
+    rescue Seahorse::Client::NetworkingError
+      @store.defer_requests
+      raise
     end
 
     def pending?(body, now)
@@ -124,6 +128,8 @@ module Legislation
     end
 
     def publish(bytes)
+      return unless @store.available?
+
       body = if bytes && valid?(bytes)
         "#{@location.fetch(:key)} #{Time.current.to_i} #{Digest::SHA256.hexdigest(bytes)}\n".b << bytes.b
       else
@@ -136,7 +142,7 @@ module Legislation
 
     def put(body, etag)
       condition = etag ? {if_match: etag} : {if_none_match: "*"}
-      result = @client.put_object(**@location, **condition, body: body)
+      result = @store.client.put_object(**@location, **condition, body: body)
       raise IOError, "Missing bill asset ETag" if result.etag.blank?
 
       result.etag
@@ -144,6 +150,9 @@ module Legislation
       raise unless %w[PreconditionFailed ConditionalRequestConflict].include?(error.code)
 
       nil
+    rescue Seahorse::Client::NetworkingError
+      @store.defer_requests
+      raise
     end
 
     def warn_failure(error)
