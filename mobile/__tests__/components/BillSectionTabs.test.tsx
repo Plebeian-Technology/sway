@@ -12,7 +12,7 @@ const Tabs = () => {
         <BillSectionTabs
             bill={<Text>Bill content</Text>}
             votes={<Text>Votes content</Text>}
-            summaries={<Text>Summaries content</Text>}
+            summaries={<Text>Voices content</Text>}
             selectedIndex={selectedIndex}
             onChange={setSelectedIndex}
         />
@@ -29,11 +29,11 @@ const renderTabs = (mode?: "light" | "dark") =>
 describe("BillSectionTabs", () => {
     beforeAll(setupAllComponents);
 
-    test("renders the Bill, Votes and Summaries tab labels", () => {
+    test("renders the Bill, Votes and Voices tab labels", () => {
         renderTabs();
         expect(screen.getByRole("tab", { name: "Bill" })).toBeTruthy();
         expect(screen.getByRole("tab", { name: "Votes" })).toBeTruthy();
-        expect(screen.getByRole("tab", { name: "Summaries" })).toBeTruthy();
+        expect(screen.getByRole("tab", { name: "Voices" })).toBeTruthy();
     });
 
     test.each([
@@ -61,18 +61,19 @@ describe("BillSectionTabs", () => {
             borderStartWidth: 0,
         });
         expect(screen.getByText("Bill")).toHaveStyle({ color: colors.primaryForeground, fontWeight: "600" });
-        expect(screen.getByRole("tab", { name: "Summaries", selected: false })).toHaveStyle({
+        expect(screen.getByRole("tab", { name: "Voices", selected: false })).toHaveStyle({
             minHeight: touchHeight,
             flex: 1,
             backgroundColor: "transparent",
             borderStartWidth: StyleSheet.hairlineWidth,
             borderStartColor: colors.borderStrong,
         });
-        expect(screen.getByText("Summaries")).toHaveStyle({
+        expect(screen.getByText("Voices")).toHaveStyle({
             color: colors.foreground,
+            fontSize: 15,
             fontWeight: "600",
         });
-        const label = screen.getByText("Summaries");
+        const label = screen.getByText("Voices");
         expect(label.props.selectable).toBe(true);
         expect(label.props.numberOfLines).toBeUndefined();
         expect(label.props.maxFontSizeMultiplier).toBeUndefined();
@@ -82,7 +83,7 @@ describe("BillSectionTabs", () => {
         renderTabs();
         expect(screen.getByText("Bill content")).toBeTruthy();
         expect(screen.queryByText("Votes content")).toBeNull();
-        expect(screen.queryByText("Summaries content")).toBeNull();
+        expect(screen.queryByText("Voices content")).toBeNull();
     });
 
     test("pressing the Votes tab shows only the Votes content and selects that tab", () => {
@@ -91,7 +92,7 @@ describe("BillSectionTabs", () => {
 
         expect(screen.getByText("Votes content")).toBeTruthy();
         expect(screen.queryByText("Bill content")).toBeNull();
-        expect(screen.queryByText("Summaries content")).toBeNull();
+        expect(screen.queryByText("Voices content")).toBeNull();
         expect(screen.getByTestId("tab-votes").props.accessibilityState).toEqual(
             expect.objectContaining({ selected: true }),
         );

@@ -16,7 +16,7 @@ const BillSectionTabs: React.FC<IProps> = ({ bill, votes, summaries, selectedInd
     return (
         <View testID={testID}>
             <SegmentedControl
-                segments={["Bill", "Votes", "Summaries"]}
+                segments={["Bill", "Votes", "Voices"]}
                 segmentTestIDs={["tab-bill", "tab-votes", "tab-summaries"]}
                 selectedIndex={selectedIndex}
                 onChange={onChange}

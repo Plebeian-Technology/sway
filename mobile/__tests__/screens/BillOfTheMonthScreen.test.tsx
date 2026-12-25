@@ -227,7 +227,7 @@ describe("BillOfTheMonthScreen", () => {
         expect(refetch).toHaveBeenCalled();
     });
 
-    test("the Votes tab reads the locale score and the Summaries tab the organization positions from the detail response", () => {
+    test("the Votes tab reads the locale score and the Voices tab the organization positions from the detail response", () => {
         mockUseBootstrap.mockReturnValue(makeBootstrap());
         wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
 
@@ -250,7 +250,7 @@ describe("BillOfTheMonthScreen", () => {
         expect(screen.getByTestId("vote-panel")).toBeTruthy();
     });
 
-    test("while the detail response is loading the Votes and Summaries tabs show skeletons, not zeros or an empty claim", () => {
+    test("while the detail response is loading the Votes and Voices tabs show skeletons, not zeros or an empty claim", () => {
         mockUseBootstrap.mockReturnValue(makeBootstrap());
         mockUseBill.mockReturnValue({ data: null, loading: true, error: null, refresh: jest.fn() });
         wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
@@ -350,7 +350,7 @@ describe("BillOfTheMonthScreen", () => {
         expect(billRefresh).toHaveBeenCalledTimes(2);
     });
 
-    test("opens on the Bill tab: the hero card and summary show and the Votes and Summaries sections do not", () => {
+    test("opens on the Bill tab: the hero card and summary show and the Votes and Voices sections do not", () => {
         mockUseBootstrap.mockReturnValue(makeBootstrap());
         wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
 
@@ -377,11 +377,17 @@ describe("BillOfTheMonthScreen", () => {
         expect(screen.queryByTestId("bill-summary-section")).toBeNull();
     });
 
-    test("the Summaries tab shows OrgPositionsSection, and the summary stays on the Bill tab", () => {
+    test("the Voices tab shows OrgPositionsSection, and the summary stays on the Bill tab", () => {
         mockUseBootstrap.mockReturnValue(makeBootstrap());
         wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
 
-        fireEvent.press(screen.getByTestId("tab-summaries"));
+        expect(screen.getAllByRole("tab")).toHaveLength(3);
+        expect(screen.getByRole("tab", { name: "Bill", selected: true })).toBeTruthy();
+        expect(screen.getByRole("tab", { name: "Votes", selected: false })).toBeTruthy();
+        const voicesTab = screen.getByRole("tab", { name: "Voices", selected: false });
+        expect(voicesTab).toHaveProp("testID", "tab-summaries");
+        fireEvent.press(voicesTab);
+        expect(screen.getByRole("tab", { name: "Voices", selected: true })).toBeTruthy();
 
         expect(screen.getByTestId("org-positions-section")).toBeTruthy();
         expect(screen.queryByTestId("bill-summary-section")).toBeNull();
@@ -473,7 +479,7 @@ describe("BillOfTheMonthScreen", () => {
         expect(header).toBeTruthy();
     });
 
-    test("D-13 sections: renders the locale-picker-trigger and the tab strip, and each of the Bill, Votes and Summaries tabs shows its sections", () => {
+    test("D-13 sections: renders the locale-picker-trigger and the tab strip, and each of the Bill, Votes and Voices tabs shows its sections", () => {
         mockUseBootstrap.mockReturnValue(makeBootstrap());
         wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
 
@@ -707,7 +713,7 @@ describe("BillOfTheMonthScreen", () => {
         });
     });
 
-    describe("public testimony on the Summaries tab", () => {
+    describe("public testimony on the Voices tab", () => {
         const pill = (count: number, label: string) => `${count} ${label}`;
 
         test("shows the pills under the organization positions, from the detail response", () => {

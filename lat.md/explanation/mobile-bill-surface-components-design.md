@@ -76,7 +76,7 @@ The Votes tab supplies the card around it; the component draws its own title, an
 - The segments use the vote-for and vote-against colours, the same colours the website uses.
 - The empty track is the muted colour in light mode and the border colour in dark mode, where the muted colour equals the card colour and the track would vanish. [[mobile-bill-surface-components-design#DistrictVotesPanel]] draws its tracks the same way.
 - A bill under ten voters draws no bar: the Votes tab shows the placeholder in its place ([[voter-privacy-threshold#The mobile bill screen hides what the web hides]]).
-- Until the detail response has arrived the Votes tab shows a skeleton instead of this bar ([[mobile-bill-surface-components-design#BillScreenTabs#Why the Votes and Summaries tabs wait for the detail response]]).
+- Until the detail response has arrived the Votes tab shows a skeleton instead of this bar ([[mobile-bill-surface-components-design#BillScreenTabs#Why the Votes and Voices tabs wait for the detail response]]).
 
 Accessibility: a screen reader hears one sentence with the two percentages, or the title followed by "No votes recorded yet." when there are no percentages; a suppressed bar renders nothing, so nothing is read — splitting the bar in two is a visual device and means nothing out loud.
 
@@ -88,7 +88,7 @@ The shared values start at the current percentage, so the first paint matches th
 
 ## BillScreenTabs
 
-The one place that composes the Bill, Votes and Summaries tabs, so the bill detail screen and the featured-bill screen draw the same panes from the same props.
+The one place that composes the Bill, Votes and Voices tabs, so the bill detail screen and the featured-bill screen draw the same panes from the same props.
 
 [[mobile/src/components/BillScreenTabs.tsx#BillScreenTabs]] keys its content by bill id and renders [[mobile-bill-surface-components-design#BillSectionTabs]]. It takes the bill, the sponsor, the user vote, the locale score with its per-district tallies, the organizations, the reader's own districts, the locale slug and portal URLs, the public testimony counts and a signed-in flag. It also takes two flags describing the detail response (loaded, error) with a retry callback, the vote, navigation and sponsor callbacks, a `hero` flag and two test ids. The screens differ in where that data comes from and what sits above the tabs; the pane markup exists once. What each tab holds is listed in [[mobile-bill-detail-and-bill-of-the-month-screens]].
 
@@ -100,7 +100,7 @@ The Bill tab is the one every reader lands on, so it carries what the bill itsel
 
 It opens with the header, the vote buttons and the vote sentence in one raised card, so voting stays attached to the legislation being described and the featured screen has an obvious centerpiece. Sway's summary follows with its source notice and, under the card, a control for reporting an inaccurate summary ([[bill-summary-reporting#Reader reporting of inaccurate summaries#Reporting from the mobile Bill tab]]), then, when the title carries more than its headline, the full stored title under [[mobile-bill-surface-components-design#BillAsIntroduced]].
 
-Sway's own summary sits on the Bill tab. The Summaries tab carries what others say about the bill: related news, organization positions and constituent letters.
+Sway's own summary sits on the Bill tab. The Voices tab carries what others say about the bill: related news, organization positions and constituent letters.
 
 ### Why the Votes tab shows a recap
 
@@ -108,15 +108,15 @@ The Votes tab opens with a read-only recap and a Go to Bill button. The Bill tab
 
 Because the shared composer owns the recorded vote, the recap can show a confirmed choice before [[user-vote-submission#Mobile bill screen refresh|the delayed refresh]]. Preview choices stay on Bill until the reader continues to sign in.
 
-### Why the Votes and Summaries tabs wait for the detail response
+### Why the Votes and Voices tabs wait for the detail response
 
-The Votes and Summaries tabs show a skeleton while the detail response is loading and a retry row if it fails, instead of tallies and empty-state sentences computed from nothing.
+The Votes and Voices tabs show a skeleton while the detail response is loading and a retry row if it fails, instead of tallies and empty-state sentences computed from nothing.
 
 The sponsor, the locale score, the organizations and the district tallies all arrive in that response. Reading them before it lands would draw a bill nobody has voted on and organizations that have no position, both false. The skeleton keys off the screen's `detailLoaded` flag rather than off the score being null, for two reasons: the server sends `bill_score: null` for a bill with no score yet, which is a real answer, and the detail hook raises its loading flag on every poll, so keying off loading would flash the skeleton every fifteen seconds. A failure with no data draws the shared "could not load" sentence and a retry button that reloads the detail. The retry row ignores the loading flag too: a failed first load keeps its error through each poll's reload, so the row stays put instead of swapping for a skeleton every fifteen seconds while the server is down.
 
 The Bill tab does not wait: its header, summary and vote buttons need only the bill's own fields, which the featured screen already has from bootstrap.
 
-### Why the Summaries tab is never blank
+### Why the Voices tab is never blank
 
 `OrgPositionsSection` always draws its two cards, with a muted line in an empty one, so the tab has content even for a bill nobody has taken a position on.
 
@@ -132,7 +132,9 @@ The detail hook needs a bill id, so it can run only after the screen's loading a
 
 ## BillSectionTabs
 
-Splits a long bill screen into Bill, Votes and Summaries tabs, so an iPhone SE reader moves between three short pages instead of one long scroll.
+Splits a long bill screen into Bill, Votes and Voices tabs, so an iPhone SE reader moves between three short pages instead of one long scroll.
+
+At 320pt wide, the joined strip gives each tab label about 86pt. The 15pt Voices label measures about 61pt with semibold system font metrics at 20pt, rounding up from 1.3× text scaling.
 
 [[mobile-bill-surface-components-design#BillScreenTabs]] is its only caller, so the two bill screens split the same way. The joined [[mobile-shared-primitives-design#ui/SegmentedControl]] presents three buttons with a shared border and announces the active pane as a selected tab. Only the active pane renders. The bill id is the React key, so a different bill opens on Bill while a refetch keeps the current selection.
 
@@ -259,7 +261,7 @@ The handler repeats the `canOpenSourceLink` check that decides whether the butto
 
 ## PublicTestimonySection
 
-The Summaries tab's card of constituent-letter counts by stance, shown only to signed-in readers, whose pills and Browse button open [[mobile-bill-surface-components-design#BrowseTestimonySheet]].
+The Voices tab's card of constituent-letter counts by stance, shown only to signed-in readers, whose pills and Browse button open [[mobile-bill-surface-components-design#BrowseTestimonySheet]].
 
 This is a different thing from the published news commentary beside the organization positions ([[news-mobile-testimony#Placement of published commentary inside support and oppose cards]]): these are letters constituents sent to the hearing, counted and browsed, never summarised.
 

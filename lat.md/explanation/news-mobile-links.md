@@ -10,7 +10,7 @@ Native bill detail and Bill of the Month screens display approved news articles 
 
 Native bill screens separate external journalism from generated summaries and stakeholder testimony to preserve reader clarity.
 
-Legislative summaries synthesize bill text and amendments. Hearing testimonies capture formal stakeholder positions submitted to committee proceedings. Related news articles provide external journalistic context, investigations, and community reporting. Presenting related news in a dedicated card on the Summaries tab, ahead of the organization positions and away from Sway's own summary on the Bill tab, ensures readers understand the provenance of each information layer without conflating press reporting with official hearing records or bill text.
+Legislative summaries synthesize bill text and amendments. Hearing testimonies capture formal stakeholder positions submitted to committee proceedings. Related news articles provide external journalistic context, investigations, and community reporting. Presenting related news in a dedicated card on the Voices tab, ahead of the organization positions and away from Sway's own summary on the Bill tab, ensures readers understand the provenance of each information layer without conflating press reporting with official hearing records or bill text.
 
 ## Mobile link safety and external navigation
 

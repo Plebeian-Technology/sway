@@ -248,7 +248,7 @@ describe("BillDetailScreen", () => {
         expect(refresh).toHaveBeenCalledTimes(1);
     });
 
-    test("opens on the Bill tab: the hero card and summary show and the Votes and Summaries sections do not", () => {
+    test("opens on the Bill tab: the hero card and summary show and the Votes and Voices sections do not", () => {
         mockUseBill.mockReturnValue({ data: fullBillPayload, loading: false, error: null, refresh: jest.fn() });
         wrap(<BillDetailScreen route={route} />);
         expect(screen.getByTestId("bill-detail-hero")).toBeTruthy();
@@ -315,10 +315,16 @@ describe("BillDetailScreen", () => {
         expect(screen.queryByTestId("bill-summary-section")).toBeNull();
     });
 
-    test("the Summaries tab shows OrgPositionsSection, and the summary stays on the Bill tab", () => {
+    test("the Voices tab shows OrgPositionsSection, and the summary stays on the Bill tab", () => {
         mockUseBill.mockReturnValue({ data: fullBillPayload, loading: false, error: null, refresh: jest.fn() });
         wrap(<BillDetailScreen route={route} />);
-        fireEvent.press(screen.getByTestId("tab-summaries"));
+        expect(screen.getAllByRole("tab")).toHaveLength(3);
+        expect(screen.getByRole("tab", { name: "Bill", selected: true })).toBeTruthy();
+        expect(screen.getByRole("tab", { name: "Votes", selected: false })).toBeTruthy();
+        const voicesTab = screen.getByRole("tab", { name: "Voices", selected: false });
+        expect(voicesTab).toHaveProp("testID", "tab-summaries");
+        fireEvent.press(voicesTab);
+        expect(screen.getByRole("tab", { name: "Voices", selected: true })).toBeTruthy();
         expect(screen.getByTestId("org-positions-section")).toBeTruthy();
         expect(screen.queryByTestId("bill-summary-section")).toBeNull();
         expect(screen.queryByTestId("bill-detail-hero")).toBeNull();
@@ -326,7 +332,7 @@ describe("BillDetailScreen", () => {
     });
 
     // @lat: [[user-vote-submission#Mobile screen coverage]]
-    test("D-13 sections keep their order inside each tab: Bill, then Votes, then Summaries", () => {
+    test("D-13 sections keep their order inside each tab: Bill, then Votes, then Voices", () => {
         mockUseBill.mockReturnValue({ data: fullBillPayload, loading: false, error: null, refresh: jest.fn() });
         wrap(<BillDetailScreen route={route} />);
         expectInOrder(["broadside-tab-strip", "bill-header", "vote-panel", "bill-summary-section"]);
@@ -697,7 +703,7 @@ describe("BillDetailScreen", () => {
         expect(screen.queryByTestId("related-news-articles")).toBeNull();
     });
 
-    test("preserves vertical order on the Summaries tab: related-news-articles -> org-positions-section", () => {
+    test("preserves vertical order on the Voices tab: related-news-articles -> org-positions-section", () => {
         const payloadWithNews = {
             ...fullBillPayload,
             bill: {
@@ -992,7 +998,7 @@ describe("BillDetailScreen", () => {
         });
     });
 
-    describe("public testimony on the Summaries tab", () => {
+    describe("public testimony on the Voices tab", () => {
         const pillLabel = (count: number, label: string) => `${count} ${label}`;
 
         test("shows the pills under the organization positions for a signed-in reader", () => {

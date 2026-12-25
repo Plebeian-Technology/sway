@@ -126,7 +126,7 @@ describe("BillScreenTabs", () => {
             expect(screen.getByTestId("take-next-step")).toBeTruthy();
         });
 
-        test("the Summaries tab shows a skeleton, not the claim that no statements were found", () => {
+        test("the Voices tab shows a skeleton, not the claim that no statements were found", () => {
             renderTabs(pending);
             openSummaries();
 
@@ -194,7 +194,7 @@ describe("BillScreenTabs", () => {
             expect(onRetry).toHaveBeenCalledTimes(1);
         });
 
-        test("the Summaries tab offers the same retry", () => {
+        test("the Voices tab offers the same retry", () => {
             const onRetry = jest.fn();
             renderTabs({ ...failed, onRetry });
             openSummaries();
@@ -357,7 +357,7 @@ describe("BillScreenTabs", () => {
         });
     });
 
-    describe("the Summaries tab", () => {
+    describe("the Voices tab", () => {
         test("leaves out the news slot when the bill has no related articles", () => {
             renderTabs();
             openSummaries();
@@ -684,7 +684,7 @@ describe("BillScreenTabs", () => {
                 expect(control()).toBeNull();
             });
 
-            test("is not drawn on the Votes or Summaries tabs", () => {
+            test("is not drawn on the Votes or Voices tabs", () => {
                 renderTabs({ isSignedIn: true, bill: activeBill });
 
                 openVotes();
