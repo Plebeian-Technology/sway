@@ -891,6 +891,35 @@ describe("AddressScreen", () => {
             expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
         });
 
+        // @lat: [[mobile-auth-and-onboarding-flow#AddressScreen#Asking for a city or ZIP when the address cannot be located]]
+        it("keeps an unlocated address editable if the screen loses focus while continuing", async () => {
+            const pendingRefresh = Promise.withResolvers<boolean>();
+            const refresh = jest.fn(() => pendingRefresh.promise);
+            mockUseUserProfile.mockReturnValue({ user: baseUser, loading: false, refresh });
+            (apiClient.post as jest.Mock).mockResolvedValueOnce({
+                address_located: false,
+                message: "We could not locate this address.",
+            });
+            wrap(<AddressScreen />);
+
+            type("street1", "100 N Holliday St");
+            await act(async () => {
+                fireEvent.press(screen.getByTestId("address-submit-cta"));
+            });
+            await act(async () => {
+                fireEvent.press(screen.getByTestId("address-not-located-continue-cta"));
+            });
+
+            expect(refresh).toHaveBeenCalledTimes(1);
+            mockNavigation.isFocused.mockReturnValue(false);
+            await act(async () => pendingRefresh.resolve(true));
+
+            expect(mockNavigation.goBack).not.toHaveBeenCalled();
+            expect(apiClient.post).toHaveBeenCalledTimes(1);
+            expect(screen.queryByTestId("address-not-located")).toBeNull();
+            expect(screen.getByTestId("address-submit-cta")).toBeEnabled();
+        });
+
         it("clears caches and refreshes immediately on address_located: false in edit mode while keeping the not-located card visible", async () => {
             const useBills = require("../../src/hooks/useBills") as typeof import("../../src/hooks/useBills");
             const legislatorCache =
