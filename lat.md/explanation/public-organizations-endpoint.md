@@ -64,6 +64,10 @@ flight, that address still names the previous locale. The directory pauses
 search navigation until the locale visit finishes and preserves the page state
 so typing during the switch survives the response.
 
+When another visit cancels the locale switch, the directory drops the queued
+search request so it cannot interrupt that visit. It keeps the draft text
+available for the next locale selection.
+
 ## Why the web list defaults to the current locale and JSON does not
 
 The web page shows the reader's current locale, with the shared locale picker

@@ -58,6 +58,7 @@ const Organizations: React.FC<IProps> = ({
         value: searchValue,
         onChange: searchOrganizations,
         applyDraftToParams,
+        cancelPendingVisit,
     } = useDebouncedUrlSearch({
         param: "org_search",
         only: SEARCH_RELOAD_PROPS,
@@ -92,7 +93,13 @@ const Organizations: React.FC<IProps> = ({
                     id="organizations-locale"
                     options={options}
                     value={pendingSwayLocaleId ?? selectedSwayLocaleId}
-                    onChange={(id) => getSwayLocale(id, { updateParams: applyDraftToParams, preserveState: true })}
+                    onChange={(id) =>
+                        getSwayLocale(id, {
+                            updateParams: applyDraftToParams,
+                            preserveState: true,
+                            onCancel: cancelPendingVisit,
+                        })
+                    }
                     className="min-w-0 flex-1"
                 />
             </div>

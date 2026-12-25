@@ -113,11 +113,15 @@ export const useDebouncedUrlSearch = ({
         [writeSearchParams, only, resetParams, reset, errorTitle, paused, scheduleVisit],
     );
 
-    const applyDraftToParams = (params: URLSearchParams) => {
+    const cancelPendingVisit = () => {
         cancelTimer();
         pendingVisitRef.current = null;
+    };
+
+    const applyDraftToParams = (params: URLSearchParams) => {
+        cancelPendingVisit();
         if (draft !== null) writeSearchParams(params, draft);
     };
 
-    return { value, onChange, applyDraftToParams };
+    return { value, onChange, applyDraftToParams, cancelPendingVisit };
 };
