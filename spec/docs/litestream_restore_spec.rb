@@ -33,6 +33,18 @@ RSpec.describe "docs/litestream-restore.md" do
       expect(target).to include("compatible legacy release", "monitor reads GCS", "Stop on a mixed deployment")
     end
 
+    it "checks archive access as the approved host operator before pausing any service" do
+      preflight = procedure.split("5. **Preserve the old generation.**").fetch(1).split("Pause competing automation").first.to_s
+      expect(preflight).to include("approved host operator", "0755", "container UID", "sudo",
+        "test -w \"$SWAY_STORAGE_DIR\"", "test -x \"$SWAY_STORAGE_DIR\"", "test -r \"$meta\"", "test -x \"$meta\"",
+        "docker inspect", "mktemp", "mv", "Do not change ownership or widen permissions")
+    end
+
+    it "distinguishes a persistent local segment from one fetched after a local reset" do
+      preserve = procedure.split("5. **Preserve the old generation.**").fetch(1).split("6. **Prepare").first.to_s
+      expect(preserve).to include("Rebooting the accessory", "bind mount", "incompatible local L0", "checkDatabaseBehindReplica")
+    end
+
     it "keeps the job role stopped until the new writer has made progress" do
       expect(procedure).to match(/Keep the job role stopped.*fresh remote snapshot.*9\. .*start the job role under supervision/m)
       expect(procedure).to include("bin/jobs", "queued work")
