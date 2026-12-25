@@ -21,6 +21,13 @@ RSpec.describe "docs/litestream-restore.md" do
         "Header().PageSize", "4096", "16384", "-12256", "ltx -level all -json")
     end
 
+    it "pins the new RustFS writer and readers before restarting and verifies the new generation" do
+      expect(procedure).to include("SWAY_LITESTREAM_PREFIX", "SWAY_LITESTREAM_TARGET_ID", "backup-target.env",
+        "monitor.json", "replica_generation", "pending/", "standby-restore.sh drill", "SWAY_REPLICA_URL")
+      expect(procedure).to match(%r{/etc/sway/litestream-<target>\.yml.*mv -Tn.*kamal accessory reboot litestream}m)
+      expect(procedure).not_to include("This release uses native GCS", "uploads the rendered configuration during boot")
+    end
+
     it "checks a closed synthetic database against reviewed L0 evidence and fails closed on corrupt input" do
       probe = Rails.root.join("scripts", "litestream-page-size.rb")
       evidence = {level: 0, txid: "00000000000027b1", page_size: 4096, wal_offset: 32, wal_size: 4120}
