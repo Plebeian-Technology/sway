@@ -594,4 +594,31 @@ describe("Organizations — name search", () => {
 
         expect(screen.getByTestId("public-organizations-empty").textContent).toBe('No organizations match "zzz".');
     });
+
+    it("announces applied search results in a persistent status after the initial render", () => {
+        vi.useFakeTimers();
+        const directory = (org_search: string | null, organizations: sway.IPublicOrganization[]) => (
+            <Organizations organizations={organizations} applied_filters={{ ...appliedFilters, org_search }} />
+        );
+        const { rerender } = render(directory("coalition", [housingCoalition]));
+        const status = screen.getByRole("status");
+        expect(status).toHaveAttribute("aria-live", "polite");
+        expect(status).toBeEmptyDOMElement();
+
+        fireEvent.change(screen.getByLabelText("Search organizations"), { target: { value: "hous" } });
+        expect(status).toBeEmptyDOMElement();
+
+        rerender(directory("hous", [housingCoalition]));
+        expect(status).toHaveTextContent('1 organization shown for "hous".');
+
+        rerender(directory("zzz", []));
+        expect(status).toHaveTextContent('No organizations match "zzz".');
+
+        rerender(directory(null, [housingCoalition]));
+        expect(screen.getByRole("status")).toBe(status);
+        expect(status).toHaveTextContent("Search cleared. 1 organization shown.");
+
+        rerender(directory(null, []));
+        expect(status).toBeEmptyDOMElement();
+    });
 });

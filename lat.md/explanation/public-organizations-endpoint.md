@@ -56,6 +56,10 @@ the server and in the browser. Editing or clearing the search also writes the
 applied locale when the address has no explicit locale. Both filters survive
 reloads and shared links. An empty result with a search names the search.
 
+A dedicated polite status starts empty. When the applied search or its results
+change, it announces the count of organizations shown, no matches, or the list
+shown after clearing the search.
+
 ## Why the name search waits for a locale switch
 
 The locale visit carries the search draft and cancels its timer. Typing during the switch keeps the newer draft and sends it once the locale visit finishes.

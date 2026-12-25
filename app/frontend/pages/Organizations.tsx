@@ -168,6 +168,21 @@ const Organizations: React.FC<IProps> = ({
             : options;
 
     const orgs = organizations ?? [];
+    const searchTerm = appliedSearch ?? "";
+    const count = orgs.length;
+    const noMatches = `No organizations match "${searchTerm}".`;
+    // @lat: [[public-organizations-endpoint#Why the name search escapes its own wildcards]]
+    const [searchStatus, setSearchStatus] = useState({ searchTerm, count, message: "" });
+    if (searchStatus.searchTerm !== searchTerm || searchStatus.count !== count) {
+        const shown = `${count} ${count === 1 ? "organization" : "organizations"} shown`;
+        let message = "";
+        if (searchTerm) {
+            message = count > 0 ? `${shown} for "${searchTerm}".` : noMatches;
+        } else if (searchStatus.searchTerm) {
+            message = `Search cleared. ${shown}.`;
+        }
+        setSearchStatus({ searchTerm, count, message });
+    }
 
     return (
         <div className="space-y-6">
@@ -202,6 +217,10 @@ const Organizations: React.FC<IProps> = ({
                     onChange={(event) => searchOrganizations(event.target.value)}
                 />
             </div>
+
+            <output aria-live="polite" aria-atomic="true" className="sr-only">
+                {searchStatus.message}
+            </output>
 
             {orgs.length ? (
                 <div className="space-y-4">
@@ -238,7 +257,7 @@ const Organizations: React.FC<IProps> = ({
                     className="rounded-xl border-neo border-dashed border-border-strong bg-surface-2 px-4 py-8 text-center text-sm text-muted-foreground"
                 >
                     {appliedSearch
-                        ? `No organizations match "${appliedSearch}".`
+                        ? noMatches
                         : PARITY_COPY.orgs.noneFound(
                               selectedSwayLocale ? toFormattedLocaleName(selectedSwayLocale.name) : "this locale",
                           )}
