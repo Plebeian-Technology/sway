@@ -116,7 +116,7 @@ Android still opens the app for that address, which shows nothing there. Its lin
 
 A share link names a share, not a bill, so the app asks the server which bill it is before it can show anything.
 
-[[mobile/src/screens/BillShareScreen.tsx#BillShareScreen]] sits in the Bills section. It requests the same `GET /bill_shares/:share_uuid` address the link points at and receives the share as JSON, which is also what redeems the share, so a tap counts for the sharer exactly as it does on the web. It then replaces itself with the bill's detail screen, so Back does not return to a spent loading screen.
+[[mobile/src/screens/BillShareScreen.tsx#BillShareScreen]] sits in the Bills section. It requests the same `GET /bill_shares/:share_uuid` address the link points at and receives the share as JSON, which is also what redeems the share, so a tap counts for the sharer exactly as it does on the web. It then replaces itself with the bill's detail screen, so Back does not return to a spent loading screen. If another bill opens during the request, that bill stays visible and Back can reach the resolved share.
 
 A share uuid that is not hex digits and hyphens never reaches the server, the same guard `bills/:id` has. That case, an unknown share and a failed request all show "Bill not found." with a button to the bills list, the words the web uses for the same link.
 

@@ -1,5 +1,10 @@
 const mockReplace = jest.fn();
-const mockNavigation = { replace: mockReplace };
+const mockDispatch = jest.fn();
+const mockNavigation = {
+    replace: mockReplace,
+    dispatch: mockDispatch,
+    getState: () => ({ key: "bills-stack" }),
+};
 
 jest.mock("../../src/api/client", () => ({ apiClient: { get: jest.fn() } }));
 
@@ -27,7 +32,7 @@ const SHARE_UUID = "550e8400-e29b-41d4-a716-446655440000";
 const open = (shareUuid: string) =>
     render(
         <ThemeProvider initialMode="light">
-            <BillShareScreen route={{ params: { shareUuid } }} />
+            <BillShareScreen route={{ key: "share-route", params: { shareUuid } }} />
         </ThemeProvider>,
     );
 
@@ -36,6 +41,7 @@ describe("BillShareScreen", () => {
     beforeEach(() => {
         mockGet.mockReset();
         mockReplace.mockReset();
+        mockDispatch.mockReset();
     });
 
     it("shows the loading state while it asks the server for the share", () => {
@@ -57,7 +63,14 @@ describe("BillShareScreen", () => {
 
         open(SHARE_UUID);
 
-        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("BillDetail", { id: 42 }));
+        await waitFor(() =>
+            expect(mockDispatch).toHaveBeenCalledWith({
+                type: "REPLACE",
+                payload: { name: "BillDetail", params: { id: 42 } },
+                source: "share-route",
+                target: "bills-stack",
+            }),
+        );
     });
 
     it.each([

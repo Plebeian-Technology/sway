@@ -1,7 +1,7 @@
 // @lat: [[well-known-controller-notes#Mobile: linking.ts#A bill share link opens the shared bill]]
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { StackActions, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { apiClient } from "../api/client";
@@ -12,7 +12,7 @@ import type { BillsStackParamList } from "../navigation/types";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
 interface IProps {
-    route: { params?: { shareUuid?: string } };
+    route: { key: string; params?: { shareUuid?: string } };
 }
 
 const SHARE_UUID = /^[0-9a-f-]+$/i;
@@ -31,7 +31,12 @@ const BillShareScreen: React.FC<IProps> = ({ route }) => {
         apiClient
             .get<{ bill_id: number }>(Routes.billShare(shareUuid))
             .then((share) => {
-                if (stillShowing) navigation.replace("BillDetail", { id: share.bill_id });
+                if (!stillShowing) return;
+                navigation.dispatch({
+                    ...StackActions.replace("BillDetail", { id: share.bill_id }),
+                    source: route.key,
+                    target: navigation.getState().key,
+                });
             })
             .catch(() => {
                 if (stillShowing) setFailed(true);
@@ -39,7 +44,7 @@ const BillShareScreen: React.FC<IProps> = ({ route }) => {
         return () => {
             stillShowing = false;
         };
-    }, [isShareUuid, navigation, shareUuid]);
+    }, [isShareUuid, navigation, route.key, shareUuid]);
 
     return (
         <View className="flex-1 bg-dominant-light p-6 dark:bg-dominant-dark">

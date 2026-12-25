@@ -257,6 +257,30 @@ describe("a link received before the main screens", () => {
         expect(navRef.current?.getCurrentOptions()).toMatchObject({ title: "Memberships" });
     });
 
+    it("keeps a newer bill link open while a share resolves underneath it", async () => {
+        const shareUuid = "550e8400-e29b-41d4-a716-446655440000";
+        const pendingShare = Promise.withResolvers<{ bill_id: number }>();
+        (apiClient.get as jest.Mock).mockReturnValueOnce(pendingShare.promise);
+        signedIn(true);
+        render(app());
+        await screen.findByTestId("feed-screen");
+
+        receiveLink(`https://app.sway.vote/bill_shares/${shareUuid}`);
+        await screen.findByTestId("bill-share-loading");
+        expect(apiClient.get).toHaveBeenLastCalledWith(`/bill_shares/${shareUuid}`);
+
+        receiveLink(BILL_LINK);
+        await expectBillDetail();
+        await act(async () => pendingShare.resolve({ bill_id: 42 }));
+
+        expect(navRef.current?.getCurrentRoute()).toMatchObject({ name: "BillDetail", params: { id: 12 } });
+
+        act(() => navRef.current?.goBack());
+        await waitFor(() =>
+            expect(navRef.current?.getCurrentRoute()).toMatchObject({ name: "BillDetail", params: { id: 42 } }),
+        );
+    });
+
     it("opens the link that launched the app after the session loads and the person signs in", async () => {
         jest.spyOn(Linking, "getInitialURL").mockResolvedValue(BILL_LINK);
         sessionLoading();
