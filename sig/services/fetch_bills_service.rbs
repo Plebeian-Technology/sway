@@ -23,6 +23,9 @@ class FetchBillsService
     ?source: String?,
     ?docket_city_passed_date: String,
     ?legistar_discovery: Legislation::LegistarBillCache::discovery,
+    ?legistar_matter_observed_at: Float,
+    ?legistar_matter_fingerprint: String,
+    ?public_legistar_pdf: bool,
   }
 
   PAGE_SIZE: Integer
@@ -41,6 +44,8 @@ class FetchBillsService
   @conn: Faraday::Connection?
 
   def self.import_bill: (external_id: String, sway_locale: SwayLocale, ?faraday_conn: Faraday::Connection?, ?exchange: Legislation::Exchange::Resolution?, ?revision: Integer?) -> Bill?
+
+  def self.coerce_introduction_date: (String external_id, Object? raw) -> String?
 
   def initialize: (?run: LegislationPipelineRun?, ?sway_locale: SwayLocale?, ?bill_run: PipelineRunBill?, ?mode: Symbol, ?faraday_conn: Faraday::Connection?, ?detail_url_resolver: untyped) -> void
 
@@ -98,9 +103,7 @@ class FetchBillsService
 
   def bill_data_from_metadata: (metadata metadata, SwayLocale sway_locale) -> Hash[String, String | nil]
 
-  def coerce_introduction_date: (String external_id, json_scalar_value raw) -> String?
-
-  def warn_intro_date: (String external_id, json_scalar_value raw, String reason) -> nil
+  def self.warn_intro_date: (String external_id, Object? raw, String reason) -> nil
 
   def select_primary_attachment: (Array[Hash[String, untyped]] attachments, ?locale: (SwayLocale | String)?) -> Hash[String, untyped]?
   def build_metadata: (Hash[String, untyped] matter, ?locale: (SwayLocale | String)?) -> Hash[Symbol, untyped]?

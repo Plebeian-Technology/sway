@@ -59,9 +59,33 @@ RSpec.describe Legistar::Client do
       expect { client.matters(shared: true) }.to raise_error(Legistar::Client::Error, /Legislation::ProviderGate::Deferred/)
     end
 
+    it "shares public discovery fields and revision data from an otherwise unfiltered Matters row" do
+      public_row = matter.merge("MatterVersion" => "0", "MatterRowVersion" => "AAAAAAChfZk=",
+        "MatterLastModifiedUtc" => "2026-01-02T12:52:16.827")
+      full_row = public_row.merge(
+        "MatterPreviewUrl" => "https://example.org/doc.pdf?signature=test",
+        "MatterExtras" => {"Metadata" => ["private"]}
+      )
+      stub_legistar("Matters", body: [full_row].to_json)
+      expect(Legislation::SharedBillAssets).to receive(:fetch) do |validate:, **, &source|
+        # @type var source: ^() -> String
+        expect(validate.call([full_row].to_json)).to be(false)
+        expect(validate.call([public_row.merge("MatterRowVersion" => full_row["MatterPreviewUrl"])].to_json)).to be(false)
+        source.call.tap { |bytes| expect(validate.call(bytes)).to be(true) }
+      end
+
+      expect(client.matters(shared: true)).to eq([public_row])
+      expect(client.matters).to eq([full_row])
+      cache = Legislation::LegistarBillCache
+      expect(cache.matter_fingerprint(public_row)).to eq(cache.matter_fingerprint(full_row))
+      expect(cache.matter_fingerprint(public_row.merge("MatterRowVersion" => "AAAAAAChfZkA"))).not_to eq(cache.matter_fingerprint(full_row))
+    end
+
     it "shares only non-empty attachment rows for the requested matter at their source timestamp" do
       attachment = {"MatterAttachmentId" => 3, "MatterAttachmentMatterId" => 1,
                     "MatterAttachmentFileName" => "bill.pdf", "MatterAttachmentHyperlink" => "https://baltimore.legistar1.com/bill.pdf"}
+      new_attachment = attachment.merge("MatterAttachmentId" => 4)
+      live = stub_legistar("Matters/1/Attachments", body: [attachment, new_attachment].to_json)
       checked_at = nil
       expect(Legislation::SharedBillAssets).to receive(:fetch) do |validate:, on_hit:, ttl:, **|
         expect(ttl).to eq(1.day.to_i)
@@ -78,11 +102,47 @@ RSpec.describe Legistar::Client do
         expect(checked_at).to eq(123)
 
         hearing_client = described_class.new
-        expect(hearing_client.matter_attachments(1)).to eq([attachment])
+        expect(hearing_client.matter_attachments(1)).to eq([attachment, new_attachment])
+        expect(hearing_client.matter_attachments(1)).to eq([attachment, new_attachment])
         checked_at = nil
-        expect(hearing_client.matter_attachments(1, matter_fingerprint: "matter-version", on_shared_hit: mark_checked_at)).to eq([attachment])
-        expect(checked_at).to eq(123)
+        expect(hearing_client.matter_attachments(1, matter_fingerprint: "matter-version", on_shared_hit: mark_checked_at)).to eq([attachment, new_attachment])
+        expect(checked_at).to be_within(2).of(Time.current.to_i)
       end
+      expect(live).to have_been_requested.once
+    end
+
+    it "rejects private or cross-tenant attachment links in either direction without altering the upstream response" do
+      row = {
+        "MatterAttachmentId" => 3, "MatterAttachmentGuid" => "7915DD57-64AF-4DD2-825D-F7255B438FDA",
+        "MatterAttachmentLastModifiedUtc" => "2025-09-04T12:52:16.827", "MatterAttachmentRowVersion" => "AAAAAAChfZk=",
+        "MatterAttachmentName" => "Planning & Zoning: 1st Reader.pdf",
+        "MatterAttachmentHyperlink" => "https://baltimore.legistar1.com/baltimore/attachments/bill.pdf",
+        "MatterAttachmentFileName" => "bill.pdf", "MatterAttachmentMatterVersion" => "0",
+        "MatterAttachmentIsHyperlink" => false, "MatterAttachmentBinary" => nil, "MatterAttachmentIsSupportingDocument" => false,
+        "MatterAttachmentShowOnInternetPage" => true, "MatterAttachmentIsMinuteOrder" => false, "MatterAttachmentIsBoardLetter" => false,
+        "MatterAttachmentAgiloftId" => 0, "MatterAttachmentDescription" => nil, "MatterAttachmentPrintWithReports" => true,
+        "MatterAttachmentSort" => 8
+      }
+      rejected = [
+        row.merge("MatterAttachmentHyperlink" => "#{row.fetch("MatterAttachmentHyperlink")}?signature=test"),
+        row.merge("MatterAttachmentHyperlink" => "https://baltimore.legistar.com/View.ashx?M=F&ID=10&token=test"),
+        row.merge("MatterAttachmentHyperlink" => "https://other.legistar1.com/other/attachments/bill.pdf"),
+        row.merge("MatterAttachmentHyperlink" => "https://baltimore.legistar1.com/other/attachments/bill.pdf"),
+        row.merge("MatterAttachmentPreviewURL" => "https://baltimore.legistar.com/bill.pdf?token=test"),
+        row.merge("MatterAttachmentDescription" => "See https://baltimore.legistar.com/bill.pdf?token=test"),
+        row.merge("MatterAttachmentShowOnInternetPage" => false),
+        row.merge("MatterAttachmentIsPublic" => 0)
+      ]
+      stub_legistar("Matters/1/Attachments", body: rejected.to_json)
+      expect(Legislation::SharedBillAssets).to receive(:fetch) do |validate:, **, &origin|
+        # @type var origin: ^() -> String
+        rejected.each { |attachment| expect(validate.call([attachment].to_json)).to be(false) }
+        expect(validate.call([row].to_json)).to be(true)
+        expect(validate.call([row.merge("MatterAttachmentHyperlink" => "https://baltimore.legistar.com/View.ashx?M=F&ID=10")].to_json)).to be(true)
+        origin.call.tap { |bytes| expect(validate.call(bytes)).to be(false) }
+      end
+
+      expect(client.matter_attachments(1, matter_fingerprint: "version")).to eq(rejected)
     end
 
     it "keeps a run-local attachment read out of the shared store" do

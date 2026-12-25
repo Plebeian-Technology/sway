@@ -5,6 +5,88 @@ require "rails_helper"
 RSpec.describe FetchBillsService, "published Congress sponsor ingestion" do
   include ActiveSupport::Testing::TimeHelpers
 
+  it "retries incomplete PDFs, reuses an eligible local PDF, and refreshes an explicit bill upstream" do
+    travel_to(Time.zone.local(2026, 6, 1)) do
+      locale = create(:sway_locale, :congress)
+      create(:legislator, sway_locale: locale, external_id: "H000001")
+      entry = {"congress" => 119, "type" => "HR", "number" => "1", "originChamber" => "House"}
+      detail = entry.merge("title" => "Published bill", "introducedDate" => "2025-01-09",
+        "sponsors" => [{"bioguideId" => "H000001"}], "textVersions" => {"count" => 1})
+      conn = Faraday.new(url: "https://api.congress.gov/v3")
+      stub_request(:get, %r{https://api\.congress\.gov/v3/bill/119\?}).to_return(body: {"bills" => [entry]}.to_json)
+      stub_request(:get, %r{https://api\.congress\.gov/v3/bill/119/hr/1}).to_return(body: {"bill" => detail}.to_json)
+      url = "https://www.govinfo.gov/content/pkg/BILLS-119hr1ih/pdf/BILLS-119hr1ih.pdf"
+      partial = "%PDF-1.7\npartial"
+      complete = "%PDF-1.7\n%%EOF"
+      download = stub_request(:get, url).to_return({body: partial}, {body: complete}, {body: complete})
+      Dir.mktmpdir do |root|
+        with_app_config(:legislation, legislation_bills_raw_root: root) do
+          3.times do
+            run = create(:legislation_pipeline_run, sway_locale: locale, stages: ["fetch-bills"])
+            described_class.new(run: run, faraday_conn: conn).call
+          end
+          expect(download).to have_been_requested.twice
+          bill = locale.bills.find_by!(external_id: "119-hr-1")
+          single = create(:legislation_pipeline_run, bill: bill, sway_locale: locale, stages: ["fetch-bills"])
+          described_class.new(run: single, faraday_conn: conn).call
+          expect(download).to have_been_requested.times(3)
+        end
+      end
+    end
+  end
+
+  it "keeps a verified Congress fallback until expiry or explicit refresh" do
+    travel_to(Time.zone.local(2026, 6, 1))
+    locale = create(:sway_locale, :congress)
+    create(:legislator, sway_locale: locale, external_id: "H000001")
+    entry = {"congress" => 119, "type" => "HR", "number" => "1", "originChamber" => "House"}
+    detail = entry.merge("title" => "Published bill", "introducedDate" => "2025-01-09",
+      "sponsors" => [{"bioguideId" => "H000001"}], "textVersions" => {"count" => 1})
+    conn = Faraday.new(url: "https://api.congress.gov/v3")
+    stub_request(:get, %r{https://api\.congress\.gov/v3/bill/119\?}).to_return(body: {"bills" => [entry]}.to_json)
+    stub_request(:get, %r{https://api\.congress\.gov/v3/bill/119/hr/1\?}).to_return(body: {"bill" => detail}.to_json)
+    url = "https://www.congress.gov/119/bills/hr1/BILLS-119hr1eh.pdf"
+    introduced = stub_request(:get, "https://www.govinfo.gov/content/pkg/BILLS-119hr1ih/pdf/BILLS-119hr1ih.pdf").to_return(status: 404)
+    versions = stub_request(:get, %r{https://api\.congress\.gov/v3/bill/119/hr/1/text\?}).to_return(
+      body: {"textVersions" => [{"formats" => [{"type" => "PDF", "url" => url}]}]}.to_json
+    )
+    download = stub_request(:get, url).to_return(body: "%PDF-1.7\n%%EOF")
+    Dir.mktmpdir do |root|
+      with_app_config(:legislation, legislation_bills_raw_root: root) do
+        bulk = lambda do
+          run = create(:legislation_pipeline_run, sway_locale: locale, stages: ["fetch-bills"])
+          described_class.new(run: run, faraday_conn: conn).call
+        end
+        2.times { bulk.call }
+        dir = Pathname(root).join(locale.name, "119-hr-1")
+        expect(JSON.parse(dir.join("metadata.json").read)).to include("pdf_url" => url)
+        expect(introduced).to have_been_requested.once
+        expect(versions).to have_been_requested.once
+        expect(download).to have_been_requested.once
+
+        single = create(:legislation_pipeline_run, bill: locale.bills.find_by!(external_id: "119-hr-1"), sway_locale: locale, stages: ["fetch-bills"])
+        described_class.new(run: single, faraday_conn: conn).call
+        travel 7.days
+        bulk.call
+        dir.join("119-hr-1.pdf").write("%PDF-1.7\naltered\n%%EOF")
+        bulk.call
+        expect(introduced).to have_been_requested.times(4)
+        expect(versions).to have_been_requested.times(4)
+        expect(download).to have_been_requested.times(4)
+
+        [url.sub("www.congress.gov", "example.org"), url.gsub("hr1", "hr10")].each do |invalid|
+          path = dir.join("119-hr-1.pdf")
+          metadata = dir.join("metadata.json")
+          metadata.write(JSON.parse(metadata.read).merge("pdf_url" => invalid).to_json)
+          Legislation::BillPdfCache.record(dir, Digest::SHA256.hexdigest(invalid), path.binread, path.lstat)
+          bulk.call
+          expect(JSON.parse(metadata.read)).to include("pdf_url" => url)
+        end
+        expect(introduced).to have_been_requested.times(6)
+      end
+    end
+  end
+
   # @lat: [[legislation-ingestion#Published sponsor metadata]]
   it "discovers, downloads, and hydrates both chambers with their published sponsors" do
     travel_to(Time.zone.local(2026, 6, 1)) do

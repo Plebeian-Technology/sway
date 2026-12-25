@@ -119,6 +119,84 @@ RSpec.describe FetchBillsService do
       expect(a_request(:get, incremental_attachments_request)).not_to have_been_made
     end
 
+    it "downloads a private bill attachment locally without giving it shared PDF or text provenance" do
+      stub_request(:get, incremental_attachments_request).to_return(body: [
+        incremental_attachment.merge("MatterAttachmentIsPublic" => false, "ShowOnInternetPage" => 0)
+      ].to_json)
+      stub_request(:get, incremental_pdf_url).to_return(body: "%PDF-1.7\n%%EOF")
+      allow(Legislation::SharedBillAssets).to receive(:fetch).and_call_original
+      expect(Legislation::SharedBillAssets).not_to receive(:fetch).with(hash_including(kind: "pdf"))
+
+      metadata = described_class.new(run: run).call.first
+
+      expect(metadata[:public_legistar_pdf]).to be false
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.7\n%%EOF")
+      expect(Legislation::BillPdfCache.public_pdf_identity(incremental_pdf_path)).to be_nil
+    end
+
+    it "keeps newer exact metadata across a replayed bulk page and applies the next upstream revision" do
+      stub_request(:get, incremental_catalog_request).to_return(body: [
+        incremental_matter.merge("MatterStatusName" => "In Committee")
+      ].to_json)
+      cached_page = nil
+      cached_at = Time.current.to_i
+      allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true)
+      allow(Legislation::SharedBillAssets).to receive(:fetch) do |kind:, key:, validate:, on_hit: nil, **, &source|
+        # @type var source: ^() -> String?
+        if kind == "legistar" && JSON.parse(key)[1] == "/v1/baltimore/Matters" && Time.current.to_i - cached_at < 1.hour.to_i
+          if cached_page
+            on_hit.call(cached_at)
+          else
+            cached_page = source.call
+            expect(validate.call(cached_page)).to be true
+          end
+          cached_page
+        else
+          source.call
+        end
+      end
+      with_env("BALTIMORE_LEGISTAR_TOKEN" => nil) do
+        described_class.new(run: run).call
+        bill = baltimore_locale.bills.find_by!(external_id: "26-0901")
+        travel 20.minutes
+        second_pdf = incremental_pdf_url.sub("reader.pdf", "second.pdf")
+        metadata_path = incremental_pdf_path.dirname.join("metadata.json")
+        second_matter = incremental_matter.merge("MatterTitle" => "Second draft", "MatterStatusName" => "Enacted")
+        exact = stub_request(:get, incremental_catalog_request).to_return(body: [second_matter].to_json)
+        attachments = stub_request(:get, incremental_attachments_request).to_return(body: [
+          incremental_attachment.merge("MatterAttachmentHyperlink" => second_pdf, "MatterAttachmentFileName" => "second.pdf")
+        ].to_json)
+        stub_request(:get, second_pdf).to_return(body: "%PDF-1.7\n%%EOF")
+        described_class.new(run: create(:legislation_pipeline_run, bill: bill, sway_locale: baltimore_locale)).call
+        second = JSON.parse(metadata_path.read)
+        expect(second).to include("title" => "Second draft", "pdf_url" => second_pdf)
+
+        described_class.new(run: create(:legislation_pipeline_run)).call
+        expect(JSON.parse(metadata_path.read)).to eq(second)
+        expect(bill.reload.title).to eq("Second draft")
+        expect(exact).to have_been_requested.twice
+        expect(attachments).to have_been_requested.twice
+
+        travel 45.minutes
+        third_matter = incremental_matter.merge("MatterTitle" => "Third draft")
+        stub_request(:get, incremental_catalog_request).to_return(body: [third_matter].to_json)
+        described_class.new(run: create(:legislation_pipeline_run)).call
+        expect(JSON.parse(metadata_path.read)).to include("title" => "Third draft")
+        expect(bill.reload.title).to eq("Third draft")
+      end
+    end
+
+    it "bypasses the shared PDF cache when an explicit repair needs bill text" do
+      bill = create(:bill, sway_locale: baltimore_locale, external_id: "26-0901")
+      single_bill_run = create(:legislation_pipeline_run, bill: bill, sway_locale: baltimore_locale)
+      expect(Legislation::SharedBillAssets).to receive(:fetch).with(hash_including(kind: "pdf", force: true)).and_yield
+      stub_request(:get, incremental_pdf_url).to_return(body: "%PDF-1.7\n%%EOF")
+
+      described_class.new(run: single_bill_run, mode: :repair_metadata).call
+
+      expect(incremental_pdf_path.binread).to eq("%PDF-1.7\n%%EOF")
+    end
+
     it "finishes fetching the bill when its progress update fails" do
       stage = create(:pipeline_run_stage, :running, legislation_pipeline_run: run, stage_name: "fetch_bills")
       scope = {id: stage.id, status: "running"}
@@ -357,6 +435,193 @@ RSpec.describe FetchBillsService do
       bill = described_class.import_bill(external_id: "O-39-26", sway_locale: locale)
 
       expect(bill).to have_attributes(legislator: mayor, sponsor: nil, sponsor_provisional: true)
+    end
+
+    it "keeps the latest exact Annapolis revision when bulk discovery replays an older page" do
+      locale = create(:sway_locale, city: "annapolis", state: "maryland", country: "united_states")
+      mayor = create(:legislator, sway_locale: locale, external_id: "annapolis-mayor")
+      create(:legislator_term, legislator: mayor, district: create(:district, sway_locale: locale), title: "Mayor")
+      initial = {"MatterId" => 10002, "MatterFile" => "O-39-26", "MatterTypeName" => "Ordinance",
+                 "MatterTitle" => "First draft", "MatterIntroDate" => "2026-01-01T00:00:00"}
+      cached_at = Time.current.to_i
+      travel 20.minutes
+      latest = initial.merge("MatterTitle" => "Updated draft", "MatterStatusName" => "Enacted")
+      matters_url = %r{webapi\.legistar\.com/v1/annapolismd/Matters\?}
+      exact = stub_request(:get, matters_url).to_return(body: [latest].to_json)
+      attachments = stub_request(:get, "https://webapi.legistar.com/v1/annapolismd/Matters/10002/Attachments").to_return(body: "[]")
+      stub_request(:head, "https://annapolismd.legistar.com/Gateway.aspx?M=L&ID=10002").to_return(status: 404)
+      allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true)
+      allow(Legislation::SharedBillAssets).to receive(:fetch) do |kind:, key:, on_hit: nil, **, &source|
+        # @type var source: ^() -> String?
+        if kind == "legistar" && JSON.parse(key)[1] == "/v1/annapolismd/Matters"
+          on_hit.call(cached_at)
+          [initial].to_json
+        else
+          source.call
+        end
+      end
+
+      bill = create(:bill, external_id: "O-39-26", sway_locale: locale, legislator: mayor)
+      described_class.new(run: create(:legislation_pipeline_run, bill: bill, sway_locale: locale)).call
+      metadata_path = Legislation::Paths.bill_metadata_file("O-39-26", sway_locale: locale.name)
+      saved = metadata_path.read
+      described_class.new(run: create(:legislation_pipeline_run, sway_locale: locale)).call
+
+      expect(bill.reload.title).to eq("Updated draft")
+      expect(metadata_path.read).to eq(saved)
+      expect(exact).to have_been_requested.once
+      expect(attachments).to have_been_requested.once
+    end
+
+    [
+      {"MatterTitle" => "Updated draft", "MatterStatusName" => "Enacted"},
+      {"MatterIntroDate" => "2026-01-09T01:00:00-05:00"}
+    ].each do |changes|
+      it "rechecks an Annapolis page after an exact database-only correction to #{changes.keys.join(" and ")}" do
+        locale = create(:sway_locale, city: "annapolis", state: "maryland", country: "united_states")
+        mayor = create(:legislator, sway_locale: locale, external_id: "annapolis-mayor")
+        create(:legislator_term, legislator: mayor, district: create(:district, sway_locale: locale), title: "Mayor")
+        initial = {"MatterId" => 10002, "MatterFile" => "O-39-26", "MatterTypeName" => "Ordinance",
+                   "MatterTitle" => "First draft", "MatterStatusName" => "In Committee", "MatterIntroDate" => "2026-01-01T00:00:00"}
+        bill = create(:bill, external_id: "O-39-26", sway_locale: locale, legislator: mayor, title: "First draft")
+        cached_at = Time.current.to_i
+        travel 20.minutes
+        revised = initial.merge(changes)
+        exact = stub_request(:get, "https://webapi.legistar.com/v1/annapolismd/Matters")
+          .with(query: {"$filter" => "MatterFile eq 'O-39-26'", "$top" => "1"}).to_return(body: [revised].to_json)
+        stub_request(:get, "https://webapi.legistar.com/v1/annapolismd/Matters/10002/Attachments").to_return(body: "[]")
+        stub_request(:head, "https://annapolismd.legistar.com/Gateway.aspx?M=L&ID=10002").to_return(status: 404)
+        allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true)
+        allow(Legislation::SharedBillAssets).to receive(:fetch) do |kind:, key:, on_hit: nil, **, &source|
+          # @type var source: ^() -> String?
+          if kind == "legistar" && JSON.parse(key)[1] == "/v1/annapolismd/Matters"
+            on_hit.call(cached_at)
+            [initial].to_json
+          else
+            source.call
+          end
+        end
+
+        expect(described_class.import_bill(external_id: "O-39-26", sway_locale: locale)).to eq(bill)
+        metadata_path = Legislation::Paths.bill_metadata_file("O-39-26", sway_locale: locale.name)
+        expect(metadata_path.exist?).to be(false)
+
+        described_class.new(run: create(:legislation_pipeline_run, sway_locale: locale)).call
+
+        expect(bill.reload).to have_attributes(title: revised.fetch("MatterTitle"), status: Legistar::StatusMapper.map(revised.fetch("MatterStatusName")),
+          introduced_date_time_utc: Time.zone.parse(revised.fetch("MatterIntroDate")))
+        expect(JSON.parse(metadata_path.read)).to include("title" => revised.fetch("MatterTitle"), "introduction_date" => revised.fetch("MatterIntroDate"))
+        expect(exact).to have_been_requested.twice
+      end
+    end
+
+    it "defers an Annapolis recheck that fails and still applies the next replayed matter" do
+      locale = create(:sway_locale, city: "annapolis", state: "maryland", country: "united_states")
+      mayor = create(:legislator, sway_locale: locale, external_id: "annapolis-mayor")
+      create(:legislator_term, legislator: mayor, district: create(:district, sway_locale: locale), title: "Mayor")
+      stale = {"MatterId" => 10002, "MatterFile" => "O-39-26", "MatterTypeName" => "Ordinance",
+               "MatterTitle" => "Stale title", "MatterIntroDate" => "2026-01-02T00:00:00"}
+      usable = stale.merge("MatterId" => 10001, "MatterFile" => "O-38-26", "MatterTitle" => "Usable title",
+        "MatterIntroDate" => "2026-01-01T00:00:00")
+      other = create(:bill, external_id: "O-38-26", sway_locale: locale, legislator: mayor)
+      cached_at = Time.current.to_i
+      travel 20.minutes
+      current = create(:bill, external_id: "O-39-26", sway_locale: locale, legislator: mayor, title: "Current title")
+      allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true)
+      allow(Legislation::SharedBillAssets).to receive(:fetch) do |kind:, key:, on_hit: nil, **, &source|
+        # @type var source: ^() -> String?
+        if kind == "legistar" && JSON.parse(key)[1] == "/v1/annapolismd/Matters"
+          on_hit.call(cached_at)
+          [stale, usable].to_json
+        else
+          source.call
+        end
+      end
+      exact = stub_request(:get, "https://webapi.legistar.com/v1/annapolismd/Matters")
+        .with(query: {"$filter" => "MatterFile eq 'O-39-26'", "$top" => "1"}).to_return(status: 403)
+      stub_request(:get, "https://webapi.legistar.com/v1/annapolismd/Matters/10001/Attachments").to_return(body: "[]")
+      stub_request(:head, "https://annapolismd.legistar.com/Gateway.aspx?M=L&ID=10001").to_return(status: 404)
+
+      described_class.new(run: create(:legislation_pipeline_run, sway_locale: locale)).call
+
+      expect(exact).to have_been_requested.once
+      expect(current.reload.title).to eq("Current title")
+      expect(other.reload.title).to eq("Usable title")
+
+      metadata_path = Legislation::Paths.bill_metadata_file(current.external_id, sway_locale: locale.name)
+      dir = metadata_path.dirname
+      dir.mkpath
+      dir.join("first.pdf").write("%PDF-1.7 first reader")
+      selected_pdf = dir.join("second.pdf")
+      selected_pdf.write("%PDF-1.7 second reader")
+      cache_key = "second-reader-key"
+      Legislation::BillPdfCache.record(dir, cache_key, selected_pdf.binread, selected_pdf.stat)
+      saved = {external_id: current.external_id, matter_id: 10002, pdf_filename: "second.pdf", pdf_cache_key: cache_key}.to_json
+      metadata_path.write(saved)
+
+      revised = stale.merge("MatterId" => 10003, "MatterTitle" => "New upstream title")
+      stub_request(:get, "https://webapi.legistar.com/v1/annapolismd/Matters")
+        .with(query: {"$filter" => "MatterFile eq 'O-39-26'", "$top" => "1"}).to_return(body: [revised].to_json)
+      stub_request(:head, "https://annapolismd.legistar.com/Gateway.aspx?M=L&ID=10003").to_return(status: 404)
+      attachments = stub_request(:get, "https://webapi.legistar.com/v1/annapolismd/Matters/10003/Attachments")
+        .to_return({status: 403}, {body: "{}"})
+      2.times do
+        described_class.new(run: create(:legislation_pipeline_run, sway_locale: locale)).call
+
+        expect(current.reload.title).to eq("Current title")
+        expect(metadata_path.read).to eq(saved)
+        expect(Legislation::Paths.preferred_bill_pdf(current.external_id, sway_locale: locale.name)).to eq(selected_pdf)
+      end
+      expect(attachments).to have_been_requested.twice
+    end
+
+    it "does not replay a prior Annapolis attachment list after a newer exact selection" do
+      locale = create(:sway_locale, city: "annapolis", state: "maryland", country: "united_states")
+      mayor = create(:legislator, sway_locale: locale, external_id: "annapolis-mayor")
+      create(:legislator_term, legislator: mayor, district: create(:district, sway_locale: locale), title: "Mayor")
+      matter = {"MatterId" => 10002, "MatterFile" => "O-39-26", "MatterTypeName" => "Ordinance",
+                "MatterTitle" => "Ordinance", "MatterStatusName" => "In Committee", "MatterIntroDate" => "2026-01-01T00:00:00"}
+      old_url = "https://annapolismd.legistar1.com/annapolismd/attachments/first.pdf"
+      new_url = old_url.sub("first.pdf", "second.pdf")
+      old_attachment = {"MatterAttachmentId" => 1, "MatterAttachmentFileName" => "first.pdf",
+                        "MatterAttachmentHyperlink" => old_url, "MatterAttachmentName" => "1st Reader"}
+      new_attachment = old_attachment.merge("MatterAttachmentId" => 2, "MatterAttachmentFileName" => "second.pdf",
+        "MatterAttachmentHyperlink" => new_url, "MatterAttachmentName" => "2nd Reader")
+      stub_request(:get, %r{webapi\.legistar\.com/v1/annapolismd/Matters\?}).to_return(body: [matter].to_json)
+      attachments_url = "https://webapi.legistar.com/v1/annapolismd/Matters/10002/Attachments"
+      stub_request(:get, attachments_url).to_return(body: [old_attachment].to_json)
+      stub_request(:head, "https://annapolismd.legistar.com/Gateway.aspx?M=L&ID=10002").to_return(status: 404)
+      [old_url, new_url].each { |url| stub_request(:get, url).to_return(body: "%PDF-1.7\n%%EOF") }
+      cached_attachments = nil
+      cached_at = Time.current.to_i
+      allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true)
+      allow(Legislation::SharedBillAssets).to receive(:fetch) do |kind:, key:, on_hit: nil, **, &source|
+        # @type var source: ^() -> String?
+        if kind == "legistar" && JSON.parse(key)[1] == "/v1/annapolismd/Matters/10002/Attachments"
+          if cached_attachments
+            on_hit.call(cached_at)
+          else
+            cached_attachments = source.call
+          end
+          cached_attachments
+        else
+          source.call
+        end
+      end
+
+      described_class.new(run: create(:legislation_pipeline_run, sway_locale: locale)).call
+      bill = locale.bills.find_by!(external_id: "O-39-26")
+      travel 20.minutes
+      stub_request(:get, attachments_url).to_return(body: [new_attachment].to_json)
+      described_class.new(run: create(:legislation_pipeline_run, sway_locale: locale, bill: bill)).call
+      travel 41.minutes
+
+      described_class.new(run: create(:legislation_pipeline_run, sway_locale: locale)).call
+
+      metadata_path = Legislation::Paths.bill_metadata_file("O-39-26", sway_locale: locale.name)
+      expect(cached_attachments).to eq([old_attachment].to_json)
+      expect(JSON.parse(metadata_path.read)).to include("pdf_url" => new_url)
+      expect(a_request(:get, attachments_url)).to have_been_made.times(3)
     end
 
     it "marks a fallback from official disk metadata provisional and keeps a documented sponsor confirmed" do
@@ -1999,18 +2264,16 @@ RSpec.describe FetchBillsService do
   # Time.zone.parse returns nil for some unreadable strings but RAISES
   # ArgumentError for others. The fallback only covers the nil case; the
   # raise escapes and spends a budget slot on bad data.
-  describe "#coerce_introduction_date (WR-06: hard-unparseable strings)" do
-    let(:service) { described_class.new(run: run) }
-
+  describe ".coerce_introduction_date (WR-06: hard-unparseable strings)" do
     it "warns and returns nil when Time.zone.parse raises ArgumentError" do
       expect(Rails.logger).to receive(:warn).with(/unparseable string/)
-      result = service.send(:coerce_introduction_date, "BILL-WR06", "99-99-99")
+      result = described_class.coerce_introduction_date("BILL-WR06", "99-99-99")
       expect(result).to be_nil
     end
 
     it "does NOT raise BillProcessingError when the string is hard-unparseable" do
       expect {
-        service.send(:coerce_introduction_date, "BILL-WR06", "2025-13-45")
+        described_class.coerce_introduction_date("BILL-WR06", "2025-13-45")
       }.not_to raise_error
     end
   end
@@ -2209,7 +2472,7 @@ RSpec.describe FetchBillsService do
       gone = create(:bill, external_id: "BFMGONE", sway_locale: baltimore_locale, scheduled_release_date_utc: 104.days.ago)
       create(:pipeline_run_bill, legislation_pipeline_run: run, bill_external_id: gone.external_id, sort_order: 3)
       allow_any_instance_of(Legislation::Adapters::GenericLegislationAdapter)
-        .to receive(:repair_missing_metadata).with(gone.external_id, anything)
+        .to receive(:repair_missing_metadata).with(gone.external_id, anything, force: false)
         .and_raise(Faraday::ConnectionFailed.new("upstream is gone"))
       ready_attachments = stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters/1002/Attachments})
         .to_return(status: 200, body: "[]", headers: {"Content-Type" => "application/json"})

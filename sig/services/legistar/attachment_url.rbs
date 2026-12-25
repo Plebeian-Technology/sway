@@ -20,6 +20,8 @@ module Legistar
     def self.normalize: (legistar_scalar value) -> String
 
     def self.allowed?: (legistar_scalar url) -> bool
+    def self.public_pdf?: (legistar_scalar url, tenant: String) -> bool
+    def self.public_pdf_attachment?: (Hash[String, untyped] row, tenant: String) -> bool
 
     # nil when the url is allowed.
     def self.rejection_reason: (legistar_scalar url) -> String?

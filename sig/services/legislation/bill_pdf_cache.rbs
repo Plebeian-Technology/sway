@@ -1,6 +1,7 @@
 module Legislation
   module BillPdfCache
     VERSION: Integer
+    PUBLIC_RECEIPT_VERSION: Integer
     MAX_AGE: ActiveSupport::Duration
 
     MAX_SHARED_PDF_BYTES: Integer

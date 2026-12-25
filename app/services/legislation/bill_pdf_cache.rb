@@ -7,6 +7,7 @@ module Legislation
   # @lat: [[legislation-fetch-time-budgets#Verified reuse of bill PDFs]]
   module BillPdfCache
     VERSION = 1
+    PUBLIC_RECEIPT_VERSION = 1
     MAX_AGE = 7.days
 
     MAX_SHARED_PDF_BYTES = 32 * 1024 * 1024
@@ -19,7 +20,7 @@ module Legislation
     end
 
     def self.key(metadata, retrieval)
-      if retrieval == :generic_html
+      if %i[generic_html congress_dot_gov congress].include?(retrieval)
         url = metadata[:pdf_url]
         Digest::SHA256.hexdigest(url) if url.is_a?(String) && url.present?
       else
@@ -59,7 +60,10 @@ module Legislation
         size: stat.size, inode: stat.ino, mtime: stat.mtime.to_r.to_s,
         sha256: Digest::SHA256.hexdigest(bytes)
       }
-      receipt[:public_provider] = public_provider if public_provider
+      if public_provider
+        receipt[:public_provider] = public_provider
+        receipt[:public_version] = PUBLIC_RECEIPT_VERSION
+      end
       AtomicWrite.write(dir.join(".bill-pdf.json")) { |tmp| tmp.write(JSON.generate(receipt)) }
     end
 
@@ -80,6 +84,7 @@ module Legislation
 
       receipt, recorded_at = stored
       return unless receipt[:version] == VERSION && (public_only ? receipt[:public_provider] : receipt[:key] == key)
+      return if public_only && receipt[:public_provider] == "legistar" && receipt[:public_version] != PUBLIC_RECEIPT_VERSION
 
       stat = path.lstat
       return unless stat.file? && stat.size == receipt[:size]

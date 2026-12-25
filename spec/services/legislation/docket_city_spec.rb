@@ -71,6 +71,30 @@ RSpec.describe Legislation::DocketCity do
     expect(client.matters.first.fetch("MatterId")).to eq(10757)
   end
 
+  it "shares only the optional slug and passage date accepted by the catalog parser" do
+    allow(Legislation::SharedBillAssets).to receive(:enabled?).and_return(true)
+    accepted = row.merge("slug" => "26-0072r", "passed_date" => "2026-12-21")
+    second = row.merge("file_no" => "26-0071R", "source_url" => "#{gateway}10756")
+    third = row.merge("file_no" => "26-0070R", "source_url" => "#{gateway}10755")
+    rows = [
+      accepted,
+      second.merge("slug" => {"path" => "private"}, "passed_date" => "2026-02-30"),
+      third.merge("slug" => "https://example.test/bill?token=example", "passed_date" => ["2026-12-21"])
+    ]
+    stub_request(:get, "#{url}?limit=200&page=1").to_return(body: {results: rows}.to_json)
+    expect(Legislation::SharedBillAssets).to receive(:fetch) do |validate:, **, &load|
+      # @type var load: ^() -> String
+      bytes = load.call
+      expect(JSON.parse(bytes)).to eq([accepted, second, third])
+      expect(validate.call(bytes)).to be(true)
+      bytes
+    end
+
+    valid, *invalid = client.matters
+    expect(valid).to include("DocketCitySlug" => "26-0072r", "DocketCityPassedDate" => "2026-12-21")
+    invalid.each { |matter| expect(matter.keys).not_to include("DocketCitySlug", "DocketCityPassedDate") }
+  end
+
   it "isolates catalogs by jurisdiction and configured Gateway client" do
     allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
     annapolis = described_class.new(jurisdiction: "md/annapolis", client: "annapolismd")

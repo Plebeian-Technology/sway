@@ -32,6 +32,38 @@ class FetchBillsService
     new(sway_locale: sway_locale, faraday_conn: faraday_conn).import_bill(external_id)
   end
 
+  # @lat: [[fetch-bills-introduction-date-coercion#Coercing Legistar's MatterIntroDate]]
+  def self.coerce_introduction_date(external_id, raw)
+    case raw
+    when nil
+      nil
+    when String
+      begin
+        Time.zone.parse(raw)&.iso8601 || warn_intro_date(external_id, raw, "unparseable string")
+      rescue ArgumentError => e
+        warn_intro_date(external_id, raw, "unparseable string: #{e.message[0, 80]}")
+      end
+    when Integer
+      begin
+        Time.zone.at(raw).iso8601
+      rescue RangeError, ArgumentError => e
+        warn_intro_date(external_id, raw, "out-of-range epoch: #{e.message.to_s[0, 80]}")
+      end
+    else
+      warn_intro_date(external_id, raw, "unexpected type #{raw.class}")
+      nil
+    end
+  end
+
+  def self.warn_intro_date(external_id, raw, reason)
+    SwayLogging.warn(
+      "[FetchBillsService] introduction_date for bill " \
+        "#{external_id} dropped (#{reason}): #{raw.inspect[0, 80]}"
+    )
+    nil
+  end
+  private_class_method :warn_intro_date
+
   # @lat: [[fetch-bills-service-overview#Why bill_run: stays on the constructor even though this stage never uses it]]
   def initialize(run: nil, sway_locale: nil, bill_run: nil, mode: :discover, faraday_conn: nil, detail_url_resolver: nil)
     @run = run
@@ -75,7 +107,7 @@ class FetchBillsService
     when :repair_metadata
       bill = @run&.bill
       locale = resolve_sway_locale
-      unless bill && adapter_for(locale).repair_missing_metadata(bill.external_id, locale)
+      unless bill && adapter_for(locale).repair_missing_metadata(bill.external_id, locale, force: true)
         raise EmptyStageError, "fetch_bills: could not verify the official matter ID for pending hearings"
       end
       nil
@@ -170,7 +202,7 @@ class FetchBillsService
 
     unrepaired = undiscovered.reject do |external_id, locale_name|
       locale = resolve_target_locale(locale_name)
-      repaired = adapter_for(locale).repair_missing_metadata(external_id, locale)
+      repaired = adapter_for(locale).repair_missing_metadata(external_id, locale, force: run.bill_id.present?)
       advance.call
       repaired
     end
@@ -195,7 +227,7 @@ class FetchBillsService
     if repair_hearing_metadata && Legislation::BillMetadata.matter_id(bill.external_id, sway_locale: bill.sway_locale&.name).nil? &&
         (run.stages.include?("fetch-hearings") || !Pipeline::ArtifactPresence.present?("fetch-hearings", bill: bill))
       if pdf_present
-        adapter_for(bill.sway_locale).repair_missing_metadata(bill.external_id, bill.sway_locale)
+        adapter_for(bill.sway_locale).repair_missing_metadata(bill.external_id, bill.sway_locale, force: run.bill_id.present?)
       else
         undiscovered << [bill.external_id, bill.sway_locale&.name]
       end
@@ -468,6 +500,12 @@ class FetchBillsService
   def persist_artifacts(dir, metadata, download:, checked_at:)
     adapter = adapter_for(resolve_sway_locale)
     retrieval = adapter.respond_to?(:retrieval) ? adapter.retrieval : :legistar
+    explicit_bill = @run&.bill_id.present?
+    congress = %i[congress_dot_gov congress].include?(retrieval)
+    if congress && !explicit_bill && (fallback = adapter.fresh_congress_fallback(dir, metadata))
+      url, checked_at = fallback
+      metadata = metadata.merge(pdf_url: url)
+    end
     cache_key = Legislation::BillPdfCache.key(metadata, retrieval)
     published = (retrieval == :generic_html) ? metadata.merge(pdf_cache_key: cache_key) : metadata
     Legislation::AtomicWrite.write(dir.join("metadata.json")) { |tmp| tmp.write(JSON.pretty_generate(published)) }
@@ -476,8 +514,8 @@ class FetchBillsService
     filename = Legislation::Paths.upstream_file_name(metadata[:pdf_filename])
     return unless pdf_url.is_a?(String) && pdf_url.present? && filename
 
-    explicit_bill = @run&.bill_id.present?
-    force_refresh = explicit_bill && retrieval == :legistar && sway_locale_name == Legislation::LegistarBillCache::LOCALE
+    force_refresh = explicit_bill && (congress ||
+      (retrieval == :legistar && sway_locale_name == Legislation::LegistarBillCache::LOCALE))
     checked_at ||= Legislation::BillPdfCache.verified_at(dir, filename, cache_key) unless force_refresh
     if !force_refresh && Legislation::BillPdfCache.fresh?(checked_at)
       host = (retrieval == :legistar) ? "legistar" : URI.parse(pdf_url).host
@@ -486,7 +524,8 @@ class FetchBillsService
     end
 
     if download
-      adapter.download_pdf(dir, pdf_url, filename, connection: conn, cache_key: cache_key, force: explicit_bill)
+      adapter.download_pdf(dir, pdf_url, filename, connection: conn, cache_key: cache_key, force: explicit_bill,
+        public_legistar_pdf: metadata[:public_legistar_pdf] == true)
     else
       host = URI.parse(pdf_url).host
       Legislation::Traffic.defer_download(host) if host
@@ -643,43 +682,12 @@ class FetchBillsService
       "external_id" => metadata[:external_id].to_s,
       "title" => metadata[:title].to_s,
       "introduced_date_time_utc" =>
-        coerce_introduction_date(metadata[:external_id], metadata[:introduction_date]),
+        self.class.coerce_introduction_date(metadata[:external_id], metadata[:introduction_date]),
       "sway_locale_external_id" => sway_locale.name,
       "legislator_external_id" => metadata[:legislator_external_id].presence,
       "chamber" => metadata[:chamber].presence,
       "status" => metadata[:status].presence,
       "link" => metadata[:link].presence
     }
-  end
-
-  # @lat: [[fetch-bills-introduction-date-coercion#Coercing Legistar's MatterIntroDate]]
-  def coerce_introduction_date(external_id, raw)
-    case raw
-    when nil
-      nil
-    when String
-      begin
-        Time.zone.parse(raw)&.iso8601 || warn_intro_date(external_id, raw, "unparseable string")
-      rescue ArgumentError => e
-        warn_intro_date(external_id, raw, "unparseable string: #{e.message[0, 80]}")
-      end
-    when Integer
-      begin
-        Time.zone.at(raw).iso8601
-      rescue RangeError, ArgumentError => e
-        warn_intro_date(external_id, raw, "out-of-range epoch: #{e.message.to_s[0, 80]}")
-      end
-    else
-      warn_intro_date(external_id, raw, "unexpected type #{raw.class}")
-      nil
-    end
-  end
-
-  def warn_intro_date(external_id, raw, reason)
-    SwayLogging.warn(
-      "[FetchBillsService] introduction_date for bill " \
-        "#{external_id} dropped (#{reason}): #{raw.inspect[0, 80]}"
-    )
-    nil
   end
 end

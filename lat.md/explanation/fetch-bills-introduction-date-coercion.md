@@ -4,7 +4,7 @@ lat:
 ---
 # Coercing Legistar's MatterIntroDate
 
-`FetchBillsService#coerce_introduction_date` handles Legistar's `MatterIntroDate` field carefully, normalizing strings and timestamps while ensuring malformed values do not terminate run-level pipeline execution.
+[[app/services/fetch_bills_service.rb#FetchBillsService#coerce_introduction_date|Date coercion]] gives Legistar discovery and ingestion the same ISO 8601 timestamp. An invalid date leaves an existing bill's introduction time intact.
 
 The method branches on the incoming value's shape to extract an ISO 8601 string or fall back safely:
 

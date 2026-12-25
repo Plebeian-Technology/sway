@@ -35,8 +35,8 @@ module Legislation
       def detail_url_resolver: () -> Legistar::DetailUrlResolver
       def resolve_detail_url: (Integer | String matter_id) -> String?
       def map_status: (String? raw_status) -> String?
-      def legistar_metadata_for: (String external_id, sway_locale: SwayLocale?, ?allow_fallback: bool) -> Hash[Symbol, untyped]?
-      def repair_missing_metadata: (String external_id, SwayLocale? sway_locale, ?Faraday::Connection? connection) -> bool
+      def legistar_metadata_for: (String external_id, sway_locale: SwayLocale?, ?allow_fallback: bool, ?require_attachments: bool) -> Hash[Symbol, untyped]?
+      def repair_missing_metadata: (String external_id, SwayLocale? sway_locale, ?Faraday::Connection? connection, ?force: bool) -> bool
       def fetch_attachments: (Integer | String matter_id, ?SwayLocale? sway_locale) -> Array[Hash[String, untyped]]
       def select_primary_attachment: (Array[Hash[String, untyped]] attachments, ?(SwayLocale | String)? sway_locale) -> Hash[String, untyped]?
       def pdf_attachment?: (Hash[String, untyped] attachment) -> bool
@@ -66,7 +66,8 @@ module Legislation
         String pdf_filename,
         ?connection: Faraday::Connection?,
         ?cache_key: String?,
-        ?force: bool
+        ?force: bool,
+        ?public_legistar_pdf: bool
       ) -> Integer?
 
       def self.introduced_pdf_url: (String | Integer congress, String type, String | Integer number) -> String
@@ -76,12 +77,13 @@ module Legislation
       def matter_id_for: (String | Integer external_id) -> Integer
 
       def pdf_response?: (Faraday::Response? response) -> bool
+      def fresh_congress_fallback: (Pathname dir, FetchBillsService::metadata metadata) -> [String, Integer]?
       def update_metadata_pdf_url: (Pathname dir, String url) -> void
       def published_pdf_urls: (Faraday::Connection conn, String congress, String type, String number) -> Array[String]
 
       private
 
-      def fetch_pdf_candidate: (Faraday::Connection conn, String? url, cache_key: String?, force: bool) -> [String?, Integer?, String?, Integer]
+      def fetch_pdf_candidate: (Faraday::Connection conn, String? url, cache_key: String?, force: bool, ?public_legistar_pdf: bool) -> [String?, Integer?, String?, Integer]
       def request_pdf: (Faraday::Connection conn, String url) -> Faraday::Response?
       def public_pdf_provider: (String url) -> String?
       def extract_config: (untyped input) -> Hash[Symbol, untyped]
@@ -92,11 +94,12 @@ module Legislation
       def docket_city_metadata: (SwayLocale? locale, ?error: Legistar::Client::Error?, ?external_id: String?, ?start_time: (Float | Time)?, ?budget_seconds: (Integer | Float)?) -> Array[Hash[Symbol, untyped]]
       def with_stored_file_numbers: (Array[Hash[String, untyped]] matters, SwayLocale? locale, ?target_id: String?) -> Array[Hash[String, untyped]]
       def target_matters: (Array[Hash[String, untyped]] matters, String target_id) -> Array[Hash[String, untyped]]
-      def legistar_matters: (SwayLocale? sway_locale, ?shared: bool, **Legistar::Client::odata_value options) -> Array[untyped]
-      def fetch_all_legistar_matters: (Faraday::Connection conn, SwayLocale? sway_locale, ?shared: bool) -> Array[Hash[String, untyped]]
-      def build_legistar_metadatas_within_budget: (Array[Hash[String, untyped]] matters, SwayLocale? sway_locale, (Float | Time)? start_time, (Integer | Float)? budget_seconds, bulk: bool, ?shared: bool) -> Array[Hash[Symbol, untyped]]
+      def legistar_matters: (SwayLocale? sway_locale, ?shared: bool, ?on_shared_hit: (^(Integer) -> void)?, **Legistar::Client::odata_value options) -> Array[untyped]
+      def fetch_all_legistar_matters: (Faraday::Connection conn, SwayLocale? sway_locale, ?shared: bool, ?shared_observations: Hash[Integer, Integer]) -> Array[Hash[String, untyped]]
+      def build_legistar_metadatas_within_budget: (Array[Hash[String, untyped]] matters, SwayLocale? sway_locale, (Float | Time)? start_time, (Integer | Float)? budget_seconds, bulk: bool, ?shared: bool, ?shared_observations: Hash[Integer, Integer]) -> Array[Hash[Symbol, untyped]]
+      def replay_conflicts_with_bill?: (Hash[String, untyped] matter, Bill bill, Hash[Symbol, Legislation::LegistarBillCache::json_value]? previous) -> bool
       def legistar_attachments: (Integer | String matter_id, SwayLocale? sway_locale, ?matter_fingerprint: String?) ?{ (Integer) -> void } -> Array[Hash[String, untyped]]?
-      def build_legistar_metadata: (Hash[String, untyped] matter, SwayLocale? sway_locale, ?source: String?, ?cache_discovery: bool, ?share_attachments: bool, ?previous: Hash[Symbol, Legislation::LegistarBillCache::json_value]?) -> Hash[Symbol, untyped]?
+      def build_legistar_metadata: (Hash[String, untyped] matter, SwayLocale? sway_locale, ?source: String?, ?cache_discovery: bool, ?share_attachments: bool, ?previous: Hash[Symbol, Legislation::LegistarBillCache::json_value]?, ?matter_observed_at: (Integer | Float), ?require_attachments: bool) -> Hash[Symbol, untyped]?
       def discover_html_bills: (Faraday::Connection conn, SwayLocale sway_locale, ?start_time: (Float | Time)?, ?budget_seconds: (Integer | Float)?, ?run_bill: untyped?) -> Array[Hash[Symbol, untyped]]
       def determine_session: (SwayLocale? sway_locale) -> String?
       def discover_single_html_bill: (Faraday::Connection conn, untyped run_bill, session: String) -> Array[Hash[Symbol, untyped]]

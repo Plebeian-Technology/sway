@@ -9,7 +9,12 @@ module Legistar
     DEFAULT_CLIENT = "baltimore"
     API_ORIGIN = "https://webapi.legistar.com"
     MATTERS_TTL = 3600
-    MATTER_FIELDS = %w[MatterFile MatterTitle MatterTypeName MatterStatusName MatterIntroDate].freeze
+    ATTACHMENT_TEXT_FIELDS = %w[MatterAttachmentName MatterAttachmentFileName MatterAttachmentLastModifiedUtc
+      MatterAttachmentLastModified MatterAttachmentRowVersion MatterAttachmentGuid MatterAttachmentMatterVersion
+      MatterAttachmentDescription].freeze
+    ATTACHMENT_SCALAR_FIELDS = %w[MatterAttachmentId MatterAttachmentMatterId MatterAttachmentIsHyperlink
+      MatterAttachmentIsSupportingDocument MatterAttachmentIsPublic MatterAttachmentShowOnInternetPage MatterAttachmentIsMinuteOrder
+      MatterAttachmentIsBoardLetter MatterAttachmentAgiloftId MatterAttachmentPrintWithReports MatterAttachmentSort ShowOnInternetPage].freeze
 
     # @lat: [[hearing-attachment-discovery-internals#matter_id: why it is coerced strictly, twice]]
     ID_MAX = (2**31) - 1 #: Integer
@@ -87,10 +92,17 @@ module Legistar
 
     # @lat: [[legistar-client-design#Why only wrappers with real callers are kept]]
 
-    def matters(shared: false, **odata)
+    def matters(shared: false, on_shared_hit: nil, **odata)
       return get("Matters", **odata) unless shared
 
-      shared_collection("Matters", odata, ttl: MATTERS_TTL, validate: ->(rows) { valid_shared_matters?(rows, odata) })
+      shared_collection("Matters", odata, ttl: MATTERS_TTL, on_hit: on_shared_hit,
+        validate: ->(rows) { valid_shared_matters?(rows, odata) }) do |rows|
+        if rows.is_a?(Array)
+          rows.map { |row| row.is_a?(Hash) ? Legislation::LegistarBillCache.matter_snapshot(row) : row }
+        else
+          rows
+        end
+      end
     end
 
     def matter_attachments(matter_id, matter_fingerprint: nil, on_shared_hit: nil, **odata)
@@ -119,8 +131,8 @@ module Legistar
       event = resource.match?(%r{\AEvents/[0-9]+\z})
       if traffic && (event || resource.end_with?("/Attachments", "/EventItems", "/Histories"))
         key = Digest::SHA256.hexdigest([@conn.url_prefix.to_s, path, params.sort].to_json)
-        return traffic.legistar_read(key, expected: event ? Hash : Array, on_hit: on_hit) do |remember_checked_at|
-          yield remember_checked_at
+        return traffic.legistar_read(key, expected: event ? Hash : Array, on_hit: on_hit) do |skip_cache|
+          yield skip_cache
         end
       end
       yield nil
@@ -135,16 +147,17 @@ module Legistar
       path = "/v1/#{@client}/#{resource}"
       params = odata_params(odata)
       key = [API_ORIGIN, path, params.sort, revision].to_json
-      with_run_cache(resource, path, params, on_hit: on_hit) do |remember_checked_at|
+      with_run_cache(resource, path, params, on_hit: on_hit) do |skip_cache|
         shared_hit = ->(timestamp) do
-          remember_checked_at&.call(timestamp)
+          skip_cache&.call
           on_hit&.call(timestamp)
         end
         bytes = Legislation::SharedBillAssets.fetch(
           kind: "legistar", key: key, ttl: ttl, provider: "legistar", max_bytes: Legislation::Traffic::MAX_CACHE_BYTES,
           validate: ->(payload) { validate.call(JSON.parse(payload)) }, on_hit: shared_hit
         ) do
-          JSON.generate(request_json(path, params, nil))
+          body = request_json(path, params, nil)
+          JSON.generate(block_given? ? yield(body) : body)
         end
         bytes ? JSON.parse(bytes) : raise(ParseError, "Missing shared Legistar response")
       end
@@ -173,7 +186,9 @@ module Legistar
       return false unless ids.each_cons(2).all? { |first, second| first > second }
 
       return false unless rows.all? do |row|
-        MATTER_FIELDS.all? { |key| row[key].is_a?(String) && row[key].present? } &&
+        row == Legislation::LegistarBillCache.matter_snapshot(row) &&
+          (Legislation::LegistarBillCache::MATTER_FIELDS - ["MatterId"]).all? { |key| row[key].is_a?(String) && row[key].present? } &&
+          row.slice(*Legislation::LegistarBillCache::MATTER_REVISION_FIELDS).values.all? { |value| valid_matter_revision?(value) } &&
           Legislation::Paths.external_id_segment(row["MatterFile"]) &&
           Date.iso8601(row["MatterIntroDate"][0, 10])
       end
@@ -183,11 +198,26 @@ module Legistar
       false
     end
 
+    def valid_matter_revision?(value)
+      value.nil? || value.is_a?(Integer) || (value.is_a?(String) && value.match?(/\A[a-zA-Z0-9+_.:=\/-]*\z/) && !value.include?("://"))
+    end
+
     def valid_shared_attachments?(rows, matter_id)
       distinct_records?(rows, "MatterAttachmentId") && rows.all? do |row|
         (!row.key?("MatterAttachmentMatterId") || row["MatterAttachmentMatterId"] == matter_id) &&
           Legislation::Paths.upstream_file_name(row["MatterAttachmentFileName"]) &&
-          AttachmentUrl.allowed?(row["MatterAttachmentHyperlink"])
+          AttachmentUrl.public_pdf_attachment?(row, tenant: @client) &&
+          row.except("MatterAttachmentHyperlink").all? { |field, value| public_attachment_field?(field, value) }
+      end
+    end
+
+    def public_attachment_field?(field, value)
+      if ATTACHMENT_TEXT_FIELDS.include?(field)
+        value.nil? || (value.is_a?(String) && !value.match?(%r{://|(?:\A|\s)//|[?&][\w%-]+=}))
+      elsif ATTACHMENT_SCALAR_FIELDS.include?(field)
+        value.nil? || value.is_a?(Integer) || value == true || value == false
+      else
+        field == "MatterAttachmentBinary" && value.nil?
       end
     end
 

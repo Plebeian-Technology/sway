@@ -9,20 +9,22 @@ module Legislation
     LOCALE = "baltimore-maryland-united_states"
     VERSION = 1
     DISCOVERY_MAX_AGE = 1.day
+    MATTER_FIELDS = %w[MatterId MatterFile MatterTitle MatterTypeName MatterStatusName MatterIntroDate].freeze
+    MATTER_REVISION_FIELDS = %w[MatterLastModifiedUtc MatterLastModified MatterRowVersion MatterGuid MatterVersion].freeze
 
-    def self.previous_metadata(matter)
+    def self.previous_metadata(matter, sway_locale:)
       external_id = Paths.external_id_segment(matter["MatterFile"].to_s)
       matter_id = matter["MatterId"]
       return unless external_id && matter_id.is_a?(Integer)
 
-      metadata = read_object(Paths.bill_metadata_file(external_id, sway_locale: LOCALE))
+      metadata = read_object(Paths.bill_metadata_file(external_id, sway_locale: sway_locale))
       metadata if metadata && metadata[:source].nil? &&
         metadata[:external_id] == external_id && metadata[:matter_id] == matter_id
     end
 
     def self.attachment_checked_at(matter, metadata)
       discovery = metadata&.[](:legistar_discovery)
-      return unless discovery.is_a?(Hash) && discovery[:version] == VERSION && discovery[:matter] == fingerprint(matter)
+      return unless discovery.is_a?(Hash) && discovery[:version] == VERSION && discovery[:matter] == matter_fingerprint(matter)
 
       checked_at = discovery[:checked_at]
       checked_at if checked_at.is_a?(Integer) && checked_at <= Time.current.to_i
@@ -39,7 +41,7 @@ module Legislation
       {
         version: VERSION,
         checked_at: Time.current.to_i,
-        matter: fingerprint(matter),
+        matter: matter_fingerprint(matter),
         attachment: primary ? fingerprint(primary) : nil
       }
     end
@@ -60,6 +62,14 @@ module Legislation
 
     def self.fingerprint(record)
       Digest::SHA256.hexdigest(JSON.generate(record.sort.to_h))
+    end
+
+    def self.matter_snapshot(matter)
+      matter.slice(*MATTER_FIELDS, *MATTER_REVISION_FIELDS)
+    end
+
+    def self.matter_fingerprint(matter)
+      fingerprint(matter_snapshot(matter))
     end
 
     private_class_method :read_object

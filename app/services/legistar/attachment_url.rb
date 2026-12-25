@@ -19,6 +19,29 @@ module Legistar
       rejection_reason(url).nil?
     end
 
+    def self.public_pdf_attachment?(row, tenant:)
+      %w[MatterAttachmentIsPublic MatterAttachmentShowOnInternetPage ShowOnInternetPage].all? do |field|
+        [nil, true, 1].include?(row[field])
+      end && public_pdf?(row["MatterAttachmentHyperlink"], tenant: tenant)
+    end
+
+    def self.public_pdf?(url, tenant:)
+      return false unless url.is_a?(String)
+
+      uri = URI.parse(url)
+      return false unless uri.is_a?(URI::HTTPS) && uri.port == ALLOWED_PORT && uri.userinfo.nil? && uri.fragment.nil?
+      return false unless ["#{tenant}.legistar.com", "#{tenant}.legistar1.com"].include?(uri.host.to_s.downcase)
+
+      path = uri.path.to_s
+      if path.casecmp?("/View.ashx")
+        uri.query.to_s.match?(/\A(?:M=F&ID=\d+|ID=\d+&M=F)\z/i)
+      else
+        uri.query.nil? && path.match?(%r{\A/(?:#{Regexp.escape(tenant)}/attachments/)?[\w.-]+\.pdf\z}i)
+      end
+    rescue URI::Error
+      false
+    end
+
     # @lat: [[legistar-attachment-url-allowlist#The host string is never truncated for the match itself]]
     def self.normalize(value)
       # @lat: [[legistar-attachment-url-allowlist#Why .normalize converts to a String before anything else]]

@@ -33,9 +33,9 @@ It raises `BillProcessingError` only when the stage repaired nothing at all: ref
 
 ## Why the write-failure rescue is kept apart from the network rescue
 
-`#call_backfill_missing` rescues `SystemCallError`/`IOError` in a clause separate from its `Faraday::Error`/`Legistar::Client::Error` rescue, so the raised message says which half broke.
+[[app/services/fetch_bills_service.rb#FetchBillsService#call_backfill_missing|Backfill]] reports local write failures separately from network failures so an operator can distinguish a full disk from an unreachable provider.
 
-Without the separate rescue, a full disk reached the operator as a bare `Errno`.
+The write handler catches `SystemCallError` and `IOError`. The network handler labels Faraday errors and transport failures wrapped in `BillProcessingError`. Other bill processing errors retain their original message.
 
 ## Why a bad Legistar response leaves the bill unrepaired rather than raising
 

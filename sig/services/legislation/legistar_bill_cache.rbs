@@ -11,8 +11,10 @@ module Legislation
     LOCALE: String
     VERSION: Integer
     DISCOVERY_MAX_AGE: ActiveSupport::Duration
+    MATTER_FIELDS: Array[String]
+    MATTER_REVISION_FIELDS: Array[String]
 
-    def self.previous_metadata: (Hash[String, json_value] matter) -> Hash[Symbol, json_value]?
+    def self.previous_metadata: (Hash[String, json_value] matter, sway_locale: String) -> Hash[Symbol, json_value]?
     def self.attachment_checked_at: (Hash[String, json_value] matter, Hash[Symbol, json_value]? metadata) -> Integer?
     def self.reusable_attachments?: (Integer? checked_at) -> bool
     def self.discovery: (Hash[String, json_value] matter, Hash[String, json_value]? primary) -> discovery
@@ -20,5 +22,7 @@ module Legislation
 
     def self.read_object: (Pathname path) -> Hash[Symbol, json_value]?
     def self.fingerprint: [Key < String | Symbol] (Hash[Key, json_value] record) -> String
+    def self.matter_snapshot: (Hash[String, json_value] matter) -> Hash[String, json_value]
+    def self.matter_fingerprint: (Hash[String, json_value] matter) -> String
   end
 end

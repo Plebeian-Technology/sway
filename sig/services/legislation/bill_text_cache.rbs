@@ -4,6 +4,7 @@ module Legislation
     MAX_BYTES: Integer
 
     def self.extract: (Pathname pdf_path, ?force: bool) -> String
+    def self.key: (String digest) -> String
     def self.shareable_text?: (String bytes) -> bool
   end
 end

@@ -89,12 +89,12 @@ module Legislation
         return JSON.parse(encoded)
       end
 
-      checked_at = nil #: Integer?
-      rows = yield ->(timestamp) { checked_at = timestamp }
-      if rows.is_a?(expected)
+      cacheable = true
+      rows = yield -> { cacheable = false }
+      if cacheable && rows.is_a?(expected)
         encoded = JSON.generate(rows)
         if @bytes + encoded.bytesize <= MAX_CACHE_BYTES
-          @cache[key] = [encoded, checked_at || Time.current.to_i]
+          @cache[key] = [encoded, Time.current.to_i]
           @bytes += encoded.bytesize
         end
       end

@@ -9,11 +9,9 @@ Explains FetchBillsService's constructor contract, why #call writes database row
 
 ## Why bill_run: stays on the constructor even though this stage never uses it
 
-`FetchBillsService.new` takes `run:`, `bill_run:`, `mode:`, and `faraday_conn:`.
+[[app/services/fetch_bills_service.rb#FetchBillsService#initialize|The constructor]] accepts `bill_run:` to match the other pipeline stages. Discovery runs once for the whole run, so it has no individual bill row to consume.
 
-`bill_run` is not used: this stage runs once for the whole pipeline run rather than once per bill, so there is no single per-bill row in scope. It stays on the constructor anyway so every stage can be constructed the same way, with `new(...).call` — `RunLegislationPipelineJob` passes `bill_run: nil` for run-level stages like this one.
-
-`run:` is used for structured logging and as the parent of the `PipelineRunBill` rows created in `#seed_ar_rows`. This stage runs once per pipeline run rather than once per bill, but it is still the only place those per-bill rows get created; every later per-bill stage assumes `run.pipeline_run_bills` is filled in.
+The parent run identifies the locale and any explicitly targeted bill. [[app/services/fetch_bills_service.rb#FetchBillsService#persist_artifacts|Artifact persistence]] uses that target to distinguish an explicit refresh from bulk reuse.
 
 ## Why call is safe to run twice
 
@@ -23,15 +21,11 @@ The database enforces that with unique indexes on `bills(external_id, sway_local
 
 ## Why call writes database rows as part of what looks like a file-fetch stage
 
-Writing the `Bill` and `PipelineRunBill` rows in `#call_discover` is part of the deal, not an add-on.
+Later stages walk the run’s bill rows. [[app/services/fetch_bills_service.rb#FetchBillsService#call_discover|Discovery]] therefore seeds those rows even when a shared catalog supplies the metadata.
 
-Writing the `Bill` and `PipelineRunBill` rows in `#call_discover` is part of the deal, not an add-on: every per-bill stage (`extract_text`, `parse_sections`, `fetch_hearings`, `generate_diffs`) walks `run.pipeline_run_bills`, and the orchestrator fails the run when a stage succeeds for zero bills — so if this stage only wrote files, every stage after it would fail with nothing to walk.
+[[app/services/fetch_bills_service.rb#FetchBillsService#bill_data_from_metadata|The ingestion payload]] carries the resolved locale, bill number, title, normalized introduction time and any available status, link, sponsor and chamber. [[app/services/legislation_ingestion_service.rb#LegislationIngestionService#apply_bill_attributes|Ingestion]] supplies defaults for missing values.
 
-Bill writes go through `LegislationIngestionService#upsert_bill_payload` so the one canonical path — locale and legislator lookup, defaults for the fields `Bill` requires, and safety against two processes inserting the same bill at the same moment — gets reused, instead of a second copy of those defaults living here. `FetchBillsService#bill_data_from_metadata` translates this service's Legistar-shaped metadata into the string-keyed payload `#upsert_bill_payload` wants: Legistar's `MatterTitle` becomes `title`, `MatterIntroDate` becomes `introduced_date_time_utc`. Columns Legistar does not give us (chamber, status, summary, link, category) are left for `LegislationIngestionService#apply_bill_attributes` to default — the same path `SeedBill` and webhook ingestion already use. `sway_locale_external_id` is set to the already-resolved Baltimore locale's name, so `#resolve_sway_locale` picks the very locale this service already looked up — belt and braces, and one source of truth for that locale-name string.
-
-`#seed_ar_rows` wraps its whole loop (one `upsert_bill_payload` call plus one `PipelineRunBill.find_or_create_by!` per metadata) in a single `ActiveRecord::Base.transaction`. A failure partway through — a `NameError` from a typo, say, or a unique-index collision the upsert cannot recover from — leaves `@run` with ZERO per-bill rows rather than a half-built set the orchestrator would then walk.
-
-See [[docs/explanation/bill-artifact-write-ordering.md|Bill artifact write ordering]] for why those database rows are written before any file touches disk, and why `#persist` still keeps working when only the filesystem half fails.
+[[app/services/fetch_bills_service.rb#FetchBillsService#seed_ar_rows|Seeding]] groups bill updates and accepted pipeline rows in one transaction. A failure rolls back that batch. The [[bill-artifact-write-ordering#Bill artifact write ordering|local artifact writes]] follow the transaction, so a disk failure leaves the database rows available for repair.
 
 ## Why only a fetch_all_matters failure is fatal to the whole run
 
@@ -51,7 +45,7 @@ A proxy can close the connection before the first catalog page arrives. DocketCi
 
 The Annapolis bill and hearing rules declare `annapolismd` in `jurisdiction`, which both adapters use as the [[jurisdiction-rules#Strict Client Resolution and Fallback Eradication|official API tenant]]. DocketCity uses its own `md/annapolis` catalog path.
 
-The [[app/services/legislation/adapters/generic_legislation_adapter.rb|adapter]] applies the local matter filter and current and previous calendar years for bulk discovery. Exact imports search all years by normalized file number. Both sources [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#with_stored_file_numbers|match file numbers]] within the locale before cache reads and writes. A targeted lookup prefers the exact requested spelling, and bulk discovery prefers the upstream spelling. A unique case-insensitive match keeps its stored spelling. Ambiguous aliases are skipped. Archived bills participate in matching, so a new case variant cannot bypass the archive.
+The [[app/services/legislation/adapters/generic_legislation_adapter.rb|adapter]] applies the local matter filter and current and previous calendar years for bulk discovery. Exact imports search all years by normalized file number. Both sources can read a [[pipeline-request-traffic#Reusing public records|shared catalog]] before they [[app/services/legislation/adapters/generic_legislation_adapter.rb#GenericLegislationAdapter#with_stored_file_numbers|match file numbers]] against local bills. Each environment resolves its own spelling before writing bill artifacts. A targeted lookup prefers the exact requested spelling, and bulk discovery prefers the upstream spelling. A unique case-insensitive match keeps its stored spelling. Ambiguous aliases are skipped. Archived bills participate in matching, so a new case variant cannot bypass the archive.
 
 [[app/services/fetch_bills_service.rb|Bill fetch]] preserves existing metadata, documents and bill attributes. New provisional records retain their source. Their IDs support sorting and disk replay, while [[hearing-attachment-discovery-internals#Legislation::BillMetadata.matter_id's own validation|official ID lookup]] and [[legislation-fetch-time-budgets#Why repair_missing_metadata asks by name instead of re-running discovery|PDF repair]] require verification.
 
@@ -61,7 +55,9 @@ The [[app/services/legislation/docket_city.rb#DocketCity#optional_iso_date|catal
 
 With Legistar enabled, Baltimore also declares DocketCity as its fallback for denied, timed out, rate limited, unavailable or unreadable catalog responses.
 
-An invalid Matters page discards earlier pages even on HTTP 200. An empty array or a bad query keeps the original source. The [[fetch-bills-service-overview#Direct municipal discovery|same catalog validation]] rejects duplicate matter IDs and normalized file numbers. The newest introduction date in the warning indicates coverage, which can lag behind the official source.
+A rejected shared page triggers a source request. If Legistar returns an unreadable Matters page, discovery discards earlier pages even on HTTP 200. An empty array or a bad query keeps the original source. The [[fetch-bills-service-overview#Direct municipal discovery|same catalog validation]] rejects duplicate matter IDs and normalized file numbers. The newest introduction date in the warning indicates coverage, which can lag behind the official source.
+
+A failed [[pipeline-request-traffic#Reusing public records|recheck of one conflicting bill]] defers that bill. The rest of the catalog remains usable, and the deferred bill keeps its local PDF selection.
 
 ## Why attachment-fetch failures degrade instead of aborting discovery
 

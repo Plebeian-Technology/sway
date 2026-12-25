@@ -479,6 +479,8 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
 
       expect(dir.join("119-hr-11234.pdf").binread).to eq(pdf_fixture)
       expect(JSON.parse(dir.join("metadata.json").read)).to eq("pdf_url" => published, "title" => "An example bill")
+      key = Legislation::BillPdfCache.key({pdf_url: published}, :congress_dot_gov)
+      expect(Legislation::BillPdfCache.verified_at(dir, "119-hr-11234.pdf", key)).to eq(Time.current.to_i)
     end
 
     it "keeps PDFs with signed URLs local" do
@@ -514,10 +516,10 @@ RSpec.describe Legislation::Adapters::GenericLegislationAdapter do
       adapter = described_class.new({retrieval: :legistar})
       dir = @tmp_root.join("26-0001")
       key = Legislation::BillPdfCache.key({external_id: "26-0001", pdf_url: url, legistar_discovery: {attachment: "version"}}, :legistar)
-      expect(Legislation::SharedBillAssets).to receive(:fetch).with(hash_including(kind: "pdf", provider: "legistar", key: key))
+      expect(Legislation::SharedBillAssets).to receive(:fetch).with(hash_including(kind: "pdf", provider: "legistar", key: "public/#{key}"))
         .and_return(pdf_fixture)
 
-      adapter.download_pdf(dir, url, "reader.pdf", cache_key: key)
+      adapter.download_pdf(dir, url, "reader.pdf", cache_key: key, public_legistar_pdf: true)
 
       expect(dir.join("reader.pdf").binread).to eq(pdf_fixture)
       expect(a_request(:get, url)).not_to have_been_made

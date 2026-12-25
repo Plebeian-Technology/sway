@@ -8,7 +8,7 @@ module Legislation
     PAGE_SIZE = 200
     MAX_PAGES = 20
     CATALOG_TTL = 3600
-    CATALOG_FIELDS = %w[file_no title type status intro_date source_url slug passed_date].freeze
+    CATALOG_FIELDS = %w[file_no title type status intro_date source_url].freeze
     SLUG = /\A[a-z0-9][a-z0-9_-]{0,199}\z/
 
     def self.direct?(config)
@@ -130,7 +130,14 @@ module Legislation
         raise Error, "Duplicate DocketCity file number" unless files.add?(record.fetch("MatterFile").to_s)
 
         records[id] = record
-        source_rows&.push(row.slice(*CATALOG_FIELDS))
+        next unless source_rows
+
+        source_row = row.slice(*CATALOG_FIELDS)
+        slug = record["DocketCitySlug"]
+        source_row["slug"] = slug if slug.is_a?(String)
+        passed_date = record["DocketCityPassedDate"]
+        source_row["passed_date"] = passed_date if passed_date.is_a?(String)
+        source_rows.push(source_row)
       end
     end
 

@@ -23,8 +23,6 @@ The malformed-JSON rescue and the file-read rescue are kept as separate `rescue`
 
 ## Why the disk sweep is scoped to this service's own jurisdiction
 
-The glob only reads `artifact_root.join(sway_locale_name, "*", "metadata.json")` — both the locale segment and the external_id segment matter.
+[[app/services/fetch_bills_service.rb#FetchBillsService#seed_from_disk|Disk seeding]] assigns the resolved locale to every row it reads. A sweep across locales could assign another city’s bills to the current run.
 
-The files moved down one level when they gained their `sway_locale` segment; the old two-part glob pattern (missing the locale level) matched nothing, so a resume from that state silently seeded zero bills — a failure mode that looks exactly like "there is nothing on disk yet."
-
-Deepening the glob pattern alone would have been worse than the bug it fixes: `#seed_from_disk` stamps EVERY row it gets with `#resolve_baltimore_locale`, so a sweep across all jurisdictions would take another city's bills and record them as Baltimore's. Naming the locale segment keeps this service reading only what it wrote.
+[[app/services/fetch_bills_service.rb#FetchBillsService#read_disk_metadatas|The local scan]] searches the selected locale’s bill directories for `metadata.json`. The [[shared-bill-assets#Sharing public bill downloads|shared cache]] supplies provider responses during discovery and stays outside this scan.

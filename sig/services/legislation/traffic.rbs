@@ -15,6 +15,6 @@ module Legislation
     def self.rows: (LegislationPipelineRun) -> Array[row]
     def initialize: (LegislationPipelineRun?) -> void
     def record: (String, counter) -> void
-    def legistar_read: (String, expected: Class, ?on_hit: (^(Integer) -> void)?) { (^(Integer) -> void) -> Legistar::Client::response } -> Legistar::Client::response
+    def legistar_read: (String, expected: Class, ?on_hit: (^(Integer) -> void)?) { (^() -> void) -> Legistar::Client::response } -> Legistar::Client::response
   end
 end
