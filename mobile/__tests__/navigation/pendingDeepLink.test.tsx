@@ -214,6 +214,7 @@ describe("a link received before the main screens", () => {
         signedIn(true);
         render(app());
         await screen.findByTestId("feed-screen");
+        await waitFor(() => expect(navRef.isReady()).toBe(true));
 
         act(() => navRef.current?.navigate("Profile", { screen: "MembershipsList", initial: false }));
         await screen.findByTestId("memberships-list-screen");
