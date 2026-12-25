@@ -792,40 +792,43 @@ describe("AddressScreen", () => {
             },
         );
 
-        it.each([holliday.street1, "100 North Holliday Street"])(
-            "disables Save after an autocomplete save when the refreshed street is %s",
-            async (savedStreet) => {
-                mockPlacesKeys.googlePlacesApiKeyIOS = "test-key";
-                const pendingRefresh = Promise.withResolvers<boolean>();
-                const profile = {
-                    user: {
-                        ...baseUser,
-                        is_registration_complete: true,
-                        address: { street: "123 Main St", city: "Baltimore", region_code: "MD", postal_code: "21201" },
-                    },
-                    loading: false,
-                    refresh: jest.fn(() => pendingRefresh.promise),
-                };
-                mockUseUserProfile.mockReturnValue(profile);
-                const view = () => (
-                    <ThemeProvider initialMode="light">
-                        <AddressScreen />
-                    </ThemeProvider>
-                );
-                const { rerender } = render(view());
+        it.each([
+            ["applies matching text", holliday.street1],
+            ["applies canonical text", "100 North Holliday Street"],
+            ["is superseded", null],
+        ])("disables Save after an autocomplete save when profile refresh %s", async (_scenario, savedStreet) => {
+            mockPlacesKeys.googlePlacesApiKeyIOS = "test-key";
+            const pendingRefresh = Promise.withResolvers<boolean>();
+            const profile = {
+                user: {
+                    ...baseUser,
+                    is_registration_complete: true,
+                    address: { street: "123 Main St", city: "Baltimore", region_code: "MD", postal_code: "21201" },
+                },
+                loading: false,
+                refresh: jest.fn(() => pendingRefresh.promise),
+            };
+            mockUseUserProfile.mockReturnValue(profile);
+            const view = () => (
+                <ThemeProvider initialMode="light">
+                    <AddressScreen />
+                </ThemeProvider>
+            );
+            const { rerender } = render(view());
 
-                act(() => mockOnSelectAddress?.(holliday));
-                fireEvent.press(screen.getByTestId("address-submit-cta"));
-                await act(async () => {
-                    fireEvent.press(screen.getByTestId("address-confirm-deactivate-cta"));
-                });
-                expect(postedRegistration()).toMatchObject({
-                    latitude: holliday.latitude,
-                    longitude: holliday.longitude,
-                });
-                expect(profile.refresh).toHaveBeenCalledTimes(1);
+            act(() => mockOnSelectAddress?.(holliday));
+            fireEvent.press(screen.getByTestId("address-submit-cta"));
+            await act(async () => {
+                fireEvent.press(screen.getByTestId("address-confirm-deactivate-cta"));
+            });
+            expect(postedRegistration()).toMatchObject({
+                latitude: holliday.latitude,
+                longitude: holliday.longitude,
+            });
+            expect(profile.refresh).toHaveBeenCalledTimes(1);
 
-                mockNavigation.isFocused.mockReturnValue(false);
+            mockNavigation.isFocused.mockReturnValue(false);
+            if (savedStreet !== null) {
                 mockUseUserProfile.mockReturnValue({
                     ...profile,
                     user: {
@@ -840,17 +843,17 @@ describe("AddressScreen", () => {
                     },
                 });
                 rerender(view());
-                await act(async () => pendingRefresh.resolve(true));
+            }
+            await act(async () => pendingRefresh.resolve(savedStreet !== null));
 
-                mockNavigation.isFocused.mockReturnValue(true);
-                expect(mockNavigation.goBack).not.toHaveBeenCalled();
-                expect(screen.getByTestId("address-submit-cta")).toBeDisabled();
-                expect(screen.queryByTestId("selected-address-preview")).toBeNull();
+            mockNavigation.isFocused.mockReturnValue(true);
+            expect(mockNavigation.goBack).not.toHaveBeenCalled();
+            expect(screen.getByTestId("address-submit-cta")).toBeDisabled();
+            expect(screen.queryByTestId("selected-address-preview")).toBeNull();
 
-                act(() => mockOnSelectAddress?.({ ...holliday, street1: "200 N Holliday St" }));
-                expect(screen.getByTestId("address-submit-cta")).toBeEnabled();
-            },
-        );
+            act(() => mockOnSelectAddress?.({ ...holliday, street1: "200 N Holliday St" }));
+            expect(screen.getByTestId("address-submit-cta")).toBeEnabled();
+        });
 
         it("shows the not-located card and manual fields without refreshing or navigating when address_located is false", async () => {
             const refresh = jest.fn();

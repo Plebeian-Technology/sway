@@ -136,7 +136,7 @@ export default function AddressScreen() {
         if (!mounted.current) return;
         if (nav.isFocused() && nav.canGoBack()) {
             nav.goBack();
-        } else if (loaded && submittedForm) {
+        } else if (submittedForm) {
             setCompletedSubmission(submittedForm);
         }
     };
