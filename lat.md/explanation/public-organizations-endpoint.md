@@ -78,7 +78,9 @@ An Inertia request with no locale parameter is therefore filtered by the
 current locale and reports it in `applied_filters`. The
 [[app/frontend/pages/Organizations.tsx#Organizations|directory]] uses that
 applied locale for its picker and empty-list message, so a bookmark with the
-legacy `locale_id` parameter displays the same locale as its results.
+legacy `locale_id` parameter displays the same locale as its results. An
+applied locale outside the reader's choices appears as a generic disabled
+option, which leaves the reader free to choose one of their available locales.
 
 A public JSON request with no locale parameter spans every locale. The mobile
 app leaves the parameter off when no locale is chosen, preserving its unfiltered view.

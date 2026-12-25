@@ -111,6 +111,26 @@ describe("Organizations — locale picker", () => {
         );
     });
 
+    it("shows a generic selection when the applied locale is outside the picker options", () => {
+        render(
+            <Organizations
+                organizations={[]}
+                applied_filters={{ ...appliedFilters, locale_id: "99", sway_locale_id: "99" }}
+            />,
+        );
+
+        const picker = screen.getByLabelText("Locale");
+        const unlistedOption = screen.getByRole("option", { name: "Locale outside your list" });
+        expect(picker).toHaveValue("99");
+        expect(unlistedOption).toBeDisabled();
+        expect(screen.getByTestId("public-organizations-empty")).toHaveTextContent(
+            PARITY_COPY.orgs.noneFound("this locale"),
+        );
+
+        fireEvent.change(picker, { target: { value: "2" } });
+        expect(routerGetMock.mock.calls[0][0]).toBe("/?sway_locale_id=2");
+    });
+
     it("switches locale through the shared locale switch", () => {
         render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
 

@@ -6,7 +6,7 @@ import type { ThemeId } from "app/frontend/styles/themes";
 
 interface IProps {
     id: string;
-    options: LocaleSelectOption[];
+    options: Array<LocaleSelectOption & { disabled?: boolean }>;
     value: number | string | undefined;
     onChange: (id: number) => void;
     className?: string;
@@ -30,7 +30,7 @@ const SwayLocalePicker: React.FC<IProps> = ({ id, options, value, onChange, clas
             className={cn(THEME_SELECT_CLASSES[themeId] ?? NEO_SELECT_CLASS, className)}
         >
             {options.map((option) => (
-                <option key={option.value} value={option.value}>
+                <option key={option.value} value={option.value} disabled={option.disabled}>
                     {option.label}
                 </option>
             ))}

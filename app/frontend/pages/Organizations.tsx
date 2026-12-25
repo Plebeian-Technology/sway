@@ -73,6 +73,11 @@ const Organizations: React.FC<IProps> = ({
         swayLocale?.id === selectedSwayLocaleId
             ? swayLocale
             : sway_locales.find((locale) => locale.id === selectedSwayLocaleId);
+    const pickerValue = (pendingSwayLocaleId ?? selectedSwayLocaleId)?.toString();
+    const pickerOptions =
+        pickerValue !== undefined && !options.some(({ value }) => String(value) === pickerValue)
+            ? [{ label: "Locale outside your list", value: pickerValue, disabled: true }, ...options]
+            : options;
 
     const orgs = organizations ?? [];
 
@@ -91,8 +96,8 @@ const Organizations: React.FC<IProps> = ({
                 </Label>
                 <SwayLocalePicker
                     id="organizations-locale"
-                    options={options}
-                    value={pendingSwayLocaleId ?? selectedSwayLocaleId}
+                    options={pickerOptions}
+                    value={pickerValue}
                     onChange={(id) =>
                         getSwayLocale(id, {
                             updateParams: applyDraftToParams,
