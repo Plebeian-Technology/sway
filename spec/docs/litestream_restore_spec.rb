@@ -28,6 +28,23 @@ RSpec.describe "docs/litestream-restore.md" do
       expect(procedure).not_to include("This release uses native GCS", "uploads the rendered configuration during boot")
     end
 
+    it "rejects a native Google writer paired with the current S3 monitor before diagnosis" do
+      target = procedure.split("2. **Look beyond").first.to_s
+      expect(target).to include("compatible legacy release", "monitor reads GCS", "Stop on a mixed deployment")
+    end
+
+    it "keeps the job role stopped until the new writer has made progress" do
+      expect(procedure).to match(/Keep the job role stopped.*fresh remote snapshot.*9\. .*start the job role under supervision/m)
+      expect(procedure).to include("bin/jobs", "queued work")
+      expect(procedure).not_to include("refresh only the Rails containers")
+    end
+
+    it "requires cron and heartbeat evidence even when progress sends no recovery message" do
+      proof = procedure.split("10. **Prove recovery.**").fetch(1).split("11. **Rollback.**").first.to_s
+      expect(proof).to include("heartbeat progression", "successful cron check-in", ":healthy", ":recovered")
+      expect(proof).not_to include("confirmed notification delivery")
+    end
+
     it "checks a closed synthetic database against reviewed L0 evidence and fails closed on corrupt input" do
       probe = Rails.root.join("scripts", "litestream-page-size.rb")
       evidence = {level: 0, txid: "00000000000027b1", page_size: 4096, wal_offset: 32, wal_size: 4120}
