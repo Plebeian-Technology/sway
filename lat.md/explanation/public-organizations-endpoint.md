@@ -68,6 +68,10 @@ When another page action cancels the locale switch, the directory drops the
 queued search request and restores the search in the address. A second locale
 selection carries the draft forward and takes ownership of its cancellation.
 
+When another page action cancels an in-flight name search, the input shows the
+search in the address again. A newer edit or a locale visit that carries the
+draft keeps its text.
+
 Directory polls use the address they start with. The page cancels outstanding
 polls and skips poll ticks whenever a foreground directory visit starts, so
 old results cannot overwrite a new filter. Polling resumes when that visit

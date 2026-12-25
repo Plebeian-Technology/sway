@@ -12,6 +12,7 @@ interface IDebouncedUrlSearchConfig {
     legacyAliases?: string[];
     debounceMs?: number;
     paused?: boolean;
+    discardDraftOnCancel?: boolean;
 }
 
 // @lat: [[query-parameter-navigation-carry#The cleared-on-purpose signal]]
@@ -27,6 +28,7 @@ export const useDebouncedUrlSearch = ({
     legacyAliases = [],
     debounceMs = DEFAULT_SEARCH_DEBOUNCE_MS,
     paused = false,
+    discardDraftOnCancel = false,
 }: IDebouncedUrlSearchConfig) => {
     const committed = (() => {
         if (typeof window === "undefined") return "";
@@ -54,6 +56,7 @@ export const useDebouncedUrlSearch = ({
     const value = draft ?? committed;
 
     // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
+    const draftOwner = useRef<symbol | null>(null);
     const pendingVisitRef = useRef<(() => void) | null>(null);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const cancelTimer = useCallback(() => {
@@ -100,6 +103,8 @@ export const useDebouncedUrlSearch = ({
 
     const onChange = useCallback(
         (term: string) => {
+            const owner = Symbol();
+            draftOwner.current = owner;
             setDraft(term);
             pendingVisitRef.current = () =>
                 navigateWithParams((params) => writeSearchParams(params, term), {
@@ -107,15 +112,24 @@ export const useDebouncedUrlSearch = ({
                     resetParams,
                     reset,
                     errorTitle,
+                    onCancel: discardDraftOnCancel
+                        ? () => {
+                              if (draftOwner.current === owner) {
+                                  draftOwner.current = null;
+                                  setDraft(null);
+                              }
+                          }
+                        : undefined,
                 });
             if (!paused) scheduleVisit();
         },
-        [writeSearchParams, only, resetParams, reset, errorTitle, paused, scheduleVisit],
+        [writeSearchParams, only, resetParams, reset, errorTitle, paused, scheduleVisit, discardDraftOnCancel],
     );
 
     const cancelPendingVisit = () => {
         cancelTimer();
         pendingVisitRef.current = null;
+        draftOwner.current = null;
     };
 
     const applyDraftToParams = (params: URLSearchParams) => {

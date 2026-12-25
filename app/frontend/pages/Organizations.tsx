@@ -114,6 +114,7 @@ const Organizations: React.FC<IProps> = ({
         only: SEARCH_RELOAD_PROPS,
         errorTitle: "Could not search the organizations.",
         paused: pendingSwayLocaleId !== undefined,
+        discardDraftOnCancel: true,
     });
 
     // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
