@@ -1,6 +1,6 @@
 import type { CancelToken } from "@inertiajs/core";
 import { router, usePage, usePoll } from "@inertiajs/react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { useDebouncedUrlSearch } from "app/frontend/hooks/useDebouncedUrlSearch";
 import { useSwayLocale, useSwayLocales } from "app/frontend/hooks/useSwayLocales";
@@ -40,7 +40,10 @@ const DIRECTORY_PROPS = [
 ];
 
 // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
-const useDirectoryNavigation = (discardQueuedDraft: () => void) => {
+const useDirectoryNavigation = (
+    discardQueuedDraft: () => void,
+    setMutationVisitId: Dispatch<SetStateAction<string | null>>,
+) => {
     const filterVisitId = useRef<string | null>(null);
     const activePolls = useRef(new Set<CancelToken>());
 
@@ -71,7 +74,12 @@ const useDirectoryNavigation = (discardQueuedDraft: () => void) => {
             if (!event.defaultPrevented && !visit.async && !visit.prefetch) discardQueuedDraft();
         });
         const offStart = router.on("start", ({ detail: { visit } }) => {
-            if (visit.async || visit.prefetch || visit.method !== "get") return;
+            if (visit.async || visit.prefetch) return;
+            if (visit.method === "post" || visit.method === "delete") {
+                setMutationVisitId(visit.id);
+                return;
+            }
+            if (visit.method !== "get") return;
             if (visit.url.pathname !== window.location.pathname || visit.url.origin !== window.location.origin) return;
 
             filterVisitId.current = visit.id;
@@ -79,6 +87,7 @@ const useDirectoryNavigation = (discardQueuedDraft: () => void) => {
         });
         const offFinish = router.on("finish", ({ detail: { visit } }) => {
             if (filterVisitId.current === visit.id) filterVisitId.current = null;
+            setMutationVisitId((activeId) => (activeId === visit.id ? null : activeId));
         });
 
         return () => {
@@ -88,7 +97,7 @@ const useDirectoryNavigation = (discardQueuedDraft: () => void) => {
             filterVisitId.current = null;
             cancelPolls();
         };
-    }, [discardQueuedDraft]);
+    }, [discardQueuedDraft, setMutationVisitId]);
 };
 
 const Organizations: React.FC<IProps> = ({
@@ -102,6 +111,7 @@ const Organizations: React.FC<IProps> = ({
 }) => {
     const { sway_locales, options } = useSwayLocales();
     const [swayLocale, getSwayLocale, pendingSwayLocaleId] = useSwayLocale();
+    const [mutationVisitId, setMutationVisitId] = useState<string | null>(null);
     // @lat: [[public-organizations-endpoint#What a signed-out reader is never sent]]
     const { props } = usePage<sway.IPageProps>();
     const isSignedIn = Boolean(props.user?.id);
@@ -115,10 +125,10 @@ const Organizations: React.FC<IProps> = ({
         param: "org_search",
         only: DIRECTORY_PROPS,
         errorTitle: "Could not search the organizations.",
-        paused: pendingSwayLocaleId !== undefined,
+        paused: pendingSwayLocaleId !== undefined || mutationVisitId !== null,
         discardDraftOnFailure: true,
     });
-    useDirectoryNavigation(discardQueuedDraft);
+    useDirectoryNavigation(discardQueuedDraft, setMutationVisitId);
 
     // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
     const switchSwayLocale = (id: number) => {

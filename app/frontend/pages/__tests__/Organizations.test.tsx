@@ -255,6 +255,35 @@ describe("Organizations — name search", () => {
         expect(search).toHaveValue("hous");
     });
 
+    it.each([
+        ["post", "/organization_follows"],
+        ["delete", "/organization_follows/4"],
+    ])("holds new search input until a foreground %s visit finishes", async (method, path) => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1");
+        render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
+
+        const visit = { id: "tracking", method, async: false, url: new URL(path, window.location.origin) };
+        act(() => {
+            document.dispatchEvent(new CustomEvent("inertia:start", { detail: { visit } }));
+        });
+        const search = screen.getByLabelText("Search organizations");
+        fireEvent.change(search, { target: { value: "hous" } });
+        vi.advanceTimersByTime(400);
+
+        expect(routerGetMock).not.toHaveBeenCalled();
+        expect(search).toHaveValue("hous");
+
+        act(() => {
+            document.dispatchEvent(new CustomEvent("inertia:finish", { detail: { visit } }));
+        });
+        await act(async () => {
+            vi.advanceTimersByTime(400);
+        });
+
+        expect(lastNavigation().url).toBe("/public/organizations?sway_locale_id=1&org_search=hous");
+    });
+
     it("carries a pending search into the locale visit without a second visit", () => {
         vi.useFakeTimers();
         window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1");
