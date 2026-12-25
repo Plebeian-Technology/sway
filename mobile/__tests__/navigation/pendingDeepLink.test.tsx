@@ -6,6 +6,9 @@ import { act, render, screen, waitFor } from "@testing-library/react-native";
 const mockUseSession = jest.fn();
 const mockUseUserProfile = jest.fn();
 
+jest.mock("../../src/api/client", () => ({
+    apiClient: { get: jest.fn(), post: jest.fn() },
+}));
 jest.mock("../../src/hooks/useSession", () => ({ useSession: () => mockUseSession() }));
 jest.mock("../../src/hooks/useUserProfile", () => ({ useUserProfile: () => mockUseUserProfile() }));
 
@@ -32,6 +35,7 @@ jest.mock("../../src/screens/DeleteAccountScreen", () => mockScreen("delete-acco
 jest.mock("../../src/screens/MembershipsListScreen", () => mockScreen("memberships-list-screen"));
 jest.mock("../../src/screens/MembershipDetailScreen", () => mockScreen("membership-detail-screen"));
 
+import { apiClient } from "../../src/api/client";
 import { authEvents } from "../../src/auth/authEvents";
 import RootNavigator from "../../src/navigation/RootNavigator";
 import { linking } from "../../src/navigation/linking";
@@ -101,6 +105,7 @@ describe("a link received before the main screens", () => {
         );
 
     beforeEach(() => {
+        (apiClient.get as jest.Mock).mockResolvedValue({ organization: { name: "Neighborhood Association" } });
         urlListeners.clear();
         jest.spyOn(Linking, "getInitialURL").mockResolvedValue(null);
         jest.spyOn(Linking, "addEventListener").mockImplementation(((_event: string, listener: never) => {
@@ -139,6 +144,41 @@ describe("a link received before the main screens", () => {
 
         act(() => navRef.current?.goBack());
         await waitFor(() => expect(navRef.current?.getCurrentRoute()?.name).toBe("ProfileHub"));
+    });
+
+    it.each([
+        ["https://sway.vote/organizations/5/memberships/12", "MembershipDetail"],
+        [
+            "https://app.sway.vote/organizations/5/membership_invites/signed-token/confirm_accept",
+            "MembershipInviteConfirm",
+        ],
+    ])("lets the native back button for %s use the preceding Profile title", async (url, destination) => {
+        signedIn(true);
+        render(app());
+        await screen.findByTestId("feed-screen");
+
+        receiveLink(url);
+        await waitFor(() => expect(navRef.current?.getCurrentRoute()?.name).toBe(destination));
+        expect(navRef.current?.getCurrentOptions()).toMatchObject({ headerBackTitle: undefined });
+
+        act(() => navRef.current?.goBack());
+        await waitFor(() => expect(navRef.current?.getCurrentOptions()).toMatchObject({ title: "Profile" }));
+    });
+
+    it("lets the native back button for membership detail use the preceding Memberships title", async () => {
+        signedIn(true);
+        render(app());
+        await screen.findByTestId("feed-screen");
+
+        act(() => navRef.current?.navigate("Profile", { screen: "MembershipsList", initial: false }));
+        await screen.findByTestId("memberships-list-screen");
+
+        act(() => navRef.current?.navigate("Profile", { screen: "MembershipDetail", params: { orgId: 5, id: 12 } }));
+        await screen.findByTestId("membership-detail-screen");
+        expect(navRef.current?.getCurrentOptions()).toMatchObject({ headerBackTitle: undefined });
+
+        act(() => navRef.current?.goBack());
+        await waitFor(() => expect(navRef.current?.getCurrentOptions()).toMatchObject({ title: "Memberships" }));
     });
 
     it("opens the link that launched the app after the session loads and the person signs in", async () => {

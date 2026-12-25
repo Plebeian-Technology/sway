@@ -75,6 +75,8 @@ The stack also registers the shared bill detail route, so a bill tapped in a leg
 
 They all live in the same stack, so each one slides in on top and a back swipe returns to the page you came from.
 
+The membership detail and invitation confirmation screens inherit the native back label from the preceding screen's title. A direct link can return to Profile, while opening a membership from the list returns to Memberships.
+
 ### Why the main profile screen is named "ProfileHub"
 
 The screen component is called `ProfileHub` rather than `Profile`, because the drawer screen holding it is already called "Profile", and React Navigation warns when one screen sits inside another of the same name.
