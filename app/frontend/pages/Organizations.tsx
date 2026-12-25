@@ -40,7 +40,7 @@ const DIRECTORY_PROPS = [
 ];
 
 // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
-const useDirectoryPolling = () => {
+const useDirectoryNavigation = (discardQueuedDraft: () => void) => {
     const filterVisitId = useRef<string | null>(null);
     const activePolls = useRef(new Set<CancelToken>());
 
@@ -66,6 +66,10 @@ const useDirectoryPolling = () => {
     useEffect(() => {
         const polls = activePolls.current;
         const cancelPolls = () => polls.forEach((token) => token.cancel());
+        const offBefore = router.on("before", (event) => {
+            const { visit } = event.detail;
+            if (!event.defaultPrevented && !visit.async && !visit.prefetch) discardQueuedDraft();
+        });
         const offStart = router.on("start", ({ detail: { visit } }) => {
             if (visit.async || visit.prefetch || visit.method !== "get") return;
             if (visit.url.pathname !== window.location.pathname || visit.url.origin !== window.location.origin) return;
@@ -78,12 +82,13 @@ const useDirectoryPolling = () => {
         });
 
         return () => {
+            offBefore();
             offStart();
             offFinish();
             filterVisitId.current = null;
             cancelPolls();
         };
-    }, []);
+    }, [discardQueuedDraft]);
 };
 
 const Organizations: React.FC<IProps> = ({
@@ -95,10 +100,8 @@ const Organizations: React.FC<IProps> = ({
     is_member_of_org_ids,
     org_position_taken = false,
 }) => {
-    useDirectoryPolling();
     const { sway_locales, options } = useSwayLocales();
     const [swayLocale, getSwayLocale, pendingSwayLocaleId] = useSwayLocale();
-    const localeVisitSequence = useRef(0);
     // @lat: [[public-organizations-endpoint#What a signed-out reader is never sent]]
     const { props } = usePage<sway.IPageProps>();
     const isSignedIn = Boolean(props.user?.id);
@@ -107,7 +110,7 @@ const Organizations: React.FC<IProps> = ({
         value: searchValue,
         onChange: searchOrganizations,
         applyDraftToParams,
-        discardDraft,
+        discardQueuedDraft,
     } = useDebouncedUrlSearch({
         param: "org_search",
         only: DIRECTORY_PROPS,
@@ -115,17 +118,20 @@ const Organizations: React.FC<IProps> = ({
         paused: pendingSwayLocaleId !== undefined,
         discardDraftOnCancel: true,
     });
+    useDirectoryNavigation(discardQueuedDraft);
 
     // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
     const switchSwayLocale = (id: number) => {
-        const visitId = localeVisitSequence.current + 1;
-        localeVisitSequence.current = visitId;
+        let discardCarriedDraft: (() => void) | undefined;
+        const restoreSearch = () => discardCarriedDraft?.();
         getSwayLocale(id, {
-            updateParams: applyDraftToParams,
-            preserveState: true,
-            onCancel: () => {
-                if (localeVisitSequence.current === visitId) discardDraft();
+            updateParams: (params) => {
+                discardCarriedDraft = applyDraftToParams(params);
             },
+            preserveState: true,
+            onCancel: restoreSearch,
+            onError: restoreSearch,
+            onNetworkError: restoreSearch,
         });
     };
 

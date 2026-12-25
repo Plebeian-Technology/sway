@@ -64,13 +64,13 @@ flight, that address still names the previous locale. The directory pauses
 search navigation until the locale visit finishes and preserves the page state
 so typing during the switch survives the response.
 
-When another page action cancels the locale switch, the directory drops the
-queued search request and restores the search in the address. A second locale
-selection carries the draft forward and takes ownership of its cancellation.
+Inertia's before event drops a queued search so its timer cannot interrupt a
+foreground visit. This event also covers links that reuse a prefetched response.
+A locale switch takes the draft into its own request before the event fires.
 
-When another page action cancels an in-flight name search, the input shows the
-search in the address again. A newer edit or a locale visit that carries the
-draft keeps its text.
+A cancelled search or a failed locale switch restores the search in the
+address if the request still holds the draft. A newer edit or a second locale
+switch keeps the text it carries.
 
 Directory polls use the address they start with. The page cancels outstanding
 polls and skips poll ticks whenever a foreground directory visit starts, so

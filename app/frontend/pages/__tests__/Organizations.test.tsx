@@ -10,6 +10,7 @@ interface IVisitOptions {
     onStart?: () => void;
     onCancel?: () => void;
     onFinish?: () => void;
+    onNetworkError?: () => void;
 }
 
 interface IPollRequest {
@@ -219,6 +220,41 @@ describe("Organizations — name search", () => {
         expect(pollRequest().onBefore?.()).toBe(true);
     });
 
+    it.each([
+        ["post", "/organization_follows"],
+        ["get", "/public/organizations/10"],
+    ])("drops a queued search before a foreground %s visit", async (method, path) => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1&org_search=hous");
+        render(
+            <Organizations
+                organizations={[housingCoalition]}
+                applied_filters={{ ...appliedFilters, org_search: "hous" }}
+            />,
+        );
+
+        const search = screen.getByLabelText("Search organizations");
+        fireEvent.change(search, { target: { value: "transit" } });
+        const prefetch = {
+            method: "get",
+            prefetch: true,
+            url: new URL("/public/organizations/10", window.location.origin),
+        };
+        document.dispatchEvent(new CustomEvent("inertia:before", { detail: { visit: prefetch } }));
+        expect(search).toHaveValue("transit");
+
+        const visit = { id: "foreground", method, async: false, url: new URL(path, window.location.origin) };
+        act(() => {
+            document.dispatchEvent(new CustomEvent("inertia:before", { detail: { visit } }));
+        });
+        await act(async () => {
+            vi.advanceTimersByTime(400);
+        });
+
+        expect(routerGetMock).not.toHaveBeenCalled();
+        expect(search).toHaveValue("hous");
+    });
+
     it("carries a pending search into the locale visit without a second visit", () => {
         vi.useFakeTimers();
         window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1");
@@ -246,6 +282,37 @@ describe("Organizations — name search", () => {
         expect(isQueryParamCleared(params, "org_search")).toBe(true);
         expect(stripClearedQueryParams(url)).toBe("/public/organizations?sway_locale_id=2");
     });
+
+    it.each([false, true])(
+        "reconciles the draft after a locale network error with newer typing %s",
+        async (hasNewerDraft) => {
+            vi.useFakeTimers();
+            window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1");
+            render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
+
+            const search = screen.getByLabelText("Search organizations");
+            fireEvent.change(search, { target: { value: "hous" } });
+            fireEvent.change(screen.getByLabelText("Locale"), { target: { value: "2" } });
+            const { options, params } = lastNavigation();
+            expect(params.get("org_search")).toBe("hous");
+            act(() => options.onStart?.());
+            if (hasNewerDraft) fireEvent.change(search, { target: { value: "transit" } });
+
+            act(() => {
+                options.onNetworkError?.();
+                options.onFinish?.();
+            });
+            await act(async () => {
+                vi.advanceTimersByTime(400);
+            });
+
+            expect(search).toHaveValue(hasNewerDraft ? "transit" : "");
+            expect(routerGetMock).toHaveBeenCalledTimes(hasNewerDraft ? 2 : 1);
+            expect(routerGetMock.mock.calls[1]?.[0]).toBe(
+                hasNewerDraft ? "/public/organizations?sway_locale_id=1&org_search=transit" : undefined,
+            );
+        },
+    );
 
     it("sends a draft after the locale switch and restores the applied search if that search is cancelled", async () => {
         vi.useFakeTimers();
@@ -342,6 +409,12 @@ describe("Organizations — name search", () => {
             if (timing === "during") fireEvent.change(search, { target: { value: "transit" } });
 
             act(() => {
+                const visit = {
+                    method: "post",
+                    async: false,
+                    url: new URL("/organization_follows", window.location.origin),
+                };
+                document.dispatchEvent(new CustomEvent("inertia:before", { detail: { visit } }));
                 options.onCancel?.();
                 options.onFinish?.();
             });

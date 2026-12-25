@@ -66,6 +66,21 @@ export const useDebouncedUrlSearch = ({
         }
     }, []);
 
+    const cancelPendingVisit = useCallback(() => {
+        cancelTimer();
+        pendingVisitRef.current = null;
+        draftOwner.current = null;
+    }, [cancelTimer]);
+
+    const discardOwnedDraft = useCallback(
+        (owner: symbol | null) => {
+            if (draftOwner.current !== owner) return;
+            cancelPendingVisit();
+            setDraft(null);
+        },
+        [cancelPendingVisit],
+    );
+
     const scheduleVisit = useCallback(() => {
         cancelTimer();
         timerRef.current = setTimeout(() => {
@@ -112,35 +127,36 @@ export const useDebouncedUrlSearch = ({
                     resetParams,
                     reset,
                     errorTitle,
-                    onCancel: discardDraftOnCancel
-                        ? () => {
-                              if (draftOwner.current === owner) {
-                                  draftOwner.current = null;
-                                  setDraft(null);
-                              }
-                          }
-                        : undefined,
+                    onCancel: discardDraftOnCancel ? () => discardOwnedDraft(owner) : undefined,
                 });
             if (!paused) scheduleVisit();
         },
-        [writeSearchParams, only, resetParams, reset, errorTitle, paused, scheduleVisit, discardDraftOnCancel],
+        [
+            writeSearchParams,
+            only,
+            resetParams,
+            reset,
+            errorTitle,
+            paused,
+            scheduleVisit,
+            discardDraftOnCancel,
+            discardOwnedDraft,
+        ],
     );
-
-    const cancelPendingVisit = () => {
-        cancelTimer();
-        pendingVisitRef.current = null;
-        draftOwner.current = null;
-    };
 
     const applyDraftToParams = (params: URLSearchParams) => {
         cancelPendingVisit();
-        if (draft !== null) writeSearchParams(params, draft);
+        if (draft === null) return;
+
+        const owner = Symbol();
+        draftOwner.current = owner;
+        writeSearchParams(params, draft);
+        return () => discardOwnedDraft(owner);
     };
 
-    const discardDraft = () => {
-        cancelPendingVisit();
-        setDraft(null);
-    };
+    const discardQueuedDraft = useCallback(() => {
+        if (pendingVisitRef.current) discardOwnedDraft(draftOwner.current);
+    }, [discardOwnedDraft]);
 
-    return { value, onChange, applyDraftToParams, discardDraft };
+    return { value, onChange, applyDraftToParams, discardQueuedDraft };
 };

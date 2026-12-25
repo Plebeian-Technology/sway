@@ -19,6 +19,7 @@ export const useAdminSwayLocaleOptions = () => usePage<sway.IPageProps>().props.
 export interface ISwayLocaleSwitchHandlers {
     onCancel?: () => void;
     onError?: () => void;
+    onNetworkError?: () => void;
     updateParams?: (params: URLSearchParams) => void;
     preserveState?: boolean;
 }
@@ -70,6 +71,7 @@ export const useSwayLocale = (
                     replace: true,
                     onStart: () => setPendingSwayLocaleId(swayLocaleId),
                     onCancel: handlers?.onCancel,
+                    onNetworkError: handlers?.onNetworkError,
                     // @lat: [[query-parameter-navigation-carry#The cleared-on-purpose signal]]
                     onFinish: () => {
                         setPendingSwayLocaleId(undefined);
