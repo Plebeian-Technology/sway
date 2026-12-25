@@ -66,6 +66,8 @@ For the private writer, verify the read-only writer file and CA mounts described
 
 The recovery message reports the duration in event metadata. Confirm progress against the configured destination before clearing the incident.
 
+[backup-roles]: ../explanation/backup-storage.md#role-files
+
 ### Recovering from a Litestream replication stall (STALL_ALARM)
 
 Treat a stall as a possible loss of replication. Protect the serving database. Never restore over it or alter `production.sqlite3`, `production.sqlite3-wal` or `production.sqlite3-shm` during this procedure.
@@ -117,7 +119,9 @@ Treat a stall as a possible loss of replication. Protect the serving database. N
    ```
 
    - Place the approved new target’s `writer.json` (0600) in a fresh staging directory `WRITER_STAGE` (0700). From the repository root run `ruby -r ./lib/sway/deploy/litestream_writer -e 'Sway::Deploy::LitestreamWriter.package(ARGV.fetch(0))' "${WRITER_STAGE:?}"`. Transfer `$WRITER_STAGE/litestream-<target>.yml` securely to `/etc/sway/litestream-<target>.yml` on the serving host. Verify the file digest, mode 0400 and writer UID before use. Check the rendered read-only mounts for that package and `/etc/sway/replica-ca.pem`. Kamal expects both files on the host before reboot.
-   - Stage `backup-target.env` and `snapshot.json` for web and job, plus `monitor.json` and `legislation.json` for job alone. Verify each role file and the rendered `SWAY_LITESTREAM_TARGET_ID` against the writer filename. Check the grants for the monitor and standby reader. Keep the job role stopped through step 8. Running `bin/jobs` schedules the monitor every minute and can start queued work. Avoid `scripts/deploy.sh` during repair because it also reboots the writer.
+   - Stage the Rails configuration and identities under the [Role files][backup-roles] ownership, mode and format rules. Check the grants for the monitor and standby reader. Preserve protected copies of the originals, their owners, modes and digests for rollback.
+   - Install the staged files at the fixed bind sources on the serving host with separate approval. Both roles need `/etc/sway/backup-target.env` and `/etc/sway/snapshot.json`. Only the job role also mounts `/etc/sway/monitor.json` and `/etc/sway/legislation.json`. Replace each file atomically without editing a mounted file in place. Verify the installed digests against staging, recheck ownership and permissions, and confirm the endpoint, bucket and prefix. Match each JSON target and the rendered `SWAY_LITESTREAM_TARGET_ID` to the writer filename. Stop on any discrepancy.
+   - Keep the job role stopped through step 8. Running `bin/jobs` schedules the monitor every minute and can start queued work. Avoid `scripts/deploy.sh` during repair because it also reboots the writer.
 7. **Archive only the stopped writer's metadata.** As the same approved host operator, recheck access. Require the approved mount and original owner, and no symlinks, nested mounts or concurrent changes. Verify a protected metadata archive independently. After explicit move approval run the following in Bash. Stop on any error. Record the unique archive directory privately.
 
    ```bash
@@ -144,7 +148,9 @@ Treat a stall as a possible loss of replication. Protect the serving database. N
 8. **Start one writer.** Recheck scope emptiness and the mount. Request separate approval for container replacement, image pull and cleanup of superseded images. Stop if the reviewed digest cannot be enforced or the rollback image would be lost. Repeat the RustFS checks in step 6 for an S3 writer. Check the rendered destination against `NEW_PREFIX`. From the same verified shell in the deployment checkout run `kamal accessory reboot litestream` to replace the stopped container. Verify the effective mounted config before accepting any reading. Plain `kamal accessory boot litestream` can skip an existing container. Verify the new single writer, expected source and exact destination. Require a fresh remote snapshot with the current page size and advancing same-generation segments after a second unique commit.
 9. **Reconcile monitoring.** For RustFS, independently confirm the list-only reader sees the new snapshot and advancing segments. Review queued work and stop if it cannot run safely. With separate approval recreate the web and job containers using the already deployed image digest, staged settings and role-specific mounts. Do not run `kamal app start` on an old container. It retains the previous environment. Before launching either replacement, verify its image digest, read-only mounts, `SWAY_LITESTREAM_PATH` and `SWAY_LITESTREAM_TARGET_ID` against the approved configuration. Stop on any mismatch. Bring up web, then start the job role under supervision. Verify a single scheduler and check the effective reader target. On the first successful reading of the changed target, expect `ReplicationHeartbeat.replica_generation` to start with `pending/`. Require a later increase in `last_replica_txid` and removal of the pending prefix for that same generation. The monitor computes its own generation separately from the writer target ID. Leave the heartbeat row to the job.
 
-   A legacy monitor without a generation column can hold the old high-water mark when the TXID restarts at 1. In that case keep checks paused under exclusive supervision. Only after independent proof, explicit reset approval and checking the saved row against the sole production row, run this in the approved Rails console. Supply the recorded prior integer in `old_txid`. Abort on any unexpected schema, row or value. This write marks the baseline unhealthy until a new reading. With separate approval resume the legacy monitor under supervision after verifying its target and reviewing queued work.
+   For an independently verified compatible legacy GCS release, keep all workers paused. With separate approval recreate the legacy web and job containers from that release’s deployed image with `SWAY_LITESTREAM_PATH` set to `NEW_PREFIX`. Leave the job container stopped. Before any reset or restart, verify the effective monitor target in the replacement configuration against `gs://$SWAY_GCS_BUCKET_DB/$NEW_PREFIX`. Use the legacy reader to confirm the fresh snapshot and advancing segments there. Stop on any mismatch, unreadable listing or stale target.
+
+   A legacy monitor without a generation column can hold the old high-water mark when the TXID restarts at 1. Reset only if the saved position blocks progress. Keep checks paused under exclusive supervision. Only after independent proof, explicit reset approval and checking the saved row against the sole production row, run this in the approved Rails console. Supply the recorded prior integer in `old_txid`. Abort on any unexpected schema, row or value. This write marks the baseline unhealthy until a new reading.
 
    ```ruby
    ReplicationHeartbeat.transaction do
@@ -156,6 +162,8 @@ Treat a stall as a possible loss of replication. Protect the serving database. N
        stalled_since: nil, updated_at: Time.current)
    end
    ```
+
+   Whether or not a reset was needed, recheck the legacy reader target and queued work before resuming. With separate approval bring up the replacement legacy roles under supervision and confirm the heartbeat advances on the new prefix.
 
 10. **Prove recovery.** With independent restore approval, use a separate protected machine and the scoped reader for the explicit new prefix. Require a fresh empty private folder, no sync or application mounts, and an unused output. Use the procedure for the active backend.
 

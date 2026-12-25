@@ -71,6 +71,20 @@ RSpec.describe "docs/litestream-restore.md" do
       expect(procedure).to match(%r{\$WRITER_STAGE/litestream-<target>\.yml.*?/etc/sway/litestream-<target>\.yml})
     end
 
+    it "preserves the old role files and verifies the replacements at their host bind sources" do
+      setup = procedure.split("6. **Prepare a fresh destination.**").fetch(1).split("7. **Archive").first.to_s
+      expect(setup).to include("/etc/sway/backup-target.env", "/etc/sway/snapshot.json", "/etc/sway/monitor.json",
+        "/etc/sway/legislation.json", "[Role files][backup-roles]")
+      expect(setup).to match(/Preserve.*for rollback.*Install.*Verify the installed/m)
+      expect(doc).to include("[backup-roles]: ../lat.md/explanation/backup-storage.md#role-files")
+      expect(Rails.root.join("lat.md", "how-to", "litestream-restore.md").read).to include("[backup-roles]: ../explanation/backup-storage.md#role-files")
+    end
+
+    it "checks the replacement legacy monitor against the new Google prefix before resetting its heartbeat" do
+      monitor = procedure.split("9. **Reconcile monitoring.**").fetch(1).split("ReplicationHeartbeat.transaction").first.to_s
+      expect(monitor).to match(/legacy GCS.*workers paused.*recreate the legacy web and job containers.*SWAY_LITESTREAM_PATH.*NEW_PREFIX.*effective monitor target.*reset approval/m)
+    end
+
     it "recreates both Rails containers and verifies their targets before startup" do
       monitor = procedure.split("9. **Reconcile monitoring.**").fetch(1).split("10. **Prove recovery.**").first.to_s
       expect(monitor).to include("already deployed image", "Do not run `kamal app start`")
