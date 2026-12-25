@@ -1,12 +1,14 @@
 import { execFileSync } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rmdir, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 
 const origin = "https://baltimore.legistar.com";
 const directory = "tmp/baltimore-readers";
 const limit = 32 * 1024 * 1024;
+const publicReceiptPrefix = "public-v1:";
 
 function attachment(href) {
     if (!URL.canParse(href)) return false;
@@ -63,17 +65,36 @@ async function download(page, href, folder) {
     if (typeof encoded !== "string") await checkStatus(encoded.status, encoded.retryAfter, folder);
     const pdf = Buffer.from(encoded, "base64");
     if (pdf.length > limit) throw new Error("Reader exceeds 32 MiB");
-    if (pdf.subarray(0, 5).toString() !== "%PDF-") throw new Error("Legistar did not return a PDF");
+    if (!/^%PDF-\d\.\d\b/.test(pdf.subarray(0, 9).toString("latin1")) ||
+        !/%%EOF[\x00\t\n\f\r ]*$/.test(pdf.subarray(-1024).toString("latin1"))) {
+        throw new Error("Legistar did not return a complete PDF");
+    }
     return pdf;
+}
+
+async function canStage(file, replaceDigest) {
+    try {
+        const pdf = await lstat(file);
+        if (!replaceDigest || !pdf.isFile() || pdf.size > limit) return false;
+        const receipt = file.replace(/\.pdf$/, ".api.sha256");
+        const stat = await lstat(receipt);
+        if (!stat.isFile() || ![64, 64 + publicReceiptPrefix.length].includes(stat.size)) return false;
+        const recorded = await readFile(receipt, "utf8");
+        if (recorded !== replaceDigest && recorded !== `${publicReceiptPrefix}${replaceDigest}`) return false;
+        return createHash("sha256").update(await readFile(file)).digest("hex") === replaceDigest;
+    } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+        return !replaceDigest;
+    }
 }
 
 // @lat: [[baltimore-readers#Recover Baltimore bill text]]
 export async function collect(page, missing, folder = directory, wait = delay) {
     const unresolved = [];
-    for (const [number, id] of Object.entries(missing)) {
+    for (const [number, { id, replace_sha256: replaceDigest }] of Object.entries(missing)) {
         if (!/^\d{2}-\d{4}$/.test(number) || !Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid matter");
         const file = `${folder}/${number}.pdf`;
-        if (existsSync(file)) continue;
+        if (!(await canStage(file, replaceDigest))) continue;
         console.log(`Checking ${number}`);
         await wait(5000);
         const response = await page.goto(`${origin}/Gateway.aspx?M=L&ID=${id}`, { waitUntil: "domcontentloaded" });
@@ -98,7 +119,19 @@ export async function collect(page, missing, folder = directory, wait = delay) {
             continue;
         }
         await wait(5000);
-        await writeFile(file, await download(page, href, folder), { flag: "wx" });
+        const bytes = await download(page, href, folder);
+        if (replaceDigest) {
+            const temporary = `${file}.${randomUUID()}.tmp`;
+            try {
+                await writeFile(temporary, bytes, { flag: "wx" });
+                if (!(await canStage(file, replaceDigest))) continue;
+                await rename(temporary, file);
+            } finally {
+                await rm(temporary, { force: true });
+            }
+        } else {
+            await writeFile(file, bytes, { flag: "wx" });
+        }
         console.log(`Saved ${file}`);
     }
     if (unresolved.length) throw new Error(`Missing readers for ${unresolved.join(", ")}`);

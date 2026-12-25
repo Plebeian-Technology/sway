@@ -6,6 +6,7 @@ module Legislation
   # @lat: [[baltimore-readers#Recover Baltimore bill text]]
   class BaltimoreReaders
     LOCALE = "baltimore-maryland-united_states"
+    PUBLIC_RECEIPT_PREFIX = "public-v1:"
 
     def initialize(directory)
       @directory = directory
@@ -35,6 +36,18 @@ module Legislation
         results[number] = import_reader(bill, number, pdf)
       end
       results
+    end
+
+    def self.api_pdf_digest(pdf, public_only: false)
+      provenance = pdf.sub_ext(".api.sha256")
+      return unless pdf.file? && !pdf.symlink? && pdf.size <= BillPdfCache::MAX_SHARED_PDF_BYTES
+      return unless provenance.file? && !provenance.symlink?
+
+      digest = Digest::SHA256.file(pdf.to_s).hexdigest
+      receipt = provenance.binread(PUBLIC_RECEIPT_PREFIX.bytesize + 65)
+      digest if receipt == "#{PUBLIC_RECEIPT_PREFIX}#{digest}" || (!public_only && receipt == digest)
+    rescue Errno::ENOENT, Errno::EISDIR
+      nil
     end
 
     private
@@ -68,27 +81,28 @@ module Legislation
     end
 
     def extract_reader_text(number, pdf)
-      digest = api_pdf_digest(pdf)
+      digest = self.class.api_pdf_digest(pdf, public_only: true)
       return MupdfExtractor.new(pdf.to_s).call unless digest
 
-      SharedBillAssets.fetch(
+      bytes = SharedBillAssets.fetch(
         kind: "text",
-        key: "baltimore/#{number}/#{digest}",
+        key: BillTextCache.key(digest),
         ttl: 30.days.to_i,
         provider: "legistar",
-        validate: ->(bytes) { reader_error(bytes.dup.force_encoding(Encoding::UTF_8), number).nil? },
+        validate: ->(bytes) do
+          self.class.api_pdf_digest(pdf, public_only: true) == digest && BillTextCache.shareable_text?(bytes) &&
+            reader_error(bytes.dup.force_encoding(Encoding::UTF_8), number).nil?
+        end,
         max_bytes: Legistar::AttachmentFetch::MAX_ATTACHMENT_BYTES
-      ) { MupdfExtractor.new(pdf.to_s).call }.to_s.dup.force_encoding(Encoding::UTF_8)
-    end
+      ) do
+        if self.class.api_pdf_digest(pdf, public_only: true) == digest
+          text = MupdfExtractor.new(pdf.to_s).call
+          text if self.class.api_pdf_digest(pdf, public_only: true) == digest
+        end
+      end
+      return bytes.dup.force_encoding(Encoding::UTF_8) if bytes && self.class.api_pdf_digest(pdf, public_only: true) == digest
 
-    def api_pdf_digest(pdf)
-      provenance = pdf.sub_ext(".api.sha256")
-      return unless provenance.file? && !provenance.symlink?
-
-      digest = Digest::SHA256.file(pdf.to_s).hexdigest
-      digest if provenance.binread(65) == digest
-    rescue Errno::ENOENT
-      nil
+      MupdfExtractor.new(pdf.to_s).call
     end
 
     def reader_error(text, number)

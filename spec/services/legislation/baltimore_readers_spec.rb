@@ -69,9 +69,12 @@ RSpec.describe Legislation::BaltimoreReaders do
         expect(reader.import).to eq({"26-0277" => "unrecognized reader"})
 
         provenance.write(digest)
+        expect(reader.import).to eq({"26-0277" => "unrecognized reader"})
+
+        provenance.write("public-v1:#{digest}")
         expect(shared).to receive(:fetch).with(
           kind: "text",
-          key: "baltimore/26-0277/#{digest}",
+          key: "mupdf/#{MupdfExtractor::TEXT_CACHE_VERSION}/#{digest}",
           ttl: 30.days.to_i,
           provider: "legistar",
           validate: anything,
@@ -80,12 +83,49 @@ RSpec.describe Legislation::BaltimoreReaders do
           expect(validate.call(text.sub("0277", "0278").b)).to be false
           expect(validate.call(text.b + MupdfExtractor::OCR_PAGE_TRUNCATION_NOTICE)).to be false
           expect(validate.call(text.b + "\xff".b)).to be false
+          expect(validate.call(text.b + "\0")).to be false
           expect(validate.call(text.b)).to be true
           text.b
         end
         expect(reader.import).to eq({"26-0277" => "imported"})
         expect(bill.reload.extracted_text).to eq(text)
-        expect(extractor).to have_received(:call).once
+        expect(extractor).to have_received(:call).twice
+      end
+    end
+  end
+
+  [true, false].each do |cache_hit|
+    it "uses local extraction if a manual replacement appears during a #{cache_hit ? "shared read" : "cache fill"}" do
+      locale = create(:sway_locale, :baltimore)
+      bill = create(:bill, sway_locale: locale, external_id: "26-0277", extracted_text: nil)
+      Dir.mktmpdir do |root|
+        with_app_config(:legislation, legislation_root: root) do
+          dir = Pathname(root)
+          pdf = dir.join("26-0277.pdf")
+          pdf.write("%PDF-1.4")
+          pdf.sub_ext(".api.sha256").write("public-v1:#{Digest::SHA256.hexdigest(pdf.binread)}")
+          public_text = "CITY OF BALTIMORE COUNCIL BILL 26-0277 (Second Reader)\nSECTION 1. BE IT ORDAINED, public text"
+          manual_text = public_text.sub("public text", "manual text")
+          extractor = instance_double(MupdfExtractor)
+          allow(MupdfExtractor).to receive(:new).with(pdf.to_s).and_return(extractor)
+          allow(extractor).to receive(:call) do
+            pdf.write("%PDF-1.4 manual copy")
+            manual_text
+          end
+          expect(Legislation::SharedBillAssets).to receive(:fetch) do |validate:, **, &origin|
+            # @type var origin: ^() -> String?
+            if cache_hit
+              pdf.write("%PDF-1.4 replacement")
+              expect(validate.call(public_text)).to be false
+              public_text
+            else
+              expect(origin.call).to be_nil
+              nil
+            end
+          end
+          expect(described_class.new(dir).import).to eq({"26-0277" => "imported"})
+          expect(bill.reload.extracted_text).to eq(manual_text)
+        end
       end
     end
   end

@@ -18,23 +18,31 @@ module Legislation
     end
 
     def fetch(missing)
-      pending = missing.reject { |number, _| staged?(number) }
-      batch = pending.first(BATCH_LIMIT).to_h
-      browser = {} #: Hash[String, Integer]
-      offline = false
-      batch.each do |number, id|
-        check_access!
-        next if !offline && save_reader(number, id)
+      pending = {} #: Hash[String, browser_candidate]
+      missing.each do |number, id|
+        state = staged_state(number)
+        next if state == :protected
 
-        browser[number] = id
+        pending[number] = {id: id, replace_sha256: state.is_a?(String) ? state : nil}
+      end
+      yield pending.size if block_given?
+      browser = {} #: Hash[String, browser_candidate]
+      offline = false
+      pending.first(BATCH_LIMIT).each do |number, candidate|
+        check_access!
+        next if !offline && save_reader(number, candidate[:id], candidate[:replace_sha256])
+
+        browser[number] = candidate
       rescue Legistar::Client::HttpError => e
         raise unless e.status == 404 || e.status == 408 || (500..599).cover?(e.status)
 
         offline = true unless e.status == 404
-        browser[number] = id
+        browser[number] = candidate
+      rescue Legistar::AttachmentFetch::Rejected
+        browser[number] = candidate
       rescue Legistar::Client::Error, Faraday::ConnectionFailed, Faraday::TimeoutError, Faraday::SSLError
         offline = true
-        browser[number] = id
+        browser[number] = candidate
       end
       check_access! if browser.any?
       browser
@@ -42,16 +50,17 @@ module Legislation
 
     private
 
-    def staged?(number)
+    def staged_state(number)
       path = @directory.join("#{number}.pdf")
-      return false unless path.exist?
+      return :protected if path.symlink?
+      return :missing unless path.exist?
 
-      receipt = path.sub_ext(".api.sha256")
-      return true unless path.file? && receipt.file? && !path.symlink? && !receipt.symlink?
-      return true if path.size > BillPdfCache::MAX_SHARED_PDF_BYTES
+      digest = BaltimoreReaders.api_pdf_digest(path)
+      return :protected unless digest
 
-      bytes = path.binread
-      BillPdfCache.shareable?(bytes) || receipt.binread(65) != Digest::SHA256.hexdigest(bytes)
+      BillPdfCache.shareable?(path.binread) ? :protected : digest
+    rescue Errno::ENOENT, Errno::EISDIR
+      :protected
     end
 
     def check_access!
@@ -59,13 +68,14 @@ module Legislation
       raise ProviderGate::Deferred, "Legistar requests paused until #{status[:retry_at]}" if status[:health] == "paused"
     end
 
-    def save_reader(number, id)
+    def save_reader(number, id, replace_digest)
       rows = @client.matter_attachments(id)
       raise Legistar::Client::ParseError, "Expected a list of attachments" unless rows.is_a?(Array)
 
-      links = Hash.new { |hash, rank| hash[rank] = Set.new } #: Hash[Integer, Set[String]]
+      links = {} #: Hash[Integer, Array[[String, String?, String]]]
       rows.each do |row|
         next unless row.is_a?(Hash)
+        next unless Legistar::AttachmentUrl.public_pdf_attachment?(row, tenant: Legistar::Client::DEFAULT_CLIENT)
 
         label = row["MatterAttachmentName"].to_s.strip
         match = /\A(?:CCB[- ]+)?#{Regexp.escape(number)}[~\s-]+(1st|2nd|3rd)\s+reader(?:\.pdf)?\z/i.match(label)
@@ -74,16 +84,29 @@ module Legislation
         url = row["MatterAttachmentHyperlink"]
         next unless url.is_a?(String) && url.match?(%r{\Ahttps://baltimore\.legistar1\.com/baltimore/attachments/[\w-]+\.pdf\z}i)
 
-        links[match[1].to_s.to_i].add(url)
+        filename = Paths.upstream_file_name(row["MatterAttachmentFileName"])
+        links.fetch(match[1].to_s.to_i) { |rank| links[rank] = [] } << [url, filename, LegistarBillCache.fingerprint(row)]
       end
       rank = links.keys.max
-      return false unless rank && links.fetch(rank).size == 1
+      return false unless rank
 
-      url = links.fetch(rank).first.to_s
+      candidates = links.fetch(rank)
+      urls = candidates.map(&:first).uniq
+      return false unless urls.size == 1
+
+      url = urls.first.to_s
+      revisions = candidates.map(&:last).uniq.sort
+      filename = candidates.fetch(0)[1]
+      if revisions.one? && filename
+        key = LegistarBillCache.pdf_key({
+          external_id: number, matter_id: id, pdf_url: url, pdf_filename: filename,
+          legistar_discovery: {attachment: revisions.first}
+        })
+      end
       valid_pdf = ->(body) { BillPdfCache.shareable?(body) }
       bytes = SharedBillAssets.fetch(
-        kind: "reader",
-        key: url,
+        kind: key ? "pdf" : "reader",
+        key: key ? "public/#{key}" : ["public", id, number, url, revisions].to_json,
         ttl: 24.hours.to_i,
         provider: "legistar",
         validate: valid_pdf,
@@ -92,8 +115,16 @@ module Legislation
       return false unless bytes && valid_pdf.call(bytes)
 
       pdf = @directory.join("#{number}.pdf")
-      AtomicWrite.write(pdf) { |path| path.binwrite(bytes) }
-      AtomicWrite.write(pdf.sub_ext(".api.sha256")) { |path| path.write(Digest::SHA256.hexdigest(bytes)) }
+      begin
+        AtomicWrite.write(pdf) do |path|
+          path.binwrite(bytes)
+          raise Errno::EEXIST unless staged_state(number) == (replace_digest || :missing)
+        end
+      rescue Errno::EEXIST
+        return false
+      end
+      digest = Digest::SHA256.hexdigest(bytes)
+      AtomicWrite.write(pdf.sub_ext(".api.sha256")) { |path| path.write("#{BaltimoreReaders::PUBLIC_RECEIPT_PREFIX}#{digest}") }
       true
     end
 
@@ -103,7 +134,7 @@ module Legislation
         raise Legistar::Client::HttpError.new(status: response.status, path: "reader PDF")
       end
 
-      response.body.to_s
+      response.body.to_s if Legistar::AttachmentUrl.public_pdf?(response.env.url.to_s, tenant: Legistar::Client::DEFAULT_CLIENT)
     end
   end
 end

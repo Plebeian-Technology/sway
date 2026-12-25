@@ -19,11 +19,11 @@ namespace :legislation do
       dir = Rails.root.join("tmp", "baltimore-readers")
       dir.mkpath
       missing = Legislation::BaltimoreReaders.new(dir).missing
-      pending = missing.reject { |number, _| dir.join("#{number}.pdf").exist? }
-      browser = Legislation::BaltimoreReaderApi.new(dir).fetch(pending)
+      pending_count = 0
+      browser = Legislation::BaltimoreReaderApi.new(dir).fetch(missing) { |count| pending_count = count }
       Legislation::AtomicWrite.write(dir.join("browser.json")) { |path| path.write(JSON.generate(browser)) }
-      count = [pending.size, Legislation::BaltimoreReaderApi::BATCH_LIMIT].min
-      puts "#{count - browser.size} API downloads, #{browser.size} browser lookups, #{pending.size - count} left for later"
+      count = [pending_count, Legislation::BaltimoreReaderApi::BATCH_LIMIT].min
+      puts "#{count - browser.size} API downloads, #{browser.size} browser lookups, #{pending_count - count} left for later"
     rescue Legistar::Client::HttpError => e
       abort "Legistar HTTP #{e.status}. Stopping both sources. Check provider access before retrying."
     rescue Legislation::ProviderGate::Deferred => e

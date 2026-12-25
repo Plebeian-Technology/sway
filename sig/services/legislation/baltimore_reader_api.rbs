@@ -1,18 +1,20 @@
 module Legislation
   class BaltimoreReaderApi
+    type staged_state = :missing | :protected | String
+    type browser_candidate = { id: Integer, replace_sha256: String? }
     BATCH_LIMIT: Integer
     @directory: Pathname
     @client: Legistar::Client
     @download: Legistar::AttachmentFetch
 
     def initialize: (Pathname directory) -> void
-    def fetch: (Hash[String, Integer] missing) -> Hash[String, Integer]
+    def fetch: (Hash[String, Integer] missing) ?{ (Integer) -> void } -> Hash[String, browser_candidate]
 
     private
 
-    def staged?: (String number) -> bool
+    def staged_state: (String number) -> staged_state
     def check_access!: () -> void
-    def save_reader: (String number, Integer id) -> bool
-    def download_reader: (String url) -> String
+    def save_reader: (String number, Integer id, String? replace_digest) -> bool
+    def download_reader: (String url) -> String?
   end
 end
