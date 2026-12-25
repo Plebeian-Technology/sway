@@ -124,7 +124,7 @@ export default function AddressScreen() {
         return refresh();
     };
 
-    const finishAddressSave = async () => {
+    const finishAddressSave = async (submittedForm?: AddressForm) => {
         setNotLocatedMessage(null);
         if (isOnboarding) inviteAttribution.clear();
         const loaded = await clearCachesAndRefresh();
@@ -132,7 +132,14 @@ export default function AddressScreen() {
             setSavedButNotLoaded(true);
             return;
         }
-        if (mounted.current && nav.isFocused() && nav.canGoBack()) nav.goBack();
+        if (!mounted.current) return;
+        if (nav.isFocused() && nav.canGoBack()) {
+            nav.goBack();
+        } else if (loaded && submittedForm) {
+            setForm((current) =>
+                current === submittedForm ? { ...current, latitude: null, longitude: null, place_types: [] } : current,
+            );
+        }
     };
 
     const submitForm = async (toSubmit: AddressForm) => {
@@ -164,7 +171,7 @@ export default function AddressScreen() {
                 setShowManual(true);
                 return;
             }
-            await finishAddressSave();
+            await finishAddressSave(toSubmit);
         } catch (e) {
             // @lat: [[mobile-auth-and-onboarding-flow#AddressScreen#Why an onboarding failure that may have saved the address reloads the account first]]
             const confirmationRequired = e instanceof ApiRequestError && e.code === "confirmation_required";
