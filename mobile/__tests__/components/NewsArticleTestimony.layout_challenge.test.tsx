@@ -881,7 +881,7 @@ describe("NewsArticleTestimony Layout & Volumetric Challenge Suite", () => {
 
             const ORDER_BY_TAB = {
                 "tab-bill": ["botm-hero", "bill-summary-section"],
-                "tab-votes": ["vote-panel", "bill-score-bar", "district-votes-panel", "take-next-step"],
+                "tab-votes": ["vote-recap", "bill-score-bar", "district-votes-panel", "take-next-step"],
                 "tab-summaries": ["related-news-articles", "org-positions-section"],
             };
 
