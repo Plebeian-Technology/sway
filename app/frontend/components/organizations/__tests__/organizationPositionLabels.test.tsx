@@ -6,7 +6,12 @@ vi.mock("@inertiajs/react", () => ({
     usePage: () => ({ props: { user: null } }),
     // Named `function usePoll` so the rules-of-hooks linter treats the mock as a hook.
     usePoll: function usePoll() {},
-    router: { get: vi.fn<() => void>(), put: vi.fn<() => void>(), delete: vi.fn<() => void>() },
+    router: {
+        get: vi.fn<() => void>(),
+        put: vi.fn<() => void>(),
+        delete: vi.fn<() => void>(),
+        on: () => vi.fn<() => void>(),
+    },
     Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
 
