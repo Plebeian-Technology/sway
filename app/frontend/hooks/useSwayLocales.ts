@@ -18,6 +18,8 @@ export const useAdminSwayLocaleOptions = () => usePage<sway.IPageProps>().props.
 
 export interface ISwayLocaleSwitchHandlers {
     onError?: () => void;
+    updateParams?: (params: URLSearchParams) => void;
+    preserveState?: boolean;
 }
 
 export const useSwayLocale = (
@@ -52,6 +54,7 @@ export const useSwayLocale = (
             }
 
             params.set("sway_locale_id", String(swayLocaleId));
+            handlers?.updateParams?.(params);
 
             // @lat: [[hover-prefetch-links#Why jurisdiction switching flushes the prefetch cache]]
             router.flushAll?.();
@@ -61,7 +64,7 @@ export const useSwayLocale = (
                 {
                     // @lat: [[query-parameter-navigation-carry#The cleared-on-purpose signal]]
                     only: refreshProps,
-                    preserveState: Boolean(refreshProps),
+                    preserveState: handlers?.preserveState ?? Boolean(refreshProps),
                     // @lat: [[query-parameter-navigation-carry#The cleared-on-purpose signal]]
                     replace: true,
                     onStart: () => setPendingSwayLocaleId(swayLocaleId),

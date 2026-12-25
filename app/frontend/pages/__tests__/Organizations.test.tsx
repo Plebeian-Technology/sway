@@ -1,32 +1,37 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { sway } from "sway";
 
 import { PARITY_COPY } from "app/frontend/sway_constants/parityCopy";
 
-const getSwayLocaleMock = vi.fn<(swayLocaleId: number) => void>();
-const routerGetMock = vi.fn<(url: string, data: object, options: { only?: string[] }) => void>();
+interface IVisitOptions {
+    only?: string[];
+    preserveState?: boolean;
+    onStart?: () => void;
+    onFinish?: () => void;
+}
+
+const routerGetMock = vi.fn<(url: string, data: object, options: IVisitOptions) => void>();
 
 vi.mock("@inertiajs/react", () => ({
     Link: ({ href, children }: React.ComponentProps<"a">) => <a href={href}>{children}</a>,
-    usePage: () => ({ props: { user: null } }),
+    usePage: () => ({
+        props: {
+            user: null,
+            sway_locale: { id: 1, name: "baltimore-maryland-united_states" },
+            sway_locales: [
+                { id: 1, name: "baltimore-maryland-united_states" },
+                { id: 2, name: "maryland-maryland-united_states" },
+            ],
+            sway_locale_options: [
+                { value: 1, label: "Baltimore" },
+                { value: 2, label: "Maryland" },
+            ],
+        },
+    }),
     // Named `function usePoll` so the rules-of-hooks linter treats the mock as a hook.
     usePoll: function usePoll() {},
-    router: { get: (url: string, data: object, options: { only?: string[] }) => routerGetMock(url, data, options) },
-}));
-
-vi.mock("app/frontend/hooks/useSwayLocales", () => ({
-    useSwayLocale: () => [{ id: 1, name: "baltimore-maryland-united_states" }, getSwayLocaleMock, undefined],
-    useSwayLocales: () => ({
-        sway_locales: [
-            { id: 1, name: "baltimore-maryland-united_states" },
-            { id: 2, name: "maryland-maryland-united_states" },
-        ],
-        options: [
-            { value: 1, label: "Baltimore" },
-            { value: 2, label: "Maryland" },
-        ],
-    }),
+    router: { get: (url: string, data: object, options: IVisitOptions) => routerGetMock(url, data, options) },
 }));
 
 vi.mock("app/frontend/components/organizations/OrganizationCard", () => ({
@@ -50,7 +55,6 @@ import { isQueryParamCleared, stripClearedQueryParams } from "app/frontend/sway_
 
 afterEach(() => {
     cleanup();
-    getSwayLocaleMock.mockClear();
     routerGetMock.mockClear();
     vi.useRealTimers();
     window.history.replaceState({}, "", "/");
@@ -111,7 +115,7 @@ describe("Organizations — locale picker", () => {
 
         fireEvent.change(screen.getByLabelText("Locale"), { target: { value: "2" } });
 
-        expect(getSwayLocaleMock).toHaveBeenCalledWith(2);
+        expect(routerGetMock.mock.calls[0][0]).toBe("/?sway_locale_id=2");
     });
 
     it("says no organizations were found for the selected locale when the list is empty", () => {
@@ -140,6 +144,62 @@ describe("Organizations — name search", () => {
         );
 
         expect((screen.getByLabelText("Search organizations") as HTMLInputElement).value).toBe("hous");
+    });
+
+    it("carries a pending search into the locale visit without a second visit", () => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1");
+        render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
+
+        fireEvent.change(screen.getByLabelText("Search organizations"), { target: { value: " hous " } });
+        fireEvent.change(screen.getByLabelText("Locale"), { target: { value: "2" } });
+        vi.advanceTimersByTime(400);
+
+        const { params } = lastNavigation();
+        expect(params.get("sway_locale_id")).toBe("2");
+        expect(params.get("org_search")).toBe("hous");
+    });
+
+    it("carries a pending clear into the locale visit", () => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1&org_search=hous");
+        render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
+
+        fireEvent.change(screen.getByLabelText("Search organizations"), { target: { value: "" } });
+        fireEvent.change(screen.getByLabelText("Locale"), { target: { value: "2" } });
+        vi.advanceTimersByTime(400);
+
+        const { url, params } = lastNavigation();
+        expect(isQueryParamCleared(params, "org_search")).toBe(true);
+        expect(stripClearedQueryParams(url)).toBe("/public/organizations?sway_locale_id=2");
+    });
+
+    it("keeps a new search draft while the locale visit is in flight", async () => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1");
+        render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
+
+        fireEvent.change(screen.getByLabelText("Locale"), { target: { value: "2" } });
+        const { url, options } = lastNavigation();
+        act(() => options.onStart?.());
+        fireEvent.change(screen.getByLabelText("Search organizations"), { target: { value: "hous" } });
+        await act(async () => {
+            vi.advanceTimersByTime(400);
+        });
+
+        expect(routerGetMock).toHaveBeenCalledTimes(1);
+        expect(options.preserveState).toBe(true);
+        expect(screen.getByLabelText("Search organizations")).toHaveValue("hous");
+
+        window.history.replaceState({}, "", url);
+        act(() => options.onFinish?.());
+        await act(async () => {
+            vi.advanceTimersByTime(400);
+        });
+
+        expect(routerGetMock).toHaveBeenCalledTimes(2);
+        const [searchUrl] = routerGetMock.mock.calls[1];
+        expect(searchUrl).toBe("/public/organizations?sway_locale_id=2&org_search=hous");
     });
 
     it("writes org_search to the address after a pause, keeps the locale and reloads only the list props", () => {

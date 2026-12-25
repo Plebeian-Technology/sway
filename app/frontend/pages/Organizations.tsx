@@ -53,10 +53,16 @@ const Organizations: React.FC<IProps> = ({
     // @lat: [[public-organizations-endpoint#What a signed-out reader is never sent]]
     const { props } = usePage<sway.IPageProps>();
     const isSignedIn = Boolean(props.user?.id);
-    const { value: searchValue, onChange: searchOrganizations } = useDebouncedUrlSearch({
+    // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
+    const {
+        value: searchValue,
+        onChange: searchOrganizations,
+        applyDraftToParams,
+    } = useDebouncedUrlSearch({
         param: "org_search",
         only: SEARCH_RELOAD_PROPS,
         errorTitle: "Could not search the organizations.",
+        paused: pendingSwayLocaleId !== undefined,
     });
     const appliedSearch = applied_filters?.org_search;
     // @lat: [[public-organizations-endpoint#Why the web list defaults to the current locale and JSON does not]]
@@ -86,7 +92,7 @@ const Organizations: React.FC<IProps> = ({
                     id="organizations-locale"
                     options={options}
                     value={pendingSwayLocaleId ?? selectedSwayLocaleId}
-                    onChange={getSwayLocale}
+                    onChange={(id) => getSwayLocale(id, { updateParams: applyDraftToParams, preserveState: true })}
                     className="min-w-0 flex-1"
                 />
             </div>

@@ -11,6 +11,7 @@ interface IDebouncedUrlSearchConfig {
     param: string;
     legacyAliases?: string[];
     debounceMs?: number;
+    paused?: boolean;
 }
 
 // @lat: [[query-parameter-navigation-carry#The cleared-on-purpose signal]]
@@ -25,6 +26,7 @@ export const useDebouncedUrlSearch = ({
     param,
     legacyAliases = [],
     debounceMs = DEFAULT_SEARCH_DEBOUNCE_MS,
+    paused = false,
 }: IDebouncedUrlSearchConfig) => {
     const committed = (() => {
         if (typeof window === "undefined") return "";
@@ -51,46 +53,71 @@ export const useDebouncedUrlSearch = ({
     }
     const value = draft ?? committed;
 
-    // @lat: [[query-parameter-navigation-carry#The cleared-on-purpose signal]]
+    // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
+    const pendingVisitRef = useRef<(() => void) | null>(null);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    useEffect(
-        () => () => {
-            if (timerRef.current !== null) {
-                clearTimeout(timerRef.current);
+    const cancelTimer = useCallback(() => {
+        if (timerRef.current !== null) {
+            clearTimeout(timerRef.current);
+            timerRef.current = null;
+        }
+    }, []);
+
+    const scheduleVisit = useCallback(() => {
+        cancelTimer();
+        timerRef.current = setTimeout(() => {
+            timerRef.current = null;
+            const visit = pendingVisitRef.current;
+            pendingVisitRef.current = null;
+            visit?.();
+        }, debounceMs);
+    }, [cancelTimer, debounceMs]);
+
+    useEffect(() => {
+        if (!paused && pendingVisitRef.current) scheduleVisit();
+        return cancelTimer;
+    }, [paused, cancelTimer, scheduleVisit]);
+
+    // @lat: [[query-parameter-navigation-carry#The cleared-on-purpose signal]]
+    const writeSearchParams = useCallback(
+        (params: URLSearchParams, term: string) => {
+            const trimmed = term.trim();
+            if (trimmed) {
+                params.set(param, trimmed);
+            } else {
+                setQueryParamCleared(params, param);
             }
+            legacyAliases.forEach((alias) => {
+                if (params.has(alias)) {
+                    setQueryParamCleared(params, alias);
+                } else {
+                    params.delete(alias);
+                }
+            });
         },
-        [],
+        [param, legacyAliases],
     );
 
     const onChange = useCallback(
         (term: string) => {
             setDraft(term);
-
-            if (timerRef.current !== null) clearTimeout(timerRef.current);
-            timerRef.current = setTimeout(() => {
-                timerRef.current = null;
-                const trimmed = term.trim();
-                navigateWithParams(
-                    (params) => {
-                        if (trimmed) {
-                            params.set(param, trimmed);
-                        } else {
-                            setQueryParamCleared(params, param);
-                        }
-                        legacyAliases.forEach((alias) => {
-                            if (params.has(alias)) {
-                                setQueryParamCleared(params, alias);
-                            } else {
-                                params.delete(alias);
-                            }
-                        });
-                    },
-                    { only, resetParams, reset, errorTitle },
-                );
-            }, debounceMs);
+            pendingVisitRef.current = () =>
+                navigateWithParams((params) => writeSearchParams(params, term), {
+                    only,
+                    resetParams,
+                    reset,
+                    errorTitle,
+                });
+            if (!paused) scheduleVisit();
         },
-        [param, legacyAliases, debounceMs, only, resetParams, reset, errorTitle],
+        [writeSearchParams, only, resetParams, reset, errorTitle, paused, scheduleVisit],
     );
 
-    return { value, onChange };
+    const applyDraftToParams = (params: URLSearchParams) => {
+        cancelTimer();
+        pendingVisitRef.current = null;
+        if (draft !== null) writeSearchParams(params, draft);
+    };
+
+    return { value, onChange, applyDraftToParams };
 };
