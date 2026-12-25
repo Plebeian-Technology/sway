@@ -1,263 +1,169 @@
-[![Twitter](https://img.shields.io/twitter/follow/Sway_Vote?label=Follow%20Sway&style=social)](https://twitter.com/Sway_Vote)
-[![Patreon](https://img.shields.io/badge/Patreon-contribute-yellow.svg)](https://patreon.com/sway_vote)
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.en.html)
+# Sway
 
-<p align="center" width="100%">
-    <img width="33%" src="public/images/Sway3.png">
+<p align="center">
+    <img alt="Sway" width="33%" src="public/images/Sway3.png">
 </p>
 
-Remember in November - [https://sway.vote](https://sway.vote)
+## [Remember in November](https://sway.vote)
 
-<p align="center" width="100%">
-    <img alt="Bill of the Month — vote on the same legislation as your representatives" src="screenshots/bill-of-the-week.png" width="49%">
-    <img alt="Representatives — see how your representatives' votes compare with yours" src="screenshots/legislators.png" width="49%">
-</p>
+Sway helps you influence legislation between elections and remember how your representatives voted when you go to the polls. It's free, open source and ad-free.
 
-## What is Sway
+**Understand. Influence. Remember.**
 
-Sway is a platform for engaging in the democratic process. With Sway, you can directly influence your elected representatives by voting on the same legislation that they do.
+- **Understand** a bill by reading its summary, checking the original text and seeing where organizations stand.
+- **Influence** your representatives before they vote. Vote For or Against the bill on Sway, then email your representatives to ask them to vote with you.
+- **Remember** how often you agreed. Compare your votes with each representative's record for a single term or across terms. An abstention or missing vote doesn't count as a disagreement.
 
-Sway was created to solve two problems of democracy:
+[Try Sway](https://sway.vote) · [Account and privacy](#account-and-privacy) · [Coverage and data sources](#coverage-and-data-sources) · [Contribute](#participating) · [Run locally](#development) · [Get help](#getting-help)
 
-1. Years can pass between elections that decide who will represent you.
+## Account and privacy
 
-2. Keeping track of how well your representatives have represented you can be difficult.
+You can read bills and preview the Bill of the Month without an account. **Casting a vote adds it to Sway's tally. Emailing your representatives is a separate choice.** Once Sway records your vote, you can't change it. Your representatives cast their own votes in the legislature.
 
-Because of these difficulties, it can be challenging to hold elected representatives accountable for their actions.
+### What does Sway need to know about me?
 
-## How Sway Is Built
+**Do I need to give my name or email to vote?** No. Registration uses a phone number, a passkey and a home address. To send email through Sway, you also need a name and a verified email address. The [message](app/services/legislator_email_text.rb) includes your name, address when available and your vote if you've cast one. Your representatives can reply directly to you.
 
-Sway is a Ruby on Rails application with a React front end, joined by [Inertia.js](https://inertia-rails.dev) — Rails controllers pass props directly to React pages, with no separate JSON API or client-side router. Data lives in SQLite. Users sign in with passkeys (WebAuthn) after a one-time SMS verification, and vote tallies sync in real time over ActionCable. Production runs on [Kamal](https://kamal-deploy.org) with Docker.
+**How does Sway limit duplicate votes?** Twilio verifies access to a phone number by text. Sway keeps the number and allows one account per number. This limits duplicate accounts, though one person can have several numbers. You sign in with a passkey. SMS alerts are optional.
 
-The repository also contains:
+**Does Sway keep my address after finding my district?** Yes. Sway keeps the address and available coordinates so it can retry lookups and update representative assignments. Address search and geocoding can send address details to Nominatim or Google. District lookup can send coordinates to Open States and the U.S. Census Bureau. A district match tells Sway which district contains the address. Residency and voter registration are self-reported.
 
-- [`mobile/`](/mobile) — an [Expo](https://expo.dev) React Native app for iOS and Android that consumes the same backend.
-- [`legislation/`](/legislation) — runtime artifacts (fetched bills, hearing PDFs, law text) produced by the legislation pipeline, which runs natively in Rails (`app/services/legislation/`, `app/services/legistar/`).
+**Can Sway connect my votes to me?** Yes. To enforce one vote per account per bill, Sway needs to know whether you've already voted on that bill. It also keeps [how you voted](app/models/user_vote.rb) with your account so you can see your history and [agreement with representatives](lat.md/explanation/scores-and-agreement.md) across devices.
 
-## Table of Contents
+**What can other readers see?** Sway shows [rounded percentages](lat.md/explanation/voter-privacy-threshold.md) for votes For and Against a bill across a jurisdiction or within a district. It hides the split when fewer than ten people in that group voted or everyone voted the same way.
 
-- [Participating](#participating)
-- [Adding Your City, Region, or Country](#adding-your-city-region-or-country)
-    - [Supported Locales](#supported-locales)
-    - [Onboarding a New Locale](#onboarding-a-new-locale)
-- [Development](#development)
-    - [Prerequisites](#prerequisites)
-    - [Environment Variables](#environment-variables)
-    - [Running Sway](#running-sway)
-    - [Resetting the Database](#resetting-the-database)
-    - [Gotchas](#gotchas)
-    - [Testing](#testing)
-- [Operations](#operations)
-- [Getting Help](#getting-help)
-- [Data Sources](#data-sources)
-- [Copyright / License](#copyright--license)
+**What happens if I choose a vote before signing in?** On the web, Sway receives the choice and saves it in an encrypted browser cookie for up to 24 hours. Signing in or finishing registration can cast that vote automatically. Mobile preview keeps the choice in memory and asks you to submit it after sign-in. [How preview voting works](lat.md/explanation/low-friction-voting.md)
+
+**What else is linked to my account?** Sway stores the organizations you follow, notification preferences and recent sign-in IP addresses. It also tracks sign-up steps and referrals using a visitor identifier that can be linked to your account. On the web, [sign-up analytics](app/frontend/components/bill/hooks/useCastUserVote.ts) can include the bill and how you voted.
+
+**Can I delete my account?** Yes. Use **Delete Account** in your profile on the web or in the mobile app. Deleting your account removes your saved votes and agreement history. Sway also [checks daily for deactivated numbers](app/jobs/on_deactivated_phone_delete_user_job.rb) and deletes matching accounts.
+
+[Privacy policy](https://sway.vote/privacy) · [SMS terms](https://sway.vote/sms) · [How Sway encrypts personal details](lat.md/explanation/personal-detail-encryption.md)
+
+## Coverage and data sources
+
+The [jurisdiction settings](config/sway_locales) specify where Sway gets bills, votes and lists of representatives. Coverage varies by jurisdiction.
+
+| Jurisdiction | Legislation and votes | Representatives |
+| --- | --- | --- |
+| [Baltimore City](config/sway_locales/baltimore-maryland-united_states.yml) | Legistar | Locally maintained roster |
+| [Annapolis](config/sway_locales/annapolis-maryland-united_states.yml) | Legistar for bills, manually entered votes | Locally maintained roster |
+| [Maryland](config/sway_locales/maryland-maryland-united_states.yml) | Maryland General Assembly | Open States |
+| [U.S. Congress](config/sway_locales/congress-congress-united_states.yml) | Congress.gov | Congress.gov |
 
 ## Participating
 
-Sway is free to use and open source, and it always will be. We do not run ads.
+You can help research a Bill of the Month, check a summary against the bill text, collect representative data, improve the design or write documentation. You can also [support Sway on Patreon](https://patreon.com/sway_vote).
 
-Sway relies on people like you, and code is not the only way to help. Researching and summarizing a Bill of the Month, gathering legislator data for a new locale, design, and documentation all move Sway forward.
+See the [contributing guide](CONTRIBUTING.md) for the host tools and pull request process. For changes larger than a small fix, [open an issue](https://github.com/Plebeian-Technology/sway/issues) first.
 
-To contribute code or documentation, see our [contributing guide](/CONTRIBUTING.md).
+### Adding a jurisdiction
 
-tl;dr
+Start with the [locale onboarding guide](lat.md/how-to/add-a-sway-locale.md) and [provider requirements](lat.md/reference/locale-extension.md). Sway currently matches addresses to U.S. cities, states and congressional districts.
 
-- Create an issue.
-- Fork this repo.
-- Update code as needed.
-- Open a pull request with your changes linked to the aforementioned issue.
+A proposal should identify sources for legislation, votes, district boundaries and representatives, plus someone who can maintain the data and select a Bill of the Month. For a city, see the [configuration template](config/sway_locales/locale.example.yml), [Baltimore roster](db/seeds/data/united_states/maryland/baltimore/legislators.json) and [district boundaries](storage/geojson/baltimore-maryland-united_states.geojson). Flag artwork is optional.
 
-## Adding Your City, Region, or Country
+## How Sway is built
 
-Sway can be extended to new SwayLocales, but adding a functional locale currently requires seed data, Ruby configuration and compatible data providers. The existing address-matching model supports US cities, states and Congress; other geographic tiers need additional implementation.
+Ruby on Rails serves React pages through [Inertia.js](https://inertia-rails.dev). The [Expo React Native app](mobile/README.md) for iOS and Android uses the same Rails backend through [JSON endpoints](config/routes.rb). SQLite stores application data, Solid Queue runs background jobs and Action Cable sends score updates.
 
-### Supported Locales
-
-- Baltimore City, Maryland, United States - `baltimore-maryland-united_states`
-- The State of Maryland, United States - `maryland-maryland-united_states`
-- United States Congress - `congress-congress-united_states`
-
-### Onboarding a New Locale
-
-Follow the [current locale onboarding procedure](lat.md/how-to/add-a-sway-locale.md) for the required configuration and verification steps. The [extension reference](lat.md/reference/locale-extension.md) lists provider limitations. The files below are contribution inputs, not a complete installation procedure; flag artwork is optional.
-
-To add a new locale, create a new [Issue](https://github.com/Plebeian-Technology/sway/issues), label it as `locale`, and include the files below:
-
-- An SVG image avatar for the locale, usually a flag representing that municipality. See [/public/images/flags/baltimore-maryland-united_states.svg](/public/images/flags/baltimore-maryland-united_states.svg) as an example. Wikipedia and Twitter are good sources to get these from.
-
-- A `.geojson` file named `<city>-<region>-<country>.geojson` with locations of each district corresponding to the respective legislator. For example, GeoJSON data for Baltimore City can be found [here](https://data.baltimorecity.gov/datasets/council-district-2021) - other cities may have similar sources.
-
-- A `legislators.json` file to add and/or update the locale's Legislators. For an example of the file structure, see [the Baltimore legislators.json file](/db/seeds/data/united_states/maryland/baltimore/legislators.json).
-
-Adding new [Bills](/app/models/bill.rb), [Organizations](/app/models/organization.rb) and [LegislatorVotes](/app/models/legislator_vote.rb) requires administrative access to Sway. More important, it requires a commitment to selecting, researching, and summarizing a [Bill of the Month](/app/controllers/bill_of_the_month_controller.rb) each month for your Sway locale.
-
-Existing seed files can be downloaded from Sway using `gsutil`:
-
-```zsh
-mkdir -p storage && gsutil -m cp -r \
-  "gs://${SWAY_GCS_BUCKET_ASSETS}/seeds" \
-  storage/.
-```
-
-Once the above have been assembled, we will work with you to get them into Sway!
-
----
+The [legislation pipeline](app/services/legislation) runs in Rails. It writes downloaded bills, hearing PDFs and law text to a local `legislation/` directory.
 
 ## Development
 
-The dev environment runs entirely under Docker via [`dip`](https://github.com/bibendi/dip). The SQLite databases live in the `sway_storage` Docker named volume — running Rails directly on the host hits a different (empty) `storage/` dir and is blocked at boot (see `config/boot.rb`). Use `dip run rails …`, never host `bin/rails`.
+Rails and SQLite run in Docker through [dip](https://github.com/bibendi/dip). Some tests, linters and type checks run on the host. Install Docker with Compose, dip, [mkcert](https://github.com/FiloSottile/mkcert) and the [contributor tools](CONTRIBUTING.md#contributor-host-toolchain).
 
-### Prerequisites
+### First-time setup
 
-- Docker ([OrbStack](https://orbstack.dev) or Docker Desktop on macOS)
-- [`dip`](https://github.com/bibendi/dip)
-- [`mkcert`](https://github.com/FiloSottile/mkcert) — provisioning generates the local TLS certs that Caddy serves
-- `config/master.key` — the Rails master key, never committed. Keep it in any secret store you trust. `config/credentials.yml.enc` is encrypted with it, and development reads no Rails credentials, so a fresh key is all you need:
+From the repository root, prepare local configuration. These commands preserve existing files. The development scripts require a local master key. A newly generated key cannot decrypt the repository's encrypted credentials.
 
-```zsh
-openssl rand -hex 16 > config/master.key
+```sh
+test -f config/master.key || (umask 077 && openssl rand -hex 16 > config/master.key)
+test -f deploy/config/sway.env || cp deploy/config/sway.env.example deploy/config/sway.env
+test -f .env.development || cp .env.development.example .env.development
+test -f .env.test || cp .env.test.example .env.test
+test -f .env.preview || cp .env.preview.example .env.preview
 ```
 
-- `deploy/config/sway.env` — your own installation's values (hosts, buckets, disk paths). Copy the template; its placeholder values are enough for development, and only a real deploy needs real ones. Rails refuses to boot without the file:
+Keep the placeholder deployment values for local use. In each environment file, fill in the required settings. Generate a separate `API_KEY_HMAC_SECRET_KEY` for each environment with `openssl rand -hex 32`. Keep these files out of Git.
 
-```zsh
-cp deploy/config/sway.env.example deploy/config/sway.env
-```
+- Leave `SKIP_PHONE_VERIFICATION=1` in development to test registration without sending an SMS. Use test data, including a U.S. phone number in a valid format. You'll still need a passkey and an address.
+- `GOOGLE_MAPS_API_KEY` enables Google geocoding and address search fallback. `OPEN_STATES_API_KEY` lets registration look up Maryland representatives. `CONGRESS_GOV_API_KEY` enables Congress.gov data requests.
 
-- Production secrets — a deploy reads them from a secret store through Kamal. Bitwarden is the default, not a requirement: set `SWAY_SECRETS_ADAPTER` in `.env.kamal` to any Kamal adapter (1Password, LastPass, AWS, GCP, Doppler, Passbolt, Enpass, Bitwarden Secrets Manager), or to `env` to read plain environment variables. See `lat.md/how-to/use-your-own-secret-store.md`. Development needs none of this.
+**Provisioning drops and recreates the development, test and preview databases.** Run it for a new installation or an intentional rebuild. It also builds images, generates local TLS certificates and seeds jurisdictions and legislators. Bills are optional.
 
-### Environment Variables
-
-Copy the example file, then fill in values. Each key is documented inline, and only the keys marked required are needed to boot and seed:
-
-```zsh
-cp .env.development.example .env.development
-cp .env.test.example .env.test
-cp .env.preview.example .env.preview
-```
-
-A few notes:
-
-- **You do not need Twilio.** Leave `SKIP_PHONE_VERIFICATION=1` set and any SMS verification code is accepted during registration.
-- `GOOGLE_MAPS_API_KEY` is needed to complete a registration — Sway geocodes your address to find your representatives.
-- `CONGRESS_GOV_API_KEY` and `OPEN_STATES_API_KEY` are needed only when seeding or refreshing legislative data.
-
-### Running Sway
-
-Provision first — build the images, create the development and test databases, and generate the TLS certs:
-
-```zsh
+```sh
 dip provision
 ```
 
-No bills are seeded during provision; bill seeding is opt-in (see [Resetting the Database](#resetting-the-database)).
+### Running Sway
 
-Then start the stack:
-
-```zsh
-dip run dev          # rails + vite + caddy + jobs + cloudflared
+```sh
+dip run dev
 ```
 
-and open [https://localhost:3333](https://localhost:3333) (Caddy terminates TLS and proxies to Rails `:3000` / Vite `:3036`).
+Open [https://localhost:3333](https://localhost:3333). Keep port 3333 free for Caddy. The stack includes Rails, Vite, background workers and a local error collector. After changing a job or code it calls, let active work finish and run `dip compose restart jobs`.
 
-The web server reloads Ruby edits automatically. The development worker keeps
-its code loaded. After editing a job or code it calls, let any active pipeline
-finish, then run `dip compose restart jobs` before testing the change.
+The databases live in the `sway_storage` Docker volume. Run Rails through dip so it sees the same files as the web server.
 
-One-off commands also go through dip:
-
-```zsh
-dip run rails c                        # console
+```sh
+dip run rails c
 dip run rails db:migrate
-dip run bundle exec rake <task>
+dip run bundle exec rake -T sway
 ```
 
-### Optional: Your Own Cloudflare Tunnel
+### Seeding bills and resetting the database
 
-Most work needs nothing here — `https://localhost:3333` is enough. A tunnel gives your dev server a public HTTPS hostname, which you need to test on a physical phone or against the Expo app, since passkeys will not work across a plain LAN address.
+The Baltimore bill pipeline fetches legislation and hearing documents, then asks a local llama.cpp server for summaries. Start `llama-server` on the host first. The default endpoint from Docker is `http://host.docker.internal:8888/v1`.
 
-To use your own:
+```sh
+dip run rails db:seed:bills
+```
 
-1. In your Cloudflare account, create a tunnel and add a public hostname routed to `https://caddy:3333`, with TLS verification disabled (Caddy serves a local mkcert certificate).
-2. Save the tunnel token to `config/cloudflared.key` — the file is gitignored, so your token stays yours.
-3. Export your hostname before starting the stack:
+For the full sequence, use `dip run rails seed`. It runs the base seeds, seeds bills, recomputes scores and checks registration for each jurisdiction. Seed milestones appear in the terminal. For details, see `log/development.log`.
 
-```zsh
+**`dip run rails db:reset` erases local accounts and votes.** It reloads the base seeds without running the bill pipeline. Register a fresh passkey after a reset.
+
+### Optional Cloudflare Tunnel
+
+For a public HTTPS hostname during device testing, route your tunnel to `https://caddy:3333` and configure it for Caddy's local certificate. Save the token in the ignored `config/cloudflared.key` file or export `CLOUDFLARED_DEV_TOKEN`. Start the stack with your hostname in the shell so Compose can configure Rails and passkeys.
+
+```sh
 export DEV_TUNNEL_HOST=sway-dev.example.com
 dip run dev
 ```
 
-`DEV_TUNNEL_HOST` drives every host-coupled setting at once: Rails host authorization, the WebAuthn relying-party ID, and the passkey origins. The relying-party ID must equal the hostname in your browser's address bar, so setting it is what makes passkeys work through the tunnel.
-
-These are shell exports rather than `.env.development` entries. Docker Compose reads them while building the container definition, before `.env.development` is loaded, so a value placed in that file would reach Rails but never reach the tunnel or the WebAuthn settings.
-
-Without a token, `dip run dev` skips the tunnel and runs everything on localhost.
-
-### Resetting the Database
-
-**Reset just the database** (fast, no network):
-
-```zsh
-dip run rails db:reset          # drop + recreate + migrate + db:seed (locales + legislators + dev admin)
-```
-
-**Add bills** (opt-in, network-heavy — only when you want legislation data):
-
-```zsh
-dip run rails db:seed:bills     # Baltimore bills via the legislation pipeline
-# or the all-in-one (db:seed -> db:seed:bills -> score backfill):
-dip run rails seed
-```
-
-**Full nuke-and-rebuild:** `dip provision`.
-
-### Gotchas
-
-- **Bills need a local LLM.** `db:seed:bills` / `dip run rails seed` post to **llama.cpp on `host.docker.internal:8888`** to generate bill summaries — start it first (`llama-server -m <model.gguf> --host 0.0.0.0 --port 8888`) or that step fails with connection-refused. `db:reset` / `db:seed` alone do **not** need it.
-- **Re-register after a reset.** `db:reset` wipes all users and registrations. The seeded dev admin has **no passkey and cannot be logged into** — sign in by registering a fresh passkey account, which assigns your real representatives (Mayor + state delegation + Congress). A `db:reset` cleanly logs your browser out rather than silently swapping you onto a seeded fixture account.
-- **Seeds log to `log/development.log`,** not the terminal — a quiet console during a long seed is normal; `tail -f log/development.log` to watch progress.
-- **Nothing else may listen on port 3333.** A stray host Rails server bound to `:3333` will shadow Caddy and make Caddyfile or header changes appear to do nothing.
+Without a token the stack skips the tunnel. See the [mobile setup guide](mobile/README.md) for device configuration.
 
 ### Testing
 
-```zsh
-dip run rspec                   # backend (RSpec; runs a vite test build first)
-dip run vitest                  # frontend (Vitest)
-pnpm --dir mobile test          # mobile (Jest)
-
-pnpm lint                       # oxlint — TypeScript/React
-npx tsc                         # TypeScript type checking
-bin/rubocop                     # Ruby style (Standard)
+```sh
+dip run verify                         # Combined host and Docker checks
+dip run rspec                          # Full Rails suite, including a Vite test build
+dip run bundle exec rspec spec/models/ # Focused Rails specs
+dip run vitest                         # Web tests
+pnpm --dir mobile test                 # Mobile tests
 ```
 
-CI runs the same suites on every push. Please run the ones relevant to your change before opening a pull request.
+`dip run verify` and `dip run rspec` take no arguments. The [verification script](scripts/dip/verify.sh) writes results to `tmp/verify/summary.json`. The [contributing guide](CONTRIBUTING.md) lists individual lint and type checks.
 
 ## Operations
 
-Operator documentation — recurring rake tasks, the daily legislator-vote refresh, and recovery procedures — lives in [docs/operations.md](/docs/operations.md). List available tasks with `dip run rails -T sway`.
+Production uses Docker and Kamal. See the [operations guide](docs/operations.md) for recurring tasks and recovery, the [secret store guide](lat.md/how-to/use-your-own-secret-store.md) for deployment credentials and the [job schedule](config/recurring.yml) for automated refreshes.
 
-## Getting Help
+## Getting help
 
-- Found a bug, or want a feature? [Open an issue](https://github.com/Plebeian-Technology/sway/issues).
-- Have a question? Open an issue as well, or email [github@sway.vote](mailto:github@sway.vote).
-- Found a security problem? Email [security@sway.vote](mailto:security@sway.vote) instead of opening an issue. See [SECURITY.md](/SECURITY.md).
-- Follow [@Sway_Vote](https://twitter.com/Sway_Vote) for updates.
-
-## Data Sources
-
-- Maryland legislators and their votes come from [Open States](https://openstates.org), loaded by [`db/seeds/seed_preparers/legislators/open_states.rb`](/db/seeds/seed_preparers/legislators/open_states.rb).
-- United States Congress data comes from [Congress.gov](https://www.congress.gov).
-- Baltimore City legislation comes from the city's Legistar system.
+- [Open an issue](https://github.com/Plebeian-Technology/sway/issues) for a bug, feature request or question, or email [github@sway.vote](mailto:github@sway.vote).
+- Follow [@Sway_Vote](https://x.com/Sway_Vote) for updates.
+- Report security problems privately to [security@sway.vote](mailto:security@sway.vote). See the [security policy](SECURITY.md).
 
 ## Copyright / License
 
 Copyright 2026 Plebeian Technologies, Inc.
 
-Licensed under the GNU Affero General Public License, Version 3.0 (or later);
-you may not use this work except in compliance with the License.
-You may obtain a copy of the License in the [LICENSE](/LICENSE) file, or at:
-
-[https://www.gnu.org/licenses/agpl-3.0.en.html](https://www.gnu.org/licenses/agpl-3.0.en.html)
+Licensed under the GNU Affero General Public License, Version 3.0 (or later).
+You may not use this work except in compliance with the License.
+You may obtain a copy of the License in the [LICENSE](LICENSE) file or [from GNU](https://www.gnu.org/licenses/agpl-3.0.en.html).
 
 Unless required by applicable law or agreed to in writing, software
 distributed under the License is distributed on an "AS IS" BASIS,
