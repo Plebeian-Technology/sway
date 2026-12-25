@@ -32,7 +32,7 @@ When the server still refuses, for example because the bill closed after the scr
 
 The server-provided vote wins over the device cache. The cache fills an absent server choice so a recorded vote remains visible offline or while refreshed data is still arriving.
 
-The shared composer owns the local stance while either pane mounts or unmounts. A cancelled cache read cannot write into a different bill, and a slower cache read cannot replace a newly confirmed stance. Signed-out previews keep their choice in the sign-in flow.
+The shared composer owns the local stance across pane switches. When a signed-in reader returns to a screen with no server vote, the composer checks the device cache for a vote recorded on another screen. Losing focus cancels the read’s update, and a slower read cannot replace a newly confirmed stance. Signed-out previews keep their choice in the sign-in flow.
 
 ## Submission hooks
 

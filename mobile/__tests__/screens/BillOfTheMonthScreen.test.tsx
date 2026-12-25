@@ -52,6 +52,7 @@ jest.mock("../../src/components/SkeletonCard", () => {
 
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import type { CachedVote } from "../../src/cache/voteCache";
 import { ThemeProvider } from "../../src/theme/ThemeProvider";
 import BillOfTheMonthScreen from "../../src/screens/BillOfTheMonthScreen";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
@@ -395,10 +396,45 @@ describe("BillOfTheMonthScreen", () => {
         expect(screen.queryByTestId("take-next-step")).toBeNull();
     });
 
+    test("restores a vote saved from another screen when the featured bill regains focus", async () => {
+        const navigation = jest.requireMock<typeof import("@react-navigation/native")>("@react-navigation/native");
+        let focused = true;
+        const focus = jest.spyOn(navigation, "useIsFocused").mockImplementation(() => focused);
+        mockUseBootstrap.mockReturnValue(makeBootstrap());
+        const renderScreen = () => (
+            <ThemeProvider initialMode="light">
+                <BillOfTheMonthScreen navigation={makeNav()} />
+            </ThemeProvider>
+        );
+
+        try {
+            const { rerender } = render(renderScreen());
+            fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
+            expect(mockGetVote).toHaveBeenCalledWith(FULL_BOTM.id);
+            expect(screen.getByText("You haven’t voted on this bill.")).toBeTruthy();
+
+            focused = false;
+            rerender(renderScreen());
+            mockGetVote.mockResolvedValue({ vote: { support: "AGAINST" }, cachedAt: 1 });
+            focused = true;
+            await act(async () => {
+                rerender(renderScreen());
+            });
+
+            expect(screen.getByText(PARITY_COPY.votePanel.recordedVote("AGAINST"))).toBeTruthy();
+            fireEvent.press(screen.getByRole("button", { name: "Go to Bill" }));
+            expect(screen.getByTestId("vote-panel-against")).toBeDisabled();
+        } finally {
+            focus.mockRestore();
+        }
+    });
+
     test("shows the confirmed vote on Votes before reloading bootstrap and bill detail after 1500ms", async () => {
         jest.useFakeTimers();
         const refetch = jest.fn();
         const billRefresh = jest.fn();
+        const cachedVote = Promise.withResolvers<CachedVote>();
+        mockGetVote.mockReturnValueOnce(cachedVote.promise);
         mockUseBootstrap.mockReturnValue({ ...makeBootstrap(), refetch });
         mockUseBill.mockReturnValue({ data: BOTM_PAGE, loading: false, error: null, refresh: billRefresh });
         wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
@@ -420,6 +456,10 @@ describe("BillOfTheMonthScreen", () => {
         expect(screen.getByText(PARITY_COPY.votePanel.recordedVote("FOR"))).toBeTruthy();
         expect(screen.queryByTestId("vote-panel")).toBeNull();
         expect(screen.getByRole("button", { name: "Go to Bill" })).toBeTruthy();
+        await act(async () => {
+            cachedVote.resolve({ vote: { support: "AGAINST" }, cachedAt: 1 });
+        });
+        expect(screen.getByText(PARITY_COPY.votePanel.recordedVote("FOR"))).toBeTruthy();
         act(() => {
             jest.advanceTimersByTime(1499);
         });

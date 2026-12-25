@@ -1,6 +1,7 @@
 // @lat: [[mobile-bill-surface-components-design#BillScreenTabs]]
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
 import { NativePressable as RNPressable } from "./ui/NativePressable";
 import { Text } from "./ui/Text";
 import { Flag } from "lucide-react-native";
@@ -196,6 +197,7 @@ function BillScreenTabsContent({
     heroTestID,
     summariesTestID,
 }: BillScreenTabsProps) {
+    const isFocused = useIsFocused();
     const [activeTab, setActiveTab] = useState(0);
     const [localVote, setLocalVote] = useState<VoteSupport | null>(null);
     const serverVote = normalizeVoteSupport(userVote?.support);
@@ -204,7 +206,7 @@ function BillScreenTabsContent({
 
     // @lat: [[user-vote-submission#Mobile vote restoration]]
     useEffect(() => {
-        if (!isSignedIn || isPreview || serverVote) return;
+        if (!isFocused || !isSignedIn || isPreview || serverVote) return;
         let cancelled = false;
         void voteCache.get(bill.id).then((row) => {
             if (cancelled || !row) return;
@@ -214,7 +216,7 @@ function BillScreenTabsContent({
         return () => {
             cancelled = true;
         };
-    }, [bill.id, isSignedIn, isPreview, serverVote]);
+    }, [bill.id, isFocused, isSignedIn, isPreview, serverVote]);
 
     const handleVoted = (support: VoteSupport) => {
         setLocalVote(support);
