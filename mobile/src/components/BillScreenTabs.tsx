@@ -1,5 +1,5 @@
 // @lat: [[mobile-bill-surface-components-design#BillScreenTabs]]
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { NativePressable as RNPressable } from "./ui/NativePressable";
 import { Text } from "./ui/Text";
@@ -26,6 +26,8 @@ import { Card } from "./ui/Card";
 import { EmptyState } from "./ui/EmptyState";
 import { FadeInItem } from "./ui/FadeInItem";
 import { useThemeStyles } from "../theme/useThemeStyles";
+import type { VoteSupport } from "../hooks/useCastUserVote";
+import * as voteCache from "../cache/voteCache";
 import { billHeadline, hasMoreThanHeadline } from "../utils/billTitle";
 import {
     isVoteComparisonSuppressed,
@@ -95,10 +97,9 @@ export interface BillScreenTabsProps {
     summariesTestID: string;
 }
 
-const userSupportOf = (userVote: UserVote): "for" | "against" | null => {
-    const s = userVote?.support;
-    if (!s) return null;
-    const lower = s.toString().toLowerCase();
+const normalizeVoteSupport = (support: unknown): VoteSupport | null => {
+    if (typeof support !== "string") return null;
+    const lower = support.toLowerCase();
     return lower === "for" || lower === "against" ? lower : null;
 };
 
@@ -167,7 +168,11 @@ const ReportSummaryControl: React.FC<{ billId: number; isSignedIn: boolean }> = 
     );
 };
 
-export function BillScreenTabs({
+export function BillScreenTabs(props: BillScreenTabsProps) {
+    return <BillScreenTabsContent key={props.bill.id} {...props} />;
+}
+
+function BillScreenTabsContent({
     bill,
     sponsor,
     userVote,
@@ -191,6 +196,31 @@ export function BillScreenTabs({
     heroTestID,
     summariesTestID,
 }: BillScreenTabsProps) {
+    const [activeTab, setActiveTab] = useState(0);
+    const [localVote, setLocalVote] = useState<VoteSupport | null>(null);
+    const serverVote = normalizeVoteSupport(userVote?.support);
+    const isPreview = Boolean(previewVotePanel);
+    const recordedVote = isPreview ? null : (serverVote ?? (isSignedIn ? localVote : null));
+
+    // @lat: [[user-vote-submission#Mobile vote restoration]]
+    useEffect(() => {
+        if (!isSignedIn || isPreview || serverVote) return;
+        let cancelled = false;
+        void voteCache.get(bill.id).then((row) => {
+            if (cancelled || !row) return;
+            const cachedVote = normalizeVoteSupport(row.vote.support);
+            setLocalVote((currentVote) => currentVote ?? cachedVote);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [bill.id, isSignedIn, isPreview, serverVote]);
+
+    const handleVoted = (support: VoteSupport) => {
+        setLocalVote(support);
+        onVoted();
+    };
+
     const relatedArticles = bill.related_articles ?? [];
     const detailFailed = !detailLoaded && !!detailError;
     const detailPending = !detailLoaded && !detailFailed;
@@ -221,7 +251,7 @@ export function BillScreenTabs({
                 {previewVotePanel ? (
                     <View className="mt-2">{previewVotePanel}</View>
                 ) : (
-                    <VotePanel bill={bill} user_vote={userVote} onVoted={onVoted} className="mt-2" />
+                    <VotePanel bill={bill} userVote={recordedVote} onVoted={handleVoted} className="mt-2" />
                 )}
                 <BillVoteStatus bill={bill} />
             </Card>,
@@ -258,9 +288,30 @@ export function BillScreenTabs({
 
     const votesSections = [
         section(
-            "vote",
-            <Card>
-                {previewVotePanel ?? <VotePanel bill={bill} user_vote={userVote} onVoted={onVoted} className="" />}
+            "vote-recap",
+            <Card testID="vote-recap">
+                <Text
+                    accessibilityRole="header"
+                    className="mb-2 text-base font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+                >
+                    {PARITY_COPY.votePanel.title}
+                </Text>
+                <Text className="text-sm text-muted-foreground-light dark:text-muted-foreground-dark">
+                    {recordedVote
+                        ? PARITY_COPY.votePanel.recordedVote(recordedVote === "for" ? "FOR" : "AGAINST")
+                        : "You haven’t voted on this bill."}
+                </Text>
+                <RNPressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Go to Bill"
+                    onPress={() => setActiveTab(0)}
+                    className="items-start justify-center self-start"
+                    style={{ minHeight: 44, minWidth: 44 }}
+                >
+                    <Text className="text-sm font-open-sans-semibold text-accent-light underline dark:text-accent-dark">
+                        Go to Bill
+                    </Text>
+                </RNPressable>
             </Card>,
         ),
         section(
@@ -279,7 +330,7 @@ export function BillScreenTabs({
             "districts",
             detailLoaded && !comparisonSuppressed && hasDistrictVotes ? (
                 <Card>
-                    <DistrictVotesPanel votes={districtVotes} userVoteSupport={userSupportOf(userVote)} />
+                    <DistrictVotesPanel votes={districtVotes} userVoteSupport={serverVote} />
                 </Card>
             ) : null,
         ),
@@ -323,7 +374,8 @@ export function BillScreenTabs({
 
     return (
         <BillSectionTabs
-            key={bill.id}
+            selectedIndex={activeTab}
+            onChange={setActiveTab}
             bill={
                 <View style={tabContentStyle} testID="bill-tab-content">
                     {fadeIn(billSections)}

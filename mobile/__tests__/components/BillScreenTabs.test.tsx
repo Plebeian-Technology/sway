@@ -122,7 +122,7 @@ describe("BillScreenTabs", () => {
             expect(screen.queryByTestId("district-votes-panel")).toBeNull();
             expect(screen.queryByText(/For: 0/)).toBeNull();
             expect(screen.queryByText(PARITY_COPY.bill.noVotesYet)).toBeNull();
-            expect(screen.getByTestId("vote-panel")).toBeTruthy();
+            expect(screen.getByTestId("vote-recap")).toBeTruthy();
             expect(screen.getByTestId("take-next-step")).toBeTruthy();
         });
 
@@ -255,7 +255,7 @@ describe("BillScreenTabs", () => {
             expect(screen.queryByTestId("bill-score-bar")).toBeNull();
             expect(screen.queryByTestId("district-votes-panel")).toBeNull();
             expect(screen.queryByText(/For: |Against: |%/)).toBeNull();
-            expect(screen.getByTestId("vote-panel")).toBeTruthy();
+            expect(screen.getByTestId("vote-recap")).toBeTruthy();
         });
 
         test("copies the signed-in reader's invite link", async () => {
@@ -306,14 +306,14 @@ describe("BillScreenTabs", () => {
             expect(screen.getByText("Against: 30%")).toBeTruthy();
         });
 
-        test("stacks the vote panel, the tally, the districts and the next step in that order", () => {
+        test("stacks the vote recap, the tally, the districts and the next step in that order", () => {
             renderTabs();
             openVotes();
 
             const ids = screen.UNSAFE_root.findAll(
                 (node: { props: Record<string, unknown> }) => typeof node.props.testID === "string",
             ).map((node: { props: Record<string, unknown> }) => node.props.testID as string);
-            const order = ["vote-panel", "bill-score-bar", "district-votes-panel", "take-next-step"].map((id) =>
+            const order = ["vote-recap", "bill-score-bar", "district-votes-panel", "take-next-step"].map((id) =>
                 ids.indexOf(id),
             );
             order.forEach((position) => expect(position).toBeGreaterThan(-1));
@@ -354,12 +354,6 @@ describe("BillScreenTabs", () => {
             expect(screen.getByTestId("district-votes-alignment")).toHaveTextContent(
                 "Your vote matches your district's majority.",
             );
-        });
-
-        test("puts no margin above the vote panel inside its card", () => {
-            renderTabs();
-            openVotes();
-            expect(String(screen.getByTestId("vote-panel").props.className ?? "")).not.toMatch(/\bmt-/);
         });
     });
 

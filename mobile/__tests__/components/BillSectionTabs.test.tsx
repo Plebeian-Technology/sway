@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Platform, StyleSheet, Text } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { fireEvent, render, screen, setupAllComponents } from "react-native-css-interop/test";
@@ -6,14 +6,23 @@ import BillSectionTabs from "../../src/components/BillSectionTabs";
 import { ThemeProvider } from "../../src/theme/ThemeProvider";
 import { designs } from "../../src/theme/design";
 
+const Tabs = () => {
+    const [selectedIndex, setSelectedIndex] = useState(0);
+    return (
+        <BillSectionTabs
+            bill={<Text>Bill content</Text>}
+            votes={<Text>Votes content</Text>}
+            summaries={<Text>Summaries content</Text>}
+            selectedIndex={selectedIndex}
+            onChange={setSelectedIndex}
+        />
+    );
+};
+
 const renderTabs = (mode?: "light" | "dark") =>
     render(
         <ThemeProvider initialMode={mode}>
-            <BillSectionTabs
-                bill={<Text>Bill content</Text>}
-                votes={<Text>Votes content</Text>}
-                summaries={<Text>Summaries content</Text>}
-            />
+            <Tabs />
         </ThemeProvider>,
     );
 

@@ -90,9 +90,9 @@ The shared values start at the current percentage, so the first paint matches th
 
 The one place that composes the Bill, Votes and Summaries tabs, so the bill detail screen and the featured-bill screen draw the same panes from the same props.
 
-[[mobile/src/components/BillScreenTabs.tsx#BillScreenTabs]] wraps [[mobile-bill-surface-components-design#BillSectionTabs]], keyed by bill id. It takes the bill, the sponsor, the user vote, the locale score with its per-district tallies, the organizations, the reader's own districts, the locale slug and portal URLs, the public testimony counts and a signed-in flag. It also takes two flags describing the detail response (loaded, error) with a retry callback, the vote, navigation and sponsor callbacks, a `hero` flag and two test ids. The screens differ in where that data comes from and what sits above the tabs; the pane markup exists once. What each tab holds is listed in [[mobile-bill-detail-and-bill-of-the-month-screens]].
+[[mobile/src/components/BillScreenTabs.tsx#BillScreenTabs]] keys its content by bill id and renders [[mobile-bill-surface-components-design#BillSectionTabs]]. It takes the bill, the sponsor, the user vote, the locale score with its per-district tallies, the organizations, the reader's own districts, the locale slug and portal URLs, the public testimony counts and a signed-in flag. It also takes two flags describing the detail response (loaded, error) with a retry callback, the vote, navigation and sponsor callbacks, a `hero` flag and two test ids. The screens differ in where that data comes from and what sits above the tabs; the pane markup exists once. What each tab holds is listed in [[mobile-bill-detail-and-bill-of-the-month-screens]].
 
-Within a pane the sections fade in one after another. Only the active tab's pane is mounted, so only one VotePanel exists at a time.
+Within a pane the sections fade in one after another. Only the active tab's pane is mounted. The shared composer keeps the selected tab and recorded vote across pane switches.
 
 ### Why the Bill tab holds the hero card, the summary and the full title
 
@@ -102,11 +102,11 @@ It opens with the header, the vote buttons and the vote sentence in one raised c
 
 Sway's own summary sits on the Bill tab. The Summaries tab carries what others say about the bill: related news, organization positions and constituent letters.
 
-### Why the Votes tab repeats the vote buttons
+### Why the Votes tab shows a recap
 
-The Votes tab opens with its own VotePanel in a card of its own, so a reader who has just looked at the tallies can vote without going back to the Bill tab.
+The Votes tab opens with a read-only recap and a Go to Bill button. The Bill tab holds the vote controls.
 
-The two panels are deliberate and never on screen together, because only the active tab is mounted. Both read the same `user_vote`, and a vote reloads the detail response ([[user-vote-submission#Mobile bill screen refresh]]).
+Because the shared composer owns the recorded vote, the recap can show a confirmed choice before [[user-vote-submission#Mobile bill screen refresh|the delayed refresh]]. Preview choices stay on Bill until the reader continues to sign in.
 
 ### Why the Votes and Summaries tabs wait for the detail response
 
@@ -293,19 +293,19 @@ The button visibly reacts while you hold it down, but only while it can still be
 
 The voting section of a bill's detail screen.
 
-It works the same way as voting on the Bill of the Month screen: two buttons, For and Against. Anyone may read a bill without an account, so the sign-in sheet (AuthPromptSheet) only appears once a signed-out person tries to vote. Casting a vote needs a live connection, which useVote enforces.
+It works the same way as voting on the Bill of the Month screen: two buttons, For and Against. Anyone may read a bill without an account, so the sign-in sheet (AuthPromptSheet) only appears once a signed-out person tries to vote. Casting a vote needs a live connection, which [[user-vote-submission#Submission hooks|the submission hook]] enforces.
 
-The list of props is kept short on purpose, so BillDetailScreen can hand over the `bill` and `user_vote` values exactly as Rails sent them, with no reshaping in between.
+The panel receives the bill and the [[user-vote-submission#Mobile vote restoration|recorded stance]] from the shared composer.
 
 ### onVoted prop
 
-Runs once a vote goes through, so the parent can reload its data and drop stale copies. Optional: useVote.submit already clears this bill's cached copy by itself.
+Reports the confirmed stance to the composer so the two panes agree before the screen refreshes. The submission hook clears the cached bill.
 
 ### className prop
 
 Overrides the space around the panel.
 
-The default "mt-6 mb-2" suits a panel that stands on its own. The Bill tab's hero card passes "mt-2" so the panel tucks under the bill's title block inside the same card, and the Votes tab passes an empty string because its card already supplies the space.
+The Bill tab’s hero card passes a smaller top margin so the panel sits under the title in the same card.
 
 ### Caption
 
@@ -315,6 +315,4 @@ One sentence shows at a time, by priority: the recorded vote ("You recorded a Fo
 
 ### Stance restore precedence
 
-Bring back the user's choice when they leave this screen and return.
-
-What the server sent wins. If the server sent nothing, fall back to voteCache, the local copy useVote saves so the app still knows your vote while offline. The Bill of the Month startup payload already carries user_vote, so this mainly covers being offline or arriving before the cache has loaded.
+The shared composer resolves [[user-vote-submission#Mobile vote restoration|which recorded vote to show]] so both panes display the same stance.

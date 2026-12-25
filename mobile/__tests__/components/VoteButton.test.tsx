@@ -20,11 +20,6 @@ jest.mock("../../src/hooks/useCastUserVote", () => ({
     useCastUserVote: () => ({ submit: jest.fn(), isOnline: true, pending: false }),
 }));
 
-jest.mock("../../src/cache/voteCache", () => ({
-    get: jest.fn(async () => null),
-    set: jest.fn(async () => {}),
-}));
-
 describe("VoteButton", () => {
     beforeEach(() => {
         jest.clearAllMocks();
@@ -139,10 +134,10 @@ describe("VoteButton", () => {
         );
     });
 
-    test("VotePanel resets userVote to null when switching from a voted bill to an unvoted bill", () => {
+    test("VotePanel displays the recorded state of the current bill", () => {
         const { rerender } = render(
             <ThemeProvider initialMode="light">
-                <VotePanel bill={{ id: 1, title: "HB 1" }} user_vote={{ support: "for" }} />
+                <VotePanel bill={{ id: 1, title: "HB 1" }} userVote="for" onVoted={jest.fn()} />
             </ThemeProvider>,
         );
         expect(screen.getByTestId("vote-panel-for").props.accessibilityState).toEqual(
@@ -151,7 +146,7 @@ describe("VoteButton", () => {
 
         rerender(
             <ThemeProvider initialMode="light">
-                <VotePanel bill={{ id: 2, title: "HB 2" }} user_vote={null} />
+                <VotePanel bill={{ id: 2, title: "HB 2" }} userVote={null} onVoted={jest.fn()} />
             </ThemeProvider>,
         );
         expect(screen.getByTestId("vote-panel-for").props.accessibilityState).toEqual(

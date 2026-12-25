@@ -36,7 +36,7 @@ The sections the two screens draw, in the order they appear within their tab.
 The sections are split into [[mobile-bill-surface-components-design#BillSectionTabs]], one tab mounted at a time.
 
 - Bill: one hero card holding `BillHeader`, `VotePanel` and `BillVoteStatus`, then `BillSummarySection` with the "Report inaccurate summary" control under it (absent on archived bills, see [[bill-summary-reporting#Reader reporting of inaccurate summaries#Reporting from the mobile Bill tab]]), then `BillAsIntroduced`
-- Votes: `VotePanel` in its own card, then `BillScoreBar` in a card, `DistrictVotesPanel` in a card (only when some district has votes), then `HearingTestimonySection`
+- Votes: a read-only card with the recorded stance or an unvoted message and a Go to Bill button, then `BillScoreBar` in a card, `DistrictVotesPanel` in a card (only when some district has votes), then `HearingTestimonySection`
 - Summaries: `RelatedNewsArticles` when the bill has related articles, then `OrgPositionsSection`, then `PublicTestimonySection` when the reader is signed in and the bill has letters
 - The Summaries tab holds no Sway summary. `OrgPositionsSection` always draws both cards, with a muted line when a card has no positions, so the tab is never blank.
 - Both screens key the tabs by bill id: a different bill (a locale change on `BillOfTheMonthScreen`, a new route on `BillDetailScreen`) opens on the Bill tab; a refetch of the same bill keeps the selected tab.
