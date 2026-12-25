@@ -258,6 +258,8 @@ describe("Organizations — name search", () => {
     it.each([
         ["post", "/organization_follows"],
         ["delete", "/organization_follows/4"],
+        ["patch", "/organization_follows/4"],
+        ["put", "/organization_follows/4"],
     ])("holds new search input until a foreground %s visit finishes", async (method, path) => {
         vi.useFakeTimers();
         window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1");
@@ -273,6 +275,7 @@ describe("Organizations — name search", () => {
 
         expect(routerGetMock).not.toHaveBeenCalled();
         expect(search).toHaveValue("hous");
+        expect(screen.getByLabelText("Locale")).toBeDisabled();
 
         act(() => {
             document.dispatchEvent(new CustomEvent("inertia:finish", { detail: { visit } }));
@@ -282,6 +285,7 @@ describe("Organizations — name search", () => {
         });
 
         expect(lastNavigation().url).toBe("/public/organizations?sway_locale_id=1&org_search=hous");
+        expect(screen.getByLabelText("Locale")).toBeEnabled();
     });
 
     it("carries a pending search into the locale visit without a second visit", () => {

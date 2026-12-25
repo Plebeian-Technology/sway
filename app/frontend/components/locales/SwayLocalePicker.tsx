@@ -9,6 +9,7 @@ interface IProps {
     options: Array<LocaleSelectOption & { disabled?: boolean }>;
     value: number | string | undefined;
     onChange: (id: number) => void;
+    disabled?: boolean;
     className?: string;
 }
 
@@ -19,13 +20,14 @@ const THEME_SELECT_CLASSES: Partial<Record<ThemeId, string>> = {
     monochrome: "monochrome-select",
 };
 
-const SwayLocalePicker: React.FC<IProps> = ({ id, options, value, onChange, className }) => {
+const SwayLocalePicker: React.FC<IProps> = ({ id, options, value, onChange, disabled, className }) => {
     const themeId = useActiveThemeId();
 
     return (
         <select
             id={id}
             value={value}
+            disabled={disabled}
             onChange={(event) => onChange(Number(event.target.value))}
             className={cn(THEME_SELECT_CLASSES[themeId] ?? NEO_SELECT_CLASS, className)}
         >

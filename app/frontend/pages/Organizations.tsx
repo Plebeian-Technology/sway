@@ -74,12 +74,11 @@ const useDirectoryNavigation = (
             if (!event.defaultPrevented && !visit.async && !visit.prefetch) discardQueuedDraft();
         });
         const offStart = router.on("start", ({ detail: { visit } }) => {
-            if (visit.async || visit.prefetch) return;
-            if (visit.method === "post" || visit.method === "delete") {
+            if (visit.async || visit.prefetch || visit.method === "query") return;
+            if (visit.method !== "get") {
                 setMutationVisitId(visit.id);
                 return;
             }
-            if (visit.method !== "get") return;
             if (visit.url.pathname !== window.location.pathname || visit.url.origin !== window.location.origin) return;
 
             filterVisitId.current = visit.id;
@@ -112,6 +111,7 @@ const Organizations: React.FC<IProps> = ({
     const { sway_locales, options } = useSwayLocales();
     const [swayLocale, getSwayLocale, pendingSwayLocaleId] = useSwayLocale();
     const [mutationVisitId, setMutationVisitId] = useState<string | null>(null);
+    const isWriting = mutationVisitId !== null;
     // @lat: [[public-organizations-endpoint#What a signed-out reader is never sent]]
     const { props } = usePage<sway.IPageProps>();
     const isSignedIn = Boolean(props.user?.id);
@@ -125,7 +125,7 @@ const Organizations: React.FC<IProps> = ({
         param: "org_search",
         only: DIRECTORY_PROPS,
         errorTitle: "Could not search the organizations.",
-        paused: pendingSwayLocaleId !== undefined || mutationVisitId !== null,
+        paused: pendingSwayLocaleId !== undefined || isWriting,
         discardDraftOnFailure: true,
     });
     useDirectoryNavigation(discardQueuedDraft, setMutationVisitId);
@@ -179,6 +179,7 @@ const Organizations: React.FC<IProps> = ({
                     options={pickerOptions}
                     value={pickerValue}
                     onChange={switchSwayLocale}
+                    disabled={isWriting}
                     className="min-w-0 flex-1"
                 />
             </div>

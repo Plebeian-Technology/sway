@@ -68,8 +68,9 @@ Inertia's before event drops a queued search so its timer cannot interrupt a
 foreground visit. This event also covers links that reuse a prefetched response.
 A locale switch takes the draft into its own request before the event fires.
 
-New typing during Track or Untrack waits for that visit's finish event before
-starting a search. This includes visits that end in an error.
+During a foreground write, the locale picker is disabled and new typing waits
+for the write's finish event before starting a search. This protects tracking,
+untracking, and preference updates even when they end in an error.
 
 A cancelled search, search network failure, or failed locale switch restores
 the search in the address if the request still holds the draft. A newer edit
