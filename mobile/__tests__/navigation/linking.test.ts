@@ -26,6 +26,28 @@ describe("linking config", () => {
         expect(focusedRoute("profile")).toBe("ProfileHub");
     });
 
+    test.each([
+        ["/users/address/edit", "Address"],
+        ["/users/passkeys", "PasskeyManagement"],
+        ["/users/organization_memberships", "MembershipsList"],
+        ["/organizations/5/memberships/12", "MembershipDetail"],
+    ])("%s opens Profile > %s", (path, screenName) => {
+        const state = linking.getStateFromPath!(path, linking.config as never);
+
+        expect(state?.routes[0]).toEqual(
+            expect.objectContaining({
+                name: "Profile",
+                state: expect.objectContaining({
+                    index: 1,
+                    routes: [
+                        expect.objectContaining({ name: "ProfileHub" }),
+                        expect.objectContaining({ name: screenName }),
+                    ],
+                }),
+            }),
+        );
+    });
+
     // @lat: [[well-known-controller-notes#Mobile: linking.ts#Why each path maps to one screen]]
     test("no path pattern maps to two screens", () => {
         const patterns: string[] = [];
@@ -130,7 +152,8 @@ describe("bill share links", () => {
 describe("membership invite email links", () => {
     const profileRoute = (path: string) => {
         const state = linking.getStateFromPath!(path, linking.config as never);
-        return state?.routes[0].state?.routes[0];
+        const nested = state?.routes[0].state;
+        return nested?.routes[nested.index ?? 0];
     };
 
     it("resolve to the confirm screen with a numeric orgId and the token unchanged", () => {

@@ -15,7 +15,9 @@ export const DEEP_LINK_PATTERNS = [
     "/invites/*/*",
     "/bill_shares/*",
     "/feed",
+    "/users/address/edit",
     "/users/organization_memberships",
+    "/users/passkeys",
     "/profile",
 ];
 

@@ -93,6 +93,8 @@ Types for every navigation screen and the parameters it accepts (`mobile/src/nav
 
 Each drawer item owns its own native stack of screens, so a deep link like `/bills/:id` opens in the right section and screen names from one stack never leak into another. The detail screens (`BillDetail`, `LegislatorDetail`, `OrgDetail`) are deliberately repeated across stacks, so moving between sections pushes the detail screen onto the stack you started from. React Navigation allows the same screen component to be registered in several stacks. `PreviousBills` is omitted from [[mobile/src/navigation/types.ts#BillsStackParamList]] because mobile serves past featured bills through `PastBillsOfTheMonth` on `BillsListScreen` rather than a separate screen.
 
+The [[mobile/src/navigation/types.ts#RootParamList|root route types]] expose the Profile stack's route and parameter types to the linking config.
+
 The profile stack matches everything the web profile page offers. Saving an address reassigns the user's district. Theme switching happens inline on the profile hub screen — there is no separate theme screen. `DeleteAccount` opens the destructive-action sheet and signs the user out once the delete succeeds.
 
 `MembershipsList` and `MembershipDetail` live here too. The `tab` param does the same job as the web `?tab=` query string and is set with `navigation.setParams`.

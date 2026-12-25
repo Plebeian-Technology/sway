@@ -51,6 +51,16 @@ describe("androidPathData", () => {
         expect(androidPathData(path)).toEqual({ path });
     });
 
+    it("claims only the supported account pages under /users", () => {
+        const accountPatterns = DEEP_LINK_PATTERNS.filter((pattern) => pattern.startsWith("/users"));
+        expect(accountPatterns.sort()).toEqual([
+            "/users/address/edit",
+            "/users/organization_memberships",
+            "/users/passkeys",
+        ]);
+        expect(accountPatterns.map(androidPathData)).toEqual(accountPatterns.map((path) => ({ path })));
+    });
+
     // @lat: [[well-known-controller-notes#Mobile: deepLinkPatterns.ts]]
     it("never hands Android a prefix containing a star", () => {
         for (const pattern of DEEP_LINK_PATTERNS) {

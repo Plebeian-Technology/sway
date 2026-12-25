@@ -125,6 +125,22 @@ describe("a link received before the main screens", () => {
         await expectBillDetail();
     });
 
+    it.each([
+        ["https://sway.vote/users/address/edit", "Address"],
+        ["https://app.sway.vote/users/passkeys", "PasskeyManagement"],
+    ])("opens %s after sign-in and goes back to Profile", async (url, destination) => {
+        jest.spyOn(Linking, "getInitialURL").mockResolvedValue(url);
+        const { rerender } = render(app());
+        await screen.findByTestId("auth-screen");
+
+        signedIn(true);
+        rerender(app());
+        await waitFor(() => expect(navRef.current?.getCurrentRoute()?.name).toBe(destination));
+
+        act(() => navRef.current?.goBack());
+        await waitFor(() => expect(navRef.current?.getCurrentRoute()?.name).toBe("ProfileHub"));
+    });
+
     it("opens the link that launched the app after the session loads and the person signs in", async () => {
         jest.spyOn(Linking, "getInitialURL").mockResolvedValue(BILL_LINK);
         sessionLoading();

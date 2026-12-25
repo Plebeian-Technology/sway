@@ -84,6 +84,8 @@ The list of prefixes must contain both `https://sway.vote` and `https://app.sway
 - `organizations/:id` — an organization's detail. On iOS the claim leaves out `organizations/:id/positions/…`, the admin's web form for adding a position ([[well-known-controller-notes#Mobile: linking.ts#The organization position form stays on the web]])
 - `organizations` — the organizations list
 - `feed` — the feed
+- `users/address/edit` opens the address screen in the Profile section.
+- `users/passkeys` opens passkey management in the Profile section.
 - `users/organization_memberships` — the memberships list
 - `profile` — the profile screen, at the same path as the web Profile page ([[web-profile-page#Web profile page]])
 - `s/:key`, `invite/:userId/:inviteUuid` and `invites/:userId/:inviteUuid` — a user invite link, which opens no screen ([[well-known-controller-notes#Mobile: linking.ts#Invite links store a key and open no screen]])
@@ -94,7 +96,9 @@ The `sign-in` path is the only one left unclaimed, and only because it is not a 
 
 ### Signed-in pages are claimed too
 
-The feed, the memberships list and the profile page open the app like any public page, although each shows something that differs by who is signed in.
+The feed, memberships list, profile, address editor and passkey management open the app for the signed-in account.
+
+The [[mobile/src/navigation/linking.ts#linking|linking config]] puts the profile page behind a deep-linked Profile screen so Back returns to the profile on a fresh visit. The address editor uses that same destination when the person cancels or saves.
 
 They were once left unclaimed. A public page reads the same for everyone, so opening it in the app was simply better; a personal page opened the app on a sign-in wall, and the link was lost by the time the person had signed in, which was worse than a browser page that showed the reader why.
 

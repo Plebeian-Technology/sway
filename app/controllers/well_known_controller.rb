@@ -85,7 +85,9 @@ class WellKnownController < ApplicationController
               "/invites/*/*",
               "/bill_shares/*",
               "/feed",
+              "/users/address/edit",
               "/users/organization_memberships",
+              "/users/passkeys",
               "/profile"
             ]
           }
