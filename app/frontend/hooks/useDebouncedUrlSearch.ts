@@ -10,6 +10,7 @@ interface IDebouncedUrlSearchConfig {
     errorTitle: string;
     param: string;
     committedValue?: string;
+    updateParams?: (params: URLSearchParams) => void;
     legacyAliases?: string[];
     debounceMs?: number;
     paused?: boolean;
@@ -27,6 +28,7 @@ export const useDebouncedUrlSearch = ({
     errorTitle,
     param,
     committedValue,
+    updateParams,
     legacyAliases = [],
     debounceMs = DEFAULT_SEARCH_DEBOUNCE_MS,
     paused = false,
@@ -127,18 +129,18 @@ export const useDebouncedUrlSearch = ({
             setDraft(term);
             const restoreSearch = discardDraftOnFailure ? () => discardOwnedDraft(owner) : undefined;
             pendingVisitRef.current = () =>
-                navigateWithParams((params) => writeSearchParams(params, term), {
-                    only,
-                    resetParams,
-                    reset,
-                    errorTitle,
-                    onCancel: restoreSearch,
-                    onNetworkError: restoreSearch,
-                });
+                navigateWithParams(
+                    (params) => {
+                        writeSearchParams(params, term);
+                        updateParams?.(params);
+                    },
+                    { only, resetParams, reset, errorTitle, onCancel: restoreSearch, onNetworkError: restoreSearch },
+                );
             if (!paused) scheduleVisit();
         },
         [
             writeSearchParams,
+            updateParams,
             only,
             resetParams,
             reset,

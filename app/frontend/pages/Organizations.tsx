@@ -116,6 +116,7 @@ const Organizations: React.FC<IProps> = ({
     const { props } = usePage<sway.IPageProps>();
     const isSignedIn = Boolean(props.user?.id);
     const appliedSearch = applied_filters?.org_search;
+    const appliedSwayLocaleId = applied_filters?.sway_locale_id ?? applied_filters?.locale_id;
     // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
     const {
         value: searchValue,
@@ -125,6 +126,13 @@ const Organizations: React.FC<IProps> = ({
     } = useDebouncedUrlSearch({
         param: "org_search",
         committedValue: appliedSearch ?? "",
+        updateParams: (params) => {
+            const explicitSwayLocaleId = params.getAll("sway_locale_id").at(-1)?.trim();
+            const legacySwayLocaleId = params.getAll("locale_id").at(-1)?.trim();
+            if (appliedSwayLocaleId && !explicitSwayLocaleId && !legacySwayLocaleId) {
+                params.set("sway_locale_id", appliedSwayLocaleId);
+            }
+        },
         only: DIRECTORY_PROPS,
         errorTitle: "Could not search the organizations.",
         paused: pendingSwayLocaleId !== undefined || isWriting,
@@ -148,7 +156,6 @@ const Organizations: React.FC<IProps> = ({
     };
 
     // @lat: [[public-organizations-endpoint#Why the web list defaults to the current locale and JSON does not]]
-    const appliedSwayLocaleId = applied_filters?.sway_locale_id ?? applied_filters?.locale_id;
     const selectedSwayLocaleId = appliedSwayLocaleId ? Number(appliedSwayLocaleId) : swayLocale?.id;
     const selectedSwayLocale =
         swayLocale?.id === selectedSwayLocaleId

@@ -52,9 +52,9 @@ search for `50%` find "50% Coalition" and not "500 Club".
 The web page's search box writes `org_search` into the address after a short
 pause and reloads the list and its applied filters. The search box uses the
 server's applied term because repeated query keys can parse differently on
-the server and in the browser. The locale and
-the search both live in the address, so each survives a change to the other and
-a reload. An empty result with a search names the search rather than the locale.
+the server and in the browser. Editing or clearing the search also writes the
+applied locale when the address has no explicit locale. Both filters survive
+reloads and shared links. An empty result with a search names the search.
 
 ## Why the name search waits for a locale switch
 

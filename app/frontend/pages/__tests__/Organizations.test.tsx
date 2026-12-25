@@ -538,6 +538,39 @@ describe("Organizations — name search", () => {
         expect(options.only).toContain("applied_filters");
     });
 
+    it.each([
+        ["", null, "hous", { org_search: "hous", sway_locale_id: "2" }],
+        [
+            "?sway_locale_id=&locale_id=&following=1",
+            null,
+            "hous",
+            { following: "1", org_search: "hous", sway_locale_id: "2" },
+        ],
+        ["?org_search=hous&following=1", "hous", "", { following: "1", sway_locale_id: "2" }],
+        [
+            "?sway_locale_id=&locale_id=1&following=1",
+            null,
+            "hous",
+            { following: "1", locale_id: "1", org_search: "hous" },
+        ],
+    ] as const)("keeps the directory locale in the search address from %s", (query, committed, draft, expected) => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, "", `/public/organizations${query}`);
+        render(
+            <Organizations
+                organizations={[housingCoalition]}
+                applied_filters={{ locale_id: "2", sway_locale_id: "2", org_search: committed }}
+            />,
+        );
+
+        fireEvent.change(screen.getByLabelText("Search organizations"), { target: { value: draft } });
+        vi.advanceTimersByTime(400);
+
+        const { url } = lastNavigation();
+        const destination = new URL(stripClearedQueryParams(url), window.location.origin);
+        expect(Object.fromEntries(destination.searchParams)).toEqual(expected);
+    });
+
     it("clearing the box removes org_search and keeps the locale", () => {
         vi.useFakeTimers();
         window.history.replaceState({}, "", "/public/organizations?sway_locale_id=2&org_search=hous");
