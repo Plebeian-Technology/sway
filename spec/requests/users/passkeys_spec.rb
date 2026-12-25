@@ -130,25 +130,25 @@ RSpec.describe "Users::Passkeys", type: :request do
       expect(response.parsed_body).to eq({"success" => true})
     end
 
-    it "confirm_phone opens the add-a-passkey window on an approved code" do
+    it "confirm_phone issues an SMS token on an approved code" do
       setup
 
       post confirm_phone_users_passkeys_path, params: {code: "123456"}
 
       expect(response.parsed_body).to eq({"success" => true})
-      expect(session_hash[:add_passkey_verified_at]).to be_present
+      expect(session_hash[:passkey_sms_token]).to be_present
     end
 
     context "when the SMS code is not approved" do
       let(:twilio_verification_status) { "pending" }
 
-      it "confirm_phone returns success:false and does NOT open the window" do
+      it "confirm_phone returns success:false and issues no token" do
         setup
 
         post confirm_phone_users_passkeys_path, params: {code: "123456"}
 
         expect(response.parsed_body).to eq({"success" => false})
-        expect(session_hash[:add_passkey_verified_at]).to be_nil
+        expect(session_hash[:passkey_sms_token]).to be_nil
       end
     end
 
@@ -162,7 +162,7 @@ RSpec.describe "Users::Passkeys", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body).to eq({"success" => false})
-      expect(session_hash[:add_passkey_verified_at]).to be_nil
+      expect(session_hash[:passkey_sms_token]).to be_nil
     end
 
     it "verify_phone returns success:false when Twilio cannot be reached" do
@@ -201,7 +201,7 @@ RSpec.describe "Users::Passkeys", type: :request do
         post confirm_phone_users_passkeys_path, params: {code: "123456"}
         expect(response).to have_http_status(:ok)
         expect(response.parsed_body).to eq({"success" => false})
-        expect(session_hash[:add_passkey_verified_at]).to be_nil
+        expect(session_hash[:passkey_sms_token]).to be_nil
 
         expect(Sentry).to have_received(:capture_exception)
           .with(an_instance_of(Authentication::VerifyServiceNotConfiguredError)).twice
@@ -219,7 +219,7 @@ RSpec.describe "Users::Passkeys", type: :request do
       expect(session_hash[:add_passkey_registration]).to be_nil
     end
 
-    it "add_options refuses another user's bearer token inside a window this browser's user opened" do
+    it "add_options refuses another user's bearer token with this browser's SMS approval" do
       setup
       other = create(:user, :registered)
       post confirm_phone_users_passkeys_path, params: {code: "123456"}
@@ -232,7 +232,7 @@ RSpec.describe "Users::Passkeys", type: :request do
       expect(session_hash[:add_passkey_registration]).to be_nil
     end
 
-    it "add_callback refuses another user's bearer token inside a window this browser's user opened" do
+    it "add_callback refuses another user's bearer token with this browser's SMS approval" do
       setup
       other = create(:user, :registered)
       post confirm_phone_users_passkeys_path, params: {code: "123456"}
@@ -280,7 +280,7 @@ RSpec.describe "Users::Passkeys", type: :request do
 
       expect(response.parsed_body).to eq({"success" => true})
       expect(user.passkeys.order(:created_at).last.label).to eq("iPad")
-      expect(session_hash[:add_passkey_verified_at]).to be_nil
+      expect(session_hash[:passkey_sms_token]).to be_nil
     end
 
     it "refuses both options and callback from a session copied before an addition" do
@@ -406,8 +406,9 @@ RSpec.describe "Users::Passkeys", type: :request do
 
     it "add_callback refuses when the phone confirmation has expired" do
       setup
-      session_hash[:add_passkey_registration] = {"challenge" => fake_challenge}
-      # confirm_phone was never called, so no add_passkey_verified_at window is open.
+      confirm_phone
+      post add_options_users_passkeys_path
+      travel(SmsVerificationToken::TTL + 1.minute)
 
       post add_callback_users_passkeys_path,
         params: {publicKeyCredential: {id: fake_credential_id}, passkey_label: "iPad"}
@@ -468,13 +469,14 @@ RSpec.describe "Users::Passkeys", type: :request do
 
   # @lat: [[passkey-management-page-overview#Removing a passkey]]
   describe "DELETE /users/passkeys/:id" do
+    include_context "with in-memory Rails.cache"
     include_context "TwilioDouble"
 
     around do |example|
       with_app_config(:dev_login, skip_phone_verification: false) { example.run }
     end
 
-    it "removes the chosen passkey inside a confirmed window and closes the window" do
+    it "removes the chosen passkey and clears the SMS approval" do
       _, user = setup
       chosen = create(:passkey, user: user, label: "Old phone")
       kept = create(:passkey, user: user, label: "Laptop")
@@ -484,17 +486,21 @@ RSpec.describe "Users::Passkeys", type: :request do
 
       expect(response.parsed_body).to eq({"success" => true})
       expect(user.passkeys.reload).to contain_exactly(kept)
-      expect(session_hash[:add_passkey_verified_at]).to be_nil
+      expect(session_hash[:passkey_sms_token]).to be_nil
     end
 
-    it "refuses a second removal until a new SMS check" do
+    it "refuses a second removal even with a copy of the approved session" do
       _, user = setup
       first = create(:passkey, user: user)
       second = create(:passkey, user: user)
       create(:passkey, user: user)
 
       confirm_phone
+      confirmed = session_hash.dup
       delete users_passkey_path(first)
+      expect(response.parsed_body).to eq({"success" => true})
+
+      session_hash.replace(confirmed)
       delete users_passkey_path(second)
 
       expect(response.parsed_body).to eq(
@@ -504,7 +510,38 @@ RSpec.describe "Users::Passkeys", type: :request do
       expect(user.passkeys.count).to eq(2)
     end
 
-    it "refuses without a confirmed window and removes nothing" do
+    it "keeps both passkeys if another request spends the approval before removal" do
+      _, user = setup
+      chosen = create(:passkey, user: user)
+      create(:passkey, user: user)
+      confirm_phone
+      allow(SmsVerificationToken).to receive(:consume!).and_return(false)
+
+      delete users_passkey_path(chosen)
+
+      expect(response.parsed_body).to eq(
+        {"success" => false, "message" => Users::PasskeysController::REMOVE_PASSKEY_CONFIRM_FIRST_MESSAGE}
+      )
+      expect(user.passkeys.count).to eq(2)
+    end
+
+    it "cannot reuse a removal approval to add a passkey" do
+      _, user = setup
+      chosen = create(:passkey, user: user)
+      create(:passkey, user: user)
+      confirm_phone
+      confirmed = session_hash.dup
+      delete users_passkey_path(chosen)
+      expect(response.parsed_body).to eq({"success" => true})
+
+      session_hash.replace(confirmed)
+      post add_options_users_passkeys_path
+      expect(response.parsed_body).to eq(
+        {"success" => false, "message" => "Confirm your phone number first."}
+      )
+    end
+
+    it "refuses without an SMS approval and removes nothing" do
       _, user = setup
       passkey = create(:passkey, user: user)
       create(:passkey, user: user)
@@ -517,13 +554,13 @@ RSpec.describe "Users::Passkeys", type: :request do
       expect(user.passkeys.count).to eq(2)
     end
 
-    it "refuses after the confirmed window expires and removes nothing" do
+    it "refuses after the SMS approval expires and removes nothing" do
       _, user = setup
       passkey = create(:passkey, user: user)
       create(:passkey, user: user)
 
       confirm_phone
-      travel(Users::PasskeysController::ADD_PASSKEY_VERIFY_WINDOW + 1.minute) do
+      travel(SmsVerificationToken::TTL + 1.minute) do
         delete users_passkey_path(passkey)
       end
 
@@ -538,12 +575,19 @@ RSpec.describe "Users::Passkeys", type: :request do
       only = create(:passkey, user: user)
 
       confirm_phone
+      token = session_hash[:passkey_sms_token]
       delete users_passkey_path(only)
 
       expect(response.parsed_body).to eq(
         {"success" => false, "message" => "Your last passkey cannot be removed."}
       )
       expect(Passkey.exists?(only.id)).to be(true)
+      expect(SmsVerificationToken.peek(token)).to be_present
+
+      create(:passkey, user: user)
+      delete users_passkey_path(only)
+      expect(response.parsed_body).to eq({"success" => true})
+      expect(SmsVerificationToken.peek(token)).to be_nil
     end
 
     it "answers not found for another user's passkey and leaves it in place" do
@@ -562,7 +606,7 @@ RSpec.describe "Users::Passkeys", type: :request do
       expect(user.passkeys.count).to eq(2)
     end
 
-    it "refuses another user's bearer token inside a window this browser's user opened" do
+    it "refuses another user's bearer token with this browser's SMS approval" do
       _, user = setup
       create(:passkey, user: user)
       other = create(:user, :registered)
@@ -578,7 +622,7 @@ RSpec.describe "Users::Passkeys", type: :request do
       expect(other.passkeys.count).to eq(2)
     end
 
-    it "removes a passkey for a bearer caller who opened the window with the same token" do
+    it "removes a passkey for a bearer caller who confirmed the code with the same token" do
       _, user = setup
       chosen = create(:passkey, user: user)
       create(:passkey, user: user)

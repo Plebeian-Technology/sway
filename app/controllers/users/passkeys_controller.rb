@@ -5,8 +5,6 @@ module Users
   class PasskeysController < ApplicationController
     include Authentication
 
-    # @lat: [[discoverable-passkey-design#Why an already-signed-in user still needs a fresh SMS token to add a passkey]]
-    ADD_PASSKEY_VERIFY_WINDOW = 10.minutes
     ADD_PASSKEY_FAILED_MESSAGE = "We couldn't add this passkey. Try again."
     DEFAULT_PASSKEY_LABELS = ["Passkey", "New passkey"].freeze
     REMOVE_PASSKEY_CONFIRM_FIRST_MESSAGE = "Confirm your phone number first."
@@ -79,8 +77,8 @@ module Users
         add_passkey_code_approved?
 
       if approved
-        session[:add_passkey_verified_at] = Time.current.to_i
         session[:passkey_sms_user_id] = current_user.id
+        # @lat: [[discoverable-passkey-design#Why an already-signed-in user still needs a fresh SMS token to add a passkey]]
         session[:passkey_sms_token] = SmsVerificationToken.issue!(current_user.phone)
       end
       render json: {success: approved}, status: :ok
@@ -165,16 +163,19 @@ module Users
     def destroy
       passkey = current_user.passkeys.find(params[:id])
 
-      unless add_passkey_verified?
+      token = passkey_sms_token
+      unless token
         return render json: {success: false, message: REMOVE_PASSKEY_CONFIRM_FIRST_MESSAGE}, status: :ok
       end
 
-      removed = Passkey.transaction do
-        next false if current_user.passkeys.count <= User::MIN_PASSKEY_COUNT
+      refusal = Passkey.transaction do
+        next LAST_PASSKEY_MESSAGE if current_user.passkeys.count <= User::MIN_PASSKEY_COUNT
+        next REMOVE_PASSKEY_CONFIRM_FIRST_MESSAGE unless SmsVerificationToken.consume!(token, phone: current_user.phone)
 
         passkey.destroy!
+        nil
       end
-      return render json: {success: false, message: LAST_PASSKEY_MESSAGE}, status: :ok unless removed
+      return render json: {success: false, message: refusal}, status: :ok if refusal
 
       SwayLogging.info("passkeys.remove.completed", user_id: current_user.id, passkey_id: passkey.id)
       clear_add_passkey_session
@@ -207,17 +208,7 @@ module Users
       render json: {success: false, message: "Add-a-passkey session expired. Please try again."}, status: :ok
     end
 
-    def add_passkey_verified?
-      verified_at = session[:add_passkey_verified_at]
-      verified_user_id = session[:passkey_sms_user_id]
-      verified_at.present? &&
-        verified_user_id.present? &&
-        verified_user_id.to_i == current_user.id &&
-        Time.zone.at(verified_at.to_i) > ADD_PASSKEY_VERIFY_WINDOW.ago
-    end
-
     def clear_add_passkey_session
-      session.delete(:add_passkey_verified_at)
       session.delete(:passkey_sms_user_id)
       session.delete(:passkey_sms_token)
       session.delete(:add_passkey_registration)
