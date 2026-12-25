@@ -268,11 +268,10 @@ server for the same props twice within a moment.
 [[app/frontend/navigation/coalesceReloads.ts#handleBeforeReload]] drops the
 second of those, inside a two second window.
 
-It listens on the router's `before` event, which every Inertia visit passes
-through — a category toggle and a search box use partial visits too, and
-dropping one of those strands the reader on a list that no longer matches the
-controls above it. Three conditions therefore have to hold before a visit is
-treated as a duplicate, and any visit failing one of them is always sent:
+The router's `before` event also sees synchronous partial visits from filters
+and search. Those visits bypass the cooldown because a reader can return to a
+search term already in the address. Three conditions determine whether a
+background visit is a duplicate:
 
 - The visit is a `GET`, and not an initial deferred-prop fetch (`deferredProps: true`). A write means the next read is not a repeat of the
   last one: the enable-push button posts a subscription and then reloads the

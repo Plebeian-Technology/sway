@@ -72,7 +72,7 @@ export const handleBeforeReload = (visit: PendingVisit, now: number = Date.now()
         return true;
     }
 
-    if (pathWithQuery(visit.url) !== displayedUrl()) {
+    if (visit.async === false || pathWithQuery(visit.url) !== displayedUrl()) {
         return true;
     }
 

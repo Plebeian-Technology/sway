@@ -93,6 +93,17 @@ describe("coalesceReloads", () => {
         expect(handleBeforeReload(v2, 1100)).toBe(false);
     });
 
+    it("allows a synchronous partial visit after a poll of the same URL and props", () => {
+        const path = "/public/organizations?sway_locale_id=1&org_search=hous";
+        const only = ["organizations", "applied_filters"];
+        showPage(path);
+
+        expect(handleBeforeReload(createVisit(only, path, "poll"), 1000)).toBe(true);
+        const search = { ...createVisit(only, path, "search"), async: false };
+        expect(handleBeforeReload(search, 1100)).toBe(true);
+        expect(handleBeforeReload(createVisit(only, path, "duplicate"), 1200)).toBe(false);
+    });
+
     it("allows a reload with different props within the coalesce window", () => {
         const v1 = createVisit(["bill_score"], "/bills/1", "v-1");
         const v2 = createVisit(["bill"], "/bills/1", "v-2");
