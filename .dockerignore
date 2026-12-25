@@ -49,6 +49,7 @@
 /db/*.sqlite3-shm
 /db/*.sqlite3-wal
 /snapshot.txt
+/*-backup/
 
 # Host build output — images rebuild their own assets in-image.
 /public/assets/
@@ -102,6 +103,7 @@
 /.serena/
 /.vscode/
 /.worktrees/
+/worktrees/
 /browser_profiling/
 /chromedriver/
 /deploy/
