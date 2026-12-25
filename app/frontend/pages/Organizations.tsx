@@ -59,6 +59,13 @@ const Organizations: React.FC<IProps> = ({
         errorTitle: "Could not search the organizations.",
     });
     const appliedSearch = applied_filters?.org_search;
+    // @lat: [[public-organizations-endpoint#Why the web list defaults to the current locale and JSON does not]]
+    const appliedSwayLocaleId = applied_filters?.sway_locale_id ?? applied_filters?.locale_id;
+    const selectedSwayLocaleId = appliedSwayLocaleId ? Number(appliedSwayLocaleId) : swayLocale?.id;
+    const selectedSwayLocale =
+        swayLocale?.id === selectedSwayLocaleId
+            ? swayLocale
+            : sway_locales.find((locale) => locale.id === selectedSwayLocaleId);
 
     const orgs = organizations ?? [];
 
@@ -78,7 +85,7 @@ const Organizations: React.FC<IProps> = ({
                 <SwayLocalePicker
                     id="organizations-locale"
                     options={options}
-                    value={pendingSwayLocaleId ?? swayLocale?.id}
+                    value={pendingSwayLocaleId ?? selectedSwayLocaleId}
                     onChange={getSwayLocale}
                     className="min-w-0 flex-1"
                 />
@@ -131,7 +138,9 @@ const Organizations: React.FC<IProps> = ({
                 >
                     {appliedSearch
                         ? `No organizations match "${appliedSearch}".`
-                        : PARITY_COPY.orgs.noneFound(toFormattedLocaleName(swayLocale?.name ?? ""))}
+                        : PARITY_COPY.orgs.noneFound(
+                              selectedSwayLocale ? toFormattedLocaleName(selectedSwayLocale.name) : "this locale",
+                          )}
                 </p>
             )}
         </div>

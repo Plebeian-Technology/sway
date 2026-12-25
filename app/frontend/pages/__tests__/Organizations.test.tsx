@@ -18,7 +18,10 @@ vi.mock("@inertiajs/react", () => ({
 vi.mock("app/frontend/hooks/useSwayLocales", () => ({
     useSwayLocale: () => [{ id: 1, name: "baltimore-maryland-united_states" }, getSwayLocaleMock, undefined],
     useSwayLocales: () => ({
-        sway_locales: [],
+        sway_locales: [
+            { id: 1, name: "baltimore-maryland-united_states" },
+            { id: 2, name: "maryland-maryland-united_states" },
+        ],
         options: [
             { value: 1, label: "Baltimore" },
             { value: 2, label: "Maryland" },
@@ -86,6 +89,21 @@ describe("Organizations — locale picker", () => {
 
         const picker = screen.getByLabelText("Locale") as HTMLSelectElement;
         expect(picker.value).toBe("1");
+    });
+
+    it("uses the applied locale for the picker and empty copy on a legacy URL", () => {
+        window.history.replaceState({}, "", "/public/organizations?locale_id=2");
+        render(
+            <Organizations
+                organizations={[]}
+                applied_filters={{ ...appliedFilters, locale_id: "2", sway_locale_id: "2" }}
+            />,
+        );
+
+        expect(screen.getByLabelText("Locale")).toHaveValue("2");
+        expect(screen.getByTestId("public-organizations-empty")).toHaveTextContent(
+            PARITY_COPY.orgs.noneFound("Maryland, United States"),
+        );
     });
 
     it("switches locale through the shared locale switch", () => {

@@ -61,8 +61,10 @@ to switch, the same shape the mobile list has
 ([[mobile-orgs-list-screen#OrgsListScreen]]).
 
 An Inertia request with no locale parameter is therefore filtered by the
-current locale and reports it in `applied_filters`. Without that default, the
-picker would name one locale while the list showed all of them.
+current locale and reports it in `applied_filters`. The
+[[app/frontend/pages/Organizations.tsx#Organizations|directory]] uses that
+applied locale for its picker and empty-list message, so a bookmark with the
+legacy `locale_id` parameter displays the same locale as its results.
 
 A public JSON request with no locale parameter spans every locale. The mobile
 app leaves the parameter off when no locale is chosen, preserving its unfiltered view.
