@@ -498,7 +498,7 @@ describe("BillDetailScreen", () => {
 
         fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
         expect(screen.queryByTestId("vote-panel")).toBeNull();
-        expect(screen.getByText("You haven’t voted on this bill.")).toBeTruthy();
+        expect(await screen.findByText("You haven’t voted on this bill.")).toBeTruthy();
         const goToBill = screen.getByRole("button", { name: "Go to Bill" });
         expect(goToBill).toHaveStyle({ minHeight: 44 });
         fireEvent.press(goToBill);
@@ -536,11 +536,14 @@ describe("BillDetailScreen", () => {
         const { rerender } = wrap(<BillDetailScreen route={route} />);
 
         fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
-        expect(screen.queryByText(PARITY_COPY.votePanel.recordedVote("AGAINST"))).toBeNull();
+        expect(screen.getByText("Checking your vote…")).toBeTruthy();
+        expect(screen.queryByText("You haven’t voted on this bill.")).toBeNull();
+        expect(screen.getByRole("button", { name: "Go to Bill" })).toBeTruthy();
         await act(async () => {
             cachedVote.resolve({ vote: { support: "AGAINST" }, cachedAt: 1 });
         });
         expect(screen.getByText(PARITY_COPY.votePanel.recordedVote("AGAINST"))).toBeTruthy();
+        expect(screen.queryByText("Checking your vote…")).toBeNull();
         fireEvent.press(screen.getByRole("button", { name: "Go to Bill" }));
         expect(screen.getByTestId("vote-panel-against")).toBeDisabled();
 
@@ -558,7 +561,24 @@ describe("BillDetailScreen", () => {
         );
         expect(screen.getByRole("tab", { name: "Bill", selected: true })).toBeTruthy();
         fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
-        expect(screen.getByText("You haven’t voted on this bill.")).toBeTruthy();
+        expect(await screen.findByText("You haven’t voted on this bill.")).toBeTruthy();
+    });
+
+    test("the Votes recap reports when the device vote cache cannot be read", async () => {
+        signedIn();
+        mockGetVote.mockRejectedValue(new Error("Cache unavailable"));
+        mockUseBill.mockReturnValue({
+            data: { ...fullBillPayload, user_vote: null },
+            loading: false,
+            error: null,
+            refresh: jest.fn(),
+        });
+        wrap(<BillDetailScreen route={route} />);
+
+        fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
+        expect(await screen.findByText("Your vote status is unavailable.")).toBeTruthy();
+        expect(screen.queryByText("You haven’t voted on this bill.")).toBeNull();
+        expect(screen.getByRole("button", { name: "Go to Bill" })).toBeTruthy();
     });
 
     test("the signed-out Votes recap does not read a prior user’s cached vote", () => {

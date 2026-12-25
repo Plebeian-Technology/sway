@@ -200,6 +200,7 @@ function BillScreenTabsContent({
     const isFocused = useIsFocused();
     const [activeTab, setActiveTab] = useState(0);
     const [localVote, setLocalVote] = useState<VoteSupport | null>(null);
+    const [cacheStatus, setCacheStatus] = useState<"checking" | "checked" | "unavailable">("checking");
     const serverVote = normalizeVoteSupport(userVote?.support);
     const isPreview = Boolean(previewVotePanel);
     const recordedVote = isPreview ? null : (serverVote ?? (isSignedIn ? localVote : null));
@@ -208,11 +209,18 @@ function BillScreenTabsContent({
     useEffect(() => {
         if (!isFocused || !isSignedIn || isPreview || serverVote) return;
         let cancelled = false;
-        void voteCache.get(bill.id).then((row) => {
-            if (cancelled || !row) return;
-            const cachedVote = normalizeVoteSupport(row.vote.support);
-            setLocalVote((currentVote) => currentVote ?? cachedVote);
-        });
+        setCacheStatus("checking");
+        void voteCache.get(bill.id).then(
+            (row) => {
+                if (cancelled) return;
+                const cachedVote = normalizeVoteSupport(row?.vote.support);
+                setLocalVote((currentVote) => currentVote ?? cachedVote);
+                setCacheStatus("checked");
+            },
+            () => {
+                if (!cancelled) setCacheStatus("unavailable");
+            },
+        );
         return () => {
             cancelled = true;
         };
@@ -226,6 +234,16 @@ function BillScreenTabsContent({
     const relatedArticles = bill.related_articles ?? [];
     const detailFailed = !detailLoaded && !!detailError;
     const detailPending = !detailLoaded && !detailFailed;
+    let voteRecap = "You haven’t voted on this bill.";
+    if (recordedVote) {
+        voteRecap = PARITY_COPY.votePanel.recordedVote(recordedVote === "for" ? "FOR" : "AGAINST");
+    } else if (isSignedIn && !isPreview) {
+        if (detailPending || cacheStatus === "checking") {
+            voteRecap = "Checking your vote…";
+        } else if (detailFailed || cacheStatus === "unavailable") {
+            voteRecap = "Your vote status is unavailable.";
+        }
+    }
     // @lat: [[voter-privacy-threshold#The mobile bill screen hides what the web hides]]
     const comparisonSuppressed = isVoteComparisonSuppressed(billScore);
     const districtVotes = selectDistrictVotes(comparisonSuppressed ? [] : billScore?.districts, readerDistricts);
@@ -298,11 +316,7 @@ function BillScreenTabsContent({
                 >
                     {PARITY_COPY.votePanel.title}
                 </Text>
-                <Text className="text-sm text-muted-foreground-light dark:text-muted-foreground-dark">
-                    {recordedVote
-                        ? PARITY_COPY.votePanel.recordedVote(recordedVote === "for" ? "FOR" : "AGAINST")
-                        : "You haven’t voted on this bill."}
-                </Text>
+                <Text className="text-sm text-muted-foreground-light dark:text-muted-foreground-dark">{voteRecap}</Text>
                 <RNPressable
                     accessibilityRole="button"
                     accessibilityLabel="Go to Bill"

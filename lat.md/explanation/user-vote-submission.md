@@ -34,6 +34,8 @@ The server-provided vote wins over the device cache. The cache fills an absent s
 
 The shared composer owns the local stance across pane switches. When a signed-in reader returns to a screen with no server vote, the composer checks the device cache for a vote recorded on another screen. Losing focus cancels the read’s update, and a slower read cannot replace a newly confirmed stance. Signed-out previews keep their choice in the sign-in flow.
 
+With no known vote for a signed-in reader, the recap shows that it is checking while the bill detail or device cache is pending. It reports an unavailable status if either source fails, and shows the unvoted message when both sources resolve without a vote. Go to Bill stays available throughout.
+
 ## Submission hooks
 
 Both clients call the action useCastUserVote. Separate platform implementations preserve their own transport and cache contracts while naming the same domain action.

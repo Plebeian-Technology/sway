@@ -251,12 +251,17 @@ describe("BillOfTheMonthScreen", () => {
         expect(screen.getByTestId("vote-panel")).toBeTruthy();
     });
 
-    test("while the detail response is loading the Votes and Voices tabs show skeletons, not zeros or an empty claim", () => {
+    test("while the detail response is loading the Votes and Voices tabs show skeletons, not zeros or an empty claim", async () => {
         mockUseBootstrap.mockReturnValue(makeBootstrap());
         mockUseBill.mockReturnValue({ data: null, loading: true, error: null, refresh: jest.fn() });
         wrap(<BillOfTheMonthScreen navigation={makeNav()} />);
 
-        fireEvent.press(screen.getByTestId("tab-votes"));
+        await act(async () => {
+            fireEvent.press(screen.getByTestId("tab-votes"));
+        });
+        expect(screen.getByText("Checking your vote…")).toBeTruthy();
+        expect(screen.queryByText("You haven’t voted on this bill.")).toBeNull();
+        expect(screen.getByRole("button", { name: "Go to Bill" })).toBeTruthy();
         expect(screen.getByTestId("votes-skeleton")).toBeTruthy();
         expect(screen.queryByText(/For: 0/)).toBeNull();
         expect(screen.queryByTestId("bill-score-bar")).toBeNull();
@@ -266,7 +271,7 @@ describe("BillOfTheMonthScreen", () => {
         expect(screen.queryByText(PARITY_COPY.org.noSupport)).toBeNull();
     });
 
-    test("when the detail response fails the Votes tab offers a retry that reloads the bill", () => {
+    test("when the detail response fails the Votes tab offers a retry that reloads the bill", async () => {
         const refresh = jest.fn();
         mockUseBootstrap.mockReturnValue(makeBootstrap());
         mockUseBill.mockReturnValue({ data: null, loading: false, error: new Error("boom"), refresh });
@@ -274,6 +279,9 @@ describe("BillOfTheMonthScreen", () => {
 
         expect(screen.getByTestId("bill-header")).toBeTruthy();
         fireEvent.press(screen.getByTestId("tab-votes"));
+        expect(await screen.findByText("Your vote status is unavailable.")).toBeTruthy();
+        expect(screen.queryByText("You haven’t voted on this bill.")).toBeNull();
+        expect(screen.getByRole("button", { name: "Go to Bill" })).toBeTruthy();
         expect(screen.getByText(PARITY_COPY.bill.detailError)).toBeTruthy();
         fireEvent.press(screen.getByTestId("votes-detail-error-cta"));
         expect(refresh).toHaveBeenCalledTimes(1);
@@ -411,7 +419,7 @@ describe("BillOfTheMonthScreen", () => {
             const { rerender } = render(renderScreen());
             fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
             expect(mockGetVote).toHaveBeenCalledWith(FULL_BOTM.id);
-            expect(screen.getByText("You haven’t voted on this bill.")).toBeTruthy();
+            expect(await screen.findByText("You haven’t voted on this bill.")).toBeTruthy();
 
             focused = false;
             rerender(renderScreen());
@@ -441,7 +449,7 @@ describe("BillOfTheMonthScreen", () => {
 
         fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
         expect(screen.queryByTestId("vote-panel")).toBeNull();
-        expect(screen.getByText("You haven’t voted on this bill.")).toBeTruthy();
+        expect(screen.getByText("Checking your vote…")).toBeTruthy();
         const goToBill = screen.getByRole("button", { name: "Go to Bill" });
         expect(goToBill).toHaveStyle({ minHeight: 44 });
         fireEvent.press(goToBill);
