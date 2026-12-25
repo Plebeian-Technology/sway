@@ -609,16 +609,47 @@ describe("Organizations — name search", () => {
         expect(status).toBeEmptyDOMElement();
 
         rerender(directory("hous", [housingCoalition]));
-        expect(status).toHaveTextContent('1 organization shown for "hous".');
+        expect(status).toHaveTextContent('1 organization shown in Baltimore, Maryland, United States for "hous".');
 
         rerender(directory("zzz", []));
         expect(status).toHaveTextContent('No organizations match "zzz".');
 
         rerender(directory(null, [housingCoalition]));
         expect(screen.getByRole("status")).toBe(status);
-        expect(status).toHaveTextContent("Search cleared. 1 organization shown.");
+        expect(status).toHaveTextContent("Search cleared. 1 organization shown in Baltimore, Maryland, United States.");
 
         rerender(directory(null, []));
         expect(status).toBeEmptyDOMElement();
     });
+
+    it.each([
+        [null, [housingCoalition], "1 organization shown in Maryland, United States."],
+        ["hous", [housingCoalition], '1 organization shown in Maryland, United States for "hous".'],
+        [null, [], PARITY_COPY.orgs.noneFound("Maryland, United States")],
+        ["zzz", [], 'Maryland, United States. No organizations match "zzz".'],
+    ] as const)(
+        "announces the applied locale with search %s and unchanged result count",
+        (org_search, rows, message) => {
+            const directory = (id: string) => (
+                <Organizations
+                    organizations={[...rows]}
+                    applied_filters={{ locale_id: id, sway_locale_id: id, org_search }}
+                />
+            );
+            const { rerender } = render(directory("1"));
+            const status = screen.getByRole("status");
+            expect(status).toBeEmptyDOMElement();
+
+            const picker = screen.getByLabelText("Locale");
+            picker.focus();
+            fireEvent.change(picker, { target: { value: "2" } });
+            const { options } = lastNavigation();
+            act(() => options.onStart?.());
+            expect(status).toBeEmptyDOMElement();
+
+            rerender(directory("2"));
+            expect(picker).toHaveFocus();
+            expect(status).toHaveTextContent(message);
+        },
+    );
 });

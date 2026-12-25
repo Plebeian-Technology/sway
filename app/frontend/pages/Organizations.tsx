@@ -170,18 +170,30 @@ const Organizations: React.FC<IProps> = ({
     const orgs = organizations ?? [];
     const searchTerm = appliedSearch ?? "";
     const count = orgs.length;
-    const noMatches = `No organizations match "${searchTerm}".`;
+    const localeLabel = selectedSwayLocale ? toFormattedLocaleName(selectedSwayLocale.name) : "this locale";
+    const emptyMessage = searchTerm
+        ? `No organizations match "${searchTerm}".`
+        : PARITY_COPY.orgs.noneFound(localeLabel);
     // @lat: [[public-organizations-endpoint#Why the name search escapes its own wildcards]]
-    const [searchStatus, setSearchStatus] = useState({ searchTerm, count, message: "" });
-    if (searchStatus.searchTerm !== searchTerm || searchStatus.count !== count) {
-        const shown = `${count} ${count === 1 ? "organization" : "organizations"} shown`;
+    const [searchStatus, setSearchStatus] = useState({
+        searchTerm,
+        count,
+        localeId: selectedSwayLocaleId,
+        message: "",
+    });
+    const localeChanged = !Object.is(searchStatus.localeId, selectedSwayLocaleId);
+    if (localeChanged || searchStatus.searchTerm !== searchTerm || searchStatus.count !== count) {
+        const shown = `${count} ${count === 1 ? "organization" : "organizations"} shown in ${localeLabel}`;
+        const localeResults = count > 0 ? `${shown}.` : emptyMessage;
         let message = "";
         if (searchTerm) {
-            message = count > 0 ? `${shown} for "${searchTerm}".` : noMatches;
+            message = count > 0 ? `${shown} for "${searchTerm}".` : `${localeLabel}. ${emptyMessage}`;
         } else if (searchStatus.searchTerm) {
-            message = `Search cleared. ${shown}.`;
+            message = `Search cleared. ${localeResults}`;
+        } else if (localeChanged) {
+            message = localeResults;
         }
-        setSearchStatus({ searchTerm, count, message });
+        setSearchStatus({ searchTerm, count, localeId: selectedSwayLocaleId, message });
     }
 
     return (
@@ -256,11 +268,7 @@ const Organizations: React.FC<IProps> = ({
                     data-testid="public-organizations-empty"
                     className="rounded-xl border-neo border-dashed border-border-strong bg-surface-2 px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    {appliedSearch
-                        ? noMatches
-                        : PARITY_COPY.orgs.noneFound(
-                              selectedSwayLocale ? toFormattedLocaleName(selectedSwayLocale.name) : "this locale",
-                          )}
+                    {emptyMessage}
                 </p>
             )}
         </div>
