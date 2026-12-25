@@ -77,6 +77,9 @@ polls and skips poll ticks whenever a foreground directory visit starts, so
 old results cannot overwrite a new filter. Polling resumes when that visit
 finishes, including when it is cancelled.
 
+Polls reload the applied filters with the rows because another tab can change
+the current locale cookie while this tab's address stays the same.
+
 ## Why the web list defaults to the current locale and JSON does not
 
 The web page shows the reader's current locale, with the shared locale picker

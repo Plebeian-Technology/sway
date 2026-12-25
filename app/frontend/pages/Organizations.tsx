@@ -29,16 +29,15 @@ interface IProps {
 }
 
 // @lat: [[bill-page-polling-props-rationale#BillOfTheMonth.tsx]]
-const POLLING_PROPS = [
+const DIRECTORY_PROPS = [
     "organizations",
     "user_follows",
     "user_follow_prefs",
     "current_user_org_defaults",
     "is_member_of_org_ids",
     "org_position_taken",
+    "applied_filters",
 ];
-
-const SEARCH_RELOAD_PROPS = [...POLLING_PROPS, "applied_filters"];
 
 // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
 const useDirectoryPolling = () => {
@@ -50,7 +49,7 @@ const useDirectoryPolling = () => {
         () => {
             let cancelToken: CancelToken | undefined;
             return {
-                only: POLLING_PROPS,
+                only: DIRECTORY_PROPS,
                 onBefore: () => filterVisitId.current === null,
                 onCancelToken: (token: CancelToken) => {
                     cancelToken = token;
@@ -111,7 +110,7 @@ const Organizations: React.FC<IProps> = ({
         discardDraft,
     } = useDebouncedUrlSearch({
         param: "org_search",
-        only: SEARCH_RELOAD_PROPS,
+        only: DIRECTORY_PROPS,
         errorTitle: "Could not search the organizations.",
         paused: pendingSwayLocaleId !== undefined,
         discardDraftOnCancel: true,

@@ -13,6 +13,7 @@ interface IVisitOptions {
 }
 
 interface IPollRequest {
+    only?: string[];
     onBefore?: () => boolean;
     onCancelToken?: (token: { cancel: () => void }) => void;
     onFinish?: () => void;
@@ -198,6 +199,8 @@ describe("Organizations — name search", () => {
         expect(options.background).toBe("pause");
 
         const delayedPoll = pollRequest();
+        expect(delayedPoll.only).toContain("organizations");
+        expect(delayedPoll.only).toContain("applied_filters");
         expect(delayedPoll.onBefore?.()).not.toBe(false);
         const cancel = vi.fn<() => void>();
         delayedPoll.onCancelToken?.({ cancel });
