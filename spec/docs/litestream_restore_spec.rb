@@ -39,6 +39,16 @@ RSpec.describe "docs/litestream-restore.md" do
       expect(procedure).not_to include("refresh only the Rails containers")
     end
 
+    it "installs the writer package from staging into the host mount" do
+      expect(procedure).to match(%r{\$WRITER_STAGE/litestream-<target>\.yml.*?/etc/sway/litestream-<target>\.yml})
+    end
+
+    it "recreates both Rails containers and verifies their targets before startup" do
+      monitor = procedure.split("9. **Reconcile monitoring.**").fetch(1).split("10. **Prove recovery.**").first.to_s
+      expect(monitor).to include("already deployed image", "Do not run `kamal app start`")
+      expect(monitor).to match(/recreate the web and job containers.*SWAY_LITESTREAM_TARGET_ID.*start the job role under supervision/m)
+    end
+
     it "requires cron and heartbeat evidence even when progress sends no recovery message" do
       proof = procedure.split("10. **Prove recovery.**").fetch(1).split("11. **Rollback.**").first.to_s
       expect(proof).to include("heartbeat progression", "successful cron check-in", ":healthy", ":recovered")
