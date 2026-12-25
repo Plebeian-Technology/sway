@@ -337,9 +337,9 @@ count that matters after the first pass is the number of files that changed.
 
 ## Why only connection failures retry
 
-[[app/services/legislation/artifact_backup_service.rb#ArtifactBackupService#upload_candidate|Each object]] gets at most three upload attempts. The pauses before the second and third attempts default to one and two seconds.
+[[app/services/legislation/artifact_backup_service.rb#ArtifactBackupService#upload_candidate|The service]] calls [[app/services/legislation/artifact_bucket.rb#ArtifactBucket#upload|bucket.upload]] at most three times per object. It waits one second before the second call and two before the third by default.
 
-Temporary DNS and connection setup failures can clear during a sweep. The S3 client handles retries for SDK transport errors. The service does not unwrap them into a second retry loop. Its bounded delays apply to direct connection failures and recognized Google connection errors on the legacy path.
+Temporary DNS and connection setup failures can clear during a sweep. The service retries direct connection failures and recognized legacy Google connection errors. Within each call, [[lib/sway_backup_storage.rb#SwayBackupStorage#client|the S3 client]] can make multiple HTTP requests. Its transport retries count toward the SDK’s own limit. The service records an exhausted SDK error once without retrying it.
 
 Only a successful return increments the uploaded file and byte totals. A permanent failure or a final failed attempt produces one warning and one report entry within the sample limit. Later objects still run, and [[app/jobs/backup_legislation_artifacts_job.rb|the scheduled job]] raises for the incomplete pass.
 
