@@ -39,6 +39,22 @@ RSpec.describe "docs/litestream-restore.md" do
       expect(procedure).not_to include("refresh only the Rails containers")
     end
 
+    it "reloads the edited settings and checks both pins before packaging or rebooting" do
+      setup = procedure.split("6. **Prepare a fresh destination.**").fetch(1).split("LitestreamWriter.package").first.to_s
+      expect(setup).to include("clean shell", ". deploy/config/sway.env", "test \"${SWAY_LITESTREAM_PATH:?}\" = \"${NEW_PREFIX:?}\"",
+        "test \"${SWAY_LITESTREAM_PREFIX:?}\" = \"$NEW_PREFIX\"")
+      expect(procedure).to include("before rendering", "before rebooting")
+    end
+
+    it "directs current operators away from the old Google settings and alert schedule" do
+      lat = Rails.root.join("lat.md", "how-to", "litestream-restore.md").read
+      [doc, lat].each do |guide|
+        expect(guide.split("## Health checks").first.to_s).to include("Legacy GCS only", "RustFS")
+        expect(guide.split("### Check by hand").fetch(1).split("gcloud storage").first.to_s).to include("Legacy GCS only", "RustFS")
+      end
+      expect(doc).to include("../lat.md/how-to/litestream-restore.md#health-checks", "Legacy alert timing only", "Legacy cron timing only")
+    end
+
     it "installs the writer package from staging into the host mount" do
       expect(procedure).to match(%r{\$WRITER_STAGE/litestream-<target>\.yml.*?/etc/sway/litestream-<target>\.yml})
     end
