@@ -72,6 +72,7 @@ export default function AddressScreen() {
     const { user, refresh } = useUserProfile();
     const { signOut } = useSession();
     const [form, setForm] = useState<AddressForm>(emptyForm());
+    const [completedSubmission, setCompletedSubmission] = useState<AddressForm | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // @lat: [[identity-and-access#Two voter-registration flags mean different things]]
@@ -136,9 +137,7 @@ export default function AddressScreen() {
         if (nav.isFocused() && nav.canGoBack()) {
             nav.goBack();
         } else if (loaded && submittedForm) {
-            setForm((current) =>
-                current === submittedForm ? { ...current, latitude: null, longitude: null, place_types: [] } : current,
-            );
+            setCompletedSubmission(submittedForm);
         }
     };
 
@@ -221,6 +220,7 @@ export default function AddressScreen() {
         setForm(next);
     };
 
+    const isCompletedSubmission = form === completedSubmission;
     const hasPickedCoordinates = form.latitude != null && form.longitude != null;
     const savedAddress = user?.address;
     const matchesSavedAddress =
@@ -231,6 +231,7 @@ export default function AddressScreen() {
         form.postal_code === (savedAddress.postal_code ?? "") &&
         form.country === (savedAddress.country ?? "United States");
     const canSubmit =
+        !isCompletedSubmission &&
         (form.street1.trim() !== "" || hasPickedCoordinates) &&
         (isOnboarding || hasPickedCoordinates || !matchesSavedAddress);
 
@@ -382,7 +383,7 @@ export default function AddressScreen() {
                         </View>
                     ) : null}
 
-                    {!showManual && hasPickedCoordinates ? (
+                    {!showManual && hasPickedCoordinates && !isCompletedSubmission ? (
                         <View
                             testID="selected-address-preview"
                             className="mb-4 p-3 border border-border-light dark:border-border-dark rounded-lg"
