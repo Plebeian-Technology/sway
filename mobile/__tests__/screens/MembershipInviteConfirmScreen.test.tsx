@@ -1,5 +1,5 @@
-const mockReplace = jest.fn();
-const mockNavigation = { replace: mockReplace };
+const mockDispatch = jest.fn();
+const mockNavigation = { dispatch: mockDispatch, getState: () => ({ key: "profile-stack" }) };
 
 jest.mock("../../src/api/client", () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
 
@@ -19,6 +19,7 @@ jest.mock("../../src/components/SkeletonCard", () => {
 });
 
 import React from "react";
+import { StackActions } from "@react-navigation/native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import MembershipInviteConfirmScreen from "../../src/screens/MembershipInviteConfirmScreen";
@@ -29,6 +30,12 @@ import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
 const mockGet = apiClient.get as jest.Mock;
 const mockPost = apiClient.post as jest.Mock;
+
+const membershipsReplacement = {
+    ...StackActions.replace("MembershipsList"),
+    source: "invite-confirm",
+    target: "profile-stack",
+};
 
 const TOKEN = "signed token/with=chars";
 const ENCODED_TOKEN = encodeURIComponent(TOKEN);
@@ -43,7 +50,7 @@ type LinkParams = { orgId?: number; token?: string };
 
 const screenFor = (params: LinkParams) => (
     <ThemeProvider initialMode="light">
-        <MembershipInviteConfirmScreen route={{ params }} />
+        <MembershipInviteConfirmScreen route={{ key: "invite-confirm", params }} />
     </ThemeProvider>
 );
 
@@ -59,7 +66,7 @@ describe("MembershipInviteConfirmScreen", () => {
     beforeEach(() => {
         mockGet.mockReset();
         mockPost.mockReset();
-        mockReplace.mockReset();
+        mockDispatch.mockReset();
     });
 
     it("shows the organization, the inviter and the accept button", async () => {
@@ -82,7 +89,7 @@ describe("MembershipInviteConfirmScreen", () => {
         await pressAccept();
 
         expect(mockPost).toHaveBeenCalledWith(`/organizations/5/membership_invites/${ENCODED_TOKEN}/accept`, undefined);
-        expect(mockReplace).toHaveBeenCalledWith("MembershipsList");
+        expect(mockDispatch).toHaveBeenCalledWith(membershipsReplacement);
     });
 
     it("shows the server's message when the invitation cannot be confirmed", async () => {
@@ -165,7 +172,7 @@ describe("MembershipInviteConfirmScreen", () => {
                 else firstAccept.reject(new Error("First invitation expired."));
             });
 
-            expect(mockReplace).not.toHaveBeenCalled();
+            expect(mockDispatch).not.toHaveBeenCalled();
             expect(screen.queryByText("First invitation expired.")).toBeNull();
             expect(screen.getByTestId("invite-confirm-accept")).toBeDisabled();
             expect(mockPost).toHaveBeenNthCalledWith(
@@ -178,8 +185,8 @@ describe("MembershipInviteConfirmScreen", () => {
                 nextAccept.resolve({ ok: true });
             });
 
-            expect(mockReplace).toHaveBeenCalledTimes(1);
-            expect(mockReplace).toHaveBeenCalledWith("MembershipsList");
+            expect(mockDispatch).toHaveBeenCalledTimes(1);
+            expect(mockDispatch).toHaveBeenCalledWith(membershipsReplacement);
         },
     );
 
@@ -197,7 +204,7 @@ describe("MembershipInviteConfirmScreen", () => {
             pendingAccept.resolve({ ok: true });
         });
 
-        expect(mockReplace).not.toHaveBeenCalled();
+        expect(mockDispatch).not.toHaveBeenCalled();
     });
 
     it("shows the server's message and keeps the button usable when accepting fails", async () => {
@@ -212,11 +219,11 @@ describe("MembershipInviteConfirmScreen", () => {
         await pressAccept();
 
         expect(screen.getByText("This invitation is no longer valid.")).toBeTruthy();
-        expect(mockReplace).not.toHaveBeenCalled();
+        expect(mockDispatch).not.toHaveBeenCalled();
 
         await pressAccept();
 
-        expect(mockReplace).toHaveBeenCalledWith("MembershipsList");
+        expect(mockDispatch).toHaveBeenCalledWith(membershipsReplacement);
     });
 
     it.each([{ orgId: Number.NaN, token: TOKEN }, { orgId: 5 }, {}])(

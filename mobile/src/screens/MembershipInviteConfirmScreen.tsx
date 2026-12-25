@@ -2,7 +2,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { ScrollView } from "react-native";
 import { Text } from "../components/ui/Text";
-import { useNavigation } from "@react-navigation/native";
+import { StackActions, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { apiClient } from "../api/client";
@@ -16,7 +16,7 @@ import type { ProfileStackParamList } from "../navigation/types";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 
 interface IProps {
-    route: { params?: { orgId?: number; token?: string } };
+    route: { key: string; params?: { orgId?: number; token?: string } };
 }
 
 interface InviteConfirmation {
@@ -62,6 +62,13 @@ const MembershipInviteConfirmScreen: React.FC<IProps> = ({ route }) => {
         };
     }, [isInviteLink, orgId, token]);
 
+    const showMemberships = () =>
+        navigation.dispatch({
+            ...StackActions.replace("MembershipsList"),
+            source: route.key,
+            target: navigation.getState().key,
+        });
+
     const accept = async () => {
         const invite = currentInvite.current;
         if (invite === null) return;
@@ -70,7 +77,7 @@ const MembershipInviteConfirmScreen: React.FC<IProps> = ({ route }) => {
         setAcceptError(null);
         try {
             await apiClient.post(Routes.acceptInvite(orgId, token), undefined);
-            if (currentInvite.current === invite) navigation.replace("MembershipsList");
+            if (currentInvite.current === invite) showMemberships();
         } catch (error) {
             if (currentInvite.current !== invite) return;
 
@@ -91,7 +98,7 @@ const MembershipInviteConfirmScreen: React.FC<IProps> = ({ route }) => {
                 <EmptyState
                     title={loadError}
                     ctaLabel={PARITY_COPY.memberships.title}
-                    onCtaPress={() => navigation.replace("MembershipsList")}
+                    onCtaPress={showMemberships}
                     testID="invite-confirm-error"
                 />
             ) : confirmation === null ? (

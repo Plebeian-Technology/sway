@@ -26,20 +26,32 @@ export default function ProfileStack() {
         <Stack.Navigator screenOptions={navigatorScreenOptions(colorScheme, colors)}>
             {/* @lat: [[mobile-tab-navigation-architecture#ProfileStack#Why the main profile screen is named "ProfileHub"]] */}
             <Stack.Screen name="ProfileHub" component={ProfileScreen} options={{ title: profileTitle }} />
-            <Stack.Screen name="Address" component={AddressScreen} options={fromProfile} />
+            <Stack.Screen
+                name="Address"
+                component={AddressScreen}
+                options={{ ...fromPrevious, title: PARITY_COPY.profile.rows.address }}
+            />
             <Stack.Screen name="NotificationPrefs" component={NotificationPrefsScreen} options={fromProfile} />
-            <Stack.Screen name="PasskeyManagement" component={PasskeyManagementScreen} options={fromProfile} />
+            <Stack.Screen
+                name="PasskeyManagement"
+                component={PasskeyManagementScreen}
+                options={{ ...fromPrevious, title: PARITY_COPY.profile.rows.passkeyManagement }}
+            />
             <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={fromProfile} />
             <Stack.Screen
                 name="MembershipsList"
                 component={MembershipsListScreen}
-                options={{ ...fromProfile, title: "Memberships" }}
+                options={{ ...fromPrevious, title: "Memberships" }}
             />
-            <Stack.Screen name="MembershipDetail" component={MembershipDetailScreen} options={fromPrevious} />
+            <Stack.Screen
+                name="MembershipDetail"
+                component={MembershipDetailScreen}
+                options={{ ...fromPrevious, title: "Membership" }}
+            />
             <Stack.Screen
                 name="MembershipInviteConfirm"
                 component={MembershipInviteConfirmScreen}
-                options={fromPrevious}
+                options={{ ...fromPrevious, title: "Invitation" }}
             />
         </Stack.Navigator>
     );

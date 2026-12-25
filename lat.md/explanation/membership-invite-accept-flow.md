@@ -96,6 +96,8 @@ Every failure is shown in the server's own words. A link that cannot be confirme
 
 A second invite link can open the screen while it is already showing, because React Navigation updates the open screen's link values in place. The screen then drops what it showed for the first link, its errors included, and loads the new invitation. The screen invalidates the old request context as soon as React commits a route change or removes the screen. This keeps a late response from changing the current invitation. An accept already sent to the server can still finish there.
 
+When a link opens another screen over the pending invitation, a successful accept replaces the invitation by its route key. The linked screen stays visible, and Back returns to the memberships list.
+
 A signed-out invitee reaches this screen after signing in ([[mobile-auth-and-onboarding-flow#RootNavigator#A link that arrives before the main screens is kept]]). No new claimed pattern is needed: `/organizations/*` already covers the email link on both platforms.
 
 ## Why UserOrganizationMembershipInvite derives status from timestamps instead of storing a state column

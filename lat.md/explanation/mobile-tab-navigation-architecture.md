@@ -75,7 +75,7 @@ The stack also registers the shared bill detail route, so a bill tapped in a leg
 
 They all live in the same stack, so each one slides in on top and a back swipe returns to the page you came from.
 
-The membership detail and invitation confirmation screens inherit the native back label from the preceding screen's title. A direct link can return to Profile, while opening a membership from the list returns to Memberships.
+The address editor, passkey settings, memberships list, membership detail and invitation confirmation inherit the native back label from the preceding screen's title. This lets Back follow the stack when a link opens a screen over another page.
 
 ### Why the main profile screen is named "ProfileHub"
 
