@@ -99,6 +99,13 @@ RSpec.describe "docs/litestream-restore.md" do
       expect(monitor).not_to include("Leave the job container stopped")
     end
 
+    it "retargets the installed standby service for either backend before scheduled pulls resume" do
+      proof = procedure.split("10. **Prove recovery.**").fetch(1).split("11. **Rollback.**").first.to_s
+      installed = proof.split("For both backends").fetch(1)
+      expect(installed).to include("/etc/default/sway-standby-restore", "SWAY_REPLICA_URL", "gs://$SWAY_GCS_BUCKET_DB/$NEW_PREFIX",
+        "s3://$SWAY_GCS_BUCKET_DB/$NEW_PREFIX", "SWAY_LITESTREAM_TARGET_ID", "overrides", "before resuming scheduled pulls")
+    end
+
     it "requires cron and heartbeat evidence even when progress sends no recovery message" do
       proof = procedure.split("10. **Prove recovery.**").fetch(1).split("11. **Rollback.**").first.to_s
       expect(proof).to include("heartbeat progression", "successful cron check-in", ":healthy", ":recovered")
