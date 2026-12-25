@@ -50,7 +50,9 @@ wildcards. The match names a backslash as its escape character, which makes a
 search for `50%` find "50% Coalition" and not "500 Club".
 
 The web page's search box writes `org_search` into the address after a short
-pause and reloads only the list and the per-organization props. The locale and
+pause and reloads the list and its applied filters. The search box uses the
+server's applied term because repeated query keys can parse differently on
+the server and in the browser. The locale and
 the search both live in the address, so each survives a change to the other and
 a reload. An empty result with a search names the search rather than the locale.
 
@@ -73,7 +75,7 @@ for the write's finish event before starting a search. This protects tracking,
 untracking, and preference updates even when they end in an error.
 
 A cancelled search, search network failure, or failed locale switch restores
-the search in the address if the request still holds the draft. A newer edit
+the applied search if the request still holds the draft. A newer edit
 or a second locale switch keeps the text it carries.
 
 Directory polls use the address they start with. The page cancels outstanding

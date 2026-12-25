@@ -177,16 +177,23 @@ describe("Organizations — name search", () => {
         return { url, params: new URLSearchParams(url.split("?")[1] ?? ""), options };
     };
 
-    it("starts from the search in the address", () => {
-        window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1&org_search=hous");
+    it.each([
+        ["transit", "transit"],
+        [null, ""],
+    ])("starts from the server's applied search %s when the address has duplicate terms", (applied, expected) => {
+        window.history.replaceState(
+            {},
+            "",
+            `/public/organizations?sway_locale_id=1&org_search=hous&org_search=${expected}`,
+        );
         render(
             <Organizations
                 organizations={[housingCoalition]}
-                applied_filters={{ ...appliedFilters, org_search: "hous" }}
+                applied_filters={{ ...appliedFilters, org_search: applied }}
             />,
         );
 
-        expect((screen.getByLabelText("Search organizations") as HTMLInputElement).value).toBe("hous");
+        expect(screen.getByLabelText("Search organizations")).toHaveValue(expected);
     });
 
     it("cancels a delayed directory poll during a search visit and permits polling after cancellation", () => {
@@ -305,7 +312,12 @@ describe("Organizations — name search", () => {
     it("carries a pending clear into the locale visit", () => {
         vi.useFakeTimers();
         window.history.replaceState({}, "", "/public/organizations?sway_locale_id=1&org_search=hous");
-        render(<Organizations organizations={[housingCoalition]} applied_filters={appliedFilters} />);
+        render(
+            <Organizations
+                organizations={[housingCoalition]}
+                applied_filters={{ ...appliedFilters, org_search: "hous" }}
+            />,
+        );
 
         fireEvent.change(screen.getByLabelText("Search organizations"), { target: { value: "" } });
         fireEvent.change(screen.getByLabelText("Locale"), { target: { value: "2" } });

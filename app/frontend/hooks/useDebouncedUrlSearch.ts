@@ -9,6 +9,7 @@ interface IDebouncedUrlSearchConfig {
     reset?: string[];
     errorTitle: string;
     param: string;
+    committedValue?: string;
     legacyAliases?: string[];
     debounceMs?: number;
     paused?: boolean;
@@ -25,24 +26,27 @@ export const useDebouncedUrlSearch = ({
     reset,
     errorTitle,
     param,
+    committedValue,
     legacyAliases = [],
     debounceMs = DEFAULT_SEARCH_DEBOUNCE_MS,
     paused = false,
     discardDraftOnFailure = false,
 }: IDebouncedUrlSearchConfig) => {
-    const committed = (() => {
-        if (typeof window === "undefined") return "";
-        const searchParams = new URLSearchParams(window.location.search);
-        if (searchParams.has(param)) {
-            return searchParams.get(param) ?? "";
-        }
-        for (const alias of legacyAliases) {
-            if (searchParams.has(alias)) {
-                return searchParams.get(alias) ?? "";
+    const committed =
+        committedValue ??
+        (() => {
+            if (typeof window === "undefined") return "";
+            const searchParams = new URLSearchParams(window.location.search);
+            if (searchParams.has(param)) {
+                return searchParams.get(param) ?? "";
             }
-        }
-        return "";
-    })();
+            for (const alias of legacyAliases) {
+                if (searchParams.has(alias)) {
+                    return searchParams.get(alias) ?? "";
+                }
+            }
+            return "";
+        })();
 
     // @lat: [[query-parameter-navigation-carry#The cleared-on-purpose signal]]
     const [draft, setDraft] = useState<string | null>(null);

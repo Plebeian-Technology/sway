@@ -115,6 +115,7 @@ const Organizations: React.FC<IProps> = ({
     // @lat: [[public-organizations-endpoint#What a signed-out reader is never sent]]
     const { props } = usePage<sway.IPageProps>();
     const isSignedIn = Boolean(props.user?.id);
+    const appliedSearch = applied_filters?.org_search;
     // @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
     const {
         value: searchValue,
@@ -123,6 +124,7 @@ const Organizations: React.FC<IProps> = ({
         discardQueuedDraft,
     } = useDebouncedUrlSearch({
         param: "org_search",
+        committedValue: appliedSearch ?? "",
         only: DIRECTORY_PROPS,
         errorTitle: "Could not search the organizations.",
         paused: pendingSwayLocaleId !== undefined || isWriting,
@@ -145,7 +147,6 @@ const Organizations: React.FC<IProps> = ({
         });
     };
 
-    const appliedSearch = applied_filters?.org_search;
     // @lat: [[public-organizations-endpoint#Why the web list defaults to the current locale and JSON does not]]
     const appliedSwayLocaleId = applied_filters?.sway_locale_id ?? applied_filters?.locale_id;
     const selectedSwayLocaleId = appliedSwayLocaleId ? Number(appliedSwayLocaleId) : swayLocale?.id;
