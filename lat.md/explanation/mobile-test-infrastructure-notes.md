@@ -33,6 +33,12 @@ The shared `expo-constants` mock exposes `expoConfig` as a read-only getter, so 
 
 `NavigationContainer` starts up asynchronously, since the deep-link config has to work out which screen opens first, so the test waits for the header's menu button to appear before checking the drawer items. A closed drawer is hidden from screen readers, so the items are found by their text with hidden elements included. React Navigation's drawer has no per-item accessibility label option; the item's text is the name a screen reader announces.
 
+## Waiting for navigation before dispatch
+
+[[mobile/__tests__/navigation/pendingDeepLink.test.tsx]] waits for the container's `isReady()` before it sends links or navigation actions.
+
+React Navigation can render a screen before the navigator registers the focus listener that accepts actions. Checking readiness lets the tests send each action once, then wait for the destination to appear.
+
 ## jest.setup.ts: why the useFocusEffect mock has no dependency list
 
 The shared `useFocusEffect` mock runs its callback inside a `useEffect` with no dependency list, so every render counts as regaining focus.
