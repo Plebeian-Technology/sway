@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { collect, selectReader, pauseUntil, withReaderLock } from "./baltimore-readers.mjs";
+import { collect, newReaderPage, selectReader, pauseUntil, withReaderLock } from "./baltimore-readers.mjs";
 
 test("selects the highest unambiguous reader on the official site", () => {
     const first = { text: "26-0270 1st Reader", href: "https://baltimore.legistar.com/View.ashx?M=F&ID=25" };
@@ -25,7 +25,7 @@ test("Chrome checks the detail number, saves only missing files and stops on den
     t.after(() => browser.close());
     const folder = await mkdtemp(join(tmpdir(), "readers-"));
     t.after(() => rm(folder, { recursive: true }));
-    const tab = await browser.newPage();
+    const tab = await newReaderPage(browser);
     const page = {
         goto(href) {
             const url = new URL(href);
@@ -38,9 +38,11 @@ test("Chrome checks the detail number, saves only missing files and stops on den
         url: () => tab.url(),
         locator: (selector) => tab.locator(selector),
     };
+    const identities = [];
     const requests = [];
     await tab.route("**/*", (route) => {
         const url = new URL(route.request().url());
+        identities.push(route.request().headers()["user-agent"]);
         requests.push(url.searchParams.get("ID"));
         if (url.pathname === "/View.ashx") {
             assert.equal(route.request().resourceType(), "fetch");
@@ -68,7 +70,30 @@ test("Chrome checks the detail number, saves only missing files and stops on den
     await assert.rejects(collect(page, { "26-0272": { id: 12 }, "26-0273": { id: 13 } }, folder, async () => {}), /403/);
     await assert.rejects(collect(page, { "26-0274": { id: 14 } }, folder, async () => {}), /Missing readers for 26-0274/);
     await assert.rejects(withReaderLock(folder, () => assert.fail("sent during pause")), /paused/);
+    assert.deepEqual(identities, requests.map(() => "Sway/1.0 (+https://sway.vote)"));
     assert.deepEqual(requests, ["10", "36", "11", "12", "14"]);
+});
+
+test("identifies direct attachment downloads as Sway", async (t) => {
+    const folder = await mkdtemp(join(tmpdir(), "reader-identity-"));
+    t.after(() => rm(folder, { recursive: true }));
+    const href = "https://baltimore.legistar1.com/baltimore/attachments/b.pdf";
+    const page = {
+        goto: async () => ({ status: () => 200, headers: () => ({}) }),
+        url: () => "https://baltimore.legistar.com/LegislationDetail.aspx",
+        locator: () => ({
+            allTextContents: async () => ["26-0270"],
+            evaluateAll: async () => [{ text: "1st Reader", href }],
+        }),
+    };
+    t.mock.method(globalThis, "fetch", (url, options) => {
+        assert.equal(url, href);
+        assert.equal(new Headers(options.headers).get("User-Agent"), "Sway/1.0 (+https://sway.vote)");
+        assert.equal(options.redirect, "manual");
+        return new Response("%PDF-1.7\n%%EOF");
+    });
+    await collect(page, { "26-0270": { id: 10 } }, folder, async () => {});
+    assert.equal(await readFile(join(folder, "26-0270.pdf"), "utf8"), "%PDF-1.7\n%%EOF");
 });
 
 test("replaces only the tracked partial API download during browser fallback", async (t) => {

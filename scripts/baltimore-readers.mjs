@@ -5,6 +5,7 @@ import { lstat, mkdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/pr
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 
+const userAgent = "Sway/1.0 (+https://sway.vote)";
 const origin = "https://baltimore.legistar.com";
 const directory = "tmp/baltimore-readers";
 const limit = 32 * 1024 * 1024;
@@ -46,14 +47,18 @@ async function checkStatus(status, header, folder) {
     throw new Error(`Legistar HTTP ${status}. Stopping downloads.`);
 }
 
-async function fetchReader({ href, limit }) {
-    const response = await fetch(href, { redirect: "manual", signal: AbortSignal.timeout(30000) });
+export function newReaderPage(browser) {
+    return browser.newPage({ userAgent });
+}
+
+async function fetchReader({ href, limit: maxBytes, headers }) {
+    const response = await fetch(href, { headers, redirect: "manual", signal: AbortSignal.timeout(30000) });
     if (response.status !== 200) return { status: response.status, retryAfter: response.headers.get("Retry-After") };
     const chunks = [];
     let bytes = 0;
     for await (const chunk of response.body) {
         bytes += chunk.length;
-        if (bytes > limit) throw new Error("Reader exceeds 32 MiB");
+        if (bytes > maxBytes) throw new Error("Reader exceeds 32 MiB");
         chunks.push(chunk);
     }
     return (await new Blob(chunks).bytes()).toBase64();
@@ -61,7 +66,9 @@ async function fetchReader({ href, limit }) {
 
 async function download(page, href, folder) {
     const input = { href, limit };
-    const encoded = new URL(href).origin === origin ? await page.evaluate(fetchReader, input) : await fetchReader(input);
+    const encoded = new URL(href).origin === origin
+        ? await page.evaluate(fetchReader, input)
+        : await fetchReader({ ...input, headers: { "User-Agent": userAgent } });
     if (typeof encoded !== "string") await checkStatus(encoded.status, encoded.retryAfter, folder);
     const pdf = Buffer.from(encoded, "base64");
     if (pdf.length > limit) throw new Error("Reader exceeds 32 MiB");
@@ -163,7 +170,7 @@ if (import.meta.main) {
         if (Object.keys(missing).length) {
             const browser = await chromium.launch({ channel: "chrome", headless: false });
             try {
-                await collect(await browser.newPage(), missing);
+                await collect(await newReaderPage(browser), missing);
             } finally {
                 await browser.close();
             }
