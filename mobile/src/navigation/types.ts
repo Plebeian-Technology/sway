@@ -1,3 +1,5 @@
+import type { NavigatorScreenParams } from "@react-navigation/native";
+
 // @lat: [[mobile-tab-navigation-architecture#types.ts: why the route-name types are split per stack]]
 export type RootParamList = {
     Auth: undefined;
@@ -6,7 +8,7 @@ export type RootParamList = {
     Bills: undefined;
     Legislators: undefined;
     Orgs: undefined;
-    Profile: undefined;
+    Profile: NavigatorScreenParams<ProfileStackParamList> | undefined;
     Admin: undefined;
 };
 

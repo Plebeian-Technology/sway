@@ -75,6 +75,8 @@ The stack also registers the shared bill detail route, so a bill tapped in a leg
 
 They all live in the same stack, so each one slides in on top and a back swipe returns to the page you came from.
 
+The address editor, passkey settings, memberships list, membership detail and invitation confirmation inherit the native back label from the preceding screen's title. This lets Back follow the stack when a link opens a screen over another page. Each screen supplies a readable title for links that open over it.
+
 ### Why the main profile screen is named "ProfileHub"
 
 The screen component is called `ProfileHub` rather than `Profile`, because the drawer screen holding it is already called "Profile", and React Navigation warns when one screen sits inside another of the same name.
@@ -92,6 +94,8 @@ Every drawer item (Feed, Home, Bills, Legislators, Organizations, Profile) works
 Types for every navigation screen and the parameters it accepts (`mobile/src/navigation/types.ts`).
 
 Each drawer item owns its own native stack of screens, so a deep link like `/bills/:id` opens in the right section and screen names from one stack never leak into another. The detail screens (`BillDetail`, `LegislatorDetail`, `OrgDetail`) are deliberately repeated across stacks, so moving between sections pushes the detail screen onto the stack you started from. React Navigation allows the same screen component to be registered in several stacks. `PreviousBills` is omitted from [[mobile/src/navigation/types.ts#BillsStackParamList]] because mobile serves past featured bills through `PastBillsOfTheMonth` on `BillsListScreen` rather than a separate screen.
+
+The [[mobile/src/navigation/types.ts#RootParamList|root route types]] expose the Profile stack's route and parameter types to the linking config.
 
 The profile stack matches everything the web profile page offers. Saving an address reassigns the user's district. Theme switching happens inline on the profile hub screen — there is no separate theme screen. `DeleteAccount` opens the destructive-action sheet and signs the user out once the delete succeeds.
 

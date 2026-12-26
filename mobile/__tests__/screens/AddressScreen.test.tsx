@@ -69,6 +69,7 @@ const mockNavigation = {
     navigate: jest.fn(),
     goBack: jest.fn(),
     canGoBack: jest.fn(() => true),
+    isFocused: jest.fn(() => true),
 };
 jest.mock("@react-navigation/native", () => ({
     useNavigation: () => mockNavigation,
@@ -95,6 +96,7 @@ let openURLSpy: jest.SpyInstance;
 
 beforeEach(() => {
     jest.clearAllMocks();
+    mockNavigation.isFocused.mockReturnValue(true);
     mockPlacesKeys.googlePlacesApiKeyIOS = "test-key";
     mockPlacesKeys.googlePlacesApiKeyAndroid = "test-key-android";
     openURLSpy = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
@@ -758,6 +760,101 @@ describe("AddressScreen", () => {
             );
         });
 
+        it.each(["loses focus", "unmounts"])(
+            "finishes refreshing without going back when the address editor %s",
+            async (screenChange) => {
+                const pendingRefresh = Promise.withResolvers<boolean>();
+                const refresh = jest.fn(() => pendingRefresh.promise);
+                mockUseUserProfile.mockReturnValue({
+                    user: {
+                        ...baseUser,
+                        is_registration_complete: true,
+                        address: { street: "123 Main St", city: "Baltimore", region_code: "MD", postal_code: "21201" },
+                    },
+                    loading: false,
+                    refresh,
+                });
+                const { unmount } = wrap(<AddressScreen />);
+
+                type("street1", "100 N Holliday St");
+                fireEvent.press(screen.getByTestId("address-submit-cta"));
+                await act(async () => {
+                    fireEvent.press(screen.getByTestId("address-confirm-deactivate-cta"));
+                });
+                expect(postedRegistration()).toMatchObject({ street: "100 N Holliday St" });
+                expect(refresh).toHaveBeenCalledTimes(1);
+
+                if (screenChange === "unmounts") unmount();
+                else mockNavigation.isFocused.mockReturnValue(false);
+                await act(async () => pendingRefresh.resolve(true));
+
+                expect(mockNavigation.goBack).not.toHaveBeenCalled();
+            },
+        );
+
+        it.each([
+            ["applies matching text", holliday.street1],
+            ["applies canonical text", "100 North Holliday Street"],
+            ["is superseded", null],
+        ])("disables Save after an autocomplete save when profile refresh %s", async (_scenario, savedStreet) => {
+            mockPlacesKeys.googlePlacesApiKeyIOS = "test-key";
+            const pendingRefresh = Promise.withResolvers<boolean>();
+            const profile = {
+                user: {
+                    ...baseUser,
+                    is_registration_complete: true,
+                    address: { street: "123 Main St", city: "Baltimore", region_code: "MD", postal_code: "21201" },
+                },
+                loading: false,
+                refresh: jest.fn(() => pendingRefresh.promise),
+            };
+            mockUseUserProfile.mockReturnValue(profile);
+            const view = () => (
+                <ThemeProvider initialMode="light">
+                    <AddressScreen />
+                </ThemeProvider>
+            );
+            const { rerender } = render(view());
+
+            act(() => mockOnSelectAddress?.(holliday));
+            fireEvent.press(screen.getByTestId("address-submit-cta"));
+            await act(async () => {
+                fireEvent.press(screen.getByTestId("address-confirm-deactivate-cta"));
+            });
+            expect(postedRegistration()).toMatchObject({
+                latitude: holliday.latitude,
+                longitude: holliday.longitude,
+            });
+            expect(profile.refresh).toHaveBeenCalledTimes(1);
+
+            mockNavigation.isFocused.mockReturnValue(false);
+            if (savedStreet !== null) {
+                mockUseUserProfile.mockReturnValue({
+                    ...profile,
+                    user: {
+                        ...profile.user,
+                        address: {
+                            street: savedStreet,
+                            city: holliday.city,
+                            region_code: holliday.region_code,
+                            postal_code: holliday.postal_code,
+                            country: holliday.country,
+                        },
+                    },
+                });
+                rerender(view());
+            }
+            await act(async () => pendingRefresh.resolve(savedStreet !== null));
+
+            mockNavigation.isFocused.mockReturnValue(true);
+            expect(mockNavigation.goBack).not.toHaveBeenCalled();
+            expect(screen.getByTestId("address-submit-cta")).toBeDisabled();
+            expect(screen.queryByTestId("selected-address-preview")).toBeNull();
+
+            act(() => mockOnSelectAddress?.({ ...holliday, street1: "200 N Holliday St" }));
+            expect(screen.getByTestId("address-submit-cta")).toBeEnabled();
+        });
+
         it("shows the not-located card and manual fields without refreshing or navigating when address_located is false", async () => {
             const refresh = jest.fn();
             mockUseUserProfile.mockReturnValue({
@@ -792,6 +889,35 @@ describe("AddressScreen", () => {
 
             expect(refresh).toHaveBeenCalledTimes(1);
             expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+        });
+
+        // @lat: [[mobile-auth-and-onboarding-flow#AddressScreen#Asking for a city or ZIP when the address cannot be located]]
+        it("keeps an unlocated address editable if the screen loses focus while continuing", async () => {
+            const pendingRefresh = Promise.withResolvers<boolean>();
+            const refresh = jest.fn(() => pendingRefresh.promise);
+            mockUseUserProfile.mockReturnValue({ user: baseUser, loading: false, refresh });
+            (apiClient.post as jest.Mock).mockResolvedValueOnce({
+                address_located: false,
+                message: "We could not locate this address.",
+            });
+            wrap(<AddressScreen />);
+
+            type("street1", "100 N Holliday St");
+            await act(async () => {
+                fireEvent.press(screen.getByTestId("address-submit-cta"));
+            });
+            await act(async () => {
+                fireEvent.press(screen.getByTestId("address-not-located-continue-cta"));
+            });
+
+            expect(refresh).toHaveBeenCalledTimes(1);
+            mockNavigation.isFocused.mockReturnValue(false);
+            await act(async () => pendingRefresh.resolve(true));
+
+            expect(mockNavigation.goBack).not.toHaveBeenCalled();
+            expect(apiClient.post).toHaveBeenCalledTimes(1);
+            expect(screen.queryByTestId("address-not-located")).toBeNull();
+            expect(screen.getByTestId("address-submit-cta")).toBeEnabled();
         });
 
         it("clears caches and refreshes immediately on address_located: false in edit mode while keeping the not-located card visible", async () => {

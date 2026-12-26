@@ -78,8 +78,12 @@ RSpec.describe "WellKnown", type: :request do
           "/invites/*/*",
           "/bill_shares/*",
           "/feed",
-          "/users/organization_memberships",
           "/profile"
+        )
+        expect(body.dig("applinks", "details", 0, "paths").grep(%r{\A/users})).to contain_exactly(
+          "/users/address/edit",
+          "/users/organization_memberships",
+          "/users/passkeys"
         )
       end
     end

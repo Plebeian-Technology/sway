@@ -578,6 +578,77 @@ exports[`PasskeyManagementScreen (Phase 37 Plan 05; add a passkey) renders loade
           </View>
         </View>
       </View>
+      <View
+        className="gap-3 px-2 pt-4 pb-6"
+      >
+        <Text
+          className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark"
+          selectable={true}
+        >
+          You may need to sign in with a passkey in the browser. After signing in, choose Passkey Management from Profile.
+        </Text>
+        <View
+          accessibilityLabel="Remove a passkey on the web"
+          accessibilityRole="link"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": false,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          className="rounded-xl px-4 py-2 items-center justify-center bg-surface-3-light dark:bg-surface-3-dark border-2 border-accent-light dark:border-accent-dark"
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "minHeight": 44,
+                "opacity": 1,
+              },
+              {
+                "elevation": 3,
+                "shadowColor": "#000000",
+                "shadowOffset": {
+                  "height": 3,
+                  "width": 0,
+                },
+                "shadowOpacity": 0.1,
+                "shadowRadius": 6,
+              },
+              null,
+              undefined,
+            ]
+          }
+        >
+          <Text
+            className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark"
+            selectable={true}
+          >
+            Remove a passkey on the web
+          </Text>
+        </View>
+      </View>
     </View>
   </View>
 </RCTScrollView>

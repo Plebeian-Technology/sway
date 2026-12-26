@@ -1,11 +1,16 @@
 import React from "react";
 import { Linking } from "react-native";
 import { createNavigationContainerRef, NavigationContainer } from "@react-navigation/native";
-import { act, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 const mockUseSession = jest.fn();
 const mockUseUserProfile = jest.fn();
 
+jest.mock("@react-navigation/native", () => jest.requireActual("@react-navigation/native"));
+
+jest.mock("../../src/api/client", () => ({
+    apiClient: { get: jest.fn(), post: jest.fn() },
+}));
 jest.mock("../../src/hooks/useSession", () => ({ useSession: () => mockUseSession() }));
 jest.mock("../../src/hooks/useUserProfile", () => ({ useUserProfile: () => mockUseUserProfile() }));
 
@@ -32,6 +37,7 @@ jest.mock("../../src/screens/DeleteAccountScreen", () => mockScreen("delete-acco
 jest.mock("../../src/screens/MembershipsListScreen", () => mockScreen("memberships-list-screen"));
 jest.mock("../../src/screens/MembershipDetailScreen", () => mockScreen("membership-detail-screen"));
 
+import { apiClient } from "../../src/api/client";
 import { authEvents } from "../../src/auth/authEvents";
 import RootNavigator from "../../src/navigation/RootNavigator";
 import { linking } from "../../src/navigation/linking";
@@ -84,7 +90,13 @@ describe("a link received before the main screens", () => {
         mockUseUserProfile.mockReturnValue({ user: null, loading: true });
     };
 
-    const receiveLink = (url: string) => act(() => urlListeners.forEach((listener) => listener({ url })));
+    // @lat: [[mobile-test-infrastructure-notes#Waiting for navigation before dispatch]]
+    const dispatchWhenReady = async (dispatch: () => void): Promise<void> => {
+        await waitFor(() => expect(navRef.isReady()).toBe(true));
+        act(dispatch);
+    };
+
+    const receiveLink = (url: string) => dispatchWhenReady(() => urlListeners.forEach((listener) => listener({ url })));
 
     type NavState = { routes: { name: string; state?: NavState }[] };
     const countRoutes = (state: NavState | undefined, name: string): number =>
@@ -101,6 +113,7 @@ describe("a link received before the main screens", () => {
         );
 
     beforeEach(() => {
+        (apiClient.get as jest.Mock).mockResolvedValue({ organization: { name: "Neighborhood Association" } });
         urlListeners.clear();
         jest.spyOn(Linking, "getInitialURL").mockResolvedValue(null);
         jest.spyOn(Linking, "addEventListener").mockImplementation(((_event: string, listener: never) => {
@@ -123,6 +136,157 @@ describe("a link received before the main screens", () => {
         rerender(app());
 
         await expectBillDetail();
+    });
+
+    it.each([
+        ["https://sway.vote/users/address/edit", "Address"],
+        ["https://app.sway.vote/users/passkeys", "PasskeyManagement"],
+    ])("opens %s after sign-in and goes back to Profile", async (url, destination) => {
+        jest.spyOn(Linking, "getInitialURL").mockResolvedValue(url);
+        const { rerender } = render(app());
+        await screen.findByTestId("auth-screen");
+
+        signedIn(true);
+        rerender(app());
+        await waitFor(() => expect(navRef.current?.getCurrentRoute()?.name).toBe(destination));
+
+        await dispatchWhenReady(() => navRef.goBack());
+        await waitFor(() => expect(navRef.current?.getCurrentRoute()?.name).toBe("ProfileHub"));
+    });
+
+    it.each([
+        ["https://sway.vote/organizations/5/memberships/12", "MembershipDetail"],
+        [
+            "https://app.sway.vote/organizations/5/membership_invites/signed-token/confirm_accept",
+            "MembershipInviteConfirm",
+        ],
+    ])("lets the native back button for %s use the preceding Profile title", async (url, destination) => {
+        signedIn(true);
+        render(app());
+        await screen.findByTestId("feed-screen");
+
+        await receiveLink(url);
+        await waitFor(() => expect(navRef.current?.getCurrentRoute()?.name).toBe(destination));
+        expect(navRef.current?.getCurrentOptions()).toMatchObject({ headerBackTitle: undefined });
+
+        await dispatchWhenReady(() => navRef.goBack());
+        await waitFor(() => expect(navRef.current?.getCurrentOptions()).toMatchObject({ title: "Profile" }));
+    });
+
+    it.each([
+        { destination: { screen: "ProfileHub" }, title: "Profile" },
+        { destination: { screen: "Address" }, title: "Address" },
+        { destination: { screen: "NotificationPrefs" }, title: "Notification Preferences" },
+        { destination: { screen: "PasskeyManagement" }, title: "Passkey Management" },
+        { destination: { screen: "DeleteAccount" }, title: "Delete Account" },
+        { destination: { screen: "MembershipsList" }, title: "Memberships" },
+        {
+            destination: { screen: "MembershipDetail", params: { orgId: 5, id: 12 } },
+            title: "Membership",
+        },
+        {
+            destination: { screen: "MembershipInviteConfirm", params: { orgId: 5, token: "signed-token" } },
+            title: "Invitation",
+        },
+    ] satisfies { destination: NonNullable<RootParamList["Profile"]>; title: string }[])(
+        "provides $title as the native title for $destination.screen",
+        async ({ destination, title }) => {
+            signedIn(true);
+            render(app());
+            await screen.findByTestId("feed-screen");
+
+            await dispatchWhenReady(() => navRef.navigate("Profile", destination));
+            await waitFor(() => expect(navRef.current?.getCurrentOptions()).toMatchObject({ title }));
+        },
+    );
+
+    it("lets a memberships link use the preceding Address title", async () => {
+        signedIn(true);
+        render(app());
+        await screen.findByTestId("feed-screen");
+
+        await receiveLink("https://sway.vote/users/address/edit");
+        await screen.findByTestId("address-screen");
+
+        await receiveLink("https://sway.vote/users/organization_memberships");
+        await screen.findByTestId("memberships-list-screen");
+        expect(navRef.current?.getCurrentOptions()).toMatchObject({ headerBackTitle: undefined });
+
+        await dispatchWhenReady(() => navRef.goBack());
+        await waitFor(() => expect(navRef.current?.getCurrentOptions()).toMatchObject({ title: "Address" }));
+    });
+
+    it("lets the native back button for membership detail use the preceding Memberships title", async () => {
+        signedIn(true);
+        render(app());
+        await screen.findByTestId("feed-screen");
+
+        await dispatchWhenReady(() => navRef.navigate("Profile", { screen: "MembershipsList", initial: false }));
+        await screen.findByTestId("memberships-list-screen");
+
+        await dispatchWhenReady(() =>
+            navRef.navigate("Profile", { screen: "MembershipDetail", params: { orgId: 5, id: 12 } }),
+        );
+        await screen.findByTestId("membership-detail-screen");
+        expect(navRef.current?.getCurrentOptions()).toMatchObject({ headerBackTitle: undefined });
+
+        await dispatchWhenReady(() => navRef.goBack());
+        await waitFor(() => expect(navRef.current?.getCurrentOptions()).toMatchObject({ title: "Memberships" }));
+    });
+
+    it.each([
+        ["https://sway.vote/users/address/edit", "Address"],
+        ["https://app.sway.vote/users/passkeys", "PasskeyManagement"],
+    ])("keeps %s open when accepting an invitation behind it", async (url, destination) => {
+        const pendingAccept = Promise.withResolvers<unknown>();
+        (apiClient.post as jest.Mock).mockReturnValueOnce(pendingAccept.promise);
+        signedIn(true);
+        render(app());
+        await screen.findByTestId("feed-screen");
+
+        await receiveLink("https://sway.vote/organizations/5/membership_invites/signed-token/confirm_accept");
+        const acceptButton = await screen.findByTestId("invite-confirm-accept");
+        expect(navRef.current?.getCurrentOptions()).toMatchObject({ title: "Invitation" });
+        await act(async () => fireEvent.press(acceptButton));
+        expect(apiClient.post).toHaveBeenLastCalledWith(
+            "/organizations/5/membership_invites/signed-token/accept",
+            undefined,
+        );
+
+        await receiveLink(url);
+        await waitFor(() => expect(navRef.current?.getCurrentRoute()?.name).toBe(destination));
+
+        await act(async () => pendingAccept.resolve({ ok: true }));
+        expect(navRef.current?.getCurrentRoute()?.name).toBe(destination);
+        expect(navRef.current?.getCurrentOptions()).toMatchObject({ headerBackTitle: undefined });
+
+        await dispatchWhenReady(() => navRef.goBack());
+        await waitFor(() => expect(navRef.current?.getCurrentRoute()?.name).toBe("MembershipsList"));
+        expect(navRef.current?.getCurrentOptions()).toMatchObject({ title: "Memberships" });
+    });
+
+    it("keeps a newer bill link open while a share resolves underneath it", async () => {
+        const shareUuid = "550e8400-e29b-41d4-a716-446655440000";
+        const pendingShare = Promise.withResolvers<{ bill_id: number }>();
+        (apiClient.get as jest.Mock).mockReturnValueOnce(pendingShare.promise);
+        signedIn(true);
+        render(app());
+        await screen.findByTestId("feed-screen");
+
+        await receiveLink(`https://app.sway.vote/bill_shares/${shareUuid}`);
+        await screen.findByTestId("bill-share-loading");
+        expect(apiClient.get).toHaveBeenLastCalledWith(`/bill_shares/${shareUuid}`);
+
+        await receiveLink(BILL_LINK);
+        await expectBillDetail();
+        await act(async () => pendingShare.resolve({ bill_id: 42 }));
+
+        expect(navRef.current?.getCurrentRoute()).toMatchObject({ name: "BillDetail", params: { id: 12 } });
+
+        await dispatchWhenReady(() => navRef.goBack());
+        await waitFor(() =>
+            expect(navRef.current?.getCurrentRoute()).toMatchObject({ name: "BillDetail", params: { id: 42 } }),
+        );
     });
 
     it("opens the link that launched the app after the session loads and the person signs in", async () => {
@@ -206,7 +370,7 @@ describe("a link received before the main screens", () => {
     it("opens a link received while signed out after sign-in while the profile loads", async () => {
         const { rerender } = render(app());
         await screen.findByTestId("auth-screen");
-        receiveLink(BILL_LINK);
+        await receiveLink(BILL_LINK);
 
         profileLoading();
         rerender(app());
@@ -221,7 +385,7 @@ describe("a link received before the main screens", () => {
     it("opens a link received while signed out once the person has signed in", async () => {
         const { rerender } = render(app());
         await screen.findByTestId("auth-screen");
-        receiveLink(BILL_LINK);
+        await receiveLink(BILL_LINK);
 
         signedIn(true);
         rerender(app());
@@ -233,7 +397,7 @@ describe("a link received before the main screens", () => {
         signedIn(false);
         const { rerender } = render(app());
         await screen.findByTestId("address-screen");
-        receiveLink(BILL_LINK);
+        await receiveLink(BILL_LINK);
 
         signedIn(true);
         rerender(app());
@@ -246,7 +410,7 @@ describe("a link received before the main screens", () => {
         render(app());
         await waitFor(() => expect(navRef.current?.getCurrentRoute()).toBeDefined());
 
-        receiveLink(BILL_LINK);
+        await receiveLink(BILL_LINK);
 
         await expectBillDetail();
     });
@@ -255,7 +419,7 @@ describe("a link received before the main screens", () => {
         signedIn(false);
         const { rerender } = render(app());
         await screen.findByTestId("address-screen");
-        receiveLink(BILL_LINK);
+        await receiveLink(BILL_LINK);
 
         signOut();
         rerender(app());
@@ -272,7 +436,7 @@ describe("a link received before the main screens", () => {
     it("does not keep an invite link, so its key is not stored again after registration used it", async () => {
         const { rerender } = render(app());
         await screen.findByTestId("auth-screen");
-        receiveLink("https://sway.vote/s/abc123");
+        await receiveLink("https://sway.vote/s/abc123");
         expect(inviteAttribution.get()).toBe("s:abc123");
         inviteAttribution.clear();
 
@@ -293,7 +457,7 @@ describe("a link received before the main screens", () => {
             signedIn(true);
             const { rerender } = render(app());
             await waitFor(() => expect(navRef.current?.getCurrentRoute()).toBeDefined());
-            receiveLink("https://sway.vote/s/abc123");
+            await receiveLink("https://sway.vote/s/abc123");
             expect(inviteAttribution.get()).toBe("s:abc123");
 
             signOut();

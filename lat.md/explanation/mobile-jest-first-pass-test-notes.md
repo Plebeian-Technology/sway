@@ -195,7 +195,7 @@ Assertions verify that `testID="org-filter-bar"` does not render and that legacy
 
 ## PasskeyManagementScreen.test.tsx
 
-Passkey management screens provide view-only credential listings without exposing deletion controls or dialogs.
+The Jest tests cover the passkey list and opening the website to remove a passkey.
 
-The screen presents passkey credentials across loading, loaded, empty, and error states while deliberately omitting removal buttons and confirmation sheets.
+The tests check the configured browser destination, the separate browser sign-in guidance, and the list refresh when the reader returns. They also cover a failed browser launch and verify that the link is only available when the account has multiple passkeys.
 

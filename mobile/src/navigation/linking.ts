@@ -85,9 +85,12 @@ export const linking: LinkingOptions<RootParamList> = {
                 },
             },
             Profile: {
+                initialRouteName: "ProfileHub",
                 screens: {
                     // @lat: [[naming-decisions#Naming decisions#A route name is not a label]]
                     ProfileHub: "profile",
+                    Address: "users/address/edit",
+                    PasskeyManagement: "users/passkeys",
                     MembershipsList: "users/organization_memberships",
                     MembershipDetail: "organizations/:orgId/memberships/:id",
                     MembershipInviteConfirm: {

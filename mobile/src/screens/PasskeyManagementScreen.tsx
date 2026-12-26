@@ -1,6 +1,7 @@
 // @lat: [[passkey-management-page-overview#Mobile: PasskeyManagementScreen]]
-import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, AppState, ScrollView, View } from "react-native";
+import { openBrowserAsync } from "expo-web-browser";
 import { Text } from "../components/ui/Text";
 import { KeyRound } from "lucide-react-native";
 
@@ -13,8 +14,11 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { FormField } from "../components/ui/FormField";
 import { ListRow } from "../components/ui/ListRow";
 import { Pressable } from "../components/ui/Pressable";
+import { API_BASE_URL } from "../constants/api";
 import { PHONE_INPUT_TRANSFORMER, removeNonDigits } from "../utils/phone";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
+
+const WEB_REMOVAL_LABEL = "Remove a passkey on the web";
 
 type AddStep = "idle" | "phone" | "sending" | "code" | "working";
 
@@ -35,6 +39,9 @@ export default function PasskeyManagementScreen() {
     const [passkeys, setPasskeys] = useState<Passkey[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [openingBrowser, setOpeningBrowser] = useState(false);
+    const [browserOpenFailed, setBrowserOpenFailed] = useState(false);
+    const refreshOnForeground = useRef(false);
 
     // @lat: [[identity-and-access#Identity and access#The admin gate is a lint rule#Adding a passkey re-verifies by SMS first]]
     const [addStep, setAddStep] = useState<AddStep>("idle");
@@ -60,7 +67,34 @@ export default function PasskeyManagementScreen() {
     }, []);
 
     useEffect(() => {
-        refresh();
+        void refresh();
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state !== "active" || !refreshOnForeground.current) return;
+            refreshOnForeground.current = false;
+            void refresh();
+        });
+        return () => subscription.remove();
+    }, [refresh]);
+
+    const openRemovalPage = useCallback(async () => {
+        setOpeningBrowser(true);
+        setBrowserOpenFailed(false);
+        try {
+            const { origin, protocol } = new URL(API_BASE_URL);
+            if (protocol !== "https:") throw new Error("Passkey management requires an HTTPS website.");
+            const url = new URL(Routes.passkeys(), origin).href;
+            const { type } = await openBrowserAsync(url);
+            if (type === "locked") throw new Error("The browser is already open.");
+            if (type === "opened") {
+                refreshOnForeground.current = true;
+            } else {
+                await refresh();
+            }
+        } catch {
+            setBrowserOpenFailed(true);
+        } finally {
+            setOpeningBrowser(false);
+        }
     }, [refresh]);
 
     const resetAdd = useCallback(() => {
@@ -297,6 +331,33 @@ export default function PasskeyManagementScreen() {
                             );
                         })}
                     </Card>
+                    {!error && passkeys.length > 1 ? (
+                        <View className="gap-3 px-2 pt-4 pb-6">
+                            <Text className="text-sm font-open-sans-light text-muted-foreground-light dark:text-muted-foreground-dark">
+                                You may need to sign in with a passkey in the browser. After signing in, choose Passkey
+                                Management from Profile.
+                            </Text>
+                            <Pressable
+                                variant="outline"
+                                onPress={openRemovalPage}
+                                disabled={openingBrowser}
+                                accessibilityRole="link"
+                                accessibilityLabel={WEB_REMOVAL_LABEL}
+                            >
+                                <Text className="text-sm font-open-sans-semibold text-foreground-light dark:text-foreground-dark">
+                                    {WEB_REMOVAL_LABEL}
+                                </Text>
+                            </Pressable>
+                            {browserOpenFailed ? (
+                                <Text
+                                    accessibilityRole="alert"
+                                    className="text-sm font-open-sans-semibold text-destructive-light dark:text-destructive-dark"
+                                >
+                                    Could not open Sway in the browser. Try again.
+                                </Text>
+                            ) : null}
+                        </View>
+                    ) : null}
                 </View>
             ) : null}
 

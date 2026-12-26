@@ -84,6 +84,8 @@ The list of prefixes must contain both `https://sway.vote` and `https://app.sway
 - `organizations/:id` — an organization's detail. On iOS the claim leaves out `organizations/:id/positions/…`, the admin's web form for adding a position ([[well-known-controller-notes#Mobile: linking.ts#The organization position form stays on the web]])
 - `organizations` — the organizations list
 - `feed` — the feed
+- `users/address/edit` opens the address screen in the Profile section.
+- `users/passkeys` opens passkey management in the Profile section.
 - `users/organization_memberships` — the memberships list
 - `profile` — the profile screen, at the same path as the web Profile page ([[web-profile-page#Web profile page]])
 - `s/:key`, `invite/:userId/:inviteUuid` and `invites/:userId/:inviteUuid` — a user invite link, which opens no screen ([[well-known-controller-notes#Mobile: linking.ts#Invite links store a key and open no screen]])
@@ -94,7 +96,9 @@ The `sign-in` path is the only one left unclaimed, and only because it is not a 
 
 ### Signed-in pages are claimed too
 
-The feed, the memberships list and the profile page open the app like any public page, although each shows something that differs by who is signed in.
+The feed, memberships list, profile, address editor and passkey management open the app for the signed-in account.
+
+The [[mobile/src/navigation/linking.ts#linking|linking config]] puts the profile page behind a deep-linked Profile screen so Back returns to the profile on a fresh visit. The address editor uses that same destination when the person cancels or saves.
 
 They were once left unclaimed. A public page reads the same for everyone, so opening it in the app was simply better; a personal page opened the app on a sign-in wall, and the link was lost by the time the person had signed in, which was worse than a browser page that showed the reader why.
 
@@ -112,7 +116,7 @@ Android still opens the app for that address, which shows nothing there. Its lin
 
 A share link names a share, not a bill, so the app asks the server which bill it is before it can show anything.
 
-[[mobile/src/screens/BillShareScreen.tsx#BillShareScreen]] sits in the Bills section. It requests the same `GET /bill_shares/:share_uuid` address the link points at and receives the share as JSON, which is also what redeems the share, so a tap counts for the sharer exactly as it does on the web. It then replaces itself with the bill's detail screen, so Back does not return to a spent loading screen.
+[[mobile/src/screens/BillShareScreen.tsx#BillShareScreen]] sits in the Bills section. It requests the same `GET /bill_shares/:share_uuid` address the link points at and receives the share as JSON, which is also what redeems the share, so a tap counts for the sharer exactly as it does on the web. It then replaces itself with the bill's detail screen, so Back does not return to a spent loading screen. If another bill opens during the request, that bill stays visible and Back can reach the resolved share.
 
 A share uuid that is not hex digits and hyphens never reaches the server, the same guard `bills/:id` has. That case, an unknown share and a failed request all show "Bill not found." with a button to the bills list, the words the web uses for the same link.
 

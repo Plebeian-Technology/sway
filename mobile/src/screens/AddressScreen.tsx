@@ -1,5 +1,5 @@
 // @lat: [[mobile-auth-and-onboarding-flow#AddressScreen]]
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Platform, ScrollView, View } from "react-native";
 import { Text } from "../components/ui/Text";
 import { useNavigation } from "@react-navigation/native";
@@ -72,6 +72,7 @@ export default function AddressScreen() {
     const { user, refresh } = useUserProfile();
     const { signOut } = useSession();
     const [form, setForm] = useState<AddressForm>(emptyForm());
+    const [completedSubmission, setCompletedSubmission] = useState<AddressForm | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // @lat: [[identity-and-access#Two voter-registration flags mean different things]]
@@ -84,6 +85,14 @@ export default function AddressScreen() {
 
     const prefilledRef = useRef(false);
     const [prefilled, setPrefilled] = useState(false);
+    const mounted = useRef(false);
+
+    useLayoutEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
 
     useEffect(() => {
         const a = user?.address;
@@ -116,7 +125,7 @@ export default function AddressScreen() {
         return refresh();
     };
 
-    const finishAddressSave = async () => {
+    const finishAddressSave = async (submittedForm?: AddressForm) => {
         setNotLocatedMessage(null);
         if (isOnboarding) inviteAttribution.clear();
         const loaded = await clearCachesAndRefresh();
@@ -124,7 +133,12 @@ export default function AddressScreen() {
             setSavedButNotLoaded(true);
             return;
         }
-        if (nav.canGoBack()) nav.goBack();
+        if (!mounted.current) return;
+        if (nav.isFocused() && nav.canGoBack()) {
+            nav.goBack();
+        } else if (submittedForm) {
+            setCompletedSubmission(submittedForm);
+        }
     };
 
     const submitForm = async (toSubmit: AddressForm) => {
@@ -156,7 +170,7 @@ export default function AddressScreen() {
                 setShowManual(true);
                 return;
             }
-            await finishAddressSave();
+            await finishAddressSave(toSubmit);
         } catch (e) {
             // @lat: [[mobile-auth-and-onboarding-flow#AddressScreen#Why an onboarding failure that may have saved the address reloads the account first]]
             const confirmationRequired = e instanceof ApiRequestError && e.code === "confirmation_required";
@@ -206,6 +220,7 @@ export default function AddressScreen() {
         setForm(next);
     };
 
+    const isCompletedSubmission = form === completedSubmission;
     const hasPickedCoordinates = form.latitude != null && form.longitude != null;
     const savedAddress = user?.address;
     const matchesSavedAddress =
@@ -216,6 +231,7 @@ export default function AddressScreen() {
         form.postal_code === (savedAddress.postal_code ?? "") &&
         form.country === (savedAddress.country ?? "United States");
     const canSubmit =
+        !isCompletedSubmission &&
         (form.street1.trim() !== "" || hasPickedCoordinates) &&
         (isOnboarding || hasPickedCoordinates || !matchesSavedAddress);
 
@@ -367,7 +383,7 @@ export default function AddressScreen() {
                         </View>
                     ) : null}
 
-                    {!showManual && hasPickedCoordinates ? (
+                    {!showManual && hasPickedCoordinates && !isCompletedSubmission ? (
                         <View
                             testID="selected-address-preview"
                             className="mb-4 p-3 border border-border-light dark:border-border-dark rounded-lg"
