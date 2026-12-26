@@ -22,7 +22,7 @@ You can read bills and preview the Bill of the Month without an account. **Casti
 
 ### What does Sway need to know about me?
 
-**Do I need to give my name or email to vote?** No. Registration uses a phone number, a passkey and a home address. To send email through Sway, you also need a name and a verified email address. The [message](app/services/legislator_email_text.rb) includes your name, address when available and your vote if you've cast one. Your representatives can reply directly to you.
+**Do I need to give my name or email to vote?** No. Registration uses a U.S. phone number that can receive SMS, a passkey and a home address. To send email through Sway, you also need a name and a verified email address. The [message](app/services/legislator_email_text.rb) includes your name, address when available and your vote if you've cast one. If you told Sway you're registered to vote, the message says so. Sway shares your verified email address so your representatives can reply directly to you.
 
 **How does Sway limit duplicate votes?** Twilio verifies access to a phone number by text. Sway keeps the number and allows one account per number. This limits duplicate accounts, though one person can have several numbers. You sign in with a passkey. SMS alerts are optional.
 
@@ -30,11 +30,11 @@ You can read bills and preview the Bill of the Month without an account. **Casti
 
 **Can Sway connect my votes to me?** Yes. To enforce one vote per account per bill, Sway needs to know whether you've already voted on that bill. It also keeps [how you voted](app/models/user_vote.rb) with your account so you can see your history and [agreement with representatives](lat.md/explanation/scores-and-agreement.md) across devices.
 
-**What can other readers see?** Sway shows [rounded percentages](lat.md/explanation/voter-privacy-threshold.md) for votes For and Against a bill across a jurisdiction or within a district. It hides the split when fewer than ten people in that group voted or everyone voted the same way.
+**What can other readers see?** Sway shows [rounded percentages](lat.md/explanation/voter-privacy-threshold.md) for votes For and Against a bill across a jurisdiction or within a district. It hides the split when fewer than ten people in that group voted or everyone voted the same way. It also withholds district results when showing them could reveal how a small group outside those districts voted.
 
-**What happens if I choose a vote before signing in?** On the web, Sway receives the choice and saves it in an encrypted browser cookie for up to 24 hours. Signing in or finishing registration can cast that vote automatically. Mobile preview keeps the choice in memory and asks you to submit it after sign-in. [How preview voting works](lat.md/explanation/low-friction-voting.md)
+**What happens if I choose a vote before signing in?** On the web, Sway receives the choice and saves it in an encrypted browser cookie for up to 24 hours. Signing in or finishing registration can cast that vote automatically. Mobile preview keeps the choice in memory and asks you to submit it after sign-in. [How preview voting works](lat.md/explanation/low-friction-voting.md#web-and-mobile-preview-destinations)
 
-**What else is linked to my account?** Sway stores the organizations you follow, notification preferences and recent sign-in IP addresses. It also tracks sign-up steps and referrals using a visitor identifier that can be linked to your account. On the web, [sign-up analytics](app/frontend/components/bill/hooks/useCastUserVote.ts) can include the bill and how you voted.
+**What else is linked to my account?** Sway stores the organizations you follow, notification preferences and recent sign-in IP addresses. It also tracks sign-up steps and referrals using a visitor identifier that can be linked to your account. On the web, a [sign-up analytics event](app/frontend/components/bill/hooks/useCastUserVote.ts) can store the bill ID and your vote (For or Against) with your Sway account. Sway keeps these sign-up events internally and uses no third-party analytics service for them. The admin sign-up dashboard shows aggregate statistics.
 
 **Can I delete my account?** Yes. Use **Delete Account** in your profile on the web or in the mobile app. Deleting your account removes your saved votes and agreement history. Sway also [checks daily for deactivated numbers](app/jobs/on_deactivated_phone_delete_user_job.rb) and deletes matching accounts.
 
@@ -114,7 +114,11 @@ dip run bundle exec rake -T sway
 
 ### Seeding bills and resetting the database
 
-The Baltimore bill pipeline fetches legislation and hearing documents, then asks a local llama.cpp server for summaries. Start `llama-server` on the host first. The default endpoint from Docker is `http://host.docker.internal:8888/v1`.
+The Baltimore bill pipeline fetches legislation and hearing documents, then asks a local llama.cpp server for summaries. In a separate terminal on the host, start `llama-server` on an address Docker can reach. The default endpoint from Docker is `http://host.docker.internal:8888/v1`.
+
+```sh
+llama-server -m /path/to/model.gguf --host 0.0.0.0 --port 8888
+```
 
 ```sh
 dip run rails db:seed:bills
@@ -126,11 +130,11 @@ For the full sequence, use `dip run rails seed`. It runs the base seeds, seeds b
 
 ### Optional Cloudflare Tunnel
 
-For a public HTTPS hostname during device testing, route your tunnel to `https://caddy:3333` and configure it for Caddy's local certificate. Save the token in the ignored `config/cloudflared.key` file or export `CLOUDFLARED_DEV_TOKEN`. Start the stack with your hostname in the shell so Compose can configure Rails and passkeys.
+For a public HTTPS hostname during device testing, route your tunnel to `https://caddy:3333` and enable **No TLS Verify** for that origin so Cloudflare accepts Caddy's local certificate. Save the token in the ignored `config/cloudflared.key` file or export `CLOUDFLARED_DEV_TOKEN`. Start with `dip run dev-mobile` so passkeys use the tunnel hostname. For browser access through the tunnel, set the browser host and port so frontend assets load from the same HTTPS address.
 
 ```sh
 export DEV_TUNNEL_HOST=sway-dev.example.com
-dip run dev
+SWAY_DEV_BROWSER_HOST="$DEV_TUNNEL_HOST" SWAY_DEV_BROWSER_PORT=443 dip run dev-mobile
 ```
 
 Without a token the stack skips the tunnel. See the [mobile setup guide](mobile/README.md) for device configuration.
