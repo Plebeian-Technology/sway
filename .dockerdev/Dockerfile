@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-ARG RUBY_VERSION=4
+ARG RUBY_VERSION=4.1.0
 ARG DISTRO_NAME=trixie
 
 # @lat: [[production-image#Node in the web images]]
