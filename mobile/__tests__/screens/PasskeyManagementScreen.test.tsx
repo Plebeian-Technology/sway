@@ -9,6 +9,15 @@ jest.mock("../../src/api/client", () => ({
     },
 }));
 
+const mockOpenBrowser = jest.fn();
+jest.mock("expo-web-browser", () => ({
+    openBrowserAsync: (...args: unknown[]) => mockOpenBrowser(...args),
+}));
+jest.mock("../../src/constants/api", () => ({
+    ...jest.requireActual("../../src/constants/api"),
+    API_BASE_URL: "https://example.test/configured?token=fixture#fragment",
+}));
+
 const mockRequestCode = jest.fn();
 const mockVerifyCode = jest.fn();
 jest.mock("../../src/auth/smsAuth", () => ({
@@ -31,11 +40,18 @@ jest.mock("../../src/auth/passkeyAuth", () => {
 });
 
 import React from "react";
+import { AppState, Linking, type AppStateStatus } from "react-native";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import PasskeyManagementScreen from "../../src/screens/PasskeyManagementScreen";
 import { NoPasskeyError } from "../../src/auth/passkeyAuth";
 import { ThemeProvider } from "../../src/theme/ThemeProvider";
+
+const WEB_REMOVAL_LABEL = "Remove a passkey on the web";
+const passkeyRows = [
+    { id: 1, label: "Laptop" },
+    { id: 2, label: "Phone" },
+];
 
 const wrap = (ui: React.ReactElement) => render(<ThemeProvider initialMode="light">{ui}</ThemeProvider>);
 
@@ -43,6 +59,7 @@ describe("PasskeyManagementScreen (Phase 37 Plan 05; add a passkey)", () => {
     beforeEach(() => {
         mockGet.mockReset();
         mockDelete.mockReset();
+        mockOpenBrowser.mockReset();
         mockRequestCode.mockReset();
         mockVerifyCode.mockReset();
         mockAddPasskey.mockReset();
@@ -86,7 +103,7 @@ describe("PasskeyManagementScreen (Phase 37 Plan 05; add a passkey)", () => {
         expect(screen.getByText(/Device: iCloud Keychain \(Managed\)/)).toBeTruthy();
         expect(screen.getByText(/Device: Unknown device/)).toBeTruthy();
 
-        expect(screen.queryByText(/Remove/i)).toBeNull();
+        expect(screen.getByRole("link", { name: WEB_REMOVAL_LABEL })).toBeTruthy();
         expect(screen.queryByTestId(/btn-remove-passkey/)).toBeNull();
         expect(screen.queryByTestId("sheet-revoke-passkey")).toBeNull();
         expect(screen.queryByTestId("sheet-remove-passkey")).toBeNull();
@@ -114,6 +131,69 @@ describe("PasskeyManagementScreen (Phase 37 Plan 05; add a passkey)", () => {
         expect(screen.getByText("Pixel 9")).toBeTruthy();
         expect(screen.getByText(/Device: Android KeyStore/)).toBeTruthy();
         expect(mockGet).toHaveBeenCalledWith("/users/passkeys");
+        expect(screen.queryByRole("link", { name: WEB_REMOVAL_LABEL })).toBeNull();
+    });
+
+    test("opens the configured website without credentials and refreshes after browser dismissal", async () => {
+        jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+        mockOpenBrowser.mockResolvedValueOnce({ type: "cancel" });
+        mockGet.mockResolvedValueOnce(passkeyRows).mockResolvedValueOnce([passkeyRows[0]]);
+        wrap(<PasskeyManagementScreen />);
+
+        const link = await screen.findByRole("link", { name: WEB_REMOVAL_LABEL });
+        expect(screen.getByText(/sign in with a passkey in the browser/i)).toBeTruthy();
+        await act(async () => fireEvent.press(link));
+
+        expect(mockOpenBrowser).toHaveBeenCalledTimes(1);
+        expect(mockOpenBrowser).toHaveBeenCalledWith("https://example.test/users/passkeys");
+        expect(Linking.openURL).not.toHaveBeenCalled();
+        expect(mockRequestCode).not.toHaveBeenCalled();
+        expect(mockVerifyCode).not.toHaveBeenCalled();
+        expect(mockDelete).not.toHaveBeenCalled();
+        expect(mockGet).toHaveBeenCalledTimes(2);
+        expect(screen.getByText("Laptop")).toBeTruthy();
+        expect(screen.queryByText("Phone")).toBeNull();
+        expect(screen.queryByRole("link", { name: WEB_REMOVAL_LABEL })).toBeNull();
+    });
+
+    test("refreshes after returning to the app when the browser only reports it opened", async () => {
+        let changeAppState: (state: AppStateStatus) => void = () => {};
+        jest.spyOn(AppState, "addEventListener").mockImplementation((_event, handler) => {
+            changeAppState = handler as (state: AppStateStatus) => void;
+            return { remove: jest.fn() };
+        });
+        mockOpenBrowser.mockResolvedValueOnce({ type: "opened" });
+        mockGet.mockResolvedValueOnce(passkeyRows).mockResolvedValueOnce([passkeyRows[0]]);
+        wrap(<PasskeyManagementScreen />);
+
+        const link = await screen.findByRole("link", { name: WEB_REMOVAL_LABEL });
+        await act(async () => fireEvent.press(link));
+
+        expect(mockGet).toHaveBeenCalledTimes(1);
+        await act(async () => {
+            changeAppState("background");
+            changeAppState("active");
+        });
+        expect(mockGet).toHaveBeenCalledTimes(2);
+        expect(screen.queryByText("Phone")).toBeNull();
+    });
+
+    test.each(["rejects", "is locked"])("keeps the web handoff available when the browser %s", async (failure) => {
+        if (failure === "rejects") {
+            mockOpenBrowser.mockRejectedValueOnce(new Error("Browser unavailable"));
+        } else {
+            mockOpenBrowser.mockResolvedValueOnce({ type: "locked" });
+        }
+        mockGet.mockResolvedValueOnce(passkeyRows);
+        wrap(<PasskeyManagementScreen />);
+
+        const link = await screen.findByRole("link", { name: WEB_REMOVAL_LABEL });
+        await act(async () => fireEvent.press(link));
+
+        expect(screen.getByText("Could not open Sway in the browser. Try again.")).toBeTruthy();
+        expect(link).toBeEnabled();
+        expect(mockGet).toHaveBeenCalledTimes(1);
+        expect(screen.getByText("Phone")).toBeTruthy();
     });
 
     test("renders empty state when API returns no passkeys", async () => {
@@ -191,10 +271,13 @@ describe("PasskeyManagementScreen (Phase 37 Plan 05; add a passkey)", () => {
         const errText = screen.getByTestId("add-passkey-error").props.children;
         expect(String(errText)).not.toContain("no_credential");
         expect(String(errText)).toMatch(/request a new code/i);
+        expect(mockAddPasskey).toHaveBeenCalledWith("tok_sms", "");
+        expect(mockOpenBrowser).not.toHaveBeenCalled();
     });
 
     // Let any leftover background work settle, so React Native stops warning about act().
     afterEach(async () => {
+        jest.restoreAllMocks();
         await act(async () => {
             await Promise.resolve();
         });

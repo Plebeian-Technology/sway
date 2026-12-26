@@ -72,4 +72,8 @@ The spec relies on one account per phone number: adding a credential needs a fre
 
 Adding one goes: confirm the account phone number, enter the SMS code, name the device, then create a passkey the phone can offer on its own next time. The screen used to be view-only, with recovery pointing at support; being fully locked out still means contacting support. Asking for an SMS code again puts a second check on top of the session the user is already in.
 
-The rows sit inside a Card, and the "nothing here" case uses the shared EmptyState. The mobile screen has no remove action.
+The rows sit inside a Card, and the "nothing here" case uses the shared EmptyState.
+
+With more than one passkey, [[mobile/src/screens/PasskeyManagementScreen.tsx#PasskeyManagementScreen]] opens the configured HTTPS website’s passkey page in Expo WebBrowser. The browser uses its own sign-in and [[passkey-management-page-overview#Removing a passkey#The web remove flow|SMS verification]]. Loading the page inside the browser preserves access to removal even though the OS routes ordinary links to that address into the app.
+
+The screen refreshes the list when the iOS browser closes or the app returns to the foreground after opening the Android browser.
