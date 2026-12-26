@@ -72,6 +72,31 @@ RSpec.describe "Public Organizations", type: :system, js: true do
     expect(page).to have_field("Search organizations", with: "hous")
   end
 
+  # @lat: [[public-organizations-endpoint#Why the name search waits for a locale switch]]
+  it "keeps both filters when switching locale with a pending search on a slow connection" do
+    baltimore = create(:sway_locale, :baltimore)
+    maryland = create(:sway_locale, :maryland)
+    create(:organization, sway_locale: baltimore, name: "Baltimore Housing Coalition")
+    create(:organization, sway_locale: maryland, name: "Maryland Housing Coalition")
+    create(:organization, sway_locale: maryland, name: "Maryland Transit Riders")
+
+    visit public_organizations_path(sway_locale_id: baltimore.id)
+    expect(find_by_id("app", wait: 10)).to have_text("Baltimore Housing Coalition")
+
+    go_slow_link!
+    fill_in "Search organizations", with: "hous"
+    find_by_id("organizations-locale").find("option[value='#{maryland.id}']").select_option
+
+    expect(page).to have_current_path(/org_search=hous/, wait: 10)
+    expect(page).to have_current_path(/sway_locale_id=#{maryland.id}/)
+    app = find_by_id("app")
+    expect(app).to have_text("Maryland Housing Coalition")
+    expect(app).to have_no_text("Baltimore Housing Coalition")
+    expect(app).to have_no_text("Maryland Transit Riders")
+  ensure
+    go_online!
+  end
+
   it "renders an organization's detail page with its positions" do
     organization = create(:organization, sway_locale: sway_locale, name: "Detailed Org")
     create(
