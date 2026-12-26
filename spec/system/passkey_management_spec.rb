@@ -5,6 +5,7 @@ require "rails_helper"
 # @lat: [[identity-and-access#The phone number is the account#First-passkey enrollment]]
 RSpec.describe "Passkey management", type: :system, js: true do
   include_context "TwilioDouble"
+  include_context "with in-memory Rails.cache"
 
   around do |example|
     initial_values = {} #: Hash[String, String?]
