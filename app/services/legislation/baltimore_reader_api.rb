@@ -12,7 +12,7 @@ module Legislation
       connection = Sway::FaradayStack.build(
         base_url: "https://webapi.legistar.com", legislation: true, gate_requests: true,
         retry_options: {max: 0, retry_statuses: [], methods: [:get]}
-      ) { |conn| conn.headers["User-Agent"] = "Sway/1.0 (+https://sway.vote)" }
+      )
       @client = Legistar::Client.new(connection: connection)
       @download = Legistar::AttachmentFetch.new(connection: connection)
     end

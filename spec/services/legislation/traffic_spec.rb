@@ -12,6 +12,20 @@ RSpec.describe Legislation::Traffic do
     expect(described_class.provider("MGALEG.Maryland.gov.")).to eq("mgaleg.maryland.gov")
   end
 
+  it "identifies anonymous Legistar reads in both cities without changing other providers" do
+    with_env("BALTIMORE_LEGISTAR_TOKEN" => nil) do
+      %w[baltimore annapolismd].each do |tenant|
+        request = stub_request(:get, "https://webapi.legistar.com/v1/#{tenant}/Matters")
+          .with(headers: {"User-Agent" => "Sway/1.0 (+https://sway.vote)"}).to_return(body: "[]")
+        expect(Legistar::Client.new(client: tenant).matters).to eq([])
+        expect(request).to have_been_requested.once
+      end
+    end
+    other = "https://legistar.com.example.org/Matters"
+    stub_request(:get, other).with(headers: {"User-Agent" => "Other/1"})
+    Sway::FaradayStack.plain.get(other, nil, {"User-Agent" => "Other/1"})
+  end
+
   it "counts physical attempts and shares successful lookups across stages only within one run" do
     pipeline = create(:legislation_pipeline_run)
     stub_request(:get, url).to_return({status: 503}, {body: '[{"id":9}]'})
@@ -62,9 +76,11 @@ RSpec.describe Legislation::Traffic do
         gate.call(provider, gateway: gateway, &block)
       end)
       allow(Legislation::ProviderGate).to receive(:status) { |provider| gate.status(provider) }
-      gateway = stub_request(:head, "https://baltimore.legistar.com/Gateway.aspx").with(query: hash_including({})).to_return(status: 403)
+      identity = {"User-Agent" => "Sway/1.0 (+https://sway.vote)"}
+      gateway = stub_request(:head, "https://baltimore.legistar.com/Gateway.aspx")
+        .with(query: hash_including({}), headers: identity).to_return(status: 403)
       api = stub_request(:get, url).to_return(body: "[]")
-      pdf = stub_request(:get, "https://baltimore.legistar1.com/a.pdf").to_return(body: "%PDF-1.4 mock")
+      pdf = stub_request(:get, "https://baltimore.legistar1.com/a.pdf").with(headers: identity).to_return(body: "%PDF-1.4 mock")
       pipeline = create(:legislation_pipeline_run)
 
       described_class.track(pipeline) do

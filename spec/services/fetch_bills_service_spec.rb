@@ -415,7 +415,8 @@ RSpec.describe FetchBillsService do
     before { travel_to(Time.zone.local(2026, 12, 11)) }
 
     def deny_legistar(status = 403)
-      stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters\?}).to_return(status: status)
+      stub_request(:get, %r{webapi\.legistar\.com/v1/baltimore/Matters\?})
+        .with(headers: {"User-Agent" => "Sway/1.0 (+https://sway.vote)"}).to_return(status: status)
     end
 
     def docket_stub_feed(*rows)

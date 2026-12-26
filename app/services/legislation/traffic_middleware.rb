@@ -10,8 +10,10 @@ module Legislation
 
     def call(env)
       provider = Traffic.provider(env.url.host.to_s)
-      if provider == "legistar" && !Sway::Settings.legislation.legistar_enabled
-        raise ProviderGate::Deferred, "Legistar is disabled"
+      if provider == "legistar"
+        raise ProviderGate::Deferred, "Legistar is disabled" unless Sway::Settings.legislation.legistar_enabled
+
+        env.request_headers["User-Agent"] = "Sway/1.0 (+https://sway.vote)"
       end
 
       traffic = Traffic.current
