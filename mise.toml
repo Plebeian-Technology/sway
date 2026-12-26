@@ -3,7 +3,7 @@
 node = "26.15.1"
 python = "latest"
 # @lat: [[toolchain-pins#Why Ruby and Python are exempt from the same check]]
-ruby = { version = "latest", postinstall = "gem install --no-document dip kamal" }
+ruby = { version = "4.1.0", postinstall = "gem install --no-document dip kamal cocoapods ruby-lsp" }
 
 [env]
 # @lat: [[browser-error-reporting#Development reports stay on this machine#Where each development address is read]]
