@@ -625,4 +625,6 @@ run `lat refs "TARGET"`.
 ## Review a source symbol before editing
 
 When you know the file and symbol you plan to change, run `lat review <file>#<symbol>` to find linked rules and test specs. Use `lat search` when you know the topic or the symbol lookup returns little context.
+
+If `lat` is missing or lacks `review`, use the launch command before `hook` in the project's Lat hook settings, such as `npx @plebeiantech/lat.md@latest`.
 %% lat-fork:end %%

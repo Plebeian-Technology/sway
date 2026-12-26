@@ -2,7 +2,7 @@ x-app: &app
     build:
         context: .
         args:
-            RUBY_VERSION: "4.0.10"
+            RUBY_VERSION: "4"
     image: sway-dev:1.0.0
     environment: &env
         NODE_ENV: ${NODE_ENV:-development}

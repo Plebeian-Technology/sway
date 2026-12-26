@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-ARG RUBY_VERSION=4.0.10
+ARG RUBY_VERSION=4
 
 # @lat: [[production-image#Node in the web images]]
 FROM node:26.15.1-alpine AS node
