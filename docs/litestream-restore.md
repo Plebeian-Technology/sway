@@ -6,14 +6,15 @@
 > fill it in, then `set -a; . deploy/config/sway.env; set +a` before pasting
 > any of them.
 
-Continuous replication of Sway's primary production database to
-Google Cloud Storage, running as a Kamal accessory alongside the app.
+For RustFS use the [current health checks and stall procedure](../lat.md/how-to/litestream-restore.md#health-checks). The current monitor checks S3 every minute.
 
 Commands below are verified against **Litestream v0.5.15**. The 0.3.x CLI
 differs (`snapshots`/`wal` instead of `status`/`ltx`, a `replicas:` array in
 config) — do not follow 0.3-era examples found online.
 
 ## What is replicated
+
+**Legacy GCS only.** This section describes an older Google deployment. For RustFS see [private replica selection](../lat.md/explanation/deploy-configuration.md#private-litestream-replica-selection).
 
 | | |
 |---|---|
@@ -56,6 +57,8 @@ The container is named after the accessory's `service:` value, so it is
 `docker exec` must invoke the binary directly rather than through `sh -c`.
 
 ### The three alarms, and which machine each one points at
+
+**Legacy alert timing only.** The alarms, Google credential checks and recovery timing below describe the old release. Use the [current alarms](../lat.md/how-to/litestream-restore.md#health-checks) for RustFS.
 
 `ReplicationLagCheckJob` runs every 15 minutes in production. It is what
 actually watches replication now, not the commands this section used to
@@ -102,6 +105,8 @@ shows up here first.
 
 ### What fixed looks like
 
+**Legacy GCS only.** For the current monitor use the [heartbeat and cron checks](../lat.md/how-to/litestream-restore.md#health-checks) in the stall procedure.
+
 **"Litestream is copying the database again. How long it was stopped is on this event. Nothing to do."**
 This message arrives once, at information level, on the run where the copy
 starts moving again. How long it was stopped is a field on the event, not
@@ -111,17 +116,63 @@ clears the earlier issue on its own, once its own auto-resolve setting runs
 out. If that clears the issue before the fix has actually landed, it is
 harmless: a copier that is still broken reopens the issue within 15 minutes.
 
+[backup-roles]: ../lat.md/explanation/backup-storage.md#role-files
+
 ### Recovering from a Litestream replication stall (STALL_ALARM)
 
 Treat a stall as a possible loss of replication. Protect the serving database. Never restore over it or alter `production.sqlite3`, `production.sqlite3-wal` or `production.sqlite3-shm` during this procedure.
 
-1. **Confirm the target.** Get approval for read-only inspection. Check the serving host, running image digest and configuration against the release. On the host, `docker inspect --format '{{range .Mounts}}{{println .Source .Destination}}{{end}}' litestream` must show the canonical `$SWAY_STORAGE_DIR` at `/data`, the same source Rails mounts at `/rails/storage`. Stop on any discrepancy. This release uses native GCS at `gs://$SWAY_GCS_BUCKET_DB/$SWAY_LITESTREAM_PATH`. For a separately deployed RustFS release, verify its pinned private TLS endpoint, bucket, prefix and list-only reader. Never switch providers during repair.
+1. **Confirm the target.** Get approval for read-only inspection. Check the serving host, running image digest and configuration against the release. On the host, `docker inspect --format '{{range .Mounts}}{{println .Source .Destination}}{{end}}' litestream` must show the canonical `$SWAY_STORAGE_DIR` at `/data`, the same source Rails mounts at `/rails/storage`. Stop on any discrepancy. Identify the active backend from the mounted configuration without printing credentials. For RustFS verify the pinned private TLS endpoint, bucket, prefix, CA mount and list-only monitor. The current monitor reads only S3. Use the native GCS steps only after independently verifying a compatible legacy release whose monitor reads GCS at the writer’s exact `gs://$SWAY_GCS_BUCKET_DB/$SWAY_LITESTREAM_PATH` destination. Stop on a mixed deployment or an unverified reader. Never switch providers during repair.
 2. **Look beyond the last ten lines.** From the deployment checkout use `kamal accessory logs litestream -f` for current activity. On the serving host run `(set -o pipefail; docker logs --since 30m --timestamps litestream 2>&1 | grep -Fv 'msg="replica sync"')`. Keep logs private. A failed command or empty output is inconclusive. Repeated equal `txid.db` and `txid.replica` in Replica.monitor can hide DB.monitor `msg="sync error"` with backoff up to five minutes. Look for `cannot verify wal state: prev WAL offset is less than the header size`. Resolve permission, credential, disk, mount or transport failures separately. Only for a confirmed GCS credential failure, obtain rotation approval before using `scripts/provision-litestream-key.sh` and separate restart approval before `kamal accessory reboot litestream`.
 3. **Establish a stall.** Record UTC, the local maximum and the remote maximum across every level before a known commit to the primary database. Read the local L0 maximum from the writer’s local metadata inventory and compare it with the logged txid.db. Record the remote maximum from the object listing separately. During read-only diagnosis observe a normal durable commit with an independently recorded unique value and commit time. Each synthetic marker write requires separate explicit approval. On the host use `docker exec litestream litestream ltx -level all -json /data/production.sqlite3` for the remote view. The distroless image has no shell. Cross-check a separately authorized, fully paginated listing on the same prefix. Repeat after two 30-second sync intervals and again beyond the error backoff. Preserve all samples. Idle data, a failed or partial listing, a missing path or a changed target cannot establish this diagnosis. Escalate immediately while collecting evidence.
 4. **Check page sizes offline.** Obtain approval for a consistent, closed, independently verified SQLite safety copy and protected copies of the implicated local and remote L0 files. Retain their hashes and exact ranges. The CLI listing omits page size. With a trusted decoder for Litestream 0.5.15 (superfly/ltx v0.5.1), verify each entire segment and checksum, compare its range to the inventory and read `Header().PageSize`, WALOffset and WALSize. Have another reviewer verify the normalized record for each file. Example single-frame JSON is `{"level":0,"txid":"00000000000027b1","page_size":4096,"wal_offset":32,"wal_size":4120}` where txid is the maximum in hex. Use actual measured values. Run `ruby scripts/litestream-page-size.rb "$SAFETY_COPY" < "$REVIEWED_L0_JSON"` separately for both files. The probe checks SQLite integrity and `PRAGMA page_size`. Exit 1 means invalid evidence, 0 means sizes match only, 2 flags a mismatch. With 16384-byte SQLite pages the previous offset is 32 + 4120 − (16384 + 24) = -12256, below the 32-byte WAL header. A generic error string cannot prove this. Stop if evidence is incomplete, inconsistent or fails to explain the recurring fault.
-5. **Preserve the old generation.** For a confirmed mismatch, require supervised maintenance and a validated recovery copy. Pause competing automation, all monitor workers and standby pulls. Save the heartbeat row, release, writer and reader configuration, permissions and original prefix privately. With stop approval run `kamal accessory stop litestream` from the deployment checkout. On the host require `docker inspect --format '{{.State.Status}}' litestream` to report exited and independently exclude another copier or automatic restart. Obtain separate archival approval. Preserve the complete old remote prefix in place, protect it from retention and verify its inventory and independent archive. Never mix page sizes. With an empty local cache, `checkDatabaseBehindReplica` can fetch the incompatible L0 again.
-6. **Prepare a fresh destination.** Set `NEW_PREFIX` to a unique, explicitly reviewed sibling such as `litestream/recovery-<unique-id>` in the same approved bucket. Exclude overlapping prefixes and other writers. Require successful all-page listing with zero objects under the exact new scope using a trusted reader. Denial or timeout proves nothing. Verify the new scoped permissions, recovery access and rollback plan. Keep the old scope protected. Under separate configuration approval persist the new `SWAY_LITESTREAM_PATH` in the deployment settings and align writer, monitor, standby and restore tools, including any pinned prefix. Check all rendered targets before start.
-7. **Archive only the stopped writer's metadata.** On the host require the approved mount and original owner, and no symlinks, nested mounts or concurrent changes. Verify a protected metadata archive independently. After explicit move approval run the following in Bash. Stop on any error. Record the unique archive directory privately.
+5. **Preserve the old generation.** For a confirmed mismatch, require supervised maintenance and a validated recovery copy. Rebooting the accessory reuses the storage bind mount at `/data`, so the incompatible local L0 survives container replacement. With an empty local cache, `checkDatabaseBehindReplica` can fetch the incompatible L0 again.
+
+   Before stopping anything, confirm that the approved host operator for step 7 can inspect Docker, read the metadata and run `mktemp` and `mv` inside storage. Provisioning can leave the storage directory owned by the container UID with mode 0755. The deploy user may lack write access and `sudo`. As the approved operator, verify write and search access with these read-only checks. Stop on any failure and arrange an authorized operator. Do not change ownership or widen permissions.
+
+   ```bash
+   (
+     set -eu
+     : "${SWAY_STORAGE_DIR:?}"
+     test -d "$SWAY_STORAGE_DIR"
+     test -w "$SWAY_STORAGE_DIR"
+     test -x "$SWAY_STORAGE_DIR"
+     meta="$SWAY_STORAGE_DIR/.production.sqlite3-litestream"
+     test -d "$meta"
+     test ! -L "$meta"
+     test -r "$meta"
+     test -w "$meta"
+     test -x "$meta"
+     docker inspect --format '{{.State.Status}}' litestream
+   )
+   ```
+
+   Pause competing automation and standby pulls. With approval let active jobs finish, stop the job role and verify all monitor workers have stopped. Save the heartbeat row, release, writer and reader configuration, permissions and original prefix privately. With stop approval run `kamal accessory stop litestream` from the deployment checkout. On the host require `docker inspect --format '{{.State.Status}}' litestream` to report exited and independently exclude another copier or automatic restart. Obtain separate archival approval. Preserve the complete old remote prefix in place, protect it from retention and verify its inventory and independent archive. Never mix page sizes.
+6. **Prepare a fresh destination.** Set `NEW_PREFIX` to a unique, explicitly reviewed sibling such as `litestream/recovery-<unique-id>` in the same approved bucket. Exclude overlapping prefixes and other writers. Require successful all-page listing with zero objects under the exact new scope using a trusted reader. Denial or timeout proves nothing. Verify the new scoped permissions, recovery access and rollback plan. Keep the old scope protected. With separate configuration approval set `SWAY_LITESTREAM_PATH` to the new prefix in the deployment settings. Align the writer, monitor and restore tools before startup.
+
+   For a verified legacy GCS release, reload the updated deployment file in a clean shell and check the effective path against `NEW_PREFIX` before rendering and rebooting.
+
+   For RustFS, changing the prefix changes the target ID. Complete these checks while the writer and scheduled pulls remain stopped.
+
+   Pin `SWAY_LITESTREAM_PREFIX` to the same value in the deployment file. Start a clean shell at the repository root without inherited deployment overrides. Set `NEW_PREFIX` independently from the approved record. Load only the reviewed, shell-safe deployment file. Stop on any error. Repeat this check before packaging, before rendering and immediately before rebooting.
+
+   ```bash
+   set -eu
+   export SWAY_DEPLOY_CONFIG_FILE="$PWD/deploy/config/sway.env"
+   set -a
+   . deploy/config/sway.env
+   set +a
+   test "${SWAY_LITESTREAM_BACKEND:?}" = s3
+   test "${SWAY_LITESTREAM_PATH:?}" = "${NEW_PREFIX:?}"
+   test "${SWAY_LITESTREAM_PREFIX:?}" = "$NEW_PREFIX"
+   ruby -r ./lib/sway_deploy_config -e 'abort unless SwayDeployConfig.litestream_s3_endpoint'
+   ```
+
+   - Place the approved new target’s `writer.json` (0600) in a fresh staging directory `WRITER_STAGE` (0700). From the repository root run `ruby -r ./lib/sway/deploy/litestream_writer -e 'Sway::Deploy::LitestreamWriter.package(ARGV.fetch(0))' "${WRITER_STAGE:?}"`. Transfer `$WRITER_STAGE/litestream-<target>.yml` securely to `/etc/sway/litestream-<target>.yml` on the serving host. Verify the file digest, mode 0400 and writer UID before use. Check the rendered read-only mounts for that package and `/etc/sway/replica-ca.pem`. Kamal expects both files on the host before reboot.
+   - Stage the Rails configuration and identities under the [Role files][backup-roles] ownership, mode and format rules. Check the grants for the monitor and standby reader. Preserve protected copies of the originals, their owners, modes and digests for rollback.
+   - Install the staged files at the fixed bind sources on the serving host with separate approval. Both roles need `/etc/sway/backup-target.env` and `/etc/sway/snapshot.json`. Only the job role also mounts `/etc/sway/monitor.json` and `/etc/sway/legislation.json`. Replace each file atomically without editing a mounted file in place. Verify the installed digests against staging, recheck ownership and permissions, and confirm the endpoint, bucket and prefix. Match each JSON target and the rendered `SWAY_LITESTREAM_TARGET_ID` to the writer filename. Stop on any discrepancy.
+   - Keep the job role stopped through step 8. Running `bin/jobs` schedules the monitor every minute and can start queued work. Avoid `scripts/deploy.sh` during repair because it also reboots the writer.
+7. **Archive only the stopped writer's metadata.** As the same approved host operator, recheck access. Require the approved mount and original owner, and no symlinks, nested mounts or concurrent changes. Verify a protected metadata archive independently. After explicit move approval run the following in Bash. Stop on any error. Record the unique archive directory privately.
 
    ```bash
    (
@@ -144,8 +195,17 @@ Treat a stall as a possible loss of replication. Protect the serving database. N
    )
    ```
 
-8. **Start one writer.** Recheck scope emptiness and the mount. Request separate approval for container replacement, image pull and cleanup of superseded images. Stop if the reviewed digest cannot be enforced or the rollback image would be lost. From the deployment checkout run `SWAY_LITESTREAM_PATH="${NEW_PREFIX:?}" kamal accessory reboot litestream`. Kamal replaces the stopped container and uploads the rendered configuration during boot. Verify the effective mounted config before accepting any reading. Plain `kamal accessory boot litestream` can skip an existing container. Verify the new single writer, expected source and exact destination. Require a fresh remote snapshot with the current page size and advancing same-generation segments after a second unique commit.
-9. **Reconcile monitoring.** Keep checks paused under exclusive supervision. Confirm the new reader can see the same files. A generation-aware monitor must mark the changed target pending and observe a later advance. For legacy `ReplicationHeartbeat`, a restarted TXID of 1 can stay below the old high-water mark. Only after independent proof, explicit reset approval and checking the saved row against the sole production row, run this in the approved Rails console. Supply the recorded prior integer in `old_txid`. Abort on any unexpected schema, row or value. This write marks the baseline unhealthy until a new reading.
+8. **Start one writer.** Recheck scope emptiness and the mount. Request separate approval for container replacement, image pull and cleanup of superseded images. Stop if the reviewed digest cannot be enforced or the rollback image would be lost. Repeat the RustFS checks in step 6 for an S3 writer. Check the rendered destination against `NEW_PREFIX`. From the same verified shell in the deployment checkout run `kamal accessory reboot litestream` to replace the stopped container. Verify the effective mounted config before accepting any reading. Plain `kamal accessory boot litestream` can skip an existing container. Verify the new single writer, expected source and exact destination. Require a fresh remote snapshot with the current page size and advancing same-generation segments after a second unique commit.
+9. **Reconcile monitoring.** Each replacement starts immediately with `kamal app boot`. Do not run `kamal app start` on an old container. It retains the previous environment. Review queued work and stop if it cannot run safely.
+
+   Perform this preflight for each role before boot. Record the deployed version for each role as `WEB_VERSION` or `JOB_VERSION`. On the host match `docker inspect --format '{{.Image}}' "${OLD_CONTAINER:?}"` to `docker image inspect --format '{{.Id}}' "${VERSIONED_IMAGE:?}"` for the full local repository and version tag. Require the already deployed image digest for that role. Stop on missing evidence, a mismatch or a mutable tag you cannot protect.
+
+   From the verified release checkout render `config/deploy.yml` with the approved settings and any overrides. Privately verify each role’s `env.clear` and `servers.<role>.options.mount` against the reviewed target and read-only host files. Stop on any discrepancy.
+
+   - For RustFS, plan to recreate the web and job containers with the step 6 mounts. Match `SWAY_LITESTREAM_PATH` to `NEW_PREFIX` and `SWAY_LITESTREAM_TARGET_ID` to the writer filename. Independently confirm the list-only reader sees the new snapshot and advancing segments.
+   - For an independently verified compatible legacy GCS release, keep all workers paused. Plan to recreate the legacy web and job containers with `SWAY_LITESTREAM_PATH` set to `NEW_PREFIX`. Before any reset or restart verify the rendered effective monitor target against `gs://$SWAY_GCS_BUCKET_DB/$NEW_PREFIX`. Use the legacy reader to confirm the fresh snapshot and advancing segments there. Stop on any mismatch, unreadable listing or stale target.
+
+   A legacy monitor without a generation column can hold the old high-water mark when the TXID restarts at 1. Reset only if the saved position blocks progress. Keep checks paused under exclusive supervision. Only after independent proof, explicit reset approval and checking the saved row against the sole production row, run this in the approved Rails console. Supply the recorded prior integer in `old_txid`. Abort on any unexpected schema, row or value. This write marks the baseline unhealthy until a new reading.
 
    ```ruby
    ReplicationHeartbeat.transaction do
@@ -158,10 +218,23 @@ Treat a stall as a possible loss of replication. Protect the serving database. N
    end
    ```
 
-10. **Prove recovery.** With independent restore approval, use a separate protected machine and the scoped reader for the explicit new prefix. Require a fresh empty private folder, no sync or application mounts, and an unused output. For native GCS with validated variables run `litestream restore -o "${DRILL_DIR:?}/proof.sqlite3" "gs://${SWAY_GCS_BUCKET_DB:?}/${NEW_PREFIX:?}"`. For RustFS use its verified private restore configuration with the same isolated output. Run `sqlite3 -readonly "$DRILL_DIR/proof.sqlite3" 'PRAGMA integrity_check;'` and require only `ok`. Compare independently recorded counts and the exact marker row and value, including the second commit. Require two fresh advancing remote samples, the expected heartbeat progression and confirmed notification delivery before releasing maintenance. Preserve evidence.
+   With separate approval run `kamal app boot --roles web --version "${WEB_VERSION:?}"`. Verify web health and the actual image, target and mounts. Recheck the job preflight and obtain approval to start the job role under supervision with `kamal app boot --roles job --version "${JOB_VERSION:?}"`. Confirm its actual image, target, mounts and a single scheduler. Stop on any discrepancy.
+
+   Require an advancing heartbeat on the new prefix. For RustFS, leave the heartbeat row to the job. Expect `ReplicationHeartbeat.replica_generation` to start with `pending/` on the first successful reading. Require a later increase in `last_replica_txid` and removal of the pending prefix for that same generation. The monitor computes its generation separately from the writer target ID.
+
+10. **Prove recovery.** With independent restore approval, use a separate protected machine and the scoped reader for the explicit new prefix. Require a fresh empty private folder, no sync or application mounts, and an unused output. Use the procedure for the active backend.
+
+    - For RustFS follow [Rehearse standby recovery from RustFS](#rehearse-standby-recovery-from-rustfs) with `SWAY_REPLICA_URL` set to `s3://$SWAY_GCS_BUCKET_DB/$NEW_PREFIX` and `SWAY_LITESTREAM_TARGET_ID` from the approved new writer package. Run `bash scripts/standby-restore.sh drill` and require a successful integrity check in the new drill directory. A drill leaves the installed settings unchanged.
+    - For native GCS with validated variables run `litestream restore -o "${DRILL_DIR:?}/proof.sqlite3" "gs://${SWAY_GCS_BUCKET_DB:?}/${NEW_PREFIX:?}"`. Run `sqlite3 -readonly "$DRILL_DIR/proof.sqlite3" 'PRAGMA integrity_check;'` and require only `ok`.
+
+    Compare independently recorded counts and the exact marker row and value, including the second commit. For both backends keep the timer stopped and preserve the installed defaults and last validated copy for rollback. With separate approval update `SWAY_REPLICA_URL` in `/etc/default/sway-standby-restore` to `gs://$SWAY_GCS_BUCKET_DB/$NEW_PREFIX` for legacy GCS or `s3://$SWAY_GCS_BUCKET_DB/$NEW_PREFIX` for RustFS. For RustFS also update `SWAY_LITESTREAM_TARGET_ID` from the new writer package. Verify the installed service reads those defaults, uses the approved reader and has no conflicting overrides before resuming scheduled pulls. Stop if the effective target differs from the proven replica.
+
+    Require two fresh advancing remote samples, the expected heartbeat progression and a successful cron check-in for `replication-lag-check` before releasing maintenance. Verify delivery of the recovery message only for a `:recovered` outcome. A new baseline can advance directly to `:healthy` without sending that message. Preserve evidence.
 11. **Rollback.** On failure halt the new copier under stop approval, isolate both generations and keep the live database serving. Preserve new metadata separately. Restore prior settings and the saved heartbeat together only with rollback approval and monitors paused. Move the original metadata back only to a verified vacant original path with the writer stopped. Never restart or fall back to a known incompatible generation. If compatibility or a safe fallback cannot be proved, leave replication stopped, raise the outage and maintain independent verified safety copies.
 
 ### The cron monitor — the one piece of this that lives only in Sentry
+
+**Legacy cron timing only.** Use the [current monitor schedule](../lat.md/how-to/litestream-restore.md#health-checks) for RustFS.
 
 Sway also registers a Sentry cron monitor, slug `replication-lag-check`.
 Sentry creates the monitor itself the first time the job checks in — nothing
@@ -180,6 +253,8 @@ monitor's own auto-resolve setting in Sentry has to be turned on for a stale
 red monitor to clear itself once checks resume.
 
 ### Check by hand, if Sentry is unreachable
+
+**Legacy GCS only.** For RustFS follow the [stall procedure](#recovering-from-a-litestream-replication-stall-stall_alarm) through step 3. Use the pinned endpoint and a complete listing of the writer’s exact prefix.
 
 List the objects under the Litestream path in the bucket and read the
 highest number out of the file names. Nothing is downloaded — the answer is
@@ -209,10 +284,7 @@ A command that can pass cleanly through a real outage does not belong on a page
 about recovering from outages, so it does not appear here, not even as an
 example of what not to run.
 
-There is no region setting and nothing to get wrong about one. An earlier version
-of this file described a region mismatch in an SigV4 credential scope, which
-belongs to the S3 path this deliberately does not use — see the long note in
-`config/litestream/litestream.yml.erb`.
+The legacy GCS writer uses no S3 region. For RustFS verify the region in the reviewed writer package.
 
 ## The standby copy
 
@@ -220,13 +292,13 @@ The standby host pulls a validated database copy onto its own disk on a daily sy
 
 Run the standby script on the standby host. Each restore writes a scratch file, checks SQLite integrity and counts rows for `users`, `user_votes` and `bills`, then moves the validated file into place on the same SSD. Service mount requirements prevent an absent SSD from redirecting the restore to the boot disk.
 
-The deployed Google schedule uses the earlier release of `scripts/standby-restore.sh`, its saved `gs://` replica URL and a Google reader key file mounted read-only. Use the previous installed executable for `status` while the candidate is being rehearsed.
+The legacy GCS schedule uses the earlier release of `scripts/standby-restore.sh`, its saved `gs://` replica URL and a Google reader key file mounted read-only. Use the previous installed executable for `status` while the candidate is being rehearsed.
 
 Run `/usr/local/sbin/sway-standby-restore status` on the standby to check the prior restore time and timer. The scheduled copy protects against losing the primary disk. It depends on its replica source. Keep a separate recovery copy for a failure of that source.
 
 ### Rehearse standby recovery from RustFS
 
-The RustFS standby reader can restore a selected S3 replica into a new private directory on the standby SSD. The existing Google timer continues while the rehearsal runs.
+The reader restores the RustFS replica to a fresh private directory on the standby SSD. The Google timer continues during a planned migration. During stall recovery, keep pulls paused until the new target passes verification.
 
 1. Approve the test replica and cutoff. Use a dedicated read-only identity scoped to list and read the selected bucket and prefix. Put `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the service account's protected mode 0600 file and keep the CA chain in a separate trusted file that has no group or world write permission. Confirm the approved pinned Litestream image is already available locally. Before any switch, test the packaged client against the designated Tailscale IPv4 address and its certificate IP SAN. In a separately approved test with disposable credentials, require rejection of a wrong identity and an untrusted chain, with no cleartext fallback. Leave the writable replication and list-only monitoring identities with their respective processes.
 2. As the standby service account, `kamal` by default, open a shell with the approved settings below. Use canonical paths on the standby host. The private drill parent must already exist on the SSD, belong to the service account, have mode 0700 and sit outside both the scheduled restore directory and the RustFS object store.

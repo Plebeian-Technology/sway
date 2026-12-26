@@ -21,6 +21,97 @@ RSpec.describe "docs/litestream-restore.md" do
         "Header().PageSize", "4096", "16384", "-12256", "ltx -level all -json")
     end
 
+    it "pins the new RustFS writer and readers before restarting and verifies the new generation" do
+      expect(procedure).to include("SWAY_LITESTREAM_PREFIX", "SWAY_LITESTREAM_TARGET_ID", "backup-target.env",
+        "monitor.json", "replica_generation", "pending/", "standby-restore.sh drill", "SWAY_REPLICA_URL")
+      expect(procedure).to match(%r{/etc/sway/litestream-<target>\.yml.*mv -Tn.*kamal accessory reboot litestream}m)
+      expect(procedure).not_to include("This release uses native GCS", "uploads the rendered configuration during boot")
+    end
+
+    it "rejects a native Google writer paired with the current S3 monitor before diagnosis" do
+      target = procedure.split("2. **Look beyond").first.to_s
+      expect(target).to include("compatible legacy release", "monitor reads GCS", "Stop on a mixed deployment")
+    end
+
+    it "checks archive access as the approved host operator before pausing any service" do
+      preflight = procedure.split("5. **Preserve the old generation.**").fetch(1).split("Pause competing automation").first.to_s
+      expect(preflight).to include("approved host operator", "0755", "container UID", "sudo",
+        "test -w \"$SWAY_STORAGE_DIR\"", "test -x \"$SWAY_STORAGE_DIR\"", "test -r \"$meta\"", "test -x \"$meta\"",
+        "docker inspect", "mktemp", "mv", "Do not change ownership or widen permissions")
+    end
+
+    it "distinguishes a persistent local segment from one fetched after a local reset" do
+      preserve = procedure.split("5. **Preserve the old generation.**").fetch(1).split("6. **Prepare").first.to_s
+      expect(preserve).to include("Rebooting the accessory", "bind mount", "incompatible local L0", "checkDatabaseBehindReplica")
+    end
+
+    it "keeps the job role stopped until the new writer has made progress" do
+      expect(procedure).to match(/Keep the job role stopped.*fresh remote snapshot.*9\. .*start the job role under supervision/m)
+      expect(procedure).to include("bin/jobs", "queued work")
+      expect(procedure).not_to include("refresh only the Rails containers")
+    end
+
+    it "reloads the edited settings and checks both pins before packaging or rebooting" do
+      setup = procedure.split("6. **Prepare a fresh destination.**").fetch(1).split("LitestreamWriter.package").first.to_s
+      expect(setup).to include("clean shell", ". deploy/config/sway.env", "test \"${SWAY_LITESTREAM_PATH:?}\" = \"${NEW_PREFIX:?}\"",
+        "test \"${SWAY_LITESTREAM_PREFIX:?}\" = \"$NEW_PREFIX\"")
+      expect(procedure).to include("before rendering", "before rebooting")
+    end
+
+    it "directs current operators away from the old Google settings and alert schedule" do
+      lat = Rails.root.join("lat.md", "how-to", "litestream-restore.md").read
+      [doc, lat].each do |guide|
+        expect(guide.split("## Health checks").first.to_s).to include("Legacy GCS only", "RustFS")
+        expect(guide.split("### Check by hand").fetch(1).split("gcloud storage").first.to_s).to include("Legacy GCS only", "RustFS")
+      end
+      expect(doc).to include("../lat.md/how-to/litestream-restore.md#health-checks", "Legacy alert timing only", "Legacy cron timing only")
+    end
+
+    it "installs the writer package from staging into the host mount" do
+      expect(procedure).to match(%r{\$WRITER_STAGE/litestream-<target>\.yml.*?/etc/sway/litestream-<target>\.yml})
+    end
+
+    it "preserves the old role files and verifies the replacements at their host bind sources" do
+      setup = procedure.split("6. **Prepare a fresh destination.**").fetch(1).split("7. **Archive").first.to_s
+      expect(setup).to include("/etc/sway/backup-target.env", "/etc/sway/snapshot.json", "/etc/sway/monitor.json",
+        "/etc/sway/legislation.json", "[Role files][backup-roles]")
+      expect(setup).to match(/Preserve.*for rollback.*Install.*Verify the installed/m)
+      expect(doc).to include("[backup-roles]: ../lat.md/explanation/backup-storage.md#role-files")
+      expect(Rails.root.join("lat.md", "how-to", "litestream-restore.md").read).to include("[backup-roles]: ../explanation/backup-storage.md#role-files")
+    end
+
+    it "checks the replacement legacy monitor against the new Google prefix before resetting its heartbeat" do
+      monitor = procedure.split("9. **Reconcile monitoring.**").fetch(1).split("ReplicationHeartbeat.transaction").first.to_s
+      expect(monitor).to match(/legacy GCS.*workers paused.*recreate the legacy web and job containers.*SWAY_LITESTREAM_PATH.*NEW_PREFIX.*effective monitor target.*reset approval/m)
+    end
+
+    it "recreates both Rails containers and verifies their targets before startup" do
+      monitor = procedure.split("9. **Reconcile monitoring.**").fetch(1).split("10. **Prove recovery.**").first.to_s
+      expect(monitor).to include("already deployed image", "Do not run `kamal app start`")
+      expect(monitor).to match(/recreate the web and job containers.*SWAY_LITESTREAM_TARGET_ID.*start the job role under supervision/m)
+    end
+
+    it "checks the rendered settings and deployed images before booting each role" do
+      monitor = procedure.split("9. **Reconcile monitoring.**").fetch(1).split("10. **Prove recovery.**").first.to_s
+      expect(monitor).to include("starts immediately", "config/deploy.yml", "env.clear", "servers.<role>.options.mount",
+        "docker image inspect", "{{.Id}}", "{{.Image}}")
+      expect(monitor).to match(/preflight.*kamal app boot --roles web --version .*WEB_VERSION.*kamal app boot --roles job --version .*JOB_VERSION/m)
+      expect(monitor).not_to include("Leave the job container stopped")
+    end
+
+    it "retargets the installed standby service for either backend before scheduled pulls resume" do
+      proof = procedure.split("10. **Prove recovery.**").fetch(1).split("11. **Rollback.**").first.to_s
+      installed = proof.split("For both backends").fetch(1)
+      expect(installed).to include("/etc/default/sway-standby-restore", "SWAY_REPLICA_URL", "gs://$SWAY_GCS_BUCKET_DB/$NEW_PREFIX",
+        "s3://$SWAY_GCS_BUCKET_DB/$NEW_PREFIX", "SWAY_LITESTREAM_TARGET_ID", "overrides", "before resuming scheduled pulls")
+    end
+
+    it "requires cron and heartbeat evidence even when progress sends no recovery message" do
+      proof = procedure.split("10. **Prove recovery.**").fetch(1).split("11. **Rollback.**").first.to_s
+      expect(proof).to include("heartbeat progression", "successful cron check-in", ":healthy", ":recovered")
+      expect(proof).not_to include("confirmed notification delivery")
+    end
+
     it "checks a closed synthetic database against reviewed L0 evidence and fails closed on corrupt input" do
       probe = Rails.root.join("scripts", "litestream-page-size.rb")
       evidence = {level: 0, txid: "00000000000027b1", page_size: 4096, wal_offset: 32, wal_size: 4120}
