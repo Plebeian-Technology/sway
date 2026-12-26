@@ -2,6 +2,8 @@ const mockUseBill = jest.fn();
 const mockUseFocusedSync = jest.fn();
 const mockUseBootstrap = jest.fn();
 const mockUseSession = jest.fn();
+const mockSubmit = jest.fn(async () => ({}));
+const mockGetVote = jest.fn();
 
 jest.mock("../../src/hooks/useBill", () => ({
     useBill: () => mockUseBill(),
@@ -19,8 +21,9 @@ jest.mock("../../src/hooks/useSession", () => ({
     useSession: () => mockUseSession(),
 }));
 jest.mock("../../src/hooks/useCastUserVote", () => ({
-    useCastUserVote: () => ({ submit: jest.fn(async () => ({})), isOnline: true }),
+    useCastUserVote: () => ({ submit: mockSubmit, isOnline: true }),
 }));
+jest.mock("../../src/cache/voteCache", () => ({ get: (billId: number) => mockGetVote(billId) }));
 jest.mock("expo-haptics", () => ({
     impactAsync: jest.fn(async () => {}),
     ImpactFeedbackStyle: { Light: "Light" },
@@ -189,6 +192,10 @@ describe("BillDetailScreen", () => {
     });
 
     beforeEach(() => {
+        mockSubmit.mockReset();
+        mockSubmit.mockResolvedValue({});
+        mockGetVote.mockReset();
+        mockGetVote.mockResolvedValue(null);
         mockUseBill.mockReset();
         mockUseFocusedSync.mockReset();
         mockUseSession.mockReturnValue({
@@ -241,7 +248,7 @@ describe("BillDetailScreen", () => {
         expect(refresh).toHaveBeenCalledTimes(1);
     });
 
-    test("opens on the Bill tab: the hero card and summary show and the Votes and Summaries sections do not", () => {
+    test("opens on the Bill tab: the hero card and summary show and the Votes and Voices sections do not", () => {
         mockUseBill.mockReturnValue({ data: fullBillPayload, loading: false, error: null, refresh: jest.fn() });
         wrap(<BillDetailScreen route={route} />);
         expect(screen.getByTestId("bill-detail-hero")).toBeTruthy();
@@ -296,11 +303,11 @@ describe("BillDetailScreen", () => {
         expect(screen.getByText(PARITY_COPY.bill.voteStatus.notYetVoted)).toBeTruthy();
     });
 
-    test("the Votes tab shows VotePanel, BillScoreBar, DistrictVotesPanel and HearingTestimonySection", () => {
+    test("the Votes tab shows the vote recap, BillScoreBar, DistrictVotesPanel and HearingTestimonySection", () => {
         mockUseBill.mockReturnValue({ data: fullBillPayload, loading: false, error: null, refresh: jest.fn() });
         wrap(<BillDetailScreen route={route} />);
         fireEvent.press(screen.getByTestId("tab-votes"));
-        expect(screen.getByTestId("vote-panel-for")).toBeTruthy();
+        expect(screen.getByText(PARITY_COPY.votePanel.recordedVote("FOR"))).toBeTruthy();
         expect(screen.getByTestId("bill-score-bar")).toBeTruthy();
         expect(screen.getByTestId("district-votes-panel")).toBeTruthy();
         expect(screen.getByTestId("take-next-step")).toBeTruthy();
@@ -308,10 +315,16 @@ describe("BillDetailScreen", () => {
         expect(screen.queryByTestId("bill-summary-section")).toBeNull();
     });
 
-    test("the Summaries tab shows OrgPositionsSection, and the summary stays on the Bill tab", () => {
+    test("the Voices tab shows OrgPositionsSection, and the summary stays on the Bill tab", () => {
         mockUseBill.mockReturnValue({ data: fullBillPayload, loading: false, error: null, refresh: jest.fn() });
         wrap(<BillDetailScreen route={route} />);
-        fireEvent.press(screen.getByTestId("tab-summaries"));
+        expect(screen.getAllByRole("tab")).toHaveLength(3);
+        expect(screen.getByRole("tab", { name: "Bill", selected: true })).toBeTruthy();
+        expect(screen.getByRole("tab", { name: "Votes", selected: false })).toBeTruthy();
+        const voicesTab = screen.getByRole("tab", { name: "Voices", selected: false });
+        expect(voicesTab).toHaveProp("testID", "tab-summaries");
+        fireEvent.press(voicesTab);
+        expect(screen.getByRole("tab", { name: "Voices", selected: true })).toBeTruthy();
         expect(screen.getByTestId("org-positions-section")).toBeTruthy();
         expect(screen.queryByTestId("bill-summary-section")).toBeNull();
         expect(screen.queryByTestId("bill-detail-hero")).toBeNull();
@@ -319,12 +332,12 @@ describe("BillDetailScreen", () => {
     });
 
     // @lat: [[user-vote-submission#Mobile screen coverage]]
-    test("D-13 sections keep their order inside each tab: Bill, then Votes, then Summaries", () => {
+    test("D-13 sections keep their order inside each tab: Bill, then Votes, then Voices", () => {
         mockUseBill.mockReturnValue({ data: fullBillPayload, loading: false, error: null, refresh: jest.fn() });
         wrap(<BillDetailScreen route={route} />);
         expectInOrder(["broadside-tab-strip", "bill-header", "vote-panel", "bill-summary-section"]);
         fireEvent.press(screen.getByTestId("tab-votes"));
-        expectInOrder(["vote-panel", "bill-score-bar", "district-votes-panel", "take-next-step"]);
+        expectInOrder(["vote-recap", "bill-score-bar", "district-votes-panel", "take-next-step"]);
         fireEvent.press(screen.getByTestId("tab-summaries"));
         expectInOrder(["bill-detail-summaries", "org-positions-section"]);
     });
@@ -466,7 +479,7 @@ describe("BillDetailScreen", () => {
     });
 
     // @lat: [[user-vote-submission#Mobile screen coverage]]
-    test("a vote cast from the Votes tab refreshes the bill once after 1500ms", async () => {
+    test("shows the confirmed vote on Votes before refreshing the bill after 1500ms", async () => {
         jest.useFakeTimers();
         const refresh = jest.fn();
         mockUseSession.mockReturnValue({
@@ -483,19 +496,104 @@ describe("BillDetailScreen", () => {
         });
         wrap(<BillDetailScreen route={route} />);
 
-        fireEvent.press(screen.getByTestId("tab-votes"));
+        fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
+        expect(screen.queryByTestId("vote-panel")).toBeNull();
+        expect(await screen.findByText("You haven’t voted on this bill.")).toBeTruthy();
+        const goToBill = screen.getByRole("button", { name: "Go to Bill" });
+        expect(goToBill).toHaveStyle({ minHeight: 44 });
+        fireEvent.press(goToBill);
+        expect(screen.getByRole("tab", { name: "Bill", selected: true })).toBeTruthy();
         await act(async () => {
             fireEvent.press(screen.getByTestId("vote-panel-for"));
         });
         await act(async () => {
             fireEvent.press(screen.getByTestId("vote-panel-confirm-submit"));
         });
+        fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
+        expect(screen.getByText(PARITY_COPY.votePanel.recordedVote("FOR"))).toBeTruthy();
+        expect(screen.queryByTestId("vote-panel")).toBeNull();
+        expect(refresh).not.toHaveBeenCalled();
+
+        fireEvent.press(screen.getByRole("button", { name: "Go to Bill" }));
+        expect(screen.getByTestId("vote-panel-for")).toBeDisabled();
+        fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
+        expect(screen.getByText(PARITY_COPY.votePanel.recordedVote("FOR"))).toBeTruthy();
+
         act(() => {
             jest.advanceTimersByTime(1500);
         });
 
         expect(refresh).toHaveBeenCalledTimes(1);
         jest.useRealTimers();
+    });
+
+    test("keeps a cached vote through tab switches and clears it for another bill", async () => {
+        signedIn();
+        const cachedVote = Promise.withResolvers<{ vote: { support: string }; cachedAt: number }>();
+        mockGetVote.mockReturnValueOnce(cachedVote.promise);
+        const data = { ...fullBillPayload, user_vote: null };
+        mockUseBill.mockReturnValue({ data, loading: false, error: null, refresh: jest.fn() });
+        const { rerender } = wrap(<BillDetailScreen route={route} />);
+
+        fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
+        expect(screen.getByText("Checking your vote…")).toBeTruthy();
+        expect(screen.queryByText("You haven’t voted on this bill.")).toBeNull();
+        expect(screen.getByRole("button", { name: "Go to Bill" })).toBeTruthy();
+        await act(async () => {
+            cachedVote.resolve({ vote: { support: "AGAINST" }, cachedAt: 1 });
+        });
+        expect(screen.getByText(PARITY_COPY.votePanel.recordedVote("AGAINST"))).toBeTruthy();
+        expect(screen.queryByText("Checking your vote…")).toBeNull();
+        fireEvent.press(screen.getByRole("button", { name: "Go to Bill" }));
+        expect(screen.getByTestId("vote-panel-against")).toBeDisabled();
+
+        const nextId = 43;
+        mockUseBill.mockReturnValue({
+            data: { ...data, bill: { ...data.bill, id: nextId } },
+            loading: false,
+            error: null,
+            refresh: jest.fn(),
+        });
+        rerender(
+            <ThemeProvider initialMode="light">
+                <BillDetailScreen route={{ params: { id: nextId } }} />
+            </ThemeProvider>,
+        );
+        expect(screen.getByRole("tab", { name: "Bill", selected: true })).toBeTruthy();
+        fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
+        expect(await screen.findByText("You haven’t voted on this bill.")).toBeTruthy();
+    });
+
+    test("the Votes recap reports when the device vote cache cannot be read", async () => {
+        signedIn();
+        mockGetVote.mockRejectedValue(new Error("Cache unavailable"));
+        mockUseBill.mockReturnValue({
+            data: { ...fullBillPayload, user_vote: null },
+            loading: false,
+            error: null,
+            refresh: jest.fn(),
+        });
+        wrap(<BillDetailScreen route={route} />);
+
+        fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
+        expect(await screen.findByText("Your vote status is unavailable.")).toBeTruthy();
+        expect(screen.queryByText("You haven’t voted on this bill.")).toBeNull();
+        expect(screen.getByRole("button", { name: "Go to Bill" })).toBeTruthy();
+    });
+
+    test("the signed-out Votes recap does not read a prior user’s cached vote", () => {
+        mockGetVote.mockResolvedValue({ vote: { support: "AGAINST" }, cachedAt: 1 });
+        mockUseBill.mockReturnValue({
+            data: { ...fullBillPayload, user_vote: null },
+            loading: false,
+            error: null,
+            refresh: jest.fn(),
+        });
+        wrap(<BillDetailScreen route={route} />);
+
+        fireEvent.press(screen.getByRole("tab", { name: "Votes" }));
+        expect(screen.getByText("You haven’t voted on this bill.")).toBeTruthy();
+        expect(mockGetVote).not.toHaveBeenCalled();
     });
 
     test("the selected tab survives a refetch of the same bill", () => {
@@ -581,7 +679,7 @@ describe("BillDetailScreen", () => {
         wrap(<BillDetailScreen route={route} />);
         const expectedTestIDsByTab = {
             "tab-bill": ["bill-detail-scroll", "bill-header", "vote-panel", "bill-summary-section"],
-            "tab-votes": ["vote-panel", "bill-score-bar", "district-votes-panel", "take-next-step"],
+            "tab-votes": ["vote-recap", "bill-score-bar", "district-votes-panel", "take-next-step"],
             "tab-summaries": ["org-positions-section"],
         };
         Object.entries(expectedTestIDsByTab).forEach(([tab, ids]) => {
@@ -625,7 +723,7 @@ describe("BillDetailScreen", () => {
         expect(screen.queryByTestId("related-news-articles")).toBeNull();
     });
 
-    test("preserves vertical order on the Summaries tab: related-news-articles -> org-positions-section", () => {
+    test("preserves vertical order on the Voices tab: related-news-articles -> org-positions-section", () => {
         const payloadWithNews = {
             ...fullBillPayload,
             bill: {
@@ -920,7 +1018,7 @@ describe("BillDetailScreen", () => {
         });
     });
 
-    describe("public testimony on the Summaries tab", () => {
+    describe("public testimony on the Voices tab", () => {
         const pillLabel = (count: number, label: string) => `${count} ${label}`;
 
         test("shows the pills under the organization positions for a signed-in reader", () => {

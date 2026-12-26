@@ -9,10 +9,9 @@ import { VoteButton } from "./VoteButton";
 import { AuthPromptSheet } from "./AuthPromptSheet";
 import { Pressable } from "./ui/Pressable";
 import { useSession } from "../hooks/useSession";
-import { useCastUserVote } from "../hooks/useCastUserVote";
+import { useCastUserVote, type VoteSupport } from "../hooks/useCastUserVote";
 import { ApiRequestError } from "../api/errors";
 import { useThemeStyles } from "../theme/useThemeStyles";
-import * as voteCache from "../cache/voteCache";
 import { PARITY_COPY } from "../../../app/frontend/sway_constants/parityCopy";
 import { billHeadline } from "../utils/billTitle";
 
@@ -25,26 +24,15 @@ interface VotePanelBill {
     scheduled_release_date_utc?: string | null;
 }
 
-interface VotePanelUserVote {
-    support?: "for" | "against" | "FOR" | "AGAINST" | null;
-}
-
 export interface VotePanelProps {
     bill: VotePanelBill;
-    user_vote?: VotePanelUserVote | null;
+    userVote: VoteSupport | null;
     // @lat: [[user-vote-submission#Mobile vote controls]]
-    onVoted?: () => void;
+    onVoted: (support: VoteSupport) => void;
     onSignInRequested?: () => void;
     // @lat: [[user-vote-submission#Mobile vote controls]]
     className?: string;
     testID?: string;
-}
-
-function normaliseUserVote(s: VotePanelUserVote["support"]): "for" | "against" | null {
-    if (!s) return null;
-    const lower = s.toString().toLowerCase();
-    if (lower === "for" || lower === "against") return lower;
-    return null;
 }
 
 const successHaptic = (): void => {
@@ -59,7 +47,7 @@ const successHaptic = (): void => {
 
 export function VotePanel({
     bill,
-    user_vote,
+    userVote,
     onVoted,
     onSignInRequested,
     className = "mt-6 mb-2",
@@ -69,7 +57,6 @@ export function VotePanel({
     const { isAuthenticated } = useSession();
     const { submit, isOnline } = useCastUserVote();
     const headline = bill.headline ?? billHeadline(bill.title);
-    const [userVote, setUserVote] = useState<"for" | "against" | null>(normaliseUserVote(user_vote?.support));
     const [justSavedVote, setJustSavedVote] = useState<"for" | "against" | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [authPromptVisible, setAuthPromptVisible] = useState(false);
@@ -79,25 +66,6 @@ export function VotePanel({
     useEffect(() => {
         setJustSavedVote(null);
     }, [bill.id]);
-
-    // @lat: [[user-vote-submission#Mobile vote restoration]]
-    useEffect(() => {
-        const fromProps = normaliseUserVote(user_vote?.support);
-        if (fromProps) {
-            setUserVote(fromProps);
-            return;
-        }
-        setUserVote(null);
-        let cancelled = false;
-        void voteCache.get(bill.id).then((row) => {
-            if (cancelled || !row) return;
-            const cached = normaliseUserVote((row.vote as { support?: VotePanelUserVote["support"] }).support);
-            if (cached) setUserVote(cached);
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [bill.id, user_vote?.support]);
 
     const requestUserVote = (support: "for" | "against") => {
         setError(null);
@@ -113,10 +81,9 @@ export function VotePanel({
         setSubmitting(true);
         try {
             await submit(bill.id, pendingUserVote);
-            setUserVote(pendingUserVote);
             setJustSavedVote(pendingUserVote);
             successHaptic();
-            onVoted?.();
+            onVoted(pendingUserVote);
             setPendingUserVote(null);
         } catch (e: unknown) {
             const msg = e instanceof Error ? e.message : String(e);

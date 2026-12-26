@@ -8,11 +8,11 @@ User votes keep the same meaning across mobile and web controls. Their vocabular
 
 ## Mobile vote controls
 
-The mobile vote panel accepts the bill and user_vote payloads directly, so screens do not reshape the server response before voting.
+The mobile vote panel accepts the bill and the recorded stance selected by the shared bill composer.
 
 Its userVote and pendingUserVote values distinguish the recorded choice from the choice awaiting confirmation. UserVoteChoice names the button contract; the support wire field remains unchanged. Signed-out readers see the sign-in sheet only after attempting a vote.
 
-The optional onVoted callback lets a screen refresh after success. Cache invalidation already belongs to the submission hook, so correctness does not depend on that callback. Immediately after submission succeeds, VotePanel replaces the passive caption with a highlighted confirmation notice (using `PARITY_COPY.votePanel.voteSaved` and a check icon) and triggers a fire-and-forget success notification haptic so the reader knows the vote was saved. The className override lets the same panel sit tight under the title inside the Bill tab's hero card or fill a card of its own on the Votes tab.
+After submission succeeds, VotePanel passes the confirmed stance to the composer, which updates the recap and notifies the screen to refresh. The panel replaces the caption with a highlighted confirmation and triggers a fire-and-forget success haptic.
 
 Vote buttons preserve their accessibility role, label, state and hint contracts for screen-reader consumers and automated checks. Haptic feedback is fire-and-forget and precedes the action: a haptic call that rejects or throws is swallowed, so it can never block a vote. Press feedback is suppressed for disabled or selected buttons because those controls cannot cast another vote.
 
@@ -32,7 +32,9 @@ When the server still refuses, for example because the bill closed after the scr
 
 The server-provided vote wins over the device cache. The cache fills an absent server choice so a recorded vote remains visible offline or while refreshed data is still arriving.
 
-A cancelled cache read cannot update an unmounted panel. This keeps an earlier asynchronous restoration from writing into a screen that has already been left.
+The shared composer owns the local stance across pane switches. When a signed-in reader returns to a screen with no server vote, the composer checks the device cache for a vote recorded on another screen. Losing focus cancels the read’s update, and a slower read cannot replace a newly confirmed stance. Signed-out previews keep their choice in the sign-in flow.
+
+With no known vote for a signed-in reader, the recap shows that it is checking while the bill detail or device cache is pending. It reports an unavailable status if either source fails, and shows the unvoted message when both sources resolve without a vote. Go to Bill stays available throughout.
 
 ## Submission hooks
 
@@ -84,7 +86,7 @@ The mobile detail and featured-bill screens refresh through focus-bound score su
 
 After a vote, a 1500ms delayed refresh allows score work to finish; cleanup cancels that timer if the screen leaves. The featured screen obtains connectivity from useCastUserVote. Its first paint comes from bootstrap and the rest of the bill from the bill detail response, so the delayed refresh reloads both; its stable refresh callbacks avoid accumulating focus timers across renders ([[bill-page-polling-props-rationale#Mobile: useFocusedSync on BillDetailScreen and BillOfTheMonthScreen]]).
 
-Both screens split the bill into Bill, Votes and Summaries tabs, one mounted at a time. The Bill tab groups the headline and vote controls in one card so voting remains attached to the legislation being described, then carries the summary and the full title. The Votes tab repeats the vote controls above scores, by-district tallies and hearing links; the Summaries tab carries related news, organization positions and, for signed-in readers, constituent-letter counts. The tabs are keyed by bill id, so a refetch of the same bill keeps the reader's tab while a different bill opens on the Bill tab. Selecting a locale on the featured screen persists the choice and updates the API client's sway_locale_id query parameter before refetching bootstrap; bearer-token mobile requests do not rely on a browser locale cookie.
+Both screens split the bill into Bill, Votes and Voices tabs, one mounted at a time. The Bill tab groups the headline and vote controls in one card so voting remains attached to the legislation being described, then carries the summary and the full title. The Votes tab shows a read-only recap and a Go to Bill button above scores, district tallies and hearing links. The Voices tab carries related news, organization positions and, for signed-in readers, constituent-letter counts. The tabs are keyed by bill id, so a refetch of the same bill keeps the reader's tab while a different bill opens on the Bill tab. Selecting a locale on the featured screen persists the choice and updates the API client's sway_locale_id query parameter before refetching bootstrap; bearer-token mobile requests do not rely on a browser locale cookie.
 
 ## Mobile screen coverage
 
@@ -92,7 +94,7 @@ The detail-screen ordering check presses each tab and walks the mounted test ins
 
 A walk of the raw fiber tree can return the previous tab's sections after a press, which is why the check reads the instance tree.
 
-Screen integration tests render the voting section with hook mocks; submission and cache behavior are verified in hook tests. The detail and featured screen tests also cast a vote from the Votes tab and advance fake timers, which shows the panel's post-vote callback reaches the screen's delayed refresh.
+Screen integration tests render the voting section with hook mocks; submission and cache behavior are verified in hook tests. The detail and featured screen tests cast a vote from Bill, check the Votes recap immediately, and advance fake timers to verify the delayed refresh.
 
 The featured-screen tests feed bootstrap only the keys `Bill#to_builder` emits and supply the sponsor, scores, positions and news through a mocked `useBill`. A fixture richer than the server's payload would hide that those fields are absent from bootstrap.
 

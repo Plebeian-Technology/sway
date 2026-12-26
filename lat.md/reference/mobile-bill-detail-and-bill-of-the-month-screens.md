@@ -36,17 +36,17 @@ The sections the two screens draw, in the order they appear within their tab.
 The sections are split into [[mobile-bill-surface-components-design#BillSectionTabs]], one tab mounted at a time.
 
 - Bill: one hero card holding `BillHeader`, `VotePanel` and `BillVoteStatus`, then `BillSummarySection` with the "Report inaccurate summary" control under it (absent on archived bills, see [[bill-summary-reporting#Reader reporting of inaccurate summaries#Reporting from the mobile Bill tab]]), then `BillAsIntroduced`
-- Votes: `VotePanel` in its own card, then `BillScoreBar` in a card, `DistrictVotesPanel` in a card (only when some district has votes), then `HearingTestimonySection`
-- Summaries: `RelatedNewsArticles` when the bill has related articles, then `OrgPositionsSection`, then `PublicTestimonySection` when the reader is signed in and the bill has letters
-- The Summaries tab holds no Sway summary. `OrgPositionsSection` always draws both cards, with a muted line when a card has no positions, so the tab is never blank.
+- Votes: a read-only card with the recorded stance or an unvoted message and a Go to Bill button, then `BillScoreBar` in a card, `DistrictVotesPanel` in a card (only when some district has votes), then `HearingTestimonySection`
+- Voices: `RelatedNewsArticles` when the bill has related articles, then `OrgPositionsSection`, then `PublicTestimonySection` when the reader is signed in and the bill has letters
+- The Sway summary appears on Bill. On Voices, `OrgPositionsSection` always draws both cards, with a muted line when a card has no positions.
 - Both screens key the tabs by bill id: a different bill (a locale change on `BillOfTheMonthScreen`, a new route on `BillDetailScreen`) opens on the Bill tab; a refetch of the same bill keeps the selected tab.
 
 ## Loading and error states
 
-The Votes and Summaries tabs follow the detail response; the Bill tab draws from the bill's own fields.
+The Votes and Voices tabs follow the detail response; the Bill tab draws from the bill's own fields.
 
 - The composer's `detailLoaded` flag is true once the detail response has arrived; `BillDetailScreen` passes it as always true, since the screen mounts the tabs only with data.
-- Before it is true, Votes (the tally card) and Summaries (the organization positions) show a skeleton card. After a failure with no data they show the shared "could not load" sentence with a retry button that reloads the detail.
+- Before it is true, Votes (the tally card) and Voices (the organization positions) show a skeleton card. After a failure with no data they show the shared "could not load" sentence with a retry button that reloads the detail.
 - The skeleton keys off `detailLoaded`, not off the score being null: the server sends `bill_score: null` for a bill with no score, and the hook sets its loading flag on every poll.
 - The by-district card and the constituent-letter card draw nothing before the detail response arrives.
 - `BillDetailScreen` shows a skeleton card while the first fetch is in flight and, if that fetch fails with no data, an empty state with a retry button inside a pull-to-refresh scroll view ([[bill-detail-error-recovery#Reaching a retry when the bill will not load]]).
